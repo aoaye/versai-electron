@@ -69,7 +69,7 @@ export interface RetrievalEngineDeps {
   semanticSearch: (
     query: string,
     k: number,
-    options?: { supersedeKey?: string; signal?: AbortSignal }
+    options?: { supersedeKey?: string; signal?: AbortSignal; longLiveQuery?: boolean }
   ) => Promise<SourceHit[] | null>
   getOrdinal: (canonicalVerseId: string) => number | null
   /** Optional preflight — when not ready, skip the semantic wait (VRS-316). */
@@ -202,7 +202,8 @@ export function mapSemanticHitsToVerses(
 export function calibratedSemanticHits(
   hits: VectorIndexHit[],
   modelId: string,
-  matrixSha256?: string
+  matrixSha256?: string,
+  longLiveQuery = false
 ): VectorIndexHit[] {
   if (
     modelId !== 'balanced-bge-small-en' ||
@@ -211,13 +212,14 @@ export function calibratedSemanticHits(
     return hits
   // The index scores unit vectors quantized at 127 per axis. The replay report
   // records the measured separation and the independent transfer cases.
-  return hits.filter((hit) => hit.score >= 0.65 * INT8_QUANT_SCALE ** 2)
+  const floor = longLiveQuery ? 0.69 : 0.65
+  return hits.filter((hit) => hit.score >= floor * INT8_QUANT_SCALE ** 2)
 }
 
 async function semanticToSourceHits(
   query: string,
   k: number,
-  options?: { supersedeKey?: string; signal?: AbortSignal }
+  options?: { supersedeKey?: string; signal?: AbortSignal; longLiveQuery?: boolean }
 ): Promise<SourceHit[] | null> {
   const manager = await getModelManager()
   const service = await getIndexService()
@@ -239,7 +241,8 @@ async function semanticToSourceHits(
   const hits = calibratedSemanticHits(
     service.search(int8, k),
     embedded.modelId,
-    record?.rawChecksum
+    record?.rawChecksum,
+    options?.longLiveQuery
   )
   const mapped = mapSemanticHitsToVerses(hits.map((hit) => hit.canonicalTextId))
   const byText = new Map(hits.map((hit, index) => [hit.canonicalTextId, index + 1] as const))
@@ -343,7 +346,17 @@ export function resolveReferenceCanonicalIds(
 export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngine {
   return {
     async search(options: RetrievalSearchOptions): Promise<RetrievalSearchResult> {
-      const query = options.query.trim()
+      const rawQuery = options.query.trim()
+      // Only a new directive after a contrast supersedes an earlier citation.
+      // Keep ordinary lists of explicitly requested references together.
+      const retarget =
+        options.surface === 'live' &&
+        /\b(?:but|instead|however)\s+(?:(?:today|now|please)\s+)*(?:(?:let us|let's)\s+)?(?:turn|read|look|open)\b/iu.exec(
+          rawQuery
+        )
+      const query = retarget
+        ? rawQuery.slice(retarget.index + retarget[0].length).trim() || rawQuery
+        : rawQuery
       const surface = options.surface ?? 'manual'
       const profile = deps.profileFor(surface)
       const translationIds =
@@ -370,14 +383,31 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
 
-      const wording = surface === 'live' ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse) : undefined
-      if (wording && (wording.exact.length || wording.ambiguous)) {
+      const wording =
+        surface === 'live'
+          ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse)
+          : undefined
+      if (wording && (wording.exact.length || wording.ambiguous || wording.reported)) {
         const hits = wording.exact
         return {
-          query, surface, profileVersion: profile.version,
-          candidates: fuseSourceHits(hits, profile.rrfK).map(candidate => ({ ...candidate, verifiedWording: true })),
-          partial: { semantic: false, semanticOutcome: wording.ambiguous ? 'ambiguous_wording' : 'wording_resolved' },
-          ...(options.includeFusionDebug ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) } : {})
+          query,
+          surface,
+          profileVersion: profile.version,
+          candidates: fuseSourceHits(hits, profile.rrfK).map((candidate) => ({
+            ...candidate,
+            verifiedWording: true
+          })),
+          partial: {
+            semantic: false,
+            semanticOutcome: wording.reported
+              ? 'reported_wording'
+              : wording.ambiguous
+                ? 'ambiguous_wording'
+                : 'wording_resolved'
+          },
+          ...(options.includeFusionDebug
+            ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) }
+            : {})
         }
       }
       const parsed = deps.parse(query, options.languageTag, 'auto')
@@ -428,7 +458,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         const raced = await raceSemanticSearch(
           deps.semanticSearch(query, semanticK, {
             supersedeKey: liveSupersedeKey,
-            signal: options.signal
+            signal: options.signal,
+            ...(surface === 'live' && query.split(/\s+/u).length >= 24
+              ? { longLiveQuery: true }
+              : {})
           }),
           profile.semanticTimeoutMs
         )
@@ -445,8 +478,12 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       }
 
       if (surface === 'live' && deps.incidentalShortVerseIds && semanticHits.length) {
-        const excluded = deps.incidentalShortVerseIds(query, semanticHits.map(hit => hit.canonicalVerseId), translationIds)
-        semanticHits = semanticHits.filter(hit => !excluded.has(hit.canonicalVerseId))
+        const excluded = deps.incidentalShortVerseIds(
+          query,
+          semanticHits.map((hit) => hit.canonicalVerseId),
+          translationIds
+        )
+        semanticHits = semanticHits.filter((hit) => !excluded.has(hit.canonicalVerseId))
       }
       const fused = fuseSourceHits(
         [...referenceHits, ...lexicalHits, ...semanticHits],

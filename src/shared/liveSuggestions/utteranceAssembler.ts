@@ -69,7 +69,6 @@ export class UtteranceAssembler {
 
   private lastCommitted = ''
   private lastProvisional = ''
-  private lastQueryKey = ''
   private lastIngestMs = 0
   private lastTriggerMs = 0
   private lastSpeechActivityMs = 0
@@ -94,7 +93,6 @@ export class UtteranceAssembler {
   reset(): void {
     this.lastCommitted = ''
     this.lastProvisional = ''
-    this.lastQueryKey = ''
     this.queryOriginCommittedLength = 0
     const now = this.clock.nowMs()
     this.lastIngestMs = now
@@ -156,7 +154,9 @@ export class UtteranceAssembler {
     const pauseThreshold = this.estimatedPauseMs * this.config.pauseThresholdMultiplier
     const sinceSpeech = now - this.lastSpeechActivityMs
     const sinceTrigger = now - this.lastTriggerMs
-    const freshCommitted = committed.startsWith(this.lastCommitted) ? committed.slice(this.lastCommitted.length) : committed
+    const freshCommitted = committed.startsWith(this.lastCommitted)
+      ? committed.slice(this.lastCommitted.length)
+      : committed
     const hasReferenceCue =
       (committedChanged && PROVISIONAL_REFERENCE_CUE_RE.test(freshCommitted)) ||
       (provisionalChanged && PROVISIONAL_REFERENCE_CUE_RE.test(provisional))
@@ -208,12 +208,6 @@ export class UtteranceAssembler {
       return null
     }
 
-    // Identical partial and final queries have the same retrieval evidence. Include
-    // the utterance origin so a subsequent repetition remains a new request.
-    const queryKey = bounded.queryOriginCommittedLength + ':' + bounded.queryText.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-    if (queryKey === this.lastQueryKey) return null
-    this.lastQueryKey = queryKey
-
     let truncationReason: SearchTriggerTruncationReason =
       this.pendingTruncationReason ?? bounded.truncationReason
     if (
@@ -237,7 +231,9 @@ export class UtteranceAssembler {
       atMs: now,
       reason,
       window: {
-        ...(snapshot.retrieval.precedingSpeechGapMs !== undefined ? { precedingSpeechGapMs: snapshot.retrieval.precedingSpeechGapMs } : {}),
+        ...(snapshot.retrieval.precedingSpeechGapMs !== undefined
+          ? { precedingSpeechGapMs: snapshot.retrieval.precedingSpeechGapMs }
+          : {}),
         committedLength: committed.length,
         provisionalLength: provisional.length,
         estimatedPauseMs: Math.round(this.estimatedPauseMs),

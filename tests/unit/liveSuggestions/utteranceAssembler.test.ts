@@ -300,3 +300,21 @@ describe('UtteranceAssembler', () => {
     expect(trigger?.queryText).not.toContain('first draft')
   })
 })
+
+it('a citation in old committed text does not exempt unrelated new speech from the throttle', () => {
+  let now = 0
+  const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+  const first = 'John chapter three verse sixteen'
+  const next = first + ' microphone check'
+  assembler.ingest({
+    ...snapshotWithCommitted(first, '', { previousCommitted: '', committedText: first }),
+    policyId: 'streaming-direct'
+  })
+  now = 100
+  expect(
+    assembler.ingest({
+      ...snapshotWithCommitted(next, '', { previousCommitted: first, committedText: next }),
+      policyId: 'streaming-direct'
+    })
+  ).toBeNull()
+})

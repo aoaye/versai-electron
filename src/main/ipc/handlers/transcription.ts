@@ -112,7 +112,10 @@ export function registerTranscriptionHandlers(): void {
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
     const edges = getVadPipeline().getSnapshot().recentEvents
-    const snap = stabilizer.ingest(hypothesis, precedingSpeechGapMs(edges, hypothesis.windowStartMs))
+    const snap = stabilizer.ingest(
+      hypothesis,
+      precedingSpeechGapMs(edges, hypothesis.windowStartMs)
+    )
     if (snap) {
       broadcastStabilized(snap)
       if (snap.revision) {

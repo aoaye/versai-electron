@@ -113,9 +113,13 @@ export function computePromotionScore(
   if (agreementCount > 1) reasons.push('multi_source_agreement')
 
   if (candidate.verifiedWording) reasons.push('verified_wording')
-  const value = candidate.verifiedWording ? 1 : clamp01(
-    mapping.referenceWeight * reference +
-      mapping.lexicalWeight * lexical +
+  const value = clamp01(
+    // A verified literal match supplies at least the same promotion evidence as
+    // an explicit citation. Remaining sources keep their ordinary rank weights.
+    (candidate.verifiedWording
+      ? Math.max(mapping.referenceWeight, mapping.lexicalWeight * lexical)
+      : mapping.lexicalWeight * lexical) +
+      mapping.referenceWeight * reference +
       mapping.semanticWeight * semantic +
       mapping.agreementWeight * agreement
   )

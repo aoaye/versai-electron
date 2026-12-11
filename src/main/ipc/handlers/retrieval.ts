@@ -106,7 +106,10 @@ export function registerRetrievalHandlers(): void {
             surface: z.enum(['manual', 'live']).optional(),
             limit: z.number().int().positive().max(50).optional(),
             semanticK: z.number().int().positive().max(50).optional(),
-            nearbyVerse: z.string().regex(/^[A-Z0-9]{2,3}\.\d+\.\d+$/).optional(),
+            nearbyVerse: z
+              .string()
+              .regex(/^[A-Z0-9]{2,3}\.\d+\.\d+$/)
+              .optional(),
             includeFusionDebug: z.boolean().optional()
           })
           .optional()

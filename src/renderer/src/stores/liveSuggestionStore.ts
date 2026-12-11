@@ -24,6 +24,14 @@ const assembler = new UtteranceAssembler()
 const tracker = new SuggestionTracker()
 
 let searchGeneration = 0
+let answeredPartial: { origin: number; query: string; atMs: number } | null = null
+function comparableQuery(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/u, '')
+    .replace(/\s+/gu, ' ')
+}
 let precedingPassage: { id: string; atMs: number } | null = null
 const MAX_TRIGGER_HISTORY = 20
 
@@ -85,10 +93,12 @@ async function runLiveSearch(
     translationIds: searchTranslationIds,
     displayTranslationId: translationId,
     surface: 'live',
-    ...(precedingPassage && trigger.atMs - precedingPassage.atMs < 8_000 &&
-      (trigger.window.precedingSpeechGapMs ?? 0) < 1_000 &&
-      trigger.window.truncationReason !== 'revision_reset'
-      ? { nearbyVerse: precedingPassage.id } : {}),
+    ...(precedingPassage &&
+    trigger.atMs - precedingPassage.atMs < 8_000 &&
+    (trigger.window.precedingSpeechGapMs ?? 0) < 1_000 &&
+    trigger.window.truncationReason !== 'revision_reset'
+      ? { nearbyVerse: precedingPassage.id }
+      : {}),
     includeFusionDebug: settings.liveSuggestionDiagnosticsEnabled === true
   })
   if (generation !== searchGeneration) {
@@ -147,7 +157,8 @@ async function runLiveSearch(
     .filter((card): card is HydratedSuggestion => card != null)
 
   const first = hydratedCards[0]
-  precedingPassage = first && hydratedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
+  precedingPassage =
+    first && hydratedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
   return {
     hydratedCards,
     error: null,
@@ -314,6 +325,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   setEnabled: (enabled) => {
     if (!enabled) {
       precedingPassage = null
+      answeredPartial = null
       assembler.reset()
       tracker.reset()
       searchGeneration += 1
@@ -332,6 +344,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   reset: () => {
     precedingPassage = null
+    answeredPartial = null
     assembler.reset()
     tracker.reset()
     searchGeneration += 1
@@ -345,6 +358,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   reanchor: () => {
     precedingPassage = null
+    answeredPartial = null
     tracker.reanchor()
     set((state) => ({
       cards: state.cards.map((card) => ({ ...card, score: card.score * 0.35 }))
@@ -444,6 +458,18 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     const trigger = assembler.ingest(snapshot)
     if (!trigger) return
 
+    const key = comparableQuery(trigger.queryText)
+    const previousPartial = answeredPartial
+    answeredPartial = null
+    if (
+      previousPartial &&
+      !snapshot.display.provisionalTail &&
+      snapshot.revision &&
+      previousPartial.origin === trigger.window.queryOriginCommittedLength &&
+      trigger.atMs - previousPartial.atMs <= 5_000 &&
+      previousPartial.query === key
+    )
+      return
     const triggers = [...get().diagnostics.triggers, trigger].slice(-MAX_TRIGGER_HISTORY)
     set((state) => ({
       diagnostics: {
@@ -461,6 +487,16 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       if (result.error) {
         set({ lastError: result.error })
         return
+      }
+      if (
+        snapshot.display.provisionalTail &&
+        result.diagnosticsPatch.semanticOutcome === 'reference_resolved'
+      ) {
+        answeredPartial = {
+          origin: trigger.window.queryOriginCommittedLength,
+          query: key,
+          atMs: trigger.atMs
+        }
       }
       set((state) => {
         // Direct spoken scripture results immediately supersede proactive memory cards (AI-20).
