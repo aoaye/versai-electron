@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
 import {
   SherpaZipformerEngine,
-  resolveZipformerModelDir
+  resolveZipformerModelDir,
+  type ZipformerFinalizationTrace
 } from '../../../src/main/transcription/sherpaZipformerEngine'
 import { WhisperSecondPassFinalizer } from '../../../src/main/transcription/whisperSecondPassFinalizer'
 
@@ -172,11 +173,13 @@ describe('SherpaZipformerEngine', () => {
       transcribe: jest.fn(() => 'We had an occasional holiday.')
     } as unknown as WhisperSecondPassFinalizer
 
+    const traces: ZipformerFinalizationTrace[] = []
     const engine = new SherpaZipformerEngine({
       modelDir: resolveZipformerModelDir()!,
       hotwordsDir,
       sherpaModule: fakeSherpa,
-      secondPass: fakeSecondPass
+      secondPass: fakeSecondPass,
+      onFinalization: (trace) => traces.push(trace)
     })
 
     const emitted: Array<{ kind: string; text: string }> = []
@@ -189,6 +192,12 @@ describe('SherpaZipformerEngine', () => {
     endpoint = true
     engine.pushAudio(new Float32Array(1600))
     expect(emitted[1]).toEqual({ kind: 'final', text: 'We had an occasional holiday.' })
+    expect(traces[0]).toMatchObject({
+      pass1Text: 'occasional holiday',
+      secondPassText: 'We had an occasional holiday.',
+      reconciledText: 'We had an occasional holiday.',
+      fromSecondPass: true
+    })
 
     // Falls back to Pass 1 when second-pass returns empty
     ;(fakeSecondPass.transcribe as jest.Mock).mockReturnValueOnce('')
@@ -208,11 +217,18 @@ describe('SherpaZipformerEngine', () => {
     const preserved = emitted[emitted.length - 1]
     expect(preserved?.kind).toBe('final')
     expect(preserved?.text.toLowerCase()).toContain('habakkuk')
+    expect(traces.at(-1)).toMatchObject({
+      pass1Text: 'open to habakkuk 3',
+      secondPassText: 'Open to file from book 3.',
+      reconciledText: 'open to habakkuk 3',
+      fromSecondPass: false
+    })
     ;(fakeSecondPass.transcribe as jest.Mock).mockClear()
     resultText = 'KEEP THE WHOLE UTTERANCE INCLUDING THE END'
     engine.pushAudio(new Float32Array(16_000 * 16))
     expect(fakeSecondPass.transcribe).not.toHaveBeenCalled()
     expect(emitted.at(-1)?.text.toLowerCase()).toContain('including the end')
+    expect(traces.at(-1)?.secondPassText).toBeUndefined()
 
     await engine.stop()
   })

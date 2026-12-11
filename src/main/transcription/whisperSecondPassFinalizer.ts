@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { cpus } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
 import { stripNonSpeechTags } from './nonWordGuard'
 
@@ -41,16 +41,18 @@ function resolveWhisperFiles(dir: string): {
   const encoder = findFirstExisting(dir, [
     'tiny.en-encoder.int8.onnx',
     'tiny.en-encoder.onnx',
+    'small.en-encoder.int8.onnx',
     'encoder.int8.onnx',
     'encoder.onnx'
   ])
   const decoder = findFirstExisting(dir, [
     'tiny.en-decoder.int8.onnx',
     'tiny.en-decoder.onnx',
+    'small.en-decoder.int8.onnx',
     'decoder.int8.onnx',
     'decoder.onnx'
   ])
-  const tokens = findFirstExisting(dir, ['tiny.en-tokens.txt', 'tokens.txt'])
+  const tokens = findFirstExisting(dir, ['tiny.en-tokens.txt', 'small.en-tokens.txt', 'tokens.txt'])
   if (!encoder || !decoder || !tokens) return null
   return { encoder, decoder, tokens }
 }
@@ -111,7 +113,8 @@ export class WhisperSecondPassFinalizer {
             decoder: files.decoder,
             language: 'en',
             task: 'transcribe',
-            tailPaddings: -1
+            // This Small English export expects the full 3,000-frame encoder input.
+            tailPaddings: basename(files.encoder) === 'small.en-encoder.int8.onnx' ? 3000 : -1
           },
           tokens: files.tokens,
           numThreads: Math.min(4, Math.max(2, Math.floor(cpus().length / 2))),

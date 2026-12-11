@@ -1,0 +1,42 @@
+[
+  {
+    "id": "scripture",
+    "text": "pastor james read john 3 16 then he turned to romans 8 28",
+    "reference": "Pastor James read John 3:16, then he turned to Romans 8:28."
+  },
+  {
+    "id": "numbered-book",
+    "text": "turn with me to first corinthians chapter thirteen verse four",
+    "reference": "Turn with me to First Corinthians, chapter thirteen, verse four."
+  },
+  {
+    "id": "question-and-answer",
+    "text": "shall we pray yes let us pray",
+    "reference": "Shall we pray? Yes, let us pray."
+  },
+  {
+    "id": "negation",
+    "text": "we are not asking you to leave please stay until the end",
+    "reference": "We are not asking you to leave. Please stay until the end."
+  },
+  {
+    "id": "names",
+    "text": "chiamaka and oluwaseun will read next while josé leads the song",
+    "reference": "Chiamaka and Oluwaseun will read next while José leads the song."
+  },
+  {
+    "id": "repeated-phrase",
+    "text": "wait wait i can hear you now",
+    "reference": "Wait, wait. I can hear you now."
+  },
+  {
+    "id": "already-formatted",
+    "text": "Where are we going? We are going home.",
+    "reference": "Where are we going? We are going home."
+  },
+  {
+    "id": "audio-error",
+    "text": "i want two free in the car",
+    "reference": "I want to freeze my card."
+  }
+]
