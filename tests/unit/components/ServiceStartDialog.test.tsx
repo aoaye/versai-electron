@@ -44,6 +44,24 @@ describe('ServiceStartDialog (UI-20)', () => {
     })
   })
 
+  it('lets an operator name an unplanned service, rejects blank text and trims the saved title', async () => {
+    const user = userEvent.setup()
+    useServiceStartPromptStore.getState().openPrompt({ trigger: 'explicit', planId: null })
+    render(<ServiceStartDialog />)
+    const input = screen.getByRole('textbox', { name: 'Service title' })
+    expect(input).toHaveValue('Untitled service')
+    await user.clear(input)
+    await user.type(input, '   ')
+    expect(screen.getByTestId('service-start-confirm')).toBeDisabled()
+    expect(await useServiceStartPromptStore.getState().confirm()).toBe(false)
+    expect(startServiceSession).not.toHaveBeenCalled()
+    await user.type(input, 'Evening rehearsal  ')
+    await user.click(screen.getByTestId('service-start-confirm'))
+    expect(startServiceSession).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Evening rehearsal', planId: null })
+    )
+  })
+
   it('toggles Also record audio to reveal recording consent disclosure and updates CTA label', async () => {
     const user = userEvent.setup()
     useServiceStartPromptStore.getState().openPrompt({
@@ -54,6 +72,7 @@ describe('ServiceStartDialog (UI-20)', () => {
 
     render(<ServiceStartDialog />)
 
+    expect(screen.queryByRole('textbox', { name: 'Service title' })).not.toBeInTheDocument()
     expect(screen.getByTestId('service-start-confirm')).toHaveTextContent('Start Service')
     expect(screen.queryByTestId('recording-policy-disclosure')).not.toBeInTheDocument()
 

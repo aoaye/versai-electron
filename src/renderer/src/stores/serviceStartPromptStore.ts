@@ -30,6 +30,7 @@ interface ServiceStartPromptState {
   error: string | null
 
   openPrompt: (opts: OpenServiceStartPromptOptions) => void
+  setPendingTitle: (value: string) => void
   setRecordAudio: (record: boolean) => void
   setDontAskAgain: (dontAsk: boolean) => void
   close: () => void
@@ -70,6 +71,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
     })
   },
 
+  setPendingTitle: (pendingTitle) => set({ pendingTitle }),
   setRecordAudio: (recordAudio) => set({ recordAudio }),
   setDontAskAgain: (dontAskAgain) => set({ dontAskAgain }),
 
@@ -80,7 +82,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
 
   confirm: async () => {
     const { trigger, pendingTitle, pendingPlanId, recordAudio, dontAskAgain, busy } = get()
-    if (busy) return false
+    if (busy || !pendingTitle.trim()) return false
 
     set({ busy: true, error: null })
     try {
@@ -115,7 +117,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
               : 'EXPLICIT'
 
       const run = await startServiceSession({
-        title: pendingTitle,
+        title: pendingTitle.trim(),
         planId: pendingPlanId,
         startSource,
         planSnapshot,

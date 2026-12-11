@@ -653,13 +653,9 @@ function App(): React.JSX.Element {
   const formatServiceElapsed = (ms: number): string => formatElapsedMs(ms, { padMinutes: true })
 
   const handleStartService = useCallback(() => {
-    const title =
-      activeProject?.name?.trim() ||
-      window.prompt('Enter a title for this service:', 'Untitled service')?.trim()
-    if (!title) return
     useServiceStartPromptStore.getState().openPrompt({
       trigger: 'explicit',
-      title,
+      title: activeProject?.name?.trim(),
       planId: activeProject?.id ?? null
     })
   }, [activeProject?.id, activeProject?.name])
