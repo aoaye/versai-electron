@@ -88,3 +88,10 @@ Set `VERSAI_LYRIC_CONTEXT=1` for the experimental song-context arm. It sends a
 bounded list of known lyric lines using the existing ASR context API. Compare
 this against the same clips without the setting and include a wrong-song or
 instrumental control before promoting contextual bias into the app.
+
+On the two *Abide with Me* excerpts, Balanced, Low Power and Balanced with
+song context each produced zero correct cue duration over 58.04 seconds of
+draft lyric labels. Each arm reported zero dropped frames. The retained
+transcripts show that the solo's identifying words were often missing or
+substituted, while the choir produced almost no text. Context bias changed
+some words but yielded no cue improvement in this paired comparison.
