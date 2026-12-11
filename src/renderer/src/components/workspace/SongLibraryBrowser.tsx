@@ -1,3 +1,4 @@
+import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   MagnifyingGlass,
@@ -27,6 +28,9 @@ import { PANE_DENSITY_CLASS } from './paneDensity'
 const SONG_ROW_HEIGHT = 40
 
 interface SongLibraryBrowserProps {
+  onSongAction: (action: SongAction) => void
+  focusSongAction?: SongAction | null
+  onActionFocused?: () => void
   onSelectSong: (song: SongWithTags) => void
   onDoubleClickSong: (song: SongWithTags) => void
   onAddSelectedToFlow: () => void
@@ -180,6 +184,9 @@ const SongRow = function SongRow({
 }
 
 export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
+  onSongAction,
+  focusSongAction,
+  onActionFocused,
   onSelectSong,
   onDoubleClickSong,
   onAddSelectedToFlow,
@@ -267,6 +274,16 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     [ensureSongsLoaded, setSearchQuery]
   )
 
+  const songActionRefs = useRef<Partial<Record<SongAction, HTMLButtonElement | null>>>({})
+  useEffect(() => {
+    if (!focusSongAction || activeTab !== 'songs' || collapsed) return
+    const frame = requestAnimationFrame(() => {
+      songActionRefs.current[focusSongAction]?.focus()
+      onActionFocused?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusSongAction, activeTab, collapsed, onActionFocused])
+
   const filteredSongs = getFilteredSongs()
   const tagsList = getAllTags()
   const selectedTag = tagsList.find((t) => t.id === selectedTagId)
@@ -349,6 +366,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           type="button"
           variant="ghost"
           size="sm"
+          aria-label="Add to Agenda"
           disabled={!isAddEnabled}
           onClick={() => {
             if (activeTab === 'songs') {
@@ -370,7 +388,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           }}
           title={
             isAddEnabled
-              ? 'Add to Flow'
+              ? 'Add to Agenda'
               : activeTab === 'songs'
                 ? 'Select a song to add it to Agenda'
                 : 'Select verses to add them to Agenda'
@@ -381,13 +399,29 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               : 'bg-background-secondary text-text-muted/40 cursor-not-allowed border-border-subtle/50'
           }`}
         >
-          <Plus size={11} weight="bold" />
+          <span className="whitespace-nowrap px-2xs text-[10px]">Add to Agenda</span>
         </Button>
       </div>
 
       {!collapsed &&
         (activeTab === 'songs' ? (
           <>
+            <div aria-label="Song actions" role="group" className="flex gap-xs px-xs pt-xs">
+              {(Object.keys(songActions) as SongAction[]).map((id) => (
+                <Button
+                  key={id}
+                  ref={(node) => {
+                    songActionRefs.current[id] = node
+                  }}
+                  type="button"
+                  size="xs"
+                  className="focus:ring-2 focus:ring-action-primary"
+                  onClick={() => onSongAction(id)}
+                >
+                  {songActions[id]}
+                </Button>
+              ))}
+            </div>
             <div
               data-testid="song-library-toolbar"
               className="px-xs py-[5px] border-b border-border-subtle bg-background-elevated flex items-center gap-2xs shrink-0 min-w-0"

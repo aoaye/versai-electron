@@ -1,3 +1,5 @@
+import { OperatorHelp } from './help/OperatorHelp'
+import type { HelpAction, SongAction } from './help/operatorManual'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import {
   exportSong,
@@ -223,6 +225,9 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [focusSongAction, setFocusSongAction] = useState<SongAction | null>(null)
+  const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
   const [centerPaneTab, setCenterPaneTab] = useState<
     'slides' | 'editor' | 'scriptures' | 'deck-editor'
@@ -2214,12 +2219,44 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, slidesByItemId, transientPreviewSlides.length, setActiveSlideId])
 
+  function navigateHelp(action: HelpAction): void {
+    setHelpOpen(false)
+    if (action === 'output-preview' || action === 'live-transcript') {
+      handleSelectWorkspacePanel(action)
+      return
+    }
+    const tab = action === 'scriptures' ? 'scriptures' : 'songs'
+    setActiveLibraryTab(tab)
+    if (tab === 'scriptures') setCenterPaneTab('scriptures')
+    else if (centerPaneTab === 'scriptures') setCenterPaneTab('slides')
+    handleSelectWorkspacePanel('library-browser')
+    if (action === 'new-song' || action === 'import-song') setFocusSongAction(action)
+  }
+
+  function runSongAction(action: SongAction): void {
+    if (action === 'new-song') handleNewSongAction()
+    else void handleImportSongAction()
+  }
+
   const projectName = activeProject?.name || 'No Active Plan'
 
   return (
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+        {helpOpen && (
+          <OperatorHelp
+            context={
+              workspaceActivePanelId === 'library-browser'
+                ? activeLibraryTab
+                : (workspaceActivePanelId ?? 'workspace')
+            }
+            onClose={() => setHelpOpen(false)}
+            onNavigate={navigateHelp}
+          />
+        )}
         <TitleBar
+          onSongAction={runSongAction}
+          onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}
           onNewPlan={() => setIsNewProjectModalOpen(true)}
           onOpenPlan={handleOpenPlan}
@@ -2441,6 +2478,9 @@ function App(): React.JSX.Element {
                     onError={logPanelError}
                   >
                     <SongLibraryBrowser
+                      onSongAction={runSongAction}
+                      focusSongAction={focusSongAction}
+                      onActionFocused={clearSongFocus}
                       onSelectSong={handlePreviewLibrarySong}
                       onDoubleClickSong={handleAddSongToFlow}
                       onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}

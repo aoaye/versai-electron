@@ -1348,6 +1348,11 @@ export interface VersaiOperatorBusApi {
 }
 
 export interface VersaiAPI {
+  help: {
+    openManual: () => Promise<void>
+    dictate: (id: string, samples: Float32Array) => Promise<string>
+    cancel: (id: string) => Promise<void>
+  }
   cancelRecordingLyrics: (id: string) => void
   openLyricVideo: (id: string, seconds: number) => Promise<void>
   searchLyricWeb: (

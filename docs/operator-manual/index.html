@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VersAI operator manual</title>
+<style>
+:root { color-scheme: light dark; font: 1rem/1.6 system-ui, sans-serif }
+body { margin: auto; max-width: 48rem; padding: 1.5rem } h1,h2 { line-height: 1.2 }
+header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { margin: 0 }
+label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
+article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
+</style>
+<main><header><p>VersAI · Edition 1.0</p><h1>Operator manual</h1>
+<label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
+<p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
+<h2>Create a song</h2><p>Library › Songs › New Song</p>
+<ol><li>Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.</li>
+<li>Enter a title. Paste your words into Bulk lyrics and choose Apply lyrics. Check the sections and slide breaks in the editor.</li>
+<li>Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda.</li></ol></article>
+<article id="import-song" data-terms="import song upload load file existing lyrics chordpro opensong openlyrics xml txt json">
+<h2>Import a song file</h2><p>Library › Songs › Import Song</p>
+<ol><li>Choose Import Song in the Songs tab of the Library. File › Import Song also opens the file picker from any tab.</li>
+<li>Select a text, VersAI song JSON, ChordPro, OpenSong XML, or OpenLyrics XML file.</li>
+<li>If Review import opens, check which elements will be retained or discarded. Choose Import to continue or Cancel to leave the library as it was.</li>
+<li>A single imported song opens in Preview. For a multi-song file, search the Library for each imported title.</li></ol></article>
+<article id="agenda" data-terms="add to agenda flow schedule plan setlist queue playlist service order">
+<h2>Add an existing song to the Agenda</h2><p>Library › Songs › Add to Agenda</p>
+<ol><li>Open a service plan. In Library › Songs, search for the title and select the song once.</li>
+<li>Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.</li>
+<li>Check the item in the Agenda. Double-clicking an Agenda item can send it live, so use a single click to select it.</li></ol></article>
+<article id="preview" data-terms="preview inspect live present project audience screen stage">
+<h2>Preview a song before presenting it</h2><p>Workspace › Output Preview</p>
+<ol><li>Open Workspace › Output Preview. In the Library, click a song once to preview it.</li>
+<li>In Preview/Live mode, check the selected slide in Preview and check what is currently on air in Live. Direct Live mode has different staging controls.</li>
+<li>When you are ready in Preview/Live mode, choose Go Live yourself. Double-clicking a slide or Agenda item can also send it live.</li></ol></article>
+<article id="restore-library" data-terms="missing hidden lost restore recover panel layout reset where is library">
+<h2>Find a hidden Library panel</h2><p>Workspace › Library</p>
+<ol><li>Open the Workspace menu and choose Library. A hidden panel is marked (hidden) in that menu.</li>
+<li>Choose Songs or Scriptures in the Library.</li>
+<li>To restore the whole layout, use Workspace › Reset Workspace Layout… and review the confirmation.</li></ol></article>
+<article id="scriptures" data-terms="bible verse passage scripture book translation">
+<h2>Find a scripture in the Library</h2><p>Library › Scriptures</p>
+<ol><li>Open Workspace › Library, then choose Scriptures.</li>
+<li>Choose the translation and passage. Check the verses in the viewer.</li>
+<li>Use Add to Agenda when you want the passage included in the plan.</li></ol></article>
+<article id="live-transcript" data-terms="transcription captions speech mic microphone audio sound">
+<h2>Find the live transcript and audio settings</h2><p>Workspace › Live transcript</p>
+<ol><li>Choose Workspace › Live transcript to reveal the transcript panel.</li>
+<li>To check the input device, open Edit › Settings and choose Audio. Confirm the selected input before changing the service capture settings.</li></ol></article></main>
+<script>
+const input = document.getElementById('query')
+const articles = [...document.querySelectorAll('article')]
+input.addEventListener('input', () => {
+  const words = input.value.toLowerCase().trim().split(/\s+/)
+  let count = 0
+  for (const article of articles) {
+    const content = (article.textContent + ' ' + article.dataset.terms).toLowerCase()
+    article.hidden = !words.every(word => content.includes(word))
+    if (!article.hidden) count++
+  }
+  document.getElementById('status').textContent = count ? count + (count === 1 ? ' workflow' : ' workflows') : 'No matching workflows. Try a control name such as Import Song.'
+})
+</script></html>

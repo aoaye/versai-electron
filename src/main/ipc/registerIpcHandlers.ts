@@ -1,3 +1,4 @@
+import { registerOperatorHelp } from './handlers/operatorHelp'
 import { registerRecordingLyricsHandler } from './handlers/recordingLyrics'
 import { registerDiagnosticsHandlers } from '../diagnostics'
 import { registerConfigHandlers } from './handlers/config'
@@ -50,6 +51,7 @@ export function registerIpcHandlers(): void {
   registerSettingsHandlers()
   registerAppHandlers()
   registerSongHandlers()
+  registerOperatorHelp()
   registerRecordingLyricsHandler()
   registerSlideHandlers()
   registerProjectHandlers()
