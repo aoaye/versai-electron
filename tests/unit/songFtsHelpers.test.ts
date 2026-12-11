@@ -46,12 +46,12 @@ describe('songFtsHelpers', () => {
     })
 
     it('builds prefix AND query for tokens', () => {
-      expect(buildFtsMatchQuery('amazing grace')).toBe('amazing* AND grace*')
+      expect(buildFtsMatchQuery('amazing grace')).toBe('"amazing"* AND "grace"*')
     })
 
     it('ignores tokens that sanitize to empty', () => {
       expect(buildFtsMatchQuery('***')).toBeNull()
-      expect(buildFtsMatchQuery('grace ***')).toBe('grace*')
+      expect(buildFtsMatchQuery('grace ***')).toBe('"grace"*')
     })
   })
 })

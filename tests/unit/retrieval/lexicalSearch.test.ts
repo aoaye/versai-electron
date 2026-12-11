@@ -69,9 +69,30 @@ describe('VRS-129 lexical FTS retrieval', () => {
     closeActiveTestDatabase()
   })
 
+  it('searches uppercase boolean words as literal verse wording', () => {
+    createTestDatabase({ seedCanonical: true })
+    seedTranslation('KJV', [
+      {
+        verseId: 'MAT.6.1',
+        bookNumber: 40,
+        chapter: 6,
+        verse: 1,
+        text: 'Know not fear or grief and trust.',
+        canonicalVerseId: 'MAT.6.1'
+      }
+    ])
+    rebuildVerseFtsForTranslation('KJV')
+    const engine = new FtsLexicalSearchEngine()
+    for (const query of ['NOT FEAR', 'OR GRIEF', 'AND TRUS']) {
+      expect(engine.search(query, ['KJV'], 5).map((hit) => hit.canonicalVerseId)).toEqual([
+        'MAT.6.1'
+      ])
+    }
+  })
+
   it('reuses buildFtsMatchQuery prefix-AND semantics', () => {
-    expect(buildFtsMatchQuery('steadfast love')).toBe('steadfast* AND love*')
-    expect(buildFtsMatchQuery('"quoted phrase"')).toBe('quoted* AND phrase*')
+    expect(buildFtsMatchQuery('steadfast love')).toBe('"steadfast"* AND "love"*')
+    expect(buildFtsMatchQuery('"quoted phrase"')).toBe('"quoted"* AND "phrase"*')
   })
 
   it('finds verses by stemmed keyword and returns canonicalVerseId plus translationId', () => {
