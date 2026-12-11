@@ -255,3 +255,26 @@ estimated word time. All matching pages were eligible, including repeated chorus
 hypotheses and cue choices did not determine the reference. The intervals cover only 22.19 out
 of 270 seconds. None uniquely identifies an occurrence. A zero denominator means unscored.
 Independent listening is still needed for complete slide-onset and acquisition latency measurements.
+
+### Correcting the six LoveWorld excerpts
+
+After preparing the LoveWorld corpus, create the offline review page:
+
+```sh
+python3 scripts/lyric-field-benchmark/makeLoveworldReview.py "$corpus"
+```
+
+Open `Review LoveWorld.html` in a browser. The page embeds the six excerpts and complete
+decks. The first pass covers every excerpt from 0 to 45 seconds. Its 34 intervals are
+editorial proposals based on the published decks, staggered Whisper Small/Turbo windows
+and selected full-recording estimates. Interval times are approximate. They include
+spoken and instrumental openings, ad-libs, unresolved repeats, and transitions where
+the decoders disagreed. All begin with `reviewed: false`; keep these drafts separate
+from the scoring reference until listening review is complete. A proposed slide is
+1-based. Several candidates without a selected slide signal unresolved position.
+
+Play an interval, edit its bounds, choose a page or leave it unresolved, and mark it
+reviewed. A changed boundary also updates the adjacent interval. The reviewer can split
+at the playhead, merge neighboring rows and mark the first occurrence-distinguishing
+word with its clip-relative time. Apply edits and use **Download corrected labels**.
+The downloaded JSON can be imported to continue in another browser.
