@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createLyricTrackingCoordinator } from '../../src/shared/lyricTracking/coordinator/lyricTrackingCoordinator.ts'
 import { createLexicalEvidenceMatcher } from '../../src/shared/lyricTracking/evidence/lexicalEvidenceMatcher.ts'
-import { replayDeck, scoreCues } from './replayMetrics.mjs'
+import { replayDeck, scoreCues, scoreRecovery } from './replayMetrics.mjs'
 
 const [corpus, output, capture] = process.argv.slice(2)
 if (!output) throw new Error('Supply corpus, output, and optionally a packaged replay report')
@@ -25,7 +25,7 @@ for (const recording of labels.recordings) {
   const segments =
     reviewed?.segments ??
     recording.spans
-      .filter((s) => s.kind === 'lyric')
+      .filter((s) => s.kind === 'lyric' && !s.clipped)
       .map((span) => {
         const words = span.referenceText.trim().split(/\s+/)
         return {
@@ -107,6 +107,7 @@ for (const recording of labels.recordings) {
     coordinator.stop()
     reports.push({
       name: recording.audio,
+      recovery: scoreRecovery(recording, suggestions),
       source,
       timing:
         source === 'captured'
@@ -114,7 +115,7 @@ for (const recording of labels.recordings) {
           : reviewed
             ? 'reviewed-words'
             : 'draft-interpolated',
-      ...scoreCues(recording.spans, suggestions)
+      ...scoreCues(recording.spans, suggestions, recording.arrangement)
     })
   }
 }

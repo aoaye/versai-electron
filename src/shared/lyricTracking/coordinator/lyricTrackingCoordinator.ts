@@ -57,6 +57,7 @@ type FactualWork =
   | { kind: 'service_ended'; event: ServiceEvent }
 
 const ANCHOR_ACTIONS = new Set(['take', 'next', 'previous', 'hot-take'])
+const RECENT_COMMIT_LIMIT = 3
 const EARLY_CUE_PREFIX_WORDS = 3
 
 /**
@@ -95,6 +96,7 @@ export class LyricTrackingCoordinator {
   private silenceTimer: ReturnType<typeof setTimeout> | null = null
   private pendingSilenceActive = false
   private lyricLines = new Set<string>()
+  private recentCommits: string[] = []
   private matchedCommit: string | null = null
   private earlyCueSlideId: string | null = null
 
@@ -629,17 +631,27 @@ export class LyricTrackingCoordinator {
 
     // Once anchored, a complete sung line is more specific than the service
     // history. Short fragments still need the recognizer's surrounding words.
+    if (!snapshot.retrieval.committedText) {
+      this.recentCommits = []
+      this.matchedCommit = null
+    }
     if (snapshot.revision) {
       const { previousCommitted, committedText } = snapshot.revision
       const delta = committedText.startsWith(previousCommitted)
         ? committedText.slice(previousCommitted.length).trim()
         : ''
+      // Speech finals can divide one sung line into several fragments.
+      // Bound the context so previous verses and spoken introductions age out.
+      if (!delta || !previousCommitted) this.recentCommits = []
+      if (delta) this.recentCommits = [...this.recentCommits, delta].slice(-RECENT_COMMIT_LIMIT)
       const phrase = normalizeMatchText(delta)
       this.matchedCommit =
         phrase.tokens.length >= 3 && this.lyricLines.has(phrase.text) ? delta : null
     }
     const committedText =
-      (trackerSnap.lastConfidentAnchor && this.matchedCommit) || snapshot.retrieval.committedText
+      (trackerSnap.lastConfidentAnchor && this.matchedCommit) ||
+      this.recentCommits.join(' ') ||
+      snapshot.retrieval.committedText
     let scope: 'local' | 'global' = 'local'
     let evidence = this.matcher.match(
       {
@@ -721,6 +733,7 @@ export class LyricTrackingCoordinator {
 
   private clearQueuedWork(): void {
     this.matchedCommit = null
+    this.recentCommits = []
     this.lyricLines.clear()
     this.clearPendingSilence()
     this.earlyCueSlideId = null

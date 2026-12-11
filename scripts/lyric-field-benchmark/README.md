@@ -199,3 +199,35 @@ On the two Abide excerpts, this produced more words but no correct cues across
 58.04 seconds. Continuous Zipformer input also produced zero correct cue time
 on both. Additional work on vocal evidence needs to improve those clips while
 preserving speech and instrumental abstention.
+
+### Acquisition and recovery on complete arrangements
+
+Prepare four 40-second excerpts from the 440 Hz releases of *Praise the Lord All You Nations*
+and *The Lord Is My Keeper*. Each cold start retains all the other slides as competitors.
+The script also builds two 80-second tests that jump forward at 40 seconds without resetting
+the tracker. Give the script a dedicated local output directory. It verifies source hashes and
+requires Python 3, ffmpeg and ffprobe.
+
+```sh
+corpus=scripts/lyric-field-benchmark/local/publisher
+python3 scripts/lyric-field-benchmark/preparePublisherClips.py "$corpus"
+node scripts/lyric-field-benchmark/replayElectron.mjs "$corpus" "$corpus/field.json" \
+  praise-the-lord-all-you-nations-0s.wav praise-the-lord-all-you-nations-115s.wav \
+  the-lord-is-my-keeper-0s.wav the-lord-is-my-keeper-120s.wav
+node scripts/lyric-field-benchmark/replayElectron.mjs "$corpus/skips" "$corpus/skips/field.json" \
+  praise-the-lord-all-you-nations-skip.wav the-lord-is-my-keeper-skip.wav
+```
+
+The two tracks share an AI-assisted producer. The draft intervals follow the publisher's
+line-scroll marks and vocal window. Score a two-line slide until the next marked slide.
+Allow for sustained notes and gaps between lines when interpreting delays. The transcript
+reference replay omits lines cut by the clip boundary. For the isolated-vocal comparison,
+extract `0 Lead Vocals.flac` from each publisher stem pack at the same offsets and reuse the
+full-mix labels. These four excerpts represent two recordings in one development cohort.
+[Recordings, lyrics and stem packs](https://church.douglasyates.rocks/)
+
+The recovery report scores only the audio after the jump. A missed acquisition has a null
+latency. Wrong-current time includes an incorrect page even when an early suggestion is
+correct. Same-words time identifies the subset where the current page shows identical
+lyrics from a different position. The Electron harness rejects traces with out-of-order
+events. Build both revisions under comparison and record the commit used for each.

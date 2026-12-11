@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
-import { replayDeck, scoreCues } from './replayMetrics.mjs'
+import { replayDeck, scoreCues, scoreRecovery } from './replayMetrics.mjs'
 
 const vadEnabled = process.env.VERSAI_LYRIC_VAD !== 'off'
 const songContext = process.env.VERSAI_LYRIC_CONTEXT === '1'
@@ -170,7 +170,18 @@ try {
         vadEnabled
       }
     )
-    reports.push({ name, ...scoreCues(recording.spans, data.suggestions), ...data })
+    if (
+      !data.diagnostics ||
+      data.diagnostics.traces.some((trace) => trace.transitionReason === 'ignored_out_of_order')
+    ) {
+      throw new Error(`Invalid tracker clock during replay of ${name}`)
+    }
+    reports.push({
+      recovery: scoreRecovery(recording, data.suggestions),
+      name,
+      ...scoreCues(recording.spans, data.suggestions, recording.arrangement),
+      ...data
+    })
     writeFileSync(
       output,
       JSON.stringify(

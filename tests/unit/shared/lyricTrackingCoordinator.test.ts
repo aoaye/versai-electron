@@ -1,3 +1,4 @@
+import { createLexicalEvidenceMatcher } from '../../../src/shared/lyricTracking/evidence'
 import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking'
 import {
   BoundedQueue,
@@ -102,6 +103,43 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(
       coordinator.getSnapshot().followSuggestions.find((s) => s.kind === 'current')?.slideId
     ).toBe('second')
+  })
+
+  it('recovers a skipped verse from fragmented finals after a long repeated chorus', () => {
+    let nowMs = 0
+    const matcher = createLexicalEvidenceMatcher()
+    const match = jest.spyOn(matcher, 'match')
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs, matcher })
+    const chorus = 'We sing together through the night'
+    const target = 'Morning breaks across the hills'
+    const { document } = coordinator.bindLiveSong({
+      serviceRunId: 'run',
+      itemId: 'song',
+      songId: 'song',
+      lyrics: '[chorus]\n' + chorus + '\n\n[verse]\nCome to the river\n\n[verse]\n' + target
+    })
+    let committed = ''
+    for (const fragment of [
+      chorus,
+      chorus,
+      chorus,
+      chorus,
+      'Morning',
+      'breaks across',
+      'the hills'
+    ]) {
+      const previousCommitted = committed
+      committed = (committed + ' ' + fragment).trim()
+      nowMs += 2000
+      coordinator.ingestTranscript({
+        ...transcript(committed),
+        revision: { previousCommitted, committedText: committed }
+      })
+    }
+    expect(match.mock.calls.at(-1)?.[0].committedText).toBe(target)
+    expect(
+      coordinator.getSnapshot().followSuggestions.find((s) => s.kind === 'current')?.slideId
+    ).toBe(document!.slides[2]!.slideId)
   })
 
   it('cues the next slide from provisional words and withdraws it when they change', () => {

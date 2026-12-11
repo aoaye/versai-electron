@@ -278,7 +278,8 @@ describe('UI-10 Settings deduplication and formatting', () => {
     })
     await user.hover(perfTooltipBtn)
     const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).toHaveTextContent(/full live speech accuracy/i)
+    expect(tooltip).toHaveTextContent(/prioritizes speech accuracy/i)
+    expect(tooltip).not.toHaveTextContent(/polish/i)
     expect(tooltip.textContent).not.toMatch(/Dual-Pass ASR/i)
 
     // When filtered to a single row, SettingsGroup hides unrelated groups
