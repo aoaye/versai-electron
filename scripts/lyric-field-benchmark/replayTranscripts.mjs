@@ -13,7 +13,8 @@ const timingPath = join(corpus, 'reviewed-words.json')
 const timedRecordings = existsSync(timingPath)
   ? JSON.parse(readFileSync(timingPath, 'utf8')).recordings
   : []
-const captured = capture ? JSON.parse(readFileSync(capture, 'utf8')).reports : []
+const captureReport = capture ? JSON.parse(readFileSync(capture, 'utf8')) : null
+const captured = captureReport?.reports ?? []
 const reports = []
 for (const recording of labels.recordings) {
   const { lyrics, pages, title } = replayDeck(recording)
@@ -109,7 +110,7 @@ for (const recording of labels.recordings) {
       source,
       timing:
         source === 'captured'
-          ? 'renderer-receipt'
+          ? (captureReport.timing ?? 'renderer-receipt')
           : reviewed
             ? 'reviewed-words'
             : 'draft-interpolated',
@@ -123,6 +124,7 @@ writeFileSync(
     {
       evidence:
         'Transcript-only diagnostic. Reference timing comes from reviewed-words.json where supplied, otherwise from interpolation within draft lyric intervals. Captured snapshots retain receipt times; both paths use production matcher weights without embeddings and omit VAD events.',
+      inputEvidence: captureReport?.evidence,
       reports
     },
     null,

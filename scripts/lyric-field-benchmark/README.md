@@ -184,3 +184,18 @@ time on the recording clock, for example
 `{"recordings":[{"audio":"rehearsal.wav","segments":[{"words":[{"word":"Welcome","endMs":820}]}]}]}`.
 Only segment ends commit text. The report identifies the timing source per
 recording, and fails on reversed or out-of-range word timestamps.
+
+Use the existing English Whisper Tiny speech experiment as an independent
+continuous lyric decoder with two-second partials and a twelve-second cap.
+Feed the saved hypotheses into the same split-slide scorer. This is a local
+diagnostic with simulated timing, separate from the operator transcript.
+
+```sh
+node --import tsx scripts/lyric-field-benchmark/replayWhisper.mjs "$corpus" "$whisper_capture" abide-with-me-choir.ogg abide-with-me-solo.ogg doxology-librivox.mp3 blessed-assurance-librivox.mp3 amazing-grace-hww-accompaniment.ogg
+node --import tsx scripts/lyric-field-benchmark/replayTranscripts.mjs "$corpus" "$report" "$whisper_capture"
+```
+
+On the two Abide excerpts, this produced more words but no correct cues across
+58.04 seconds. Continuous Zipformer input also produced zero correct cue time
+on both. Additional work on vocal evidence needs to improve those clips while
+preserving speech and instrumental abstention.
