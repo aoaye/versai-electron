@@ -32,6 +32,7 @@ const taskInputSchema = z.object({
     hash: z.string().optional(),
     atoms: z.array(sourceAtomSchema).min(1)
   }),
+  glossary: z.string().max(700).optional(),
   allowedTaxonomyIds: z.array(z.string().min(1)).optional(),
   ambiguousCandidates: anomalyCandidatesSchema.optional()
 })

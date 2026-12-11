@@ -1,3 +1,4 @@
+import { editKinds } from './tasks/lyricCopyedit'
 import { TRANSCRIPT_DISPLAY_POLISH_TASK_VERSION } from './tasks/transcriptDisplayPolish'
 import type { StructuredTaskId } from './types'
 
@@ -195,6 +196,28 @@ export function getTaskJsonSchema(
   allowedTaxonomyIds?: readonly string[]
 ): GbnfCompatibleJsonSchema {
   switch (taskId) {
+    case 'lyric-copyedit':
+      return {
+        type: 'object',
+        properties: {
+          ...envelopeProperties(sourceHash),
+          edits: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                line: { type: 'string', enum: sourceSpanIds },
+                kind: { type: 'string', enum: editKinds },
+                replacement: { type: 'string' }
+              },
+              required: ['line', 'kind', 'replacement'],
+              additionalProperties: false
+            }
+          }
+        },
+        required: ['schemaVersion', 'taskVersion', 'sourceHash', 'edits'],
+        additionalProperties: false
+      }
     case 'lyric-formatting':
       return buildLyricFormattingSchema(sourceHash, sourceSpanIds)
     case 'slide-grouping':

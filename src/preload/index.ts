@@ -9,6 +9,8 @@ import { VersaiAPI } from '../shared/types'
 // Custom APIs for renderer
 const api: VersaiAPI = {
   cancelRecordingLyrics: (id) => ipcRenderer.send('songs:cancelRecordingLyrics', id),
+  openLyricVideo: (id, seconds) => ipcRenderer.invoke('songs:openLyricVideo', id, seconds),
+  searchLyricWeb: (title, artist) => ipcRenderer.invoke('songs:searchLyricWeb', title, artist),
   searchOnlineLyrics: (title, artist) =>
     ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist),
   recordingLyrics: (request) => ipcRenderer.invoke('songs:recordingLyrics', request),

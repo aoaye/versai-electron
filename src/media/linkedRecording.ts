@@ -21,17 +21,27 @@ const supported = new Set([
 ])
 const maxBytes = 64 * 1024 * 1024
 
+export function directRecordingUrl(value: string): URL {
+  const url = new URL(value)
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    !supported.has(path.extname(url.pathname).toLowerCase())
+  )
+    throw new Error(
+      'Use a direct HTTPS audio, video, SRT or VTT link without embedded credentials.'
+    )
+  return url
+}
+
 export async function withLinkedRecording<T>(
   value: string,
   signal: AbortSignal,
   read: (file: string) => Promise<T>
 ): Promise<T> {
-  const url = new URL(value)
-  if (url.protocol !== 'https:' || url.username || url.password)
-    throw new Error('Use an HTTPS media link without embedded credentials.')
+  const url = directRecordingUrl(value)
   const ext = path.extname(url.pathname).toLowerCase()
-  if (!supported.has(ext))
-    throw new Error('Use a direct link ending in an audio, video, SRT or VTT file extension.')
   const response = await fetch(url, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
     redirect: 'error',

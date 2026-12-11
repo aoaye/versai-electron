@@ -1,3 +1,4 @@
+import { resolveZipformerModelDir } from './sherpaZipformerEngine'
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -72,7 +73,11 @@ export async function recordingAudioLyrics(
           if (result.cues?.length) resolve(result.cues)
           else reject(new Error(result.error ?? 'No recognized lyrics.'))
         })
-        child.postMessage({ file: pcm, modelDir })
+        child.postMessage({
+          file: pcm,
+          modelDir,
+          timingDir: resolveZipformerModelDir(undefined, app.getAppPath()) ?? undefined
+        })
       })
       return {
         source: 'Audio transcript (English Whisper, 15-second segments; review sung words)',

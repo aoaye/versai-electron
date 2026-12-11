@@ -96,6 +96,7 @@ function contentFingerprint(doc: { structure: PersistedSongStructure }): string 
       occurrences: doc.structure.occurrences,
       arrangements: doc.structure.arrangements,
       chords: doc.structure.chords,
+      lyricReview: doc.structure.lyricReview ?? null,
       projectionSlideGroups: doc.structure.projectionSlideGroups ?? null,
       meta: doc.structure.version.meta
     }

@@ -281,6 +281,13 @@
       "when": 1790050000001,
       "tag": "0039_song_projection_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1790050000002,
+      "tag": "0040_song_lyric_review",
+      "breakpoints": true
     }
   ]
 }

@@ -40,14 +40,25 @@ describe('VRS-172 song versioning + canonical migration', () => {
       projectedVerseArrangement: null,
       createIfMissing: true
     }
+    structure.lyricReview = {
+      original: 'Original performance',
+      recording: { source: 'OCR', cues: [{ startMs: 1500, endMs: 2900, lines: ['First'] }] },
+      notes: [{ row: 0, role: 'leader', text: 'First' }]
+    }
     const first = await saveContentVersion({
       ...input,
       structure: structureWithReviewedPages(structure, [['First', 'Last'], ['First'], ['Last']])
     })
+    const pinnedReview = structuredClone(structure.lyricReview)
+    structure.lyricReview = { original: 'Second source', notes: [] }
     await saveContentVersion({
       ...input,
       structure: structureWithReviewedPages(structure, [['First'], ['Last'], ['First', 'Last']])
     })
+    expect(
+      (await getSongStructure('prepared', { versionId: first.versionId }))?.lyricReview
+    ).toEqual(pinnedReview)
+    expect((await getSongStructure('prepared'))?.lyricReview?.original).toBe('Second source')
     expect(
       editorLyricPageText((await getSongStructure('prepared', { versionId: first.versionId }))!)
     ).toBe('First\nLast\n\nFirst\n\nLast')

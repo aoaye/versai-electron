@@ -1,3 +1,4 @@
+import { registerLyricWebSearch } from './lyricWebSearch'
 import { withLinkedRecording } from '../../../media/linkedRecording'
 import { recordingAudioLyrics } from '../../transcription/recordingLyricsHost'
 import { searchOnlineLyrics } from '../../../media/onlineLyrics'
@@ -17,6 +18,7 @@ export function registerRecordingLyricsHandler(): void {
       throw new Error('Open the song editor in the main window.')
     return searchOnlineLyrics(title, artist)
   })
+  registerLyricWebSearch()
   let active: { id: string; controller: AbortController } | null = null
   ipcMain.on('songs:cancelRecordingLyrics', (event, id) => {
     if (active && active.id === id && event.sender === getMainWindow()?.webContents)
@@ -43,7 +45,13 @@ export function registerRecordingLyricsHandler(): void {
           )
         if (request?.method === 'youtube-screen')
           return await withYoutubeRecording(request.url, controller.signal, 'video', (file) =>
-            localRecordingLyrics(file, 'ocr', controller.signal, request.brightText === true)
+            localRecordingLyrics(
+              file,
+              'ocr',
+              controller.signal,
+              request.brightText === true,
+              request.region
+            )
           )
         if (request?.method === 'youtube')
           return await youtubeCaptionLyrics(request.url, request.language, controller.signal)
@@ -56,10 +64,15 @@ export function registerRecordingLyricsHandler(): void {
                 file,
                 request.method,
                 controller.signal,
-                request.brightText === true
+                request.brightText === true,
+                request.region
               )
-        if (request.mediaUrl)
-          return await withLinkedRecording(request.mediaUrl, controller.signal, read)
+        if (request.mediaUrl) {
+          const imported = await withLinkedRecording(request.mediaUrl, controller.signal, read)
+          if (!/\.(?:vtt|srt)$/i.test(new URL(request.mediaUrl).pathname))
+            imported.mediaUrl = request.mediaUrl
+          return imported
+        }
         const result = await dialog.showOpenDialog(win, {
           properties: ['openFile'],
           filters: [
@@ -74,7 +87,10 @@ export function registerRecordingLyricsHandler(): void {
         })
         controller.signal.throwIfAborted()
         if (result.canceled || !result.filePaths[0]) return null
-        return await read(result.filePaths[0])
+        const imported = await read(result.filePaths[0])
+        if (!/\.(?:vtt|srt)$/i.test(result.filePaths[0]))
+          imported.playbackPath = result.filePaths[0]
+        return imported
       } finally {
         active = null
       }

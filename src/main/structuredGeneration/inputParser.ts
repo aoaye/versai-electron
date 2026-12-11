@@ -50,6 +50,7 @@ export function parseStructuredTaskInput(
   taskId: StructuredTaskId,
   raw: unknown
 ):
+  | import('../../shared/structuredGeneration/tasks/lyricCopyedit').CopyeditInput
   | LyricFormattingInput
   | AnomalyClassificationInput
   | TaxonomySuggestionInput
@@ -206,6 +207,19 @@ export function parseStructuredTaskInput(
     return { document, allowedTaxonomyIds: allowed }
   }
 
+  if (taskId === 'lyric-copyedit') {
+    const glossary = typeof input.glossary === 'string' ? input.glossary : ''
+    if (
+      document.atoms.length > 12 ||
+      document.atoms.reduce((n, a) => n + a.text.length, 0) > 2400 ||
+      glossary.length > 700
+    )
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'Review chunk exceeds the lyric editor limit'
+      )
+    return { document, glossary }
+  }
   return { document }
 }
 

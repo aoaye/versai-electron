@@ -14,6 +14,7 @@
     "runtime": "llama-cpp-gguf",
     "quantization": "Q4_K_M",
     "approvedTasks": [
+      "lyric-copyedit",
       "lyric-formatting",
       "slide-grouping",
       "anomaly-classification",

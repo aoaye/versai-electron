@@ -6,6 +6,7 @@
 export type InferencePriority = 'background' | 'interactive' | 'live-advisory'
 
 export type StructuredTaskId =
+  | 'lyric-copyedit'
   | 'lyric-formatting'
   | 'slide-grouping'
   | 'anomaly-classification'
