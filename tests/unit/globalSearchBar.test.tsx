@@ -44,7 +44,7 @@ describe('GlobalSearchBar', () => {
       />
     )
 
-    const input = screen.getByPlaceholderText('Search songs, scriptures, media')
+    const input = screen.getByPlaceholderText('Search workspace…')
     expect(input).toBeInTheDocument()
     expect(screen.getByText('Ctrl+K')).toBeInTheDocument()
     await user.click(input)
@@ -65,7 +65,7 @@ describe('GlobalSearchBar', () => {
       />
     )
 
-    await user.click(screen.getByPlaceholderText('Search songs, scriptures, media'))
+    await user.click(screen.getByPlaceholderText('Search workspace…'))
     expect(screen.getByRole('button', { name: 'song:' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'media:' })).toBeInTheDocument()
   })

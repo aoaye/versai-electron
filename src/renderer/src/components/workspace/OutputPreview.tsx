@@ -470,7 +470,9 @@ export const OutputPreview: React.FC = () => {
             {/* Center: Transition Action (hidden in Direct Live single-monitor mode) */}
             <div className={`${isSideBySide ? 'shrink-0' : 'w-full shrink-0'} flex justify-center`}>
               <Button
-                variant="primary"
+                variant={
+                  activePreviewSlide || previewBackgroundMedia || isFrozen ? 'primary' : 'secondary'
+                }
                 size="sm"
                 onClick={handleGoLive}
                 className="flex items-center gap-xs px-md py-xs text-[10px] font-bold h-auto shadow-md hover:shadow-lg active:scale-95"

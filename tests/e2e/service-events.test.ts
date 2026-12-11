@@ -2,7 +2,12 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
 
 test('service event stream survives start, live, end, and restart', async () => {
   test.setTimeout(120_000)
@@ -21,12 +26,13 @@ test('service event stream survives start, live, end, and restart', async () => 
       await page.setViewportSize({ width: 1600, height: 900 })
       await dismissLaunchOverlay(page)
 
-      const started = await page.evaluate(async () =>
-        window.api.serviceEvents.startRun({
-          title: 'E2E Service',
-          startSource: 'EXPLICIT'
-        })
-      )
+      await page.getByTestId('start-service').click()
+      const start = page.getByRole('dialog')
+      const record = start.getByRole('switch', { name: 'Also record audio' })
+      if ((await record.getAttribute('aria-checked')) === 'true') await record.click()
+      await start.getByTestId('service-start-confirm').click()
+      await expect(page.getByTestId('service-elapsed')).toBeVisible()
+      const started = await page.evaluate(() => window.api.serviceEvents.getOpenRun())
       expect(started.success).toBe(true)
       expect(started.data?.status).toBe('ACTIVE')
 
@@ -86,13 +92,10 @@ test('service event stream survives start, live, end, and restart', async () => 
       expect(capturedTypes[0]).toBe('SERVICE_STARTED')
       expect(capturedTypes).toContain('OPERATOR_ACTION')
 
-      const ended = await page.evaluate(
-        async (runId) => window.api.serviceEvents.endRun(runId),
-        capturedRunId
-      )
-      expect(ended.success).toBe(true)
+      await page.getByTestId('end-service').click()
+      await expect(page.getByTestId('service-elapsed')).toHaveCount(0)
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
 
     const app2 = await launchVersai({ userDataDir })
@@ -117,7 +120,7 @@ test('service event stream survives start, live, end, and restart', async () => 
       expect(afterRestart.types[afterRestart.types.length - 1]).toBe('SERVICE_ENDED')
       expect(afterRestart.types).toEqual(expect.arrayContaining(capturedTypes))
     } finally {
-      await app2.close()
+      await closeRehearsal(app2)
     }
   } finally {
     await rm(userDataDir, { recursive: true, force: true })

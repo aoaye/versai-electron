@@ -71,13 +71,13 @@ export interface SettingsFieldLabelProps {
   className?: string
 }
 
-/** Standardized settings label with optional `(i)` InfoTooltip aligned to the right rail by default. */
+/** Standardized settings label with optional `(i)` InfoTooltip aligned to the right rail when requested. */
 export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
   label,
   htmlFor,
   tooltip,
   tooltipLabel,
-  align = 'right',
+  align = 'inline',
   tooltipSide,
   className = ''
 }) => (
@@ -129,7 +129,7 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
   testId
 }) => (
   <SettingsRow id={id} visible={visible}>
-    <div className="w-full flex items-center justify-between gap-md">
+    <div className="flex w-fit max-w-full items-center gap-sm">
       <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
         {label}
       </Label>
@@ -138,10 +138,11 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
           <InfoTooltip
             content={tooltip}
             label={tooltipLabel ?? `${label} information`}
-            side="left"
+            side="right"
           />
         ) : null}
         <Switch
+          className="h-6"
           id={htmlFor}
           checked={checked}
           disabled={disabled}

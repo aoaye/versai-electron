@@ -622,7 +622,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     onChange={(e) => history.dispatch({ type: 'set_title', title: e.target.value })}
                     placeholder="e.g. Amazing Grace"
                     required
-                    id="song-title-input"
+
                   />
                 </div>
                 <div className="flex items-center gap-xs shrink-0 flex-wrap">
@@ -698,7 +698,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     history.dispatch({ type: 'set_artist', artist: e.target.value || null })
                   }
                   placeholder="e.g. John Newton"
-                  id="song-artist-input"
+
                 />
                 <Input
                   label="Composer"
@@ -708,7 +708,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     history.dispatch({ type: 'set_composer', composer: e.target.value || null })
                   }
                   placeholder="e.g. Traditional"
-                  id="song-composer-input"
+
                 />
                 <Input
                   label="Tags (comma-separated)"
@@ -724,7 +724,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     })
                   }
                   placeholder="e.g. Hymn, Worship, Grace"
-                  id="song-tags-input"
+
                 />
               </div>
 

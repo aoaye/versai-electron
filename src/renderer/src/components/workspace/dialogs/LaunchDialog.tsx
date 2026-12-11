@@ -82,15 +82,8 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-5 gap-md py-sm">
         {/* Left Column: Quick Actions (3/5 width) */}
         <div className="md:col-span-3 flex flex-col gap-sm pr-md border-r border-border-subtle/50">
-          <div className="flex flex-col gap-2xs">
-            <h3 className="text-sm font-semibold text-text-primary">Get Started</h3>
-            <p className="text-[11px] text-text-muted">
-              Create a new workspace or open an existing presentation project.
-            </p>
-          </div>
-
           <div className="flex flex-col gap-sm mt-xs">
-            {/* New Service Plan Button */}
+            {/* Create Plan Button */}
             <Button
               variant="ghost"
               onClick={onNewPlan}
@@ -109,10 +102,10 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                  New Service Plan
+                  Create Plan
                 </h4>
                 <p className="text-[10px] text-text-muted mt-2xs">
-                  Create a new service from scratch with empty agenda and timeline.
+                  Choose a name, folder and order of service.
                 </p>
               </div>
             </Button>
@@ -140,10 +133,10 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                  Open Existing Plan
+                  Open Plan
                 </h4>
                 <p className="text-[10px] text-text-muted mt-2xs">
-                  Browse local folder directory to select and open an existing worship agenda.
+                  Choose a saved plan from this computer.
                 </p>
               </div>
             </Button>
@@ -153,8 +146,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
         {/* Right Column: Recent Projects (2/5 width) */}
         <div className="md:col-span-2 flex flex-col gap-sm pl-md">
           <div className="flex flex-col gap-2xs">
-            <h3 className="text-sm font-semibold text-text-primary">Recent Services</h3>
-            <p className="text-[11px] text-text-muted">Quickly resume a recent worship plan.</p>
+            <h3 className="text-sm font-semibold text-text-primary">Recent plans</h3>
           </div>
 
           <div className="flex flex-col gap-xs max-h-[300px] overflow-y-auto mt-xs">
@@ -175,7 +167,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
                       </span>
                       {index === 0 && (
                         <span className="text-[8px] bg-action-success/15 text-action-success font-extrabold px-xs py-[2px] rounded-full border border-action-success/30 flex-shrink-0 animate-pulse">
-                          Last Service
+                          Most recent
                         </span>
                       )}
                     </div>
@@ -190,7 +182,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
               ))
             ) : (
               <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-field/50">
-                <span className="text-xs text-text-muted font-medium">No recent services</span>
+                <span className="text-xs text-text-muted font-medium">No recent plans</span>
                 <p className="text-[10px] text-text-muted/75 mt-xs">
                   Your worship plans will list here.
                 </p>

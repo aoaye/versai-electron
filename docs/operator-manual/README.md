@@ -6,4 +6,6 @@ In-app search reads the bundled topic catalog. Navigation accepts only the actio
 
 [Task-based usability audit and human trial protocol](usability-audit.md)
 
+[First impressions and workspace design](design-review.md) · [Desktop operator workflow audit](workspace-audit.md)
+
 To distribute the manual separately, copy `index.html`. It includes the instructions and search and opens directly from disk. Packaged desktop releases also include a copy under the resources directory as `operator-manual.html`.

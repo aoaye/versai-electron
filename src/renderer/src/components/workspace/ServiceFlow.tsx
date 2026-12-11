@@ -636,7 +636,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
 
           {isOpeningProject && items.length === 0 && (
             <div
-              className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center"
+              className="flex-1 flex flex-col items-center justify-center py-2xs gap-3xs text-center"
               data-testid="opening-project-empty"
             >
               <Spinner size={22} className="text-action-primary animate-spin" />
@@ -645,14 +645,11 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
           )}
 
           {!isOpeningProject && items.length === 0 && (
-            <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center">
-              <Presentation size={28} weight="thin" className="text-text-muted opacity-50" />
+            <div className="flex-1 flex flex-col items-center justify-center py-2xs gap-3xs text-center">
               <span className="text-[10px] text-text-muted font-medium opacity-70">
                 No items in service
               </span>
-              <span className={`text-[9px] text-text-muted/70 ${PANE_DENSITY_CLASS.labelVisible}`}>
-                Click + to add agenda items
-              </span>
+              <span className="text-[10px] text-text-muted">Use + to add an item</span>
               {suggestedSongs.length > 0 && onAddSuggestedSong && (
                 <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
                   <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">

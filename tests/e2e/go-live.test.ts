@@ -2,7 +2,12 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
 
 test('workspace is usable after dismissing the launch overlay and Go Live is present', async () => {
   const app = await launchVersai()
@@ -13,7 +18,7 @@ test('workspace is usable after dismissing the launch overlay and Go Live is pre
     await expect(page.getByTitle('Add new item')).toBeVisible()
     await expect(page.getByText('Go Live', { exact: true }).first()).toBeVisible()
   } finally {
-    await app.close()
+    await closeRehearsal(app)
   }
 })
 
@@ -93,7 +98,7 @@ test('agenda add, preview, and take-live end to end', async () => {
     await page.getByRole('button', { name: 'Go Live' }).first().click()
     await expect(audience!.getByText(liveText)).toBeVisible({ timeout: 15_000 })
   } finally {
-    await app.close()
+    await closeRehearsal(app)
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {})
   }
 })

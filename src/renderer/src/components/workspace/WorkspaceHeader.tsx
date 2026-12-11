@@ -609,11 +609,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               />
               {!iconOnly ? saveStatus : null}
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-2xs px-xs py-[2px] rounded-pill text-2xs font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
-              {iconOnly ? '—' : 'No Plan Loaded'}
-            </span>
-          )}
+          ) : null}
 
           <GlobalSearchBar
             inputRef={searchInputRef}

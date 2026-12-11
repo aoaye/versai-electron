@@ -336,24 +336,24 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between gap-xs shrink-0">
+      <div className="px-2xs @[300px]:px-md py-xs border-b border-border-subtle bg-background-secondary/40 flex flex-wrap items-center justify-between gap-[2px] shrink-0">
         <div className="flex items-center min-w-0">
           <Tabs
             size="sm"
             variant="underline"
             activeId={activeTab}
             onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
-            className="border-b-0"
+            className="border-b-0 @max-[300px]:gap-0 @max-[300px]:[&_[role=tab]]:px-xs @max-[300px]:[&_[role=tab]>span]:hidden"
             items={[
               {
                 id: 'songs',
-                label: <span className={PANE_DENSITY_CLASS.labelVisible}>Songs</span>,
+                label: 'Songs',
                 icon: <MusicNote size={12} weight="bold" />,
                 'aria-label': 'Songs'
               },
               {
                 id: 'scriptures',
-                label: <span className={PANE_DENSITY_CLASS.labelVisible}>Scriptures</span>,
+                label: 'Scriptures',
                 icon: <BookOpen size={12} weight="bold" />,
                 'aria-label': 'Scriptures',
                 'data-testid': 'library-tab-scriptures'

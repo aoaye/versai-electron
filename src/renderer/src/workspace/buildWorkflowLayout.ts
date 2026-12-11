@@ -54,9 +54,10 @@ export function buildWorkflowLayout(
     case 'planning-editing': {
       buildDefaultDockviewLayout(api, options)
       hideIfPresent(api, 'media-browser')
-      setWidthIfPresent(api, 'output-preview', Math.round(width * 0.18))
+      // Agenda and Library share a column. Size the outer Preview split last
+      // because Dockview redistributes adjacent space when a column changes.
       setWidthIfPresent(api, 'service-flow', Math.round(width * 0.22))
-      setWidthIfPresent(api, 'library-browser', Math.round(width * 0.22))
+      setWidthIfPresent(api, 'output-preview', Math.round(width * 0.18))
       focusOrRevealWorkspacePanel(api, 'editor-viewer')
       return
     }

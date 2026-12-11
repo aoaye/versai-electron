@@ -1,5 +1,5 @@
 {
-  "edition": "1.0",
+  "edition": "1.1",
   "topics": [
     {
       "id": "new-song",
@@ -68,9 +68,9 @@
       ],
       "path": "Library › Songs › Add to Agenda",
       "steps": [
-        "Open a service plan. In Library › Songs, search for the title and select the song once.",
+        "Open a service plan or start with a temporary agenda. In Library › Songs, search for the title and select the song once.",
         "Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.",
-        "Check the item in the Agenda. Double-clicking an Agenda item can send it live, so use a single click to select it."
+        "Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it."
       ],
       "action": "songs",
       "actionLabel": "Open Songs"
@@ -117,7 +117,7 @@
       "steps": [
         "Open the Workspace menu and choose Library. A hidden panel is marked (hidden) in that menu.",
         "Choose Songs or Scriptures in the Library.",
-        "To restore the whole layout, use Workspace › Reset Workspace Layout… and review the confirmation."
+        "For a simpler preparation view, choose Workspace › Planning & Editing. Choose Workspace › Default / Live Operation to return to the standard layout. To reset the layout, use Workspace › Reset Workspace Layout… and review the confirmation."
       ],
       "action": "songs",
       "actionLabel": "Open Songs"

@@ -63,7 +63,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <Info size={13} weight="bold" aria-hidden="true" />
       </button>

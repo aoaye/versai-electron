@@ -1,3 +1,5 @@
+import { segmentSentences, segmentGraphemes } from '../../../../shared/textSegmenter'
+
 const MAX_COMMITTED_LINES = 8
 const MAX_LINE_CHARS = 88
 
@@ -7,6 +9,18 @@ function wrapLongSentence(sentence: string): string[] {
   const chunks: string[] = []
   let current = ''
   for (const word of words) {
+    if (word.length > MAX_LINE_CHARS) {
+      if (current) chunks.push(current)
+      current = ''
+      for (const { segment } of segmentGraphemes(word)) {
+        if (current && current.length + segment.length > MAX_LINE_CHARS) {
+          chunks.push(current)
+          current = ''
+        }
+        current += segment
+      }
+      continue
+    }
     const next = current ? `${current} ${word}` : word
     if (next.length > MAX_LINE_CHARS && current) {
       chunks.push(current)
@@ -23,18 +37,10 @@ function wrapLongSentence(sentence: string): string[] {
 export function recentCommittedLines(committedText: string, max = MAX_COMMITTED_LINES): string[] {
   const trimmed = committedText.trim()
   if (!trimmed) return []
-  const byNewline = trimmed
+  const wrapped = trimmed
     .split(/\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-  const rawUnits =
-    byNewline.length > 1
-      ? byNewline
-      : trimmed
-          .split(/(?<=[.!?])\s+/)
-          .map((sentence) => sentence.trim())
-          .filter(Boolean)
-  const units = rawUnits.length > 0 ? rawUnits : [trimmed]
-  const wrapped = units.flatMap((unit) => wrapLongSentence(unit))
+    .flatMap((paragraph) =>
+      segmentSentences(paragraph).flatMap(({ segment }) => wrapLongSentence(segment.trim()))
+    )
   return wrapped.slice(-max)
 }
