@@ -642,7 +642,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               onChange={(value) => setToolbarCategory(value as WorkspaceToolbarCategory)}
               items={TOOLBAR_CATEGORIES.map((category) => ({
                 id: category.id,
-                label: category.label,
+                label:
+                  category.id === 'style' && activeLibraryTab === 'songs'
+                    ? 'Songs'
+                    : category.label,
                 'data-testid': `toolbar-category-${category.id}`
               }))}
               className="shrink-0"

@@ -1,3 +1,4 @@
+import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useState, useEffect } from 'react'
 import {
   FilePlus,
@@ -31,6 +32,8 @@ interface TitleBarProps {
   canUndo: boolean
   canRedo: boolean
   workspaceMenu?: React.ReactNode
+  onSongAction: (action: SongAction) => void
+  onOpenHelp: () => void
   onOpenSettings: () => void
   onOpenAudioSettings?: () => void
   onCheckUpdates?: () => void
@@ -65,6 +68,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   canUndo,
   canRedo,
   workspaceMenu,
+  onSongAction,
+  onOpenHelp,
   onOpenSettings,
   onOpenAudioSettings,
   onCheckUpdates
@@ -129,6 +134,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       shortcut: 'Ctrl+S',
       onClick: onSavePlan
     },
+    ...Object.entries(songActions).map(([id, label], index) => ({
+      id,
+      label,
+      separatorBefore: index === 0,
+      onClick: () => onSongAction(id as SongAction)
+    })),
     {
       id: 'exit',
       label: 'Exit',
@@ -172,6 +183,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   ]
 
   const helpItems = [
+    { id: 'operator-help', label: 'Operator help', onClick: onOpenHelp },
     ...(onCheckUpdates
       ? [
           {

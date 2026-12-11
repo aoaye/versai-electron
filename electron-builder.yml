@@ -35,6 +35,8 @@ asarUnpack:
   - out/main/diarizationUtility.js
   - out/main/chunks/**
 extraResources:
+  - from: docs/operator-manual/index.html
+    to: operator-manual.html
   - from: src/db/migrations
     to: migrations
   - from: src/db/data

@@ -332,3 +332,20 @@ describe('handleGlobalKeyDown', () => {
     expect(toggleFreeze).toHaveBeenCalledTimes(1)
   })
 })
+
+it('closing a menu with Escape preserves the live output', () => {
+  const d = deps()
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  const item = menu.appendChild(document.createElement('button'))
+  document.body.appendChild(menu)
+  const listener = (event: KeyboardEvent): void => handleGlobalKeyDown(event, d)
+  window.addEventListener('keydown', listener)
+  try {
+    item.dispatchEvent(key({ key: 'Escape' }))
+    expect(d.setClear).not.toHaveBeenCalled()
+  } finally {
+    window.removeEventListener('keydown', listener)
+    menu.remove()
+  }
+})

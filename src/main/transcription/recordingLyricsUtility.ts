@@ -69,12 +69,21 @@ export function transcribeRecordingPcm(
 
 const port = getUtilityParentPort()
 port?.on('message', (event) => {
-  const { file, modelDir, timingDir } = unwrapUtilityMessage<{
+  const { samples, file, modelDir, timingDir } = unwrapUtilityMessage<{
+    samples?: Float32Array
     file: string
     modelDir: string
     timingDir?: string
   }>(event)
   try {
+    if (samples) {
+      const recognizer = new WhisperSecondPassFinalizer(modelDir)
+      if (!recognizer.isAvailable()) throw new Error('Local English transcription is unavailable.')
+      const text = recognizer.transcribe(samples).trim()
+      if (!text) throw new Error('No words recognized. Try again or type your question.')
+      port.postMessage({ cues: [{ startMs: 0, endMs: samples.length / 16, lines: [text] }] })
+      return
+    }
     const cues = transcribeRecordingPcm(file, modelDir, timingDir)
     if (!cues.length) throw new Error('Whisper did not recognize any words in this recording.')
     port.postMessage({ cues })

@@ -28,6 +28,7 @@ jest.mock('../../src/renderer/src/components/ui/VirtualList', () => ({
 
 describe('SongLibraryBrowser compact chrome (UI-05)', () => {
   const baseProps = {
+    onSongAction: jest.fn(),
     activeTab: 'songs' as const,
     onTabChange: jest.fn(),
     onSelectSong: jest.fn(),

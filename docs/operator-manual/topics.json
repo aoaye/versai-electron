@@ -1,0 +1,153 @@
+{
+  "edition": "1.0",
+  "topics": [
+    {
+      "id": "new-song",
+      "title": "Create a song",
+      "contexts": ["songs", "editor-viewer"],
+      "keywords": [
+        "new song",
+        "write",
+        "create",
+        "type",
+        "enter",
+        "add lyrics",
+        "paste lyrics",
+        "compose",
+        "make a song"
+      ],
+      "path": "Library › Songs › New Song",
+      "steps": [
+        "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.",
+        "Enter a title. Paste your words into Bulk lyrics and choose Apply lyrics. Check the sections and slide breaks in the editor.",
+        "Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda."
+      ],
+      "action": "new-song",
+      "actionLabel": "Show New Song"
+    },
+    {
+      "id": "import-song",
+      "title": "Import a song file",
+      "contexts": ["songs"],
+      "keywords": [
+        "import song",
+        "upload",
+        "load",
+        "file",
+        "existing lyrics",
+        "chordpro",
+        "opensong",
+        "openlyrics",
+        "xml",
+        "txt",
+        "json"
+      ],
+      "path": "Library › Songs › Import Song",
+      "steps": [
+        "Choose Import Song in the Songs tab of the Library. File › Import Song also opens the file picker from any tab.",
+        "Select a text, VersAI song JSON, ChordPro, OpenSong XML, or OpenLyrics XML file.",
+        "If Review import opens, check which elements will be retained or discarded. Choose Import to continue or Cancel to leave the library as it was.",
+        "A single imported song opens in Preview. For a multi-song file, search the Library for each imported title."
+      ],
+      "action": "import-song",
+      "actionLabel": "Show Import Song"
+    },
+    {
+      "id": "agenda",
+      "title": "Add an existing song to the Agenda",
+      "contexts": ["songs", "service-flow"],
+      "keywords": [
+        "add to agenda",
+        "flow",
+        "schedule",
+        "plan",
+        "setlist",
+        "queue",
+        "playlist",
+        "service order"
+      ],
+      "path": "Library › Songs › Add to Agenda",
+      "steps": [
+        "Open a service plan. In Library › Songs, search for the title and select the song once.",
+        "Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.",
+        "Check the item in the Agenda. Double-clicking an Agenda item can send it live, so use a single click to select it."
+      ],
+      "action": "songs",
+      "actionLabel": "Open Songs"
+    },
+    {
+      "id": "preview",
+      "title": "Preview a song before presenting it",
+      "contexts": ["output-preview", "service-flow"],
+      "keywords": [
+        "preview",
+        "inspect",
+        "live",
+        "present",
+        "project",
+        "audience",
+        "screen",
+        "stage"
+      ],
+      "path": "Workspace › Output Preview",
+      "steps": [
+        "Open Workspace › Output Preview. In the Library, click a song once to preview it.",
+        "In Preview/Live mode, check the selected slide in Preview and check what is currently on air in Live. Direct Live mode has different staging controls.",
+        "When you are ready in Preview/Live mode, choose Go Live yourself. Double-clicking a slide or Agenda item can also send it live."
+      ],
+      "action": "output-preview",
+      "actionLabel": "Open Output Preview"
+    },
+    {
+      "id": "restore-library",
+      "title": "Find a hidden Library panel",
+      "contexts": ["workspace"],
+      "keywords": [
+        "missing",
+        "hidden",
+        "lost",
+        "restore",
+        "recover",
+        "panel",
+        "layout",
+        "reset",
+        "where is library"
+      ],
+      "path": "Workspace › Library",
+      "steps": [
+        "Open the Workspace menu and choose Library. A hidden panel is marked (hidden) in that menu.",
+        "Choose Songs or Scriptures in the Library.",
+        "To restore the whole layout, use Workspace › Reset Workspace Layout… and review the confirmation."
+      ],
+      "action": "songs",
+      "actionLabel": "Open Songs"
+    },
+    {
+      "id": "scriptures",
+      "title": "Find a scripture in the Library",
+      "contexts": ["scriptures"],
+      "keywords": ["bible", "verse", "passage", "scripture", "book", "translation"],
+      "path": "Library › Scriptures",
+      "steps": [
+        "Open Workspace › Library, then choose Scriptures.",
+        "Choose the translation and passage. Check the verses in the viewer.",
+        "Use Add to Agenda when you want the passage included in the plan."
+      ],
+      "action": "scriptures",
+      "actionLabel": "Open Scriptures"
+    },
+    {
+      "id": "live-transcript",
+      "title": "Find the live transcript and audio settings",
+      "contexts": ["live-transcript"],
+      "keywords": ["transcription", "captions", "speech", "mic", "microphone", "audio", "sound"],
+      "path": "Workspace › Live transcript",
+      "steps": [
+        "Choose Workspace › Live transcript to reveal the transcript panel.",
+        "To check the input device, open Edit › Settings and choose Audio. Confirm the selected input before changing the service capture settings."
+      ],
+      "action": "live-transcript",
+      "actionLabel": "Open Live transcript"
+    }
+  ]
+}

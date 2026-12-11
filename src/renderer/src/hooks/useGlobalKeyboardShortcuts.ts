@@ -154,6 +154,18 @@ function handleWorkspaceShortcuts(e: KeyboardEvent, deps: GlobalKeyboardShortcut
 }
 
 export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): void {
+  // Dismissing a menu can move focus back to its trigger before the event reaches window.
+  if (
+    e.defaultPrevented ||
+    e
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof Element &&
+          node.matches('[role="menu"], [role="menuitem"], [role="listbox"]')
+      )
+  )
+    return
   const {
     undo,
     redo,

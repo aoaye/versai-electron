@@ -34,3 +34,7 @@ $ npm run build:mac
 # For Linux
 $ npm run build:linux
 ```
+
+## Operator manual
+
+Open [the standalone operator manual](docs/operator-manual/index.html) in a browser to search workflows offline. In VersAI, choose **Help › Operator help** for the same instructions and shortcuts to the controls.
