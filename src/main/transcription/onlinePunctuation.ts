@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
 
 export const ONLINE_PUNCTUATION_MODEL_DIR = 'sherpa-onnx-online-punct-en-2024-08-06'
 
@@ -94,10 +95,10 @@ export class OnlinePunctuationService {
   punctuate(text: string): string {
     const trimmed = text.trim()
     if (!trimmed) return ''
-    if (!this.instance) return trimmed
+    if (!this.instance || /[.!?]["'”’)]*$/u.test(trimmed)) return trimmed
     try {
       const result = this.instance.addPunct(trimmed).trim()
-      return result || trimmed
+      return validateDisplayPolishDiff(trimmed, result).ok ? result : trimmed
     } catch {
       return trimmed
     }

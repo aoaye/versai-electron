@@ -3,7 +3,7 @@ import { buildSourceDocument } from '../sourceSpans'
 import type { StructuredTask, ValidationResult } from '../types'
 import { validateDisplayPolishDiff } from '../../transcription/transcriptPolishDiffGuard'
 
-export const TRANSCRIPT_DISPLAY_POLISH_TASK_VERSION = '1.0.0'
+export const TRANSCRIPT_DISPLAY_POLISH_TASK_VERSION = '1.1.0'
 export const TRANSCRIPT_DISPLAY_POLISH_SCHEMA_VERSION = 1 as const
 
 export interface TranscriptDisplayPolishInput {
@@ -77,7 +77,7 @@ export const transcriptDisplayPolishTask: StructuredTask<
     const rawText = input.document.atoms.map((a) => a.text).join(' ')
     return {
       system:
-        'Polish live worship transcript display text only. Return JSON with schemaVersion=1, taskVersion="1.0.0", sourceHash matching the input, and polishedText. Copy the transcript in its original word order. Prefer capitalization and punctuation. Preserve every spoken word unless correcting a clear homophone or removing a leftover parenthetical fragment. Never alter numbers, scripture references, Bible book names, or sentence meaning.',
+        'Polish live worship transcript display text only. Return JSON with schemaVersion=1, taskVersion="1.1.0", sourceHash matching the input, and polishedText. Copy the transcript in its original word order. Change capitalization and punctuation only. Preserve every word, including names and repeated words. Never alter numbers, scripture references, Bible book names, or sentence meaning.',
       user: `Source hash: ${input.document.hash}\nTranscript:\n${rawText}`
     }
   },

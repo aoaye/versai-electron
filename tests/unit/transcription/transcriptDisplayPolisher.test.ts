@@ -75,7 +75,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
   it('gates SLM display polish to Quality mode with active GGUF SLM and preserves raw retrieval text', async () => {
     const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
     const snap1 = stabilizer.ingest({
-      text: 'turn to mathew chapter 5 verse 3',
+      text: 'turn to matthew chapter 5 verse 3',
       kind: 'final',
       audioTimeMs: 1000,
       wallTimeMs: 1000,
@@ -112,13 +112,13 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     expect(runTask).not.toHaveBeenCalled()
 
     // 2. Quality mode polishes display.committedText ONLY, preserving retrieval.committedText
-    const expectedInput = createTranscriptDisplayPolishInput('Turn to mathew chapter 5 verse 3')
+    const expectedInput = createTranscriptDisplayPolishInput('Turn to matthew chapter 5 verse 3')
     runTask.mockResolvedValueOnce({
       ok: true,
       output: {
         schemaVersion: 1,
         sourceHash: expectedInput.document.hash,
-        taskVersion: '1.0.0',
+        taskVersion: '1.1.0',
         polishedText: 'Turn to Matthew chapter 5, verse 3.'
       },
       provenance: {} as never,
@@ -142,7 +142,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     )
     expect(polishedSnap).not.toBeNull()
     expect(polishedSnap?.display.committedText).toBe('Turn to Matthew chapter 5, verse 3.')
-    expect(polishedSnap?.retrieval.committedText).toBe('Turn to mathew chapter 5 verse 3')
+    expect(polishedSnap?.retrieval.committedText).toBe('Turn to matthew chapter 5 verse 3')
     expect(polishedSnap?.revision).toBeNull()
     expect(broadcasted).toEqual(['Turn to Matthew chapter 5, verse 3.'])
 
@@ -160,7 +160,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
       hopMs: 500
     })!
     expect(snap2.display.committedText).toBe('Turn to Matthew chapter 5, verse 3.')
-    expect(snap2.retrieval.committedText).toBe('Turn to mathew chapter 5 verse 3')
+    expect(snap2.retrieval.committedText).toBe('Turn to matthew chapter 5 verse 3')
     expect(snap2.revision).toBeNull()
   })
 
@@ -198,7 +198,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
         output: {
           schemaVersion: 1,
           sourceHash: 'h',
-          taskVersion: '1.0.0',
+          taskVersion: '1.1.0',
           polishedText: 'Open to John chapter 3, verse 17.'
         },
         provenance: {} as never,

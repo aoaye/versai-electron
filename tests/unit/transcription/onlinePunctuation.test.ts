@@ -35,6 +35,8 @@ describe('OnlinePunctuationService', () => {
     expect(service.isAvailable()).toBe(true)
 
     const punctuated = service.punctuate('open your bible to john chapter three verse sixteen')
+    const formatted = 'Where are we going? We are going home.'
+    expect(service.punctuate(formatted)).toBe(formatted)
     expect(punctuated).toMatch(/^[A-Z]/)
     expect(punctuated).toMatch(/[,.!?]/)
   })

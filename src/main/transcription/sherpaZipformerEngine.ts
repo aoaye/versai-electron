@@ -41,13 +41,23 @@ interface SherpaOnnxAsrModule {
   OnlineRecognizer: new (config: Record<string, unknown>) => SherpaOnlineRecognizer
 }
 
+export interface ZipformerFinalizationTrace {
+  pass1Text: string
+  secondPassText?: string
+  reconciledText: string
+  fromSecondPass: boolean
+  secondPassMs?: number
+}
+
 export interface SherpaZipformerEngineOptions {
   modelDir?: string
   sherpaModule?: SherpaOnnxAsrModule
   hotwordsDir?: string
   bookNames?: readonly string[]
   punctuation?: OnlinePunctuationService
-  secondPass?: WhisperSecondPassFinalizer
+  secondPass?: Pick<WhisperSecondPassFinalizer, 'isAvailable' | 'transcribe'>
+  onFinalization?: (trace: ZipformerFinalizationTrace) => void
+  onFinalizationAudio?: (audio: Float32Array, protectedTerms: ReadonlySet<string>) => void
 }
 
 const ZIPFORMER_FINAL_PADDING_MS = 640
@@ -192,7 +202,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private hotwordsPath = ''
   private allowlist: Set<string> = new Set()
   private punctuationService: OnlinePunctuationService | null = null
-  private secondPassFinalizer: WhisperSecondPassFinalizer | null = null
+  private secondPassFinalizer: SherpaZipformerEngineOptions['secondPass'] = undefined
   private segmentChunks: Float32Array[] = []
   private segmentSampleCount = 0
   private audioTimeMs = 0
@@ -224,7 +234,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
     this.modelDir = resolvedDir
     this.punctuationService = this.options.punctuation ?? new OnlinePunctuationService()
-    this.secondPassFinalizer = this.options.secondPass ?? new WhisperSecondPassFinalizer()
+    this.configureSecondPass()
     this.allowlist = this.buildAllowlist()
     this.clearSegmentBuffer()
     this.audioTimeMs = 0
@@ -322,10 +332,23 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   setPerformanceMode(mode: SystemPerformanceMode): void {
+    const wasLowPower = this.performanceMode === 'low-power'
     this.performanceMode = mode
+    if (this.running) this.configureSecondPass()
+    if (wasLowPower && this.segmentOpen) this.segmentTruncated = true
     if (mode === 'low-power') {
       this.clearSegmentBuffer()
       this.segmentTruncated = this.segmentOpen
+    }
+  }
+
+  private configureSecondPass(): void {
+    if (this.performanceMode === 'low-power') {
+      this.secondPassFinalizer = undefined
+    } else {
+      this.secondPassFinalizer ??=
+        this.options.secondPass ??
+        (this.options.onFinalizationAudio ? undefined : new WhisperSecondPassFinalizer())
     }
   }
 
@@ -340,6 +363,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.running = false
     this.stream = null
     this.recognizer = null
+    this.secondPassFinalizer = undefined
     this.lastPartial = ''
     this.clearSegmentBuffer()
   }
@@ -416,8 +440,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   private appendSegmentAudio(pcm: Float32Array): void {
-    if (this.performanceMode === 'low-power') return
-    if (!this.secondPassFinalizer?.isAvailable()) return
+    if (
+      !this.options.onFinalizationAudio &&
+      (this.performanceMode === 'low-power' || !this.secondPassFinalizer?.isAvailable())
+    )
+      return
     const remaining = MAX_SECOND_PASS_SAMPLES - this.segmentSampleCount
     if (pcm.length > remaining) this.segmentTruncated = true
     if (remaining <= 0) return
@@ -441,6 +468,13 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private finalizeSegment(pass1Text: string): void {
     const completeAudio = !this.segmentTruncated
     const segmentAudio = this.takeSegmentAudio()
+    if (completeAudio && pass1Text && segmentAudio.length >= MIN_SECOND_PASS_SAMPLES) {
+      this.options.onFinalizationAudio?.(segmentAudio, this.allowlist)
+    }
+    const trace = this.options.onFinalization
+    let secondPassText: string | undefined
+    let secondPassMs: number | undefined
+    let finalText = { text: pass1Text, fromSecondPass: false }
     if (
       completeAudio &&
       this.performanceMode !== 'low-power' &&
@@ -449,18 +483,22 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     ) {
       const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
       const durationMs = Math.round((segmentAudio.length / sampleRate) * 1000)
-      const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
+      const started = trace ? performance.now() : undefined
+      secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
+      if (started !== undefined) secondPassMs = performance.now() - started
       const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist, {
         durationMs
       })
-      if (reconciled.text) {
-        this.emit('final', reconciled.text, !reconciled.fromSecondPass)
-        return
-      }
+      if (reconciled.text) finalText = reconciled
     }
-    if (pass1Text) {
-      this.emit('final', pass1Text, true)
-    }
+    trace?.({
+      pass1Text,
+      secondPassText,
+      reconciledText: finalText.text,
+      fromSecondPass: finalText.fromSecondPass,
+      secondPassMs
+    })
+    if (finalText.text) this.emit('final', finalText.text, !finalText.fromSecondPass)
   }
 
   private emit(kind: 'partial' | 'final', text: string, applyPunctuation = true): void {
