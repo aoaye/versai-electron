@@ -1,5 +1,4 @@
 /** @jest-environment jsdom */
-import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PrepareLyricsDialog } from '../../../src/renderer/src/components/workspace/PrepareLyricsDialog'
 import { buildPersistedStructureFromLyrics } from '../../../src/shared/songModel/buildFromLyrics'

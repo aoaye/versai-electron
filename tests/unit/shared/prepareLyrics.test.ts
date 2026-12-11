@@ -110,7 +110,7 @@ it('collapses touching YouTube roll-up fragments without losing a real consecuti
 })
 
 it('rejects uncertain scene texture and keeps the original lines of a confident lyric frame', () => {
-  const word = (line: number, position: number, confidence: number, text: string) =>
+  const word = (line: number, position: number, confidence: number, text: string): string =>
     ['5', 1, 1, 1, line, position, 0, 0, 20, 10, confidence, text].join('\t')
   expect(readLyricFrame(word(1, 1, 54, 'aa') + '\n' + word(1, 2, 10, '%'))).toEqual([])
   expect(readLyricFrame(word(1, 1, 94, '?'))).toEqual([])
