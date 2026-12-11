@@ -48,13 +48,46 @@ function mapFinalSlides(
 ): LyricTrackingSlide[] {
   const logicalById = new Map(logicalSlideMaps.map((m) => [m.slideId, m]))
   const trackingSlides: LyricTrackingSlide[] = []
+  const pageGroups = new Map<string, ProjectSlide[]>()
+  for (const slide of finalSlides) {
+    const sourceId = slide.sourceSlideId ?? slide.id
+    const group = pageGroups.get(sourceId)
+    if (group) group.push(slide)
+    else pageGroups.set(sourceId, [slide])
+  }
+
+  // A complete pagination gives the exact occurrence of repeated lines. Text
+  // search alone assigns identical pages to the first occurrence in a section.
+  const partition = new Map<string, string[]>()
+  for (const [sourceId, group] of pageGroups) {
+    const logical = logicalById.get(sourceId)
+    if (!logical || group.length < 2) continue
+    const ordered = group.every((page) => page.pageIndex != null)
+      ? [...group].sort((a, b) => a.pageIndex! - b.pageIndex!)
+      : group
+    const pages = ordered.map((page) => (page.text ?? '').split('\n'))
+    const text = pages.flat()
+    if (
+      text.length !== logical.lineIds.length ||
+      !text.every((line, i) => line === structure.linesById[logical.lineIds[i]!]?.displayText)
+    )
+      continue
+    let offset = 0
+    for (const [i, page] of ordered.entries()) {
+      const end = offset + pages[i]!.length
+      partition.set(page.id, logical.lineIds.slice(offset, end))
+      offset = end
+    }
+  }
 
   for (const slide of finalSlides) {
     const sourceId = slide.sourceSlideId ?? slide.id
     const logical = logicalById.get(sourceId)
     if (!logical) continue
 
-    const lineIds = lineIdsForPageText(logical.lineIds, structure.linesById, slide.text ?? '')
+    const lineIds =
+      partition.get(slide.id) ??
+      lineIdsForPageText(logical.lineIds, structure.linesById, slide.text ?? '')
     trackingSlides.push({
       slideId: slide.id,
       sourceSlideId: slide.sourceSlideId,

@@ -231,3 +231,27 @@ latency. Wrong-current time includes an incorrect page even when an early sugges
 correct. Same-words time identifies the subset where the current page shows identical
 lyrics from a different position. The Electron harness rejects traces with out-of-order
 events. Build both revisions under comparison and record the commit used for each.
+
+### LoveWorld Singers
+
+`prepareLoveworld.py` downloads the three Praise Night recordings from their catalogue links and
+checks the SHA-256 of each original audio file and generated lyric deck. It requires Python 3.11+,
+requests, beautifulsoup4 and ffmpeg. Each deck uses two or three lines per slide and retains repeated
+passages. The complete deck competes on both a 45-second opening and a 45-second mid-song start.
+
+```sh
+corpus=scripts/lyric-field-benchmark/local/loveworld
+python3 scripts/lyric-field-benchmark/prepareLoveworld.py "$corpus"
+node scripts/lyric-field-benchmark/replayElectron.mjs "$corpus" "$corpus/live.json" \
+  glorious-in-all-your-ways-0s.wav glorious-in-all-your-ways-202s.wav \
+  god-of-love-0s.wav god-of-love-226s.wav freely-0s.wav freely-222s.wav
+node scripts/lyric-field-benchmark/scoreLoveworld.mjs "$corpus/live.json"
+```
+
+The draft reference contains time intervals and sets of compatible page IDs. Two offline Whisper
+decoders (large-v3-turbo and small.en) ran on staggered 12-second windows. Both had to identify the
+same exact phrase of at least three distinct words from a page, with at least 250 ms of overlapping
+estimated word time. All matching pages were eligible, including repeated choruses. The live
+hypotheses and cue choices did not determine the reference. The intervals cover only 22.19 out
+of 270 seconds. None uniquely identifies an occurrence. A zero denominator means unscored.
+Independent listening is still needed for complete slide-onset and acquisition latency measurements.
