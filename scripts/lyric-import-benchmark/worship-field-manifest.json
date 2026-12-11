@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 1,
+  "sampleTimesSeconds": [3, 12, 21],
+  "videos": [
+    {
+      "key": "acoustic",
+      "file": "videos/acoustic-vNccNBxateo.mp4",
+      "title": "Psalm 23 (Live from Sing! 2018) - Shane & Shane",
+      "channel": "KeithandKristyn Getty",
+      "url": "https://www.youtube.com/watch?v=vNccNBxateo",
+      "requestedStart": 70,
+      "language": "en",
+      "sha256": "4665566f5863f9a521b31cf6c725a8c5d9615620131f0b1cf38aa373acd655a5",
+      "description": "Live acoustic ensemble",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "bethel",
+      "file": "videos/bethel--f4MUUMWMV4.mp4",
+      "title": "Goodness Of God (Lyrics) ~ Bethel Music",
+      "channel": "music meets heaven",
+      "url": "https://www.youtube.com/watch?v=-f4MUUMWMV4",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "0620ddf4e2385994a4c0ecc0787007ec02a137ba6afcb29ccfd2d03fd769bdd2",
+      "description": "Centered English lyrics on landscape",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "center"
+    },
+    {
+      "key": "caribbean",
+      "file": "videos/caribbean-UhqvSBVMJr0.mp4",
+      "title": "Caribbean Medley",
+      "channel": "DonnieMcClurkinShow",
+      "url": "https://www.youtube.com/watch?v=UhqvSBVMJr0",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "6f232badde3f87f92e614c8165b1798f84aed0c4be650508a55e3a8e07ea47d1",
+      "description": "Static album cover",
+      "sampledFrames": "cover",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "choir",
+      "file": "videos/choir-iXe1Z48N09Y.mp4",
+      "title": "Psalm 34 | The Brooklyn Tabernacle Choir | I Am Reminded",
+      "channel": "The Brooklyn Tabernacle Choir",
+      "url": "https://www.youtube.com/watch?v=iXe1Z48N09Y",
+      "requestedStart": 70,
+      "language": "en",
+      "sha256": "8385d8403237218c7dbccacee23bc2bcf92fa995c6483524f322c59123544167",
+      "description": "Live choir",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "cityalight",
+      "file": "videos/cityalight-zundjUFazfg.mp4",
+      "title": "CityAlight ~ Yet Not I But Through Christ In Me (Lyrics)",
+      "channel": "music meets heaven",
+      "url": "https://www.youtube.com/watch?v=zundjUFazfg",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "cf90e8f322bd1876179d9541fa20faedcde1b51c31554902958707bd28d21acf",
+      "description": "Centered English lyrics on landscape",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "center"
+    },
+    {
+      "key": "elevation",
+      "file": "videos/elevation-raFnjGVkHe8.mp4",
+      "title": "Praise (feat. Brandon Lake, Chris Brown & Chandler Moore) | Official Lyric Video",
+      "channel": "Elevation Worship",
+      "url": "https://www.youtube.com/watch?v=raFnjGVkHe8",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "db09a6b03843a36a8dd0ffb08b7cb391573dcf2c462ef375fd48b315473f65d3",
+      "description": "Large animated English lyrics",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "folk",
+      "file": "videos/folk-pbzTeK5_hJ4.mp4",
+      "title": "I'll Fly Away - Backwoods Bluegrass Band",
+      "channel": "Backwoods Bluegrass Band",
+      "url": "https://www.youtube.com/watch?v=pbzTeK5_hJ4",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "7dae7dd3cea549c29b06d239117453024d305b9c374f027807f818ac86034252",
+      "description": "Bluegrass gospel ensemble",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "french",
+      "file": "videos/french-bGOP2fOq1B4.mp4",
+      "title": "Dan Luiten - \"Je t'aime à jamais\" (Clip Officiel LIVE) - Album \"Sur la Terre\"",
+      "channel": "Dan Luiten",
+      "url": "https://www.youtube.com/watch?v=bGOP2fOq1B4",
+      "requestedStart": 40,
+      "language": "fr",
+      "sha256": "884ca318dc1963366d8e6184fc2ce8920b7b90ba59f80df58158a7d1f1fc219b",
+      "description": "French live praise",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "gospel",
+      "file": "videos/gospel-ucY6NwQTI3M.mp4",
+      "title": "Tasha Cobbs Leonard - Break Every Chain (Live At Passion City Church)",
+      "channel": "Tasha Cobbs Leonard",
+      "url": "https://www.youtube.com/watch?v=ucY6NwQTI3M",
+      "requestedStart": 70,
+      "language": "en",
+      "sha256": "6d03bbcd399daa13a10e4024ae9358c84fa51abf898b72ef305f7f512e71e97e",
+      "description": "Live gospel soloist",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "hillsong",
+      "file": "videos/hillsong-r5L6QlAH3L4.mp4",
+      "title": "What A Beautiful Name (Lyric Video) - Hillsong Worship",
+      "channel": "Hillsong Worship",
+      "url": "https://www.youtube.com/watch?v=r5L6QlAH3L4",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "3465191d48e6f6ac7dd168c389ae509e488f8521208ebcc3306bee2cc9559833",
+      "description": "Low-contrast centered English lyrics",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "center"
+    },
+    {
+      "key": "kirk",
+      "file": "videos/kirk-3aD8OK07iIY.mp4",
+      "title": "Kirk Franklin - Love Theory (Official Video)",
+      "channel": "Kirk Franklin",
+      "url": "https://www.youtube.com/watch?v=3aD8OK07iIY",
+      "requestedStart": 40,
+      "language": "en",
+      "sha256": "a907c4cf17e46589ab4d0d6a9de9e68655e7cccfc5fab20ecef706a1befb614e",
+      "description": "Narrative music video",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "korean",
+      "file": "videos/korean-AXCuHNnHRRM.mp4",
+      "title": "은혜 - 마커스워십 | Grace | 소진영 인도",
+      "channel": "MARKERS WORSHIP",
+      "url": "https://www.youtube.com/watch?v=AXCuHNnHRRM",
+      "requestedStart": 70,
+      "language": "ko",
+      "sha256": "8bf265966b692a30ef192eb3f9742a133a87c901372e779468fb793ec1a218e9",
+      "description": "Korean lower-third lyrics",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "lower"
+    },
+    {
+      "key": "nigeria",
+      "file": "videos/nigeria-QM8jQHE5AAk.mp4",
+      "title": "SINACH: WAY MAKER - Official Live Video",
+      "channel": "SINACH",
+      "url": "https://www.youtube.com/watch?v=QM8jQHE5AAk",
+      "requestedStart": 70,
+      "language": "en",
+      "sha256": "517347594df542bdf8b897afe2f358e40f1346f4241157c75221a25cf91315b2",
+      "description": "Nigerian worship with English lower-third lyrics",
+      "sampledFrames": "lyrics",
+      "ocrRegion": "lower"
+    },
+    {
+      "key": "spanish",
+      "file": "videos/spanish-wb99ILqk2dc.mp4",
+      "title": "\"No hay lugar más alto\" feat Christine D'Clario Videoclip Oficial Miel San Marcos",
+      "channel": "MIEL SAN MARCOS",
+      "url": "https://www.youtube.com/watch?v=wb99ILqk2dc",
+      "requestedStart": 40,
+      "language": "es",
+      "sha256": "babd343ddf58869d7655c714d5d9891c5b2ae17a118d92fe5de6fbd191c03997",
+      "description": "Spanish performance video",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "swahili",
+      "file": "videos/swahili-CXDRI8vwsXQ.mp4",
+      "title": "Evelyn Wanjiru -Mungu Mkuu (official video)  SMS Skiza 71121904 To 811",
+      "channel": "Evelyn Wanjiru",
+      "url": "https://www.youtube.com/watch?v=CXDRI8vwsXQ",
+      "requestedStart": 40,
+      "language": "sw",
+      "sha256": "8fcf90c74bdf027a84a983574e75a33b58dc6c4fcdae99e5d6ac77cee404c2ba",
+      "description": "Swahili performance video",
+      "sampledFrames": "performance",
+      "ocrRegion": "full"
+    },
+    {
+      "key": "taize",
+      "file": "videos/taize-nYBfHdbf-6M.mp4",
+      "title": "Laudate omnes gentes (Sung Quickly)",
+      "channel": "Taizé - Topic",
+      "url": "https://www.youtube.com/watch?v=nYBfHdbf-6M",
+      "requestedStart": 40,
+      "language": "la",
+      "sha256": "8c51a0ddc2762c4fbbd76765cc37c3ce341403e75252716b88e55a396ab56505",
+      "description": "Static Taizé cover",
+      "sampledFrames": "cover",
+      "ocrRegion": "full"
+    }
+  ],
+  "audio": [
+    {
+      "file": "audio/choir-excerpt.ogg",
+      "sha256": "894c77413623cc157a234235c191c8e15d8510e244acf95186342b3cc6b218fb",
+      "derivedFromVideo": "choir"
+    },
+    {
+      "file": "audio/folk-excerpt.opus",
+      "sha256": "35a56196b726b08ef551ea95e55eee5f17fa91403f9289013b328eb4a0bdc035",
+      "derivedFromVideo": "folk"
+    },
+    {
+      "file": "audio/gospel-excerpt.flac",
+      "sha256": "b6f8079d5c3e3d7c789b400427560c4893ce35e1cd3957d3f361adec04e23d88",
+      "derivedFromVideo": "gospel"
+    },
+    {
+      "file": "audio/guitar.ogg",
+      "sha256": "d52b872503249e4601811c370844904065d984b5cbb6b4663eef1010b2fc839b",
+      "title": "Amazing Grace with vocals and guitar by Rocks From The Garden - 20060603.ogg",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazing_Grace_with_vocals_and_guitar_by_Rocks_From_The_Garden_-_20060603.ogg",
+      "license": "Public domain",
+      "artist": "Rocks From The Garden",
+      "direct": "https://upload.wikimedia.org/wikipedia/commons/0/01/Amazing_Grace_with_vocals_and_guitar_by_Rocks_From_The_Garden_-_20060603.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+    },
+    {
+      "file": "audio/hallelujah.ogg",
+      "sha256": "95318ee764013f8c21dab39bc21b4b90ab1efd7b2bb6ad1ca41547b0ee6b1b32",
+      "title": "Christian mass singing hallelujah.ogg",
+      "page": "https://commons.wikimedia.org/wiki/File:Christian_mass_singing_hallelujah.ogg",
+      "license": "Public domain",
+      "artist": "stephan",
+      "direct": "https://upload.wikimedia.org/wikipedia/commons/2/27/Christian_mass_singing_hallelujah.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+    },
+    {
+      "file": "audio/korean-excerpt.flac",
+      "sha256": "80a56a6142741290114af2aed266a5acb8849d72ec929a971810a023f444901c",
+      "derivedFromVideo": "korean"
+    },
+    {
+      "file": "audio/nigeria-excerpt.mp3",
+      "sha256": "d44243771a42feb73e4121741ea6f1aa7496b68a32b73defee73b95c0bd5441c",
+      "derivedFromVideo": "nigeria"
+    },
+    {
+      "file": "audio/organ.ogg",
+      "sha256": "28fa7ec28c0a745c275a76f6ea2a49745c2431573ec5f9052eb9ff2c72a7ce61",
+      "title": "Amazing Grace-organ.ogg",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazing_Grace-organ.ogg",
+      "license": "CC BY-SA 2.5",
+      "artist": "",
+      "direct": "https://upload.wikimedia.org/wikipedia/commons/8/88/Amazing_Grace-organ.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+    },
+    {
+      "file": "audio/sacred-harp.ogg",
+      "sha256": "15954d8065cc1e9c9fda1a929fb93be4ff0a8ec2b9ba7e19ba69fc1363e2eb34",
+      "title": "Amazing grace 1922.ogg",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazing_grace_1922.ogg",
+      "license": "Public domain",
+      "artist": "Original Sacred Harp Choir (published by Brunswick, #5150)",
+      "direct": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Amazing_grace_1922.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+    },
+    {
+      "file": "audio/spanish-excerpt.m4a",
+      "sha256": "aa3400acb1df01ff555df65fb99dd5ea01fdfe88bbbffbdde764f86be007314b",
+      "derivedFromVideo": "spanish"
+    },
+    {
+      "file": "audio/swahili-excerpt.wav",
+      "sha256": "404387f3f87906878887115db2ed3f16df57d8da5a0be3924535ffc5119eeda2",
+      "derivedFromVideo": "swahili"
+    },
+    {
+      "file": "audio/taize-excerpt.mp3",
+      "sha256": "6802f21d58918148eeb345b359a93c92b346d064bc091dc6359a31d349e2dbdb",
+      "derivedFromVideo": "taize"
+    }
+  ],
+  "fixtures": [
+    {
+      "file": "controls/brief-bridge.mp4",
+      "sha256": "3bed45472abe4a8a384bc7e6b1a18c4e70d63fe6d6cc95ae57ca2577adf642e3"
+    },
+    {
+      "file": "controls/silence.wav",
+      "sha256": "1c74da68f9798d80924d0c6f141a9d952de0b510fab4d9613a9254550f7b3997"
+    },
+    {
+      "file": "controls/two-caption-tracks.mkv",
+      "sha256": "4f6d074bfc76b36a3a1f45e6ce66ebcb7e87b81f239c34fa9c368ac5c821fb31"
+    },
+    {
+      "file": "captions/consecutive-repeat.vtt",
+      "sha256": "b90321424b14142e96335c40ae5e95e2fbec83fa44b0bb0be60acd8b0a8c7672"
+    },
+    {
+      "file": "captions/french-full.fr.vtt",
+      "sha256": "78014224b5ae8e76617ca8cea576a6a3fe5d7a275125ace48b06720fff7c136f"
+    },
+    {
+      "file": "captions/gospel-full.en-en-nP7-2PuUl7o.vtt",
+      "sha256": "82c8e82d8d2623ecfd1ec8319e3ff918f1100646eddd5295a48272c5695749d2"
+    },
+    {
+      "file": "captions/gospel-full.en-nP7-2PuUl7o.vtt",
+      "sha256": "82c8e82d8d2623ecfd1ec8319e3ff918f1100646eddd5295a48272c5695749d2"
+    },
+    {
+      "file": "captions/gospel-full.en.vtt",
+      "sha256": "82c8e82d8d2623ecfd1ec8319e3ff918f1100646eddd5295a48272c5695749d2"
+    },
+    {
+      "file": "captions/invalid-time.vtt",
+      "sha256": "135b4d0e9c01d8e84e338c6380dfef4f7de22ea3a1aa26425e9662e9b08c97af"
+    },
+    {
+      "file": "captions/overlap.vtt",
+      "sha256": "2067b52122cf5597fcd85e80ff1dfa689e0e858d590ae77b9c1a8c9c6ced7e7f"
+    },
+    {
+      "file": "captions/title-card.srt",
+      "sha256": "06c535dd62702534dae595c1fa84506e042b28c261615a6efb03a891f24e3c9c"
+    },
+    {
+      "file": "captions/utf8-markup.srt",
+      "sha256": "58357522ca66d734bf5e2dd31ffb72a601874c844318f9924815bb99beeb9e28"
+    }
+  ]
+}

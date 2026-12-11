@@ -108,6 +108,7 @@ export function PrepareLyricsDialog({
   const [artist, setArtist] = useState('')
   const [matches, setMatches] = useState<LyricSearchMatch[]>([])
   const [onlineSource, setOnlineSource] = useState(structure.lyricReview?.attribution ?? '')
+  const [captionTrack, setCaptionTrack] = useState('1')
   const [language, setLanguage] = useState('en')
   const [busy, setBusy] = useState(false)
   const [recording, setRecording] = useState<RecordingLyrics | null>(
@@ -167,7 +168,14 @@ export function PrepareLyricsDialog({
       const result = await window.api.recordingLyrics(
         remote
           ? { id, method, url, language, brightText, region }
-          : { id, method, brightText, region, mediaUrl: mediaUrl.trim() }
+          : {
+              id,
+              method,
+              brightText,
+              region,
+              mediaUrl: mediaUrl.trim(),
+              captionTrack: Number(captionTrack)
+            }
       )
       if (activeRequest.current !== id) return
       if (!result) return
@@ -259,7 +267,10 @@ export function PrepareLyricsDialog({
           >
             Search the web
           </Button>
-          <p>On the source page, select the lyrics and right-click to use them as a reference.</p>
+          <p>
+            Search by title with or without a recording. On the source page, select the lyrics and
+            right-click to use them.
+          </p>
           <ul>
             {matches.map((match) => (
               <li key={match.id}>
@@ -324,6 +335,18 @@ export function PrepareLyricsDialog({
               <SelectItem value="lower">Lower-third lyrics</SelectItem>
             </SelectContent>
           </Select>
+        )}
+        {method === 'captions' && (
+          <label>
+            Embedded caption track (video){' '}
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={captionTrack}
+              onChange={(e) => setCaptionTrack(e.target.value)}
+            />
+          </label>
         )}
         {!remote && (
           <label>

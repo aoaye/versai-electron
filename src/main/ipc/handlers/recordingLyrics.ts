@@ -65,7 +65,8 @@ export function registerRecordingLyricsHandler(): void {
                 request.method,
                 controller.signal,
                 request.brightText === true,
-                request.region
+                request.region,
+                request.captionTrack
               )
         if (request.mediaUrl) {
           const imported = await withLinkedRecording(request.mediaUrl, controller.signal, read)
