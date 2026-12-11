@@ -39,7 +39,7 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
   private recoveryIndex: {
     document: LyricTrackingDocument
     candidates: CandidateLineRef[]
-    postings: Map<string, CandidateLineRef[]>
+    postings: Map<string, CandidateLineRef[]> | null
   } | null = null
 
   constructor(options?: LexicalEvidenceMatcherOptions) {
@@ -153,6 +153,13 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
         mode: 'global',
         maxCandidates: Infinity
       })
+      this.recoveryIndex = { document, candidates, postings: null }
+    }
+
+    const index = this.recoveryIndex
+    const { candidates } = index
+    if (candidates.length <= limit) return candidates
+    if (!index.postings) {
       const postings = new Map<string, CandidateLineRef[]>()
       for (const candidate of candidates) {
         const features = this.getOrBuildFeatures(document, candidate.lineId)
@@ -162,11 +169,9 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
           postings.set(token, entries)
         }
       }
-      this.recoveryIndex = { document, candidates, postings }
+      index.postings = postings
     }
-
-    const { candidates, postings } = this.recoveryIndex
-    if (candidates.length <= limit) return candidates
+    const { postings } = index
     const votes = new Map<CandidateLineRef, number>()
     for (const token of new Set(tokens.slice(-12))) {
       const entries = postings.get(token)
