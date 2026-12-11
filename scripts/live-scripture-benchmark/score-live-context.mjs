@@ -68,23 +68,30 @@ function summarize(report, subset) {
     p95: Math.round(times[Math.ceil(times.length * 0.95) - 1])
   }
 }
-for (const path of process.argv.slice(2)) {
+const checked = process.argv.includes('--check')
+for (const path of process.argv.slice(2).filter((arg) => arg !== '--check')) {
   const report = JSON.parse(fs.readFileSync(path))
-  console.log(
-    JSON.stringify(
-      {
-        path,
-        development: summarize(
-          report,
-          fixtures.filter((row) => !row.id.startsWith('transfer-'))
-        ),
-        transfer: summarize(
-          report,
-          fixtures.filter((row) => row.id.startsWith('transfer-'))
-        )
-      },
-      null,
-      2
+  const scores = {
+    development: summarize(
+      report,
+      fixtures.filter((row) => !row.id.startsWith('transfer-'))
+    ),
+    transfer: summarize(
+      report,
+      fixtures.filter((row) => row.id.startsWith('transfer-'))
+    )
+  }
+  console.log(JSON.stringify({ path, ...scores }, null, 2))
+  if (
+    checked &&
+    Object.values(scores).some(
+      (group) =>
+        group.correctWithinFive !== group.positive ||
+        group.abstained !== group.negative ||
+        group.forbiddenAbsent !== group.forbidden ||
+        group.p95 > 250 ||
+        group.stableWarmRanks !== group.positive + group.negative + group.forbidden
     )
   )
+    process.exitCode = 1
 }
