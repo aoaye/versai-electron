@@ -112,7 +112,8 @@ export function computePromotionScore(
   const agreement = agreementCount > 1 ? clamp01((agreementCount - 1) / 2) : 0
   if (agreementCount > 1) reasons.push('multi_source_agreement')
 
-  const value = clamp01(
+  if (candidate.verifiedWording) reasons.push('verified_wording')
+  const value = candidate.verifiedWording ? 1 : clamp01(
     mapping.referenceWeight * reference +
       mapping.lexicalWeight * lexical +
       mapping.semanticWeight * semantic +

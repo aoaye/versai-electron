@@ -60,7 +60,7 @@ export class TranscriptStabilizer {
     return this.reset()
   }
 
-  ingest(hypothesis: TranscriptionHypothesis): StabilizedTranscriptSnapshot | null {
+  ingest(hypothesis: TranscriptionHypothesis, precedingSpeechGapMs?: number): StabilizedTranscriptSnapshot | null {
     if (hypothesis.utteranceId && hypothesis.revision !== undefined) {
       if (this.finalizedUtterances.has(hypothesis.utteranceId)) return null
       if (
@@ -93,7 +93,7 @@ export class TranscriptStabilizer {
 
     this.snapshot = {
       display: { committedText: displayCommitted, provisionalTail },
-      retrieval: { committedText: this.retrievalCommittedText(rawCommitted) },
+      retrieval: { committedText: this.retrievalCommittedText(rawCommitted), ...(precedingSpeechGapMs !== undefined ? { precedingSpeechGapMs } : {}) },
       revision,
       policyId: this.policy.id
     }

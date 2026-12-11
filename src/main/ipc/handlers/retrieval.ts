@@ -79,6 +79,7 @@ export function registerRetrievalHandlers(): void {
           surface?: RetrievalSurface
           limit?: number
           semanticK?: number
+          nearbyVerse?: string
           includeFusionDebug?: boolean
         }
       ) =>
@@ -91,6 +92,7 @@ export function registerRetrievalHandlers(): void {
           surface: options?.surface,
           limit: options?.limit,
           semanticK: options?.semanticK,
+          nearbyVerse: options?.nearbyVerse,
           includeFusionDebug: options?.includeFusionDebug
         }),
       z.tuple([
@@ -104,6 +106,7 @@ export function registerRetrievalHandlers(): void {
             surface: z.enum(['manual', 'live']).optional(),
             limit: z.number().int().positive().max(50).optional(),
             semanticK: z.number().int().positive().max(50).optional(),
+            nearbyVerse: z.string().regex(/^[A-Z0-9]{2,3}\.\d+\.\d+$/).optional(),
             includeFusionDebug: z.boolean().optional()
           })
           .optional()

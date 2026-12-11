@@ -10,6 +10,8 @@ export interface DisplayTranscript {
 }
 
 export interface RetrievalTranscript {
+  /** Optional capture-clock interval between adjacent VAD speech edges at utterance start. */
+  readonly precedingSpeechGapMs?: number
   /** Search-ready text. v1 equals display committed (delay 0). */
   readonly committedText: string
 }

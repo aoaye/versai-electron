@@ -4,6 +4,8 @@ import { ZIPFORMER_EN_BACKEND_ID, liveTranscriptionProfile } from '../../../shar
 import { asrPackDirectory, listAsrPacks, installAsrPack } from '../../transcription/packInstaller'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
+import { getVadPipeline } from '../../audio/vadPipeline'
+import { precedingSpeechGapMs } from '../../../shared/liveSuggestions/speechGap'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import { selectTranscriptionLanguageProfile } from '../../../shared/transcription/languagePolicy'
@@ -109,7 +111,8 @@ export function registerTranscriptionHandlers(): void {
   let pendingPersistence = Promise.resolve()
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
-    const snap = stabilizer.ingest(hypothesis)
+    const edges = getVadPipeline().getSnapshot().recentEvents
+    const snap = stabilizer.ingest(hypothesis, precedingSpeechGapMs(edges, hypothesis.windowStartMs))
     if (snap) {
       broadcastStabilized(snap)
       if (snap.revision) {

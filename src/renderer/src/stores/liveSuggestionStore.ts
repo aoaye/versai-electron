@@ -24,6 +24,7 @@ const assembler = new UtteranceAssembler()
 const tracker = new SuggestionTracker()
 
 let searchGeneration = 0
+let precedingPassage: { id: string; atMs: number } | null = null
 const MAX_TRIGGER_HISTORY = 20
 
 function formatRefLabel(ref: HydratedCanonicalRef): string {
@@ -84,6 +85,10 @@ async function runLiveSearch(
     translationIds: searchTranslationIds,
     displayTranslationId: translationId,
     surface: 'live',
+    ...(precedingPassage && trigger.atMs - precedingPassage.atMs < 8_000 &&
+      (trigger.window.precedingSpeechGapMs ?? 0) < 1_000 &&
+      trigger.window.truncationReason !== 'revision_reset'
+      ? { nearbyVerse: precedingPassage.id } : {}),
     includeFusionDebug: settings.liveSuggestionDiagnosticsEnabled === true
   })
   if (generation !== searchGeneration) {
@@ -141,6 +146,8 @@ async function runLiveSearch(
     })
     .filter((card): card is HydratedSuggestion => card != null)
 
+  const first = hydratedCards[0]
+  precedingPassage = first && hydratedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
   return {
     hydratedCards,
     error: null,
@@ -306,6 +313,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   setEnabled: (enabled) => {
     if (!enabled) {
+      precedingPassage = null
       assembler.reset()
       tracker.reset()
       searchGeneration += 1
@@ -323,6 +331,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   reset: () => {
+    precedingPassage = null
     assembler.reset()
     tracker.reset()
     searchGeneration += 1
@@ -335,6 +344,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   reanchor: () => {
+    precedingPassage = null
     tracker.reanchor()
     set((state) => ({
       cards: state.cards.map((card) => ({ ...card, score: card.score * 0.35 }))

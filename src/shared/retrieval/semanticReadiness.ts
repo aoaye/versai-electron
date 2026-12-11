@@ -21,6 +21,8 @@ export type SemanticReadiness =
 export type SemanticOutcome =
   | 'included'
   | 'reference_resolved'
+  | 'wording_resolved'
+  | 'ambiguous_wording'
   | 'unavailable'
   | 'building'
   | 'timed_out'
@@ -100,11 +102,13 @@ export function readinessToOutcome(readiness: SemanticReadiness): SemanticOutcom
 }
 
 export function outcomeOmitsSemantic(outcome: SemanticOutcome): boolean {
-  return outcome !== 'included' && outcome !== 'reference_resolved'
+  return outcome !== 'included' && outcome !== 'reference_resolved' && outcome !== 'wording_resolved' && outcome !== 'ambiguous_wording'
 }
 
 export function describeSemanticOutcome(outcome: SemanticOutcome): string {
   switch (outcome) {
+    case 'wording_resolved': return 'Matched scripture wording'
+    case 'ambiguous_wording': return 'Wording occurs in several passages'
     case 'reference_resolved':
       return 'Exact scripture reference resolved'
     case 'included':

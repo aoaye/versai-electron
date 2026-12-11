@@ -1,3 +1,4 @@
+import { inspectLiveWording, incidentalShortVerseIds } from './liveQueryEvidence'
 import { getSqlite } from '../../db/db'
 import { getCanonicalVerse } from '../../db/repositories/canonRepository'
 import {
@@ -49,9 +50,12 @@ export interface RetrievalSearchOptions {
   /** Cancel older queued live embedding work with the same key (VRS-323). */
   supersedeKey?: string
   signal?: AbortSignal
+  nearbyVerse?: string
 }
 
 export interface RetrievalEngineDeps {
+  inspectLiveWording?: typeof inspectLiveWording
+  incidentalShortVerseIds?: typeof incidentalShortVerseIds
   profileFor: (surface: RetrievalSurface) => RetrievalProfile
   parse: typeof parseScriptureReferenceQuery
   parseEmbedded?: typeof parseEmbeddedScriptureReferences
@@ -366,6 +370,16 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
 
+      const wording = surface === 'live' ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse) : undefined
+      if (wording && (wording.exact.length || wording.ambiguous)) {
+        const hits = wording.exact
+        return {
+          query, surface, profileVersion: profile.version,
+          candidates: fuseSourceHits(hits, profile.rrfK).map(candidate => ({ ...candidate, verifiedWording: true })),
+          partial: { semantic: false, semanticOutcome: wording.ambiguous ? 'ambiguous_wording' : 'wording_resolved' },
+          ...(options.includeFusionDebug ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) } : {})
+        }
+      }
       const parsed = deps.parse(query, options.languageTag, 'auto')
       let rawRefIds = parsed.ok ? parsed.value.canonicalIds : []
       if (rawRefIds.length === 0 && deps.parseEmbedded) {
@@ -430,6 +444,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
 
+      if (surface === 'live' && deps.incidentalShortVerseIds && semanticHits.length) {
+        const excluded = deps.incidentalShortVerseIds(query, semanticHits.map(hit => hit.canonicalVerseId), translationIds)
+        semanticHits = semanticHits.filter(hit => !excluded.has(hit.canonicalVerseId))
+      }
       const fused = fuseSourceHits(
         [...referenceHits, ...lexicalHits, ...semanticHits],
         profile.rrfK,
@@ -471,6 +489,8 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 function productionDeps(): RetrievalEngineDeps {
   return {
     profileFor: profileForSurface,
+    inspectLiveWording,
+    incidentalShortVerseIds,
     parse: parseScriptureReferenceQuery,
     parseEmbedded: parseEmbeddedScriptureReferences,
     lexicalSearch: lexicalToSourceHits,

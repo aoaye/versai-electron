@@ -12,6 +12,8 @@ export interface SourceHit {
 }
 
 export interface RetrievalCandidate {
+  /** Full verse wording or a unique nearby continuation verified against installed translations. */
+  verifiedWording?: boolean
   canonicalVerseId: string
   spanEndVerseId: string
   /** Raw RRF fusion score for deterministic ordering/debug — not confidence. */
