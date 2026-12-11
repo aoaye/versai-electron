@@ -3,6 +3,7 @@ import {
   buildLyricsSlidesAndTracking
 } from '../buildLyricTrackingDocument'
 import { createLexicalEvidenceMatcher } from '../evidence/lexicalEvidenceMatcher'
+import { normalizeMatchText } from '../evidence/normalizeMatchText'
 import type { LyricEvidenceMatcher } from '../evidence/types'
 import { createAdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
 import type { AdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
@@ -56,6 +57,7 @@ type FactualWork =
   | { kind: 'service_ended'; event: ServiceEvent }
 
 const ANCHOR_ACTIONS = new Set(['take', 'next', 'previous', 'hot-take'])
+const EARLY_CUE_PREFIX_WORDS = 3
 
 /**
  * Single-session lyric tracking lifecycle (VRS-167).
@@ -92,6 +94,7 @@ export class LyricTrackingCoordinator {
   private lastEmittedDocument: LyricTrackingDocument | null | undefined = undefined
   private silenceTimer: ReturnType<typeof setTimeout> | null = null
   private pendingSilenceActive = false
+  private earlyCueSlideId: string | null = null
 
   constructor(options?: LyricTrackingCoordinatorOptions) {
     this.matcher = options?.matcher ?? createLexicalEvidenceMatcher()
@@ -357,6 +360,7 @@ export class LyricTrackingCoordinator {
     }
 
     this.clearPendingSilence()
+    this.earlyCueSlideId = null
     const tMs = this.advanceMs(this.logicalMs + 1)
     const result = this.tracker.apply({
       type: 'manual_anchor',
@@ -460,6 +464,10 @@ export class LyricTrackingCoordinator {
 
     const trackerSnap = this.tracker.getSnapshot()
     if (event.type === 'speechEnd') {
+      if (this.earlyCueSlideId) {
+        this.earlyCueSlideId = null
+        this.publish()
+      }
       if (trackerSnap.mode !== 'TRACKING' && trackerSnap.mode !== 'AD_LIB') return
       if (this.instrumentalSilenceDelayMs <= 0) {
         this.clearPendingSilence()
@@ -562,6 +570,7 @@ export class LyricTrackingCoordinator {
 
         const sourceIds = [this.pendingOperator.eventId, work.event.id]
         this.pendingOperator = null
+        this.earlyCueSlideId = null
         const tMs = this.advanceMs(work.event.startMs)
         const result = this.tracker.apply({
           type: 'manual_anchor',
@@ -648,6 +657,7 @@ export class LyricTrackingCoordinator {
     const matchMs = Math.max(0, this.nowMs() - started)
     const trackerStarted = this.nowMs()
     const result = this.tracker.apply({ type: 'evidence', tMs, evidence })
+    this.earlyCueSlideId = this.findEarlyCue(snapshot.display.provisionalTail, result.snapshot)
     const trackerMs = Math.max(0, this.nowMs() - trackerStarted)
     const totalMs = Math.max(0, this.nowMs() - started)
     this.recordStageLatency(totalMs)
@@ -673,7 +683,8 @@ export class LyricTrackingCoordinator {
       lineId: result.snapshot.lineId,
       occurrenceId: result.snapshot.occurrenceId,
       suggestedSlideId:
-        this.buildFollowSuggestions().find((s) => s.kind === 'current')?.slideId ?? null,
+        this.earlyCueSlideId ??
+        (result.snapshot.mode === 'TRACKING' ? result.snapshot.slideId : null),
       displayedSlideId: null,
       operatorAction: null,
       latency: { matchMs, trackerMs, totalMs }
@@ -688,6 +699,7 @@ export class LyricTrackingCoordinator {
 
   private clearQueuedWork(): void {
     this.clearPendingSilence()
+    this.earlyCueSlideId = null
     this.factualQueue.drain()
     this.vadQueue.drain()
     this.committedQueue.drain()
@@ -764,6 +776,45 @@ export class LyricTrackingCoordinator {
     }
   }
 
+  private findEarlyCue(
+    provisionalTail: string,
+    tracker: ReturnType<AdaptiveLyricTracker['getSnapshot']>
+  ): string | null {
+    const document = this.document
+    if (!document || tracker.mode !== 'TRACKING' || !tracker.slideId || !provisionalTail) {
+      return null
+    }
+
+    const currentIndex = document.slides.findIndex((slide) => slide.slideId === tracker.slideId)
+    if (currentIndex < 0) return null
+    const current = document.slides[currentIndex]!
+    const next = document.slides[currentIndex + 1]
+    const firstLine = next?.lineIds[0] ? document.linesById[next.lineIds[0]] : undefined
+    if (!next || !firstLine) return null
+
+    const partialWords = normalizeMatchText(provisionalTail, { maxTokens: 16 }).tokens
+    const targetWords = normalizeMatchText(firstLine.matchingText).tokens
+    let overlap = Math.min(partialWords.length, targetWords.length)
+    while (
+      overlap >= EARLY_CUE_PREFIX_WORDS &&
+      !targetWords.slice(0, overlap).every((word, i) => word === partialWords.at(i - overlap))
+    ) {
+      overlap -= 1
+    }
+    if (overlap < EARLY_CUE_PREFIX_WORDS) return null
+
+    // The opening phrase must also distinguish the next slide from the slide being sung.
+    const prefix = targetWords.slice(0, overlap)
+    const currentWords = current.lineIds.flatMap(
+      (id) => normalizeMatchText(document.linesById[id]?.matchingText ?? '').tokens
+    )
+    if (currentWords.some((_, i) => prefix.every((word, j) => word === currentWords[i + j]))) {
+      return null
+    }
+
+    return next.slideId
+  }
+
   private buildFollowSuggestions(): LyricFollowSuggestion[] {
     if (!this.document || this.health === 'OFF') return []
     const snap = this.tracker.getSnapshot()
@@ -776,7 +827,7 @@ export class LyricTrackingCoordinator {
       kind: LyricFollowSuggestion['kind'],
       preferredSlideId?: string | null
     ): void => {
-      if (seen.has(occurrenceId)) return
+      if (kind === 'alternative' && seen.has(occurrenceId)) return
       const occ = this.document!.occurrencesById[occurrenceId]
       if (!occ) return
       const def = this.document!.definitionsById[occ.definitionId]
@@ -800,11 +851,17 @@ export class LyricTrackingCoordinator {
         score,
         kind
       })
-      seen.add(occurrenceId)
+      // Keep the predicted section available to Stage, which consumes alternatives.
+      if (kind !== 'early') seen.add(occurrenceId)
     }
 
     if (snap.mode === 'TRACKING' && snap.occurrenceId) {
       pushOccurrence(snap.occurrenceId, snap.confidence, 'current', snap.slideId)
+      const earlySlide = this.document.slides.find(
+        (slide) => slide.slideId === this.earlyCueSlideId
+      )
+      if (earlySlide)
+        pushOccurrence(earlySlide.occurrenceId, snap.confidence, 'early', earlySlide.slideId)
     }
 
     for (const predicted of snap.predictedNext.slice(0, 3)) {
