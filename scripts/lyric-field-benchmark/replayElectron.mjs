@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
+const songContext = process.env.VERSAI_LYRIC_CONTEXT === '1'
 const performanceMode = process.env.VERSAI_ASR_MODE ?? 'balanced'
 const [corpus, output, ...names] = process.argv.slice(2)
 if (!corpus || !output || !names.length)
@@ -48,7 +49,7 @@ try {
       { maxBuffer: 32 * 1024 * 1024 }
     )
     const data = await page.evaluate(
-      async ({ pcm, lyrics, name, performanceMode }) => {
+      async ({ pcm, lyrics, name, performanceMode, songContext }) => {
         const api = window.api
         const settings = await api.settings.update({ audioCaptureEnabled: true })
         if (!settings.success) throw new Error(JSON.stringify(settings.error))
@@ -63,6 +64,17 @@ try {
           lyrics
         })
         if (!bind.success) throw new Error(JSON.stringify(bind.error))
+        if (songContext) {
+          const phrases = [
+            ...new Set(lyrics.split('\n').filter((line) => line && !line.startsWith('[')))
+          ].slice(0, 24)
+          const context = await api.transcription.updateContext({
+            mode: 'song',
+            current: phrases,
+            recent: []
+          })
+          if (!context.success) throw new Error(JSON.stringify(context.error))
+        }
         const bytes = Uint8Array.from(atob(pcm), (char) => char.charCodeAt(0))
         const samples = new Int16Array(bytes.buffer)
         const started = performance.now()
@@ -116,7 +128,7 @@ try {
           await api.transcription.stop()
         }
       },
-      { pcm: pcm.toString('base64'), lyrics, name, performanceMode }
+      { pcm: pcm.toString('base64'), lyrics, name, performanceMode, songContext }
     )
     const ids = [...sections.keys()]
     const firstCorrect = new Map()
@@ -168,6 +180,7 @@ try {
           evidence:
             'Development audio with draft labels. Real-time IPC replay through Electron. Timing ends at renderer receipt and uses one slide per occurrence.',
           performanceMode,
+          songContext,
           reports
         },
         null,

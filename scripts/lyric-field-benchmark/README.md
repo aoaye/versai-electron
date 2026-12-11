@@ -83,3 +83,8 @@ The offline transcript replay reached both intended solo slides with early cues.
 The two runs differ in decoder and transcript timing and do not isolate either
 factor. Set `VERSAI_ASR_MODE=low-power` to compare the bundled alternative. The
 report contains the committed transcript and belongs beside the local audio.
+
+Set `VERSAI_LYRIC_CONTEXT=1` for the experimental song-context arm. It sends a
+bounded list of known lyric lines using the existing ASR context API. Compare
+this against the same clips without the setting and include a wrong-song or
+instrumental control before promoting contextual bias into the app.
