@@ -34,6 +34,10 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
+          recordingLyricsUtility: resolve(
+            __dirname,
+            'src/main/transcription/recordingLyricsUtility.ts'
+          ),
           transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts'),
           structuredGenerationUtility: resolve(
             __dirname,

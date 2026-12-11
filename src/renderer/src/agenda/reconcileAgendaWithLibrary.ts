@@ -106,6 +106,7 @@ export async function reconcileAgendaSongUpdate(
       defaultPresentationFont: settings.defaultPresentationFont,
       roleContent: { title: song.title },
       songId: song.id,
+      versionId: song.latestVersionId,
       songUpdatedAt: song.updatedAt
     })
     const latestFlow = useServiceFlowStore.getState()

@@ -112,6 +112,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         defaultPresentationFont: settings.defaultPresentationFont,
         roleContent: { title: full.title },
         songId: full.id,
+        versionId: full.latestVersionId,
         songUpdatedAt: full.updatedAt
       })
       commitAgendaPlan(plan, commitDeps)

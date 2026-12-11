@@ -1,3 +1,4 @@
+import { registerRecordingLyricsHandler } from './handlers/recordingLyrics'
 import { registerDiagnosticsHandlers } from '../diagnostics'
 import { registerConfigHandlers } from './handlers/config'
 import { registerWindowHandlers } from './handlers/window'
@@ -49,6 +50,7 @@ export function registerIpcHandlers(): void {
   registerSettingsHandlers()
   registerAppHandlers()
   registerSongHandlers()
+  registerRecordingLyricsHandler()
   registerSlideHandlers()
   registerProjectHandlers()
   registerBibleHandlers()

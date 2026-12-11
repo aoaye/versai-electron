@@ -8,6 +8,10 @@ import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
 const api: VersaiAPI = {
+  cancelRecordingLyrics: (id) => ipcRenderer.send('songs:cancelRecordingLyrics', id),
+  searchOnlineLyrics: (title, artist) =>
+    ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist),
+  recordingLyrics: (request) => ipcRenderer.invoke('songs:recordingLyrics', request),
   fs: {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),
     selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),

@@ -6,7 +6,10 @@ import type {
   LyricSectionType
 } from '../structuredGeneration/tasks/lyricFormatting'
 import type { SourceDocument } from '../structuredGeneration/sourceSpans'
-import { lineIdFromSourceSpanId } from './buildSourceDocumentFromEditor'
+import {
+  buildSourceDocumentFromStructure,
+  lineIdFromSourceSpanId
+} from './buildSourceDocumentFromEditor'
 import { newSongModelId } from './ids'
 import { preserveOccurrencePerformance } from './preserveOccurrencePerformance'
 import type {
@@ -71,13 +74,6 @@ function linesFromSpanIds(
   return lines
 }
 
-function preserveChordsForLines(
-  previous: ChordEventRecord[],
-  nextLineIds: Set<string>
-): ChordEventRecord[] {
-  return previous.filter((chord) => nextLineIds.has(chord.lineId))
-}
-
 export function applyLyricFormattingProposal(
   current: PersistedSongStructure,
   source: SourceDocument,
@@ -96,6 +92,11 @@ export function applyLyricFormattingProposal(
     return { ok: false, errors: ['Song has no default arrangement'] }
   }
 
+  const others = current.occurrences.filter((occ) => occ.arrangementId !== arrangement.id)
+  const sharedDefinitions = new Set(others.map((occ) => occ.definitionId))
+  const retainedLines = current.lines.filter((line) => sharedDefinitions.has(line.definitionId))
+  const usedIds = new Set(retainedLines.map((line) => line.id))
+  const chordCopies: ChordEventRecord[] = []
   const definitions: SongSectionDefinitionRecord[] = []
   const definitionById = new Map<string, SongSectionDefinitionRecord>()
   const definitionsByHash = new Map<string, SongSectionDefinitionRecord>()
@@ -115,12 +116,20 @@ export function applyLyricFormattingProposal(
 
     const content = sectionLines.map((line) => line.displayText).join('\n')
     const contentHash = definitionContentHash(sectionType, content)
-    const dedupeKey = `${sectionType}:${contentHash}`
+    const dedupeKey = JSON.stringify([
+      sectionType,
+      sectionLines.map((line) => [
+        line.displayText,
+        current.chords
+          .filter((chord) => chord.lineId === line.id)
+          .map((chord) => [chord.anchor, chord.chord])
+      ])
+    ])
 
     let definition: SongSectionDefinitionRecord | undefined
     if (section.repeatsDefinitionId) {
       definition = definitionById.get(section.repeatsDefinitionId)
-      if (!definition) {
+      if (!definition || definitionsByHash.get(dedupeKey) !== definition) {
         return {
           ok: false,
           errors: [`Repeat definition ${section.repeatsDefinitionId} is not resolved`]
@@ -132,6 +141,16 @@ export function applyLyricFormattingProposal(
         const definitionId = newSongModelId()
         const orderedLineIds: string[] = []
         sectionLines.forEach((line, ordinal) => {
+          if (usedIds.has(line.id)) {
+            const original = line.id
+            line.id = newSongModelId()
+            chordCopies.push(
+              ...current.chords
+                .filter((chord) => chord.lineId === original)
+                .map((chord) => ({ ...chord, id: newSongModelId(), lineId: line.id }))
+            )
+          }
+          usedIds.add(line.id)
           line.definitionId = definitionId
           line.ordinal = ordinal
           orderedLineIds.push(line.id)
@@ -165,14 +184,16 @@ export function applyLyricFormattingProposal(
     })
   }
 
-  const nextLineIds = new Set(lines.map((line) => line.id))
-  const chords = preserveChordsForLines(current.chords, nextLineIds)
+  const chords = [...current.chords.filter((chord) => usedIds.has(chord.lineId)), ...chordCopies]
   const orderedOccurrenceIds = occurrences.map((occurrence) => occurrence.id)
 
   const structure: PersistedSongStructure = {
     version: { ...current.version },
-    definitions,
-    lines,
+    definitions: [
+      ...current.definitions.filter((def) => sharedDefinitions.has(def.id)),
+      ...definitions
+    ],
+    lines: [...retainedLines, ...lines],
     arrangements: current.arrangements.map((entry) =>
       entry.id === arrangement.id ? { ...entry, orderedOccurrenceIds } : entry
     ),
@@ -181,5 +202,26 @@ export function applyLyricFormattingProposal(
   }
 
   preserveOccurrencePerformance(current, structure, arrangement.id)
+  structure.occurrences.push(...others)
+  const grouped = proposal.sections.flatMap((section) =>
+    section.slides.length ? section.slides : [{ sourceSpanIds: section.sourceSpanIds }]
+  )
+  const proposedIds = grouped.flatMap((group) => group.sourceSpanIds)
+  const atoms = buildSourceDocumentFromStructure(structure).atoms
+  if (
+    proposedIds.length !== source.atoms.length ||
+    atoms.length !== proposedIds.length ||
+    proposedIds.some(
+      (id, i) =>
+        id !== source.atoms[i].id ||
+        atoms[i].text.replace(/\n$/, '') !== source.atoms[i].text.replace(/\n$/, '')
+    )
+  ) {
+    return { ok: false, errors: ['Proposal must preserve every lyric line in order'] }
+  }
+  let index = 0
+  structure.projectionSlideGroups = grouped.map((group) => ({
+    sourceSpanIds: group.sourceSpanIds.map(() => atoms[index++].id)
+  }))
   return { ok: true, structure }
 }

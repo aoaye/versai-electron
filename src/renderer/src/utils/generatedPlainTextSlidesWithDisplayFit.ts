@@ -26,6 +26,7 @@ import { createDomTextMeasurer } from './domTextMeasurer'
 import type { PresentationFontId } from './outputBranding'
 
 export interface GeneratedDisplayFitContext {
+  preservePageBreaks?: boolean
   templates?: DisplayTemplate[]
   assignments?: DisplayTemplateAssignments
   /** Matches compositor `defaultPresentationFont` when regions omit fontFamily. */
@@ -208,7 +209,7 @@ export function resolveGeneratedSplitRules(
   return variant.template.splitRules ?? {}
 }
 
-function resolveGeneratedPlainTextDisplayFit(
+export function resolveGeneratedPlainTextDisplayFit(
   context: GeneratedDisplayFitContext
 ): GeneratedPlainTextFitOptions | null {
   const authority = resolvePaginationAuthority(context.assignments)
@@ -292,11 +293,15 @@ export async function fitGeneratedPlainTextSlidesWithDisplayFit(
   const fit = resolveGeneratedPlainTextDisplayFit(context)
   if (!fit) {
     // Still honour split rules when DOM/fit context is unavailable.
-    const rules = resolveGeneratedSplitRules(context)
+    const rules = context.preservePageBreaks ? null : resolveGeneratedSplitRules(context)
     const expanded = expandSlidesBySplitRules(slides, rules)
     return withGeneratedContentType(expanded, context.contentType)
   }
 
-  const pages = await fitAndPaginateGeneratedPlainTextSlides(slides, fit, context.contentType)
+  const pages = await fitAndPaginateGeneratedPlainTextSlides(
+    slides,
+    context.preservePageBreaks ? { ...fit, splitRules: null } : fit,
+    context.contentType
+  )
   return withGeneratedContentType(pages, context.contentType)
 }

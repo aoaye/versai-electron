@@ -10,6 +10,10 @@ export function sourceSpanIdForLine(lineId: string): string {
 }
 
 export function lineIdFromSourceSpanId(spanId: string): string | null {
+  if (spanId.startsWith('repeat:')) {
+    const separator = spanId.indexOf(':', 7)
+    return separator > 7 ? spanId.slice(separator + 1) : null
+  }
   return spanId.startsWith(SOURCE_SPAN_LINE_PREFIX)
     ? spanId.slice(SOURCE_SPAN_LINE_PREFIX.length)
     : null
@@ -37,36 +41,25 @@ function linesForDefinition(
 
 /** Build a content-conserving source document from the current editor structure. */
 export function buildSourceDocumentFromSongEditor(doc: SongEditorDocument): SourceDocument {
-  const atoms: SourceAtom[] = []
-  for (const occurrence of orderedOccurrences(doc.structure)) {
-    const definition = doc.structure.definitions.find(
-      (entry) => entry.id === occurrence.definitionId
-    )
-    if (!definition) continue
-    const lines = linesForDefinition(doc.structure, definition.id)
-    lines.forEach((line, index) => {
-      const suffix = index < lines.length - 1 ? '\n' : ''
-      atoms.push({
-        id: sourceSpanIdForLine(line.id),
-        text: `${line.displayText}${suffix}`
-      })
-    })
-  }
-  return buildSourceDocument(atoms)
+  return buildSourceDocumentFromStructure(doc.structure)
 }
 
 export function buildSourceDocumentFromStructure(
   structure: PersistedSongStructure
 ): SourceDocument {
   const atoms: SourceAtom[] = []
+  const seen = new Set<string>()
   for (const occurrence of orderedOccurrences(structure)) {
     const lines = linesForDefinition(structure, occurrence.definitionId)
     lines.forEach((line, index) => {
       const suffix = index < lines.length - 1 ? '\n' : ''
       atoms.push({
-        id: sourceSpanIdForLine(line.id),
+        id: seen.has(line.id)
+          ? `repeat:${encodeURIComponent(occurrence.id)}:${line.id}`
+          : sourceSpanIdForLine(line.id),
         text: `${line.displayText}${suffix}`
       })
+      seen.add(line.id)
     })
   }
   return buildSourceDocument(atoms)

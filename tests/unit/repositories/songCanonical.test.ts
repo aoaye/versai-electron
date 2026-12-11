@@ -6,7 +6,9 @@ import {
   createSong,
   getSongById,
   updateSong,
-  listSongVersions
+  listSongVersions,
+  getSongStructure,
+  saveContentVersion
 } from '../../../src/db/repositories/songRepository'
 import {
   ensureSongsCanonicalMigrated,
@@ -22,6 +24,37 @@ describe('VRS-172 song versioning + canonical migration', () => {
     closeActiveTestDatabase()
   })
 
+  it('reopens reviewed pages in the pinned song version after the tip changes', async () => {
+    const { buildPersistedStructureFromLyrics } =
+      await import('../../../src/shared/songModel/buildFromLyrics')
+    const { structureWithReviewedPages, editorLyricPageText } =
+      await import('../../../src/shared/songModel/prepareLyrics')
+    const structure = buildPersistedStructureFromLyrics({
+      songId: 'prepared',
+      lyrics: '[chorus]\nFirst\nLast\n[chorus]\nFirst\nLast'
+    })
+    const input = {
+      songId: 'prepared',
+      title: 'Prepared',
+      projectedLyrics: structure.version.projectedLyrics,
+      projectedVerseArrangement: null,
+      createIfMissing: true
+    }
+    const first = await saveContentVersion({
+      ...input,
+      structure: structureWithReviewedPages(structure, [['First', 'Last'], ['First'], ['Last']])
+    })
+    await saveContentVersion({
+      ...input,
+      structure: structureWithReviewedPages(structure, [['First'], ['Last'], ['First', 'Last']])
+    })
+    expect(
+      editorLyricPageText((await getSongStructure('prepared', { versionId: first.versionId }))!)
+    ).toBe('First\nLast\n\nFirst\n\nLast')
+    expect(editorLyricPageText((await getSongStructure('prepared'))!)).toBe(
+      'First\n\nLast\n\nFirst\nLast'
+    )
+  })
   it('creates an initial version and tip pointer on createSong', async () => {
     await createSong(
       {

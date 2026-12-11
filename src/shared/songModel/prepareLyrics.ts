@@ -1,0 +1,158 @@
+import { applyBulkLyricsToStructure } from './applyBulkLyrics'
+import { buildSourceDocumentFromStructure } from './buildSourceDocumentFromEditor'
+import type { PersistedSongStructure } from './types'
+
+export type CaptionCue = { startMs: number; endMs: number; lines: string[] }
+export type LyricSearchMatch = {
+  id: number
+  title: string
+  artist: string
+  album: string
+  text: string
+}
+export type RecordingLyrics = { source: string; cues: CaptionCue[] }
+
+function clockMs(time: string): number {
+  return Math.round(
+    time
+      .replace(',', '.')
+      .split(':')
+      .reduce((seconds, value) => seconds * 60 + Number(value), 0) * 1000
+  )
+}
+
+/** A roll-up caption can repeat the preceding cue while both are visible. */
+export function parseCaptionCues(text: string): CaptionCue[] {
+  const cues: CaptionCue[] = []
+  const youtubeRollup = /^Kind: captions\s*$/m.test(text) && /align:start position:0%/.test(text)
+  let previous: CaptionCue | undefined
+  for (const block of text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .split(youtubeRollup ? /\n\n+/ : /\n[ \t]*\n/)) {
+    const rows = block.trim().split('\n')
+    if (/^(NOTE(?:\s|$)|STYLE$|REGION$)/.test(rows[0] ?? '')) continue
+    const timing = rows.findIndex((row) => row.includes('-->'))
+    if (timing < 0 || timing > 1) continue
+    const match = rows[timing]
+      .trim()
+      .match(
+        /^((?:\d{2,}:)?\d{2}:\d{2}[.,]\d{3})\s+-->\s+((?:\d{2,}:)?\d{2}:\d{2}[.,]\d{3})(?:\s|$)/
+      )
+    if (!match) continue
+    const startMs = clockMs(match[1]),
+      endMs = clockMs(match[2])
+    if (endMs <= startMs) continue
+    const lines = rows
+      .slice(timing + 1)
+      .map((row) =>
+        row
+          .replace(/<[^>]+>/g, '')
+          .replace(
+            /&(amp|lt|gt|nbsp|quot|apos);/g,
+            (_, key: string) =>
+              ({ amp: '&', lt: '<', gt: '>', nbsp: ' ', quot: '"', apos: "'" })[key] ?? ''
+          )
+          .trim()
+      )
+      .filter(Boolean)
+    let overlap = 0
+    if (previous && (startMs < previous.endMs || (youtubeRollup && startMs === previous.endMs))) {
+      for (let n = Math.min(previous.lines.length, lines.length); n > 0; n--) {
+        if (previous.lines.slice(-n).every((line, i) => line === lines[i])) {
+          overlap = n
+          break
+        }
+      }
+    }
+    previous = { startMs, endMs, lines }
+    if (overlap < lines.length) cues.push({ startMs, endMs, lines: lines.slice(overlap) })
+  }
+  return cues
+}
+
+export function previewLyricPages(
+  text: string,
+  marker: string,
+  keepPages: boolean,
+  preferredLines = 3
+): string[][] {
+  if (!Number.isSafeInteger(preferredLines) || preferredLines < 1)
+    throw new RangeError('Enter a positive whole number of lines.')
+  const pages: string[][] = []
+  let block: string[] = []
+  function flush(): void {
+    let index = 0
+    while (index < block.length) {
+      const remaining = block.length - index
+      const count = keepPages ? remaining : preferredLines
+      pages.push(block.slice(index, index + count))
+      index += count
+    }
+    block = []
+  }
+  for (const row of text.replace(/\r\n?/g, '\n').split('\n')) {
+    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) flush()
+    else block.push(row)
+  }
+  flush()
+  return pages
+}
+
+export function editorLyricPageText(structure: PersistedSongStructure): string {
+  const atoms = buildSourceDocumentFromStructure(structure).atoms
+  const ids = structure.projectionSlideGroups?.flatMap((group) => group.sourceSpanIds)
+  if (ids?.length === atoms.length && ids.every((id, i) => id === atoms[i].id)) {
+    let index = 0
+    return (structure.projectionSlideGroups ?? [])
+      .map((group) =>
+        group.sourceSpanIds.map(() => atoms[index++].text.replace(/\n$/, '')).join('\n')
+      )
+      .join('\n\n')
+  }
+  // The source marks every intra-section line with a trailing newline.
+  return atoms
+    .map((atom) => (atom.text.endsWith('\n') ? atom.text : atom.text + '\n\n'))
+    .join('')
+    .trimEnd()
+}
+
+export function structureWithReviewedPages(
+  current: PersistedSongStructure,
+  pages: string[][]
+): PersistedSongStructure {
+  const words = pages.flat()
+  if (!words.length) throw new Error('Add lyrics before applying.')
+  let structure = current
+  let atoms = buildSourceDocumentFromStructure(structure).atoms
+  const matches = (): boolean => {
+    const visible = atoms.filter((atom) => atom.text.trim())
+    return (
+      visible.length === words.length &&
+      visible.every((atom, i) => atom.text.replace(/\n$/, '') === words[i])
+    )
+  }
+  if (!matches()) {
+    if (atoms.some((atom) => atom.text.trim()))
+      throw new Error(
+        'Use a new song to import different words. Existing songs support changes to slide breaks here.'
+      )
+    structure = applyBulkLyricsToStructure(current, words.join('\n')).structure
+    atoms = buildSourceDocumentFromStructure(structure).atoms
+    if (!matches())
+      throw new Error(
+        'The editor could not preserve every line. Review section markers and leading or trailing spaces.'
+      )
+  }
+  let index = 0
+  const groups = pages.map((page) => {
+    const ids: string[] = []
+    for (let line = 0; line < page.length; line++) {
+      while (index < atoms.length && !atoms[index].text.trim()) ids.push(atoms[index++].id)
+      ids.push(atoms[index++].id)
+    }
+    return { sourceSpanIds: ids }
+  })
+  groups[groups.length - 1].sourceSpanIds.push(...atoms.slice(index).map((atom) => atom.id))
+  return { ...structure, projectionSlideGroups: groups }
+}

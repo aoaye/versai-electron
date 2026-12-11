@@ -498,6 +498,9 @@ export const songVersions = sqliteTable(
     /** Immutable flat projection snapshot for pinned historical reads (VRS-172). */
     projectedLyrics: text('projected_lyrics'),
     projectedVerseArrangement: text('projected_verse_arrangement'),
+    projectionSlideGroups: text('projection_slide_groups', { mode: 'json' }).$type<
+      import('../shared/songModel/types').ProjectionSlideGroupRecord[]
+    >(),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
   },
   (table) => ({

@@ -395,6 +395,7 @@ export function applySongEditorCommand(
       break
     }
     case 'apply_lyric_structure': {
+      if (command.title !== undefined) next.title = command.title
       next.structure = structuredClone(command.structure)
       next.structure.version = { ...doc.structure.version, ...command.structure.version }
       break
