@@ -13,6 +13,7 @@ import {
   V1_LIVE_RETRIEVAL_PROFILE,
   V1_MANUAL_RETRIEVAL_PROFILE
 } from '../../../src/shared/retrieval/retrievalProfile'
+import type { VectorIndexHit } from '../../../src/main/retrieval/vectorIndex'
 import {
   calibratedSemanticHits,
   createRetrievalEngine,
@@ -41,7 +42,7 @@ const JHN_16 = 'JHN.3.16'
 
 describe('fusion', () => {
   it('applies the BGE score floor exclusively to the calibrated matrix and encoder', () => {
-    const score = (value: number) => ({
+    const score = (value: number): VectorIndexHit => ({
       canonicalTextId: 'JHN.3.16',
       rowOffset: 0,
       score: value * 127 * 127

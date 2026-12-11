@@ -1,5 +1,6 @@
-const fs = require('node:fs')
-const transfer = new Set(require('./fixtures/operator-transfer.v1.json').map(({ query }) => query))
+import fs from 'node:fs'
+import transferFixtures from './fixtures/operator-transfer.v1.json' with { type: 'json' }
+const transfer = new Set(transferFixtures.map(({ query }) => query))
 
 function percentile(rows, p) {
   const values = rows.toSorted((a, b) => a - b)

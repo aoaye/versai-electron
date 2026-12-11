@@ -1,9 +1,10 @@
 /** Replay labeled text through the built desktop app with a disposable KJV profile. */
-const { _electron } = require('@playwright/test')
-const fs = require('node:fs')
-const path = require('node:path')
-const development = require('./fixtures/operator-queries.v1.json')
-const transfer = require('./fixtures/operator-transfer.v1.json')
+import { _electron } from '@playwright/test'
+import electronExecutable from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import development from './fixtures/operator-queries.v1.json' with { type: 'json' }
+import transfer from './fixtures/operator-transfer.v1.json' with { type: 'json' }
 const cases = [...development, ...transfer]
 const [profile, output, appRoot = process.cwd()] = process.argv.slice(2)
 if (!profile || !output || !fs.existsSync(path.join(profile, 'database.db'))) {
@@ -59,7 +60,7 @@ async function checkTypedUi(page, results) {
 
 async function main() {
   const app = await _electron.launch({
-    executablePath: require('electron'),
+    executablePath: electronExecutable,
     cwd: appRoot,
     args: [
       '.',
