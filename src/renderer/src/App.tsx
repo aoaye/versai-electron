@@ -1,3 +1,4 @@
+import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { OperatorHelp } from './help/OperatorHelp'
 import type { HelpAction, SongAction } from './help/operatorManual'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
@@ -225,6 +226,7 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
+  const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | null>(null)
   const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
@@ -544,33 +546,36 @@ function App(): React.JSX.Element {
     },
     [workspaceUserPresets, updateWorkspaceLayout, setActiveWorkflowPresetId]
   )
-  const handleSaveWorkflowPreset = useCallback(async () => {
-    const name = window.prompt('Save current layout as preset:')
-    if (!name) return
+  const handleSaveWorkflowPreset = useCallback(() => {
     const snapshot = dockviewControllerRef.current?.captureWorkingLayoutSnapshot()
     if (!snapshot) {
       toast('Workspace is not ready to save a layout.', 'warning')
       return
     }
-    const result = await saveWorkspaceUserPreset(name, snapshot)
-    if (!result.ok) {
-      toast(result.error, 'warning')
-      return
-    }
-    toast(`Saved layout preset “${result.preset.name}”.`, 'success')
+    setTextEntry({
+      title: 'Save layout preset',
+      label: 'Preset name',
+      onSubmit: async (name) => {
+        const result = await saveWorkspaceUserPreset(name, snapshot)
+        if (!result.ok) toast(result.error, 'warning')
+        else toast(`Saved layout preset “${result.preset.name}”.`, 'success')
+      }
+    })
   }, [saveWorkspaceUserPreset, toast])
   const handleRenameWorkflowPreset = useCallback(
-    async (presetId: string) => {
+    (presetId: string) => {
       const preset = workspaceUserPresets.find((p) => p.id === presetId)
       if (!preset) return
-      const name = window.prompt('Rename preset:', preset.name)
-      if (!name) return
-      const result = await renameWorkspaceUserPreset(presetId, name)
-      if (!result.ok) {
-        toast(result.error, 'warning')
-        return
-      }
-      toast('Preset renamed.', 'success')
+      setTextEntry({
+        title: 'Rename layout preset',
+        label: 'Preset name',
+        initialValue: preset.name,
+        onSubmit: async (name) => {
+          const result = await renameWorkspaceUserPreset(presetId, name)
+          if (!result.ok) toast(result.error, 'warning')
+          else toast('Preset renamed.', 'success')
+        }
+      })
     },
     [workspaceUserPresets, renameWorkspaceUserPreset, toast]
   )
@@ -2242,6 +2247,7 @@ function App(): React.JSX.Element {
   return (
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+        {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
         {helpOpen && (
           <OperatorHelp
             context={

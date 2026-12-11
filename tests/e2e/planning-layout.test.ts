@@ -35,6 +35,16 @@ test('Planning & Editing dedicates the widest pane to the editor', async () => {
       await page.getByRole('menuitem', { name: 'Default / Live Operation', exact: true }).click()
       await expect(panel('media-browser')).toBeVisible()
     }
+    const workspace = page.getByRole('button', { name: 'Workspace', exact: true })
+    await workspace.click()
+    await page.getByRole('menuitem', { name: /Save Current Layout as Preset/ }).click()
+    const presetName = page.getByRole('textbox', { name: 'Preset name' })
+    await expect(presetName).toBeFocused()
+    await presetName.fill('Rehearsal desk')
+    await presetName.press('Enter')
+    await expect(presetName).toHaveCount(0)
+    await workspace.click()
+    await expect(page.getByRole('menuitem', { name: 'Rehearsal desk', exact: true })).toBeVisible()
   } finally {
     await app.close()
     await rm(profile, { recursive: true, force: true })

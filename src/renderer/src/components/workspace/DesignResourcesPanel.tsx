@@ -1,3 +1,4 @@
+import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { useMemo, useState } from 'react'
 import {
   exportDesignResources,
@@ -27,6 +28,7 @@ export function DesignResourcesPanel({
   onDispatch,
   onApplyLayout
 }: DesignResourcesPanelProps): React.JSX.Element {
+  const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
   const [styleName, setStyleName] = useState('Custom Text')
   const [styleColor, setStyleColor] = useState('#ffffff')
   const [themeName, setThemeName] = useState('Custom Theme')
@@ -193,6 +195,7 @@ export function DesignResourcesPanel({
       data-capability-gate="none"
     >
       <div className="flex items-center justify-between gap-xs">
+        {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
         <h3 className="text-[10px] font-bold uppercase text-text-secondary">Design resources</h3>
         <span className="text-[9px] text-text-secondary">Core Free</span>
       </div>
@@ -247,8 +250,12 @@ export function DesignResourcesPanel({
                     className="h-6 px-1 text-[9px]"
                     data-capability-gate="none"
                     onClick={() => {
-                      const next = window.prompt('Rename style', style.name)
-                      if (next != null) renameStyle(style, next)
+                      setTextEntry({
+                        title: 'Rename style',
+                        label: 'Style name',
+                        initialValue: style.name,
+                        onSubmit: (name) => renameStyle(style, name)
+                      })
                     }}
                   >
                     Edit
