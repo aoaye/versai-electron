@@ -190,12 +190,13 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertDockviewShellVisible(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Hide Output Preview', { exact: true }).click()
+      await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
       await assertNoHorizontalOverflow(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Show Output Preview', { exact: true }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.getByRole('menuitem', {name:/^Show Output Preview/}).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
@@ -216,7 +217,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await assertDockviewShellVisible(page)
 
         await page.getByTestId('workspace-menu').click()
-        await page.getByText('Hide Output Preview', { exact: true }).click()
+        await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
         await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
         await page.waitForTimeout(800)
       } finally {
@@ -286,7 +287,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertScripturePanesFit()
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Library', { exact: true }).click()
+      await page.getByRole('menuitem',{name:/^Library/}).click()
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {

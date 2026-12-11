@@ -62,6 +62,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
             <React.Fragment key={item.id}>
               {item.separatorBefore ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem
+                aria-current={item.active || undefined}
                 disabled={item.disabled}
                 onClick={item.onClick}
                 title={item.tooltip ?? item.description}
@@ -76,7 +77,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
                 {item.icon && <span className="flex items-center pt-[1px]">{item.icon}</span>}
                 <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
                   <span className={cn('leading-tight', item.active && 'text-action-primary')}>
-                    {item.active ? '● ' : ''}
+                    {item.active && <span aria-hidden="true">● </span>}
                     {item.label}
                   </span>
                   {item.description ? (

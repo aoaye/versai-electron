@@ -59,10 +59,7 @@ jobs:
           npx playwright install --with-deps chromium
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run test:e2e -- \
-            tests/e2e/operator-workflows.test.ts tests/e2e/operator-help.test.ts \
-            tests/e2e/workspace-viewport.test.ts tests/e2e/planning-layout.test.ts \
-            tests/e2e/go-live.test.ts --workers=1 --reporter=line
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run test:e2e -- --workers=1 --reporter=line
 
       - name: Keep operator audit evidence
         if: always()
