@@ -1,6 +1,7 @@
 import { favoriteScriptures, bibleVerses, bibleTranslations } from '../../../src/db/schema'
 import {
   getVersesByBook,
+  searchVerses,
   getVersesByRange,
   getFavoriteScriptures,
   addFavoriteScripture,
@@ -16,6 +17,12 @@ describe('getVersesByBook', () => {
 
   afterEach(() => {
     closeActiveTestDatabase()
+  })
+
+  it('treats SQL wildcard characters as literal substring input', async () => {
+    expect(await searchVerses('KJV', '%')).toEqual([])
+    expect(await searchVerses('KJV', '_')).toEqual([])
+    expect((await searchVerses('KJV', 'God')).length).toBeGreaterThan(0)
   })
 
   it('returns every verse in the book ordered by chapter then verse', async () => {

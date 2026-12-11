@@ -216,6 +216,49 @@ describe('UtteranceAssembler', () => {
     expect(trigger!.queryText).not.toContain('token0')
   })
 
+  it('keeps only the active streaming utterance when a preceding citation is complete', () => {
+    let now = 1000
+    const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+    const first = 'John chapter three verse sixteen'
+    const next = 'Please open the parking lot gate'
+    assembler.ingest({
+      ...snapshotWithCommitted(first, '', { previousCommitted: '', committedText: first }),
+      policyId: 'streaming-direct'
+    })
+    now += 900
+    const committed = first + ' ' + next
+    const result = assembler.ingest({
+      ...snapshotWithCommitted(committed, '', {
+        previousCommitted: first,
+        committedText: committed
+      }),
+      policyId: 'streaming-direct'
+    })
+    expect(result?.queryText).toBe(next)
+    now += 100
+    expect(
+      assembler.ingest({
+        ...snapshotWithCommitted(committed, 'Romans chapter eight verse one'),
+        policyId: 'streaming-direct'
+      })?.queryText
+    ).toBe('Romans chapter eight verse one')
+  })
+
+  it('searches a shorter corrected utterance even when the previous query was longer', () => {
+    let now = 0
+    const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+    assembler.ingest(snapshotWithCommitted('a previous long announcement about arriving early'))
+    now += 900
+    expect(
+      assembler.ingest(
+        snapshotWithCommitted('God is love', '', {
+          previousCommitted: 'a previous long announcement about arriving early',
+          committedText: 'God is love'
+        })
+      )?.queryText
+    ).toBe('God is love')
+  })
+
   it('does not leak stale committed text after reset', () => {
     const assembler = new UtteranceAssembler({
       clock: { nowMs: () => 0 },

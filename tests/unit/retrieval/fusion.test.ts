@@ -1,4 +1,8 @@
 import {
+  parseEmbeddedScriptureReferences,
+  parseScriptureReferenceQuery
+} from '../../../src/main/referenceParserService'
+import {
   buildFusionDebug,
   expandAdjacentCandidates,
   fuseSourceHits,
@@ -10,6 +14,7 @@ import {
   V1_MANUAL_RETRIEVAL_PROFILE
 } from '../../../src/shared/retrieval/retrievalProfile'
 import {
+  calibratedSemanticHits,
   createRetrievalEngine,
   mapSemanticHitsToVerses
 } from '../../../src/main/retrieval/retrievalEngine'
@@ -35,6 +40,19 @@ const ROM_39 = 'ROM.8.39'
 const JHN_16 = 'JHN.3.16'
 
 describe('fusion', () => {
+  it('applies the BGE score floor exclusively to the calibrated matrix and encoder', () => {
+    const score = (value: number) => ({
+      canonicalTextId: 'JHN.3.16',
+      rowOffset: 0,
+      score: value * 127 * 127
+    })
+    const hits = [score(0.75), score(0.5)]
+    const digest = 'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e'
+    expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', digest)).toEqual(hits.slice(0, 1))
+    expect(calibratedSemanticHits(hits, 'fast-minilm-l6-v2', digest)).toEqual(hits)
+    expect(calibratedSemanticHits(hits, 'accurate-embeddinggemma-300m', digest)).toEqual(hits)
+    expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', 'other')).toEqual(hits)
+  })
   it('ranks a typed reference hit above lexical and semantic for the same query', async () => {
     const engine = createRetrievalEngine({
       profileFor: () => V1_MANUAL_RETRIEVAL_PROFILE,
@@ -59,6 +77,57 @@ describe('fusion', () => {
     expect(result.candidates[0]?.sources).toEqual(
       expect.arrayContaining(['reference', 'lexical', 'semantic'])
     )
+  })
+
+  it('keeps multiple named references in speech distinct with the installed alias parser', async () => {
+    createTestDatabase({ seedCanonical: true })
+    try {
+      const known = new Map([
+        ['JHN.3.16', 10],
+        ['ROM.8.28', 20]
+      ])
+      const engine = createRetrievalEngine({
+        profileFor: () => V1_LIVE_RETRIEVAL_PROFILE,
+        parse: parseScriptureReferenceQuery,
+        parseEmbedded: parseEmbeddedScriptureReferences,
+        lexicalSearch: jest.fn(),
+        semanticSearch: jest.fn(),
+        getOrdinal: (id) => known.get(id) ?? null
+      })
+      const res = await engine.search({
+        surface: 'live',
+        query:
+          'First read John chapter three verse sixteen and then Romans chapter eight verse twenty eight'
+      })
+      expect(res.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+        ['JHN.3.16', 'JHN.3.16'],
+        ['ROM.8.28', 'ROM.8.28']
+      ])
+    } finally {
+      closeActiveTestDatabase()
+    }
+  })
+
+  it('resolves known exact references without neighboring hits or embeddings', async () => {
+    const ids = ['JHN.3.16', 'JHN.3.17', 'JHN.3.19']
+    const semanticSearch = jest.fn()
+    const lexicalSearch = jest.fn()
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_MANUAL_RETRIEVAL_PROFILE,
+      parse: () => ({ ok: true, value: { segments: [], canonicalIds: ids, bookId: 'JHN' } }),
+      lexicalSearch,
+      semanticSearch,
+      getOrdinal: (id) => (ids.includes(id) ? Number(id.split('.')[2]) : null)
+    })
+    const result = await engine.search({ query: 'John 3:16-17,19', includeFusionDebug: true })
+    expect(result.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+      ['JHN.3.16', 'JHN.3.17'],
+      ['JHN.3.19', 'JHN.3.19']
+    ])
+    expect(result.partial.semanticOutcome).toBe('reference_resolved')
+    expect(result.fusionDebug?.referenceHits).toHaveLength(3)
+    expect(lexicalSearch).not.toHaveBeenCalled()
+    expect(semanticSearch).not.toHaveBeenCalled()
   })
 
   it('collapses lexical and semantic hits for the same verse into one combined score', () => {

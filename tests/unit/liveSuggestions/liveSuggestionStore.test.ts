@@ -214,6 +214,29 @@ describe('liveSuggestionStore', () => {
     expect(ids).toEqual(['JHN.3.14'])
   })
 
+  it('moves an unsupported prior suggestion to Recent after a successful abstention', async () => {
+    const store = useLiveSuggestionStore.getState()
+    const reference = searchResult('JHN.3.16', 0.08)
+    mockRetrievalSearch.mockResolvedValueOnce(reference).mockResolvedValueOnce({
+      ...reference,
+      data: { ...reference.data, candidates: [] }
+    })
+    mockHydrateCanonicalRefs
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('JHN.3.16', 'For God so loved')] })
+      .mockResolvedValueOnce({ success: true, data: [] })
+    store.setEnabled(true)
+    store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    store.ingestSnapshot(
+      snapshotWithCommitted('For the sound check we will count verse one and verse two and stop')
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(useLiveSuggestionStore.getState().cards).toEqual([])
+    expect(
+      useLiveSuggestionStore.getState().recentCards.map((card) => card.canonicalVerseId)
+    ).toEqual(['JHN.3.16'])
+  })
+
   it('acceptCard updates preview without changing liveSlideId', async () => {
     mockGetVersesByRange.mockResolvedValue({
       success: true,

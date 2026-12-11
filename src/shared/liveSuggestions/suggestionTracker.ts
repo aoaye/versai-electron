@@ -95,10 +95,13 @@ export class SuggestionTracker {
             }
       const promotionValue = promotion.value
       const prev = this.byRef.get(key)
-      const smoothed = prev
-        ? prev.smoothedScore * (1 - this.config.smoothingAlpha) +
-          promotionValue * this.config.smoothingAlpha
-        : promotionValue
+      // Weak neighbors from a previous utterance should not suppress a new,
+      // independently promotable rank-one result. Continue smoothing visible cards.
+      const smoothed =
+        prev && (prev.visible || promotionValue < this.config.promoteThreshold)
+          ? prev.smoothedScore * (1 - this.config.smoothingAlpha) +
+            promotionValue * this.config.smoothingAlpha
+          : promotionValue
 
       let visible = prev?.visible ?? false
       let promotedAtMs = prev?.promotedAtMs ?? null
@@ -129,6 +132,12 @@ export class SuggestionTracker {
 
     for (const [key, state] of [...this.byRef.entries()]) {
       if (seen.has(key)) continue
+      // Recent cards have their own bounded UI history. Expire untouched scoring
+      // state so a service cannot accumulate every verse it ever considered.
+      if (now - state.lastSeenMs > 60_000) {
+        this.byRef.delete(key)
+        continue
+      }
       const dwellElapsed =
         state.promotedAtMs != null ? now - state.promotedAtMs : this.config.minDwellMs
       if (state.visible && dwellElapsed >= this.config.minDwellMs) {

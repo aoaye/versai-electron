@@ -1,4 +1,4 @@
-import { eq, and, asc, like, gte, lte, inArray } from 'drizzle-orm'
+import { eq, and, asc, sql, gte, lte, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
 import { bibleTranslations, bibleVerses, favoriteScriptures } from '../schema'
 import { mapBibleVerse } from '../mapBibleVerse'
@@ -370,7 +370,12 @@ export async function searchVerses(
   return db
     .select(verseSelect)
     .from(bibleVerses)
-    .where(and(eq(bibleVerses.translationId, translationId), like(bibleVerses.text, `%${query}%`)))
+    .where(
+      and(
+        eq(bibleVerses.translationId, translationId),
+        sql`${bibleVerses.text} LIKE ${`%${query.replace(/[\\%_]/g, '\\$&')}%`} ESCAPE '\\'`
+      )
+    )
     .orderBy(asc(bibleVerses.bookNumber), asc(bibleVerses.chapter), asc(bibleVerses.verse))
     .limit(limit)
     .all()
@@ -400,12 +405,14 @@ export async function hydrateCanonicalRefs(
 
     const verses: ScriptureVerseInfo[] = []
     for (let chapter = start.chapter; chapter <= end.chapter; chapter += 1) {
-      const chapterVerses = await getVersesByRange(translationId, bookNumber, chapter)
-      for (const verse of chapterVerses) {
-        if (chapter === start.chapter && verse.verse < start.verse) continue
-        if (chapter === end.chapter && verse.verse > end.verse) continue
-        verses.push(verse)
-      }
+      const chapterVerses = await getVersesByRange(
+        translationId,
+        bookNumber,
+        chapter,
+        chapter === start.chapter ? start.verse : 1,
+        chapter === end.chapter ? end.verse : Number.MAX_SAFE_INTEGER
+      )
+      verses.push(...chapterVerses)
     }
     const first = verses[0]
     if (!first) continue

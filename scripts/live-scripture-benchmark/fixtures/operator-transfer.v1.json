@@ -1,0 +1,12 @@
+[
+  {"kind":"reference","query":"Ephesians 2:8","partial":"Ephesians chapter two verse eight","expected":["EPH.2.8"]},
+  {"kind":"reference","query":"let us read James chapter one verse five","expected":["JAS.1.5"]},
+  {"kind":"quote","query":"Be still and know that I am God","expected":["PSA.46.10"]},
+  {"kind":"quote","query":"Jesus Christ the same yesterday and to day and for ever","expected":["HEB.13.8"]},
+  {"kind":"paraphrase","query":"Don't worry about tomorrow because each day has enough trouble of its own","expected":["MAT.6.34"]},
+  {"kind":"paraphrase","query":"God gives wisdom generously to anyone who asks him","expected":["JAS.1.5"]},
+  {"kind":"negative","query":"Please check the livestream before the service starts","expected":[]},
+  {"kind":"negative","query":"The children's choir will meet downstairs after the service","expected":[]},
+  {"kind":"negative","query":"James and John are on the rota for next Wednesday","expected":[]},
+  {"kind":"negative","query":"Thank you for passing the microphone to our next speaker","expected":[]}
+]

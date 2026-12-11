@@ -656,6 +656,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const generation = ++retrievalSearchGeneration
     if (!query.trim()) {
       set({
+        loading: false,
+        searchQuery: '',
         searchResults: [],
         retrievalResults: [],
         lastSearchBackend: 'like',
@@ -720,6 +722,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const generation = ++retrievalSearchGeneration
     if (!trimmed) {
       set({
+        loading: false,
+        searchQuery: '',
         retrievalResults: [],
         searchResults: [],
         retrievalPartialSemantic: false,

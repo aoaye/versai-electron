@@ -27,12 +27,10 @@ let searchGeneration = 0
 const MAX_TRIGGER_HISTORY = 20
 
 function formatRefLabel(ref: HydratedCanonicalRef): string {
-  if (ref.verseStart === ref.verseEnd) {
-    return `${ref.bookName} ${ref.chapter}:${ref.verseStart}`
-  }
   if (ref.endChapter && ref.endChapter !== ref.chapter) {
     return `${ref.bookName} ${ref.chapter}:${ref.verseStart}–${ref.endChapter}:${ref.verseEnd}`
   }
+  if (ref.verseStart === ref.verseEnd) return `${ref.bookName} ${ref.chapter}:${ref.verseStart}`
   return `${ref.bookName} ${ref.chapter}:${ref.verseStart}-${ref.verseEnd}`
 }
 
@@ -44,7 +42,7 @@ async function loadVersesForHydrated(
   const verses: import('../../../shared/types').ScriptureVerseInfo[] = []
   for (let chapter = ref.chapter; chapter <= endChapter; chapter += 1) {
     const start = chapter === ref.chapter ? ref.verseStart : 1
-    const end = chapter === endChapter ? ref.verseEnd : undefined
+    const end = chapter === endChapter ? ref.verseEnd : Number.MAX_SAFE_INTEGER
     const res = await window.api.bible.getVersesByRange(
       translationId,
       ref.bookNumber,
@@ -168,7 +166,11 @@ function mergeCardsForSearchResult(
   currentRecent: HydratedSuggestion[]
 ): { cards: HydratedSuggestion[]; recentCards: HydratedSuggestion[] } {
   if (hydratedCards.length === 0) {
-    return { cards: currentCards, recentCards: currentRecent }
+    // Successful abstention retires the previous spoken answer. A card under
+    // the pointer and proactive speaker memory remain actionable.
+    hydratedCards = currentCards.filter(
+      (card) => card.memoryHint || card.canonicalVerseId === frozenRefId
+    )
   }
   const nextIds = new Set(hydratedCards.map((c) => c.canonicalVerseId))
   let nextCards = hydratedCards
@@ -183,7 +185,9 @@ function mergeCardsForSearchResult(
   const nextRecent = [
     ...displaced,
     ...currentRecent.filter(
-      (r) => !displaced.some((d) => d.canonicalVerseId === r.canonicalVerseId)
+      (r) =>
+        !nextIds.has(r.canonicalVerseId) &&
+        !displaced.some((d) => d.canonicalVerseId === r.canonicalVerseId)
     )
   ].slice(0, MAX_RECENT_CARDS)
 
