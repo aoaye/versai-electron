@@ -106,6 +106,7 @@ export async function withYoutubeRecording(
         [
           '--ignore-config',
           '--no-playlist',
+          '--no-progress',
           '--match-filter',
           'duration <= 600 & !is_live',
           '--max-filesize',
@@ -123,9 +124,14 @@ export async function withYoutubeRecording(
           '--',
           url
         ],
-        { signal, timeout: 120000, maxBuffer: maxBytes, windowsHide: true }
+        { signal, timeout: 600000, maxBuffer: maxBytes, windowsHide: true }
       )
     } catch (error) {
+      signal.throwIfAborted()
+      if ((error as { killed?: boolean }).killed)
+        throw new Error(
+          'YouTube download timed out after ten minutes. Retry or select a local recording.'
+        )
       throw new Error(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
           ? 'YouTube import requires yt-dlp on PATH.'
