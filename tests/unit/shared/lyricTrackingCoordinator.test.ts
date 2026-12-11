@@ -106,6 +106,29 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
   })
 
+  it('withholds a provisional cue when another occurrence supports the same transition', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    const lyrics =
+      '[verse]\nRadiant morning breaks\nGolden rivers carry us\n[chorus]\nRadiant morning breaks\nGolden rivers carry us'
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'repeat',
+      songId: 'repeat',
+      lyrics,
+      slides: [
+        { id: 'v1', sourceSlideId: 'repeat-1', text: 'Radiant morning breaks' },
+        { id: 'v2', sourceSlideId: 'repeat-1', text: 'Golden rivers carry us' },
+        { id: 'c1', sourceSlideId: 'repeat-2', text: 'Radiant morning breaks' },
+        { id: 'c2', sourceSlideId: 'repeat-2', text: 'Golden rivers carry us' }
+      ]
+    })
+    coordinator.manualAnchor({ slideId: 'v1' })
+    coordinator.ingestTranscript(transcript('radiant morning breaks', 'golden rivers carry', false))
+    const snapshot = coordinator.getSnapshot()
+    expect(snapshot.tracker?.slideId).toBe('v1')
+    expect(snapshot.followSuggestions.some((suggestion) => suggestion.kind === 'early')).toBe(false)
+  })
+
   it('clears tracker position and queues on song switch bind', () => {
     const songB = `[verse]
 Be thou my vision

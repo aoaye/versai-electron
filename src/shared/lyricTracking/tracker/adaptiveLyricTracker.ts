@@ -307,10 +307,9 @@ export class AdaptiveLyricTracker {
     const mode = this.state.mode
 
     if (mode === 'REACQUIRING' || mode === 'IDLE' || mode === 'UNCERTAIN') {
-      if (
-        rawScore >= this.policy.reacquireEnterScore ||
-        rawScore >= this.policy.enterTrackingScore
-      ) {
+      const threshold =
+        mode === 'REACQUIRING' ? this.policy.reacquireEnterScore : this.policy.enterTrackingScore
+      if (rawScore >= threshold) {
         return this.enterTracking(
           tMs,
           top,

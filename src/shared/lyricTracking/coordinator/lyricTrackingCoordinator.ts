@@ -812,6 +812,28 @@ export class LyricTrackingCoordinator {
       return null
     }
 
+    const currentLine = tracker.lineId ? document.linesById[tracker.lineId] : undefined
+    if (
+      currentLine &&
+      document.slides.some((other) => {
+        if (other.slideId === next.slideId || other.occurrenceId === next.occurrenceId) return false
+        const opening = other.lineIds[0] ? document.linesById[other.lineIds[0]] : undefined
+        const words = opening ? normalizeMatchText(opening.matchingText).tokens : []
+        if (!prefix.every((word, i) => word === words[i])) return false
+        const otherOccurrence = document.occurrencesById[other.occurrenceId]
+        return (
+          document.occurrencesById[currentLine.occurrenceId]?.definitionId ===
+            otherOccurrence?.definitionId ||
+          Object.values(document.linesById).some(
+            (candidate) =>
+              candidate.occurrenceId === other.occurrenceId &&
+              candidate.matchingText === currentLine.matchingText
+          )
+        )
+      })
+    )
+      return null
+
     return next.slideId
   }
 

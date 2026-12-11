@@ -181,6 +181,36 @@ describe('adaptiveLyricTracker (VRS-166)', () => {
     expect(result.snapshot.lineId).toBeTruthy()
   })
 
+  it('uses the higher score to reacquire after a break', () => {
+    const { document } = buildDoc()
+    const tracker = createAdaptiveLyricTracker({
+      enterTrackingScore: 0.4,
+      reacquireEnterScore: 0.45
+    })
+    tracker.bindDocument(document)
+    tracker.apply({ type: 'silence_start', tMs: 10 })
+    tracker.apply({ type: 'silence_end', tMs: 20 })
+    const [candidate] = createLexicalEvidenceMatcher().match(
+      { committedText: 'amazing grace how sweet the sound' },
+      document,
+      { mode: 'global' }
+    )
+    expect(
+      tracker.apply({
+        type: 'evidence',
+        tMs: 30,
+        evidence: [{ ...candidate!, contentScore: 0.42 }]
+      }).snapshot.mode
+    ).toBe('REACQUIRING')
+    expect(
+      tracker.apply({
+        type: 'evidence',
+        tMs: 40,
+        evidence: [{ ...candidate!, contentScore: 0.46 }]
+      }).snapshot.mode
+    ).toBe('TRACKING')
+  })
+
   it('manual anchors hold lineId until expiry then allow movement', () => {
     const { document } = buildDoc()
     const matcher = createLexicalEvidenceMatcher()

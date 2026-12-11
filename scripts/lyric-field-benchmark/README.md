@@ -58,3 +58,19 @@ slides, the current suggestion reached 33 intended slides during their label
 intervals. Including early cues reached 40. Two of 20 early cues appeared outside
 the target's draft interval. The replay simulates partials and commits at offline
 segment boundaries, so its lead times are not live latency estimates.
+
+## Real-time Electron audio replay
+
+Build the app, then run `node scripts/lyric-field-benchmark/replayElectron.mjs <corpus-dir> <report.json> <recording>…`
+from the repository root. Set `VERSAI_ELECTRON_BINARY` to an unpacked packaged
+executable to use its bundled runtime. FFmpeg decodes the original recordings, and
+Playwright uses a temporary app profile. It feeds 20 ms frames through the production
+preload audio API at real speed and records renderer receipt of lyric suggestions,
+transcript partials and dropped frames. Repeat occurrences are scored independently.
+It uses one slide per occurrence, so this is not yet a multi-slide operator test.
+
+Two repeat-handling alternatives reduced early-cue coverage in the draft transcript
+replay. A narrower ambiguity check preserved coverage at 40 of 89 intended slides
+and reduced early cues outside target intervals from 2 of 20 to 0 of 16. The
+separate higher reacquisition threshold is now enforced after a break. These
+comparisons use the same draft timelines and should be repeated on held-out audio.

@@ -6,6 +6,7 @@
 import type { LyricTrackingDocument } from '../lyricTracking/types'
 import {
   projectChordsForDisplay,
+  resolveSectionChordKey,
   type PersistedSongStructure,
   type SongEditorDocument,
   type SongEditorProjectionState
@@ -197,12 +198,23 @@ export function buildMusicianChordViewModel(input: {
     }
   }
 
-  const projected = projectChordsForDisplay(toEditorDoc(input.structure), toProjection(options))
-  const byLine = new Map<string, typeof projected>()
-  for (const p of projected) {
-    const list = byLine.get(p.lineId) ?? []
-    list.push(p)
-    byLine.set(p.lineId, list)
+  const editorDoc = toEditorDoc(input.structure)
+  const projection = toProjection(options)
+  const projections = new Map<
+    string | undefined,
+    Map<string, ReturnType<typeof projectChordsForDisplay>>
+  >()
+  const chordsForKey = (key?: string): Map<string, ReturnType<typeof projectChordsForDisplay>> => {
+    const cached = projections.get(key)
+    if (cached) return cached
+    const byLine = new Map<string, ReturnType<typeof projectChordsForDisplay>>()
+    for (const chord of projectChordsForDisplay(editorDoc, projection, key)) {
+      const entries = byLine.get(chord.lineId) ?? []
+      entries.push(chord)
+      byLine.set(chord.lineId, entries)
+    }
+    projections.set(key, byLine)
+    return byLine
   }
 
   const chordsById = new Map(input.structure.chords.map((c) => [c.id, c]))
@@ -217,8 +229,12 @@ export function buildMusicianChordViewModel(input: {
       (item) => item.id === occurrence?.arrangementId
     )
     const performance = { ...arrangement?.performance, ...occurrence?.performance }
+    const sectionKey = performance.concertKey
+      ? resolveSectionChordKey(editorDoc, projection, performance.concertKey)
+      : null
+    const byLine = chordsForKey(sectionKey?.concertKey)
     let summary = [
-      performance.concertKey,
+      sectionKey?.displayKey ?? performance.concertKey,
       performance.tempoBpm ? `${performance.tempoBpm} BPM` : null,
       performance.timeSignature,
       performance.bars ? `${performance.bars} bars` : null,
@@ -295,7 +311,7 @@ export function buildMusicianChordViewModel(input: {
   }
 
   if (rows.length === 0) {
-    if (projected.length === 0) {
+    if (input.structure.chords.length === 0) {
       return { status: 'empty' }
     }
     return {

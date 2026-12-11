@@ -213,6 +213,28 @@ Sing loud`
     expect(structure.chords[0]?.chord.sourceToken).toBe('G')
   })
 
+  it('keeps modulation, transposed chord shapes and Nashville numbers in agreement', () => {
+    const { structure, liveSlideId, lyricTracking } = fixture()
+    structure.occurrences[0]!.performance = { concertKey: 'A' }
+    const run = (
+      notationSystem: 'letter' | 'nashville'
+    ): ReturnType<typeof buildMusicianChordViewModel> =>
+      buildMusicianChordViewModel({
+        structure,
+        lyricTracking,
+        liveSlideId,
+        options: { displayKey: 'C', capo: 2, notationSystem, lookAheadOccurrences: 0 }
+      })
+    const letters = run('letter')
+    const numbers = run('nashville')
+    expect(letters.status).toBe('live')
+    expect(numbers.status).toBe('live')
+    if (letters.status !== 'live' || numbers.status !== 'live') return
+    expect(letters.value.rows[0]?.performanceSummary).toBe('D')
+    expect(letters.value.rows[0]?.chords.map((item) => item.rendered)).toEqual(['C', 'F'])
+    expect(numbers.value.rows[0]?.chords.map((item) => item.rendered)).toEqual(['1', '4'])
+  })
+
   it('skips adaptive suggestion when that occurrence is already look-ahead', () => {
     const { structure, liveSlideId, lyricTracking } = fixture()
     const nextSlide = lyricTracking.slides[1]
