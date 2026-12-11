@@ -54,6 +54,33 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     ;({ listModels } = installBaseMockApi())
   })
 
+  it('prepares reviewed pages offline, remembers the marker and undoes the import in one step', async () => {
+    localStorage.clear()
+    const editor = createRef<SongEditorRef>()
+    render(<SongEditor ref={editor} song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics' }))
+    fireEvent.change(screen.getByLabelText('Song name'), { target: { value: 'Rehearsal' } })
+    fireEvent.change(screen.getByLabelText(/Split marker/), { target: { value: 'xxx' } })
+    fireEvent.change(screen.getByLabelText('Lyric draft'), {
+      target: { value: 'A\nB\nC\nD\nxxx\nE' }
+    })
+    expect(screen.getByLabelText('Slide preview').children.length).toBe(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Apply reviewed slides' }))
+    expect((screen.getByLabelText('Title *') as HTMLInputElement).value).toBe('Rehearsal')
+    expect(
+      (screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement).value
+    ).toContain('D\nE')
+    act(() => {
+      editor.current?.undo()
+    })
+    expect((screen.getByLabelText('Title *') as HTMLInputElement).value).toBe('Untitled Song')
+    expect((screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics' }))
+    expect((screen.getByLabelText(/Split marker/) as HTMLInputElement).value).toBe('xxx')
+    localStorage.clear()
+  })
+
   it('places Title, Artist, Composer, Tags, and Save Song in the pinned top header above the lyrics body', async () => {
     render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
     await waitFor(() => expect(listModels).toHaveBeenCalled())

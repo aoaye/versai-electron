@@ -1,3 +1,5 @@
+import { buildProjectionSlidesFromStructure } from '../../../shared/songModel/projectionSlides'
+import { toLyricTrackingDocument } from '../../../shared/songModel/toLyricTrackingDocument'
 import type {
   DisplayTemplate,
   DisplayTemplateAssignments
@@ -23,6 +25,7 @@ export interface LyricsDisplayFitContext {
   roleContent?: GeneratedRoleContentOptions
   languageTag?: string | null
   songId?: string
+  versionId?: string | null
   songUpdatedAt?: string | number | Date | null
 }
 
@@ -40,6 +43,27 @@ export async function lyricsToSlidesWithDisplayFitAndTracking(
   idPrefix: string,
   context: LyricsDisplayFitContext = {}
 ): Promise<LyricsDisplayFitResult> {
+  if (context.songId && typeof window !== 'undefined' && window.api?.songs?.getStructure) {
+    const response = await window.api.songs
+      .getStructure(
+        context.songId,
+        context.versionId ? { versionId: context.versionId } : undefined
+      )
+      .catch(() => null)
+    const structure = response?.success && response.data
+    const authored = structure && buildProjectionSlidesFromStructure(structure, idPrefix)
+    if (structure && authored) {
+      const document = toLyricTrackingDocument({ structure, songId: context.songId, idPrefix })
+      const slides = await fitGeneratedPlainTextSlidesWithDisplayFit(
+        authored.map((slide) => withGeneratedRoleContent(slide, context.roleContent)),
+        { ...context, preservePageBreaks: true, contentType: 'song' }
+      )
+      return {
+        slides,
+        document: attachTrackingToFinalSlides(document, document.slides, slides, document.linesById)
+      }
+    }
+  }
   const splitRules = resolveGeneratedSplitRules({
     templates: context.templates,
     assignments: context.assignments,

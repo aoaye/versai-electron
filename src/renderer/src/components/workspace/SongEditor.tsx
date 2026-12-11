@@ -1,3 +1,4 @@
+import { PrepareLyricsDialog } from './PrepareLyricsDialog'
 import React, {
   useState,
   useEffect,
@@ -95,6 +96,7 @@ function contentFingerprint(doc: { structure: PersistedSongStructure }): string 
       occurrences: doc.structure.occurrences,
       arrangements: doc.structure.arrangements,
       chords: doc.structure.chords,
+      projectionSlideGroups: doc.structure.projectionSlideGroups ?? null,
       meta: doc.structure.version.meta
     }
   })
@@ -109,6 +111,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const [isLoading, setIsLoading] = useState(Boolean(song))
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
+    const [prepareOpen, setPrepareOpen] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [helpOpen, setHelpOpen] = useState(false)
     const [chordDraft, setChordDraft] = useState<{
@@ -479,6 +482,19 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     return (
       <>
         <SongEditorHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+        {prepareOpen && (
+          <PrepareLyricsDialog
+            key={doc.songId}
+            title={doc.title}
+            structure={doc.structure}
+            onClose={() => setPrepareOpen(false)}
+            onApply={(structure, title) => {
+              const result = history.dispatch({ type: 'apply_lyric_structure', structure, title })
+              setBulkLyricsDraft(result.doc.projectedLyrics ?? '')
+              setPrepareOpen(false)
+            }}
+          />
+        )}
         <LyricStructureReviewDialog
           isOpen={
             structureProposal.state.phase === 'review' || structureProposal.state.phase === 'error'
@@ -760,6 +776,22 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   >
                     <BookOpen size={13} weight="bold" />
                     How to use
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      if (
+                        bulkLyricsDraft !== (doc.projectedLyrics ?? '') &&
+                        bulkLyricsDraft.trim()
+                      ) {
+                        setError('Apply your bulk lyric edits before opening Prepare lyrics.')
+                        return
+                      }
+                      setPrepareOpen(true)
+                    }}
+                  >
+                    Prepare lyrics
                   </Button>
                 </div>
                 <div

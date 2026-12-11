@@ -49,6 +49,7 @@ export async function previewLibrarySong(song: SongWithTags): Promise<ProjectSli
     defaultPresentationFont: settings.defaultPresentationFont,
     roleContent: { title: song.title },
     songId: song.id,
+    versionId: song.latestVersionId,
     songUpdatedAt: song.updatedAt
   })
   applyTransientPreview(
@@ -100,6 +101,7 @@ export async function previewDocumentSession(sessionId: DocumentSessionId): Prom
       defaultPresentationFont: settings.defaultPresentationFont,
       roleContent: { title: song.title },
       songId: song.id,
+      versionId: song.latestVersionId,
       songUpdatedAt: song.updatedAt
     })
     applyTransientPreview(

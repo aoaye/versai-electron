@@ -1,3 +1,4 @@
+import { buildSourceDocumentFromStructure } from './buildSourceDocumentFromEditor'
 import { newSongModelId } from './ids'
 import type { PersistedSongStructure } from './types'
 
@@ -66,5 +67,17 @@ export function remapPersistedStructureIds(
     lineId: lineMap.get(chord.lineId) ?? chord.lineId
   }))
 
+  if (input.projectionSlideGroups?.length) {
+    const previous = buildSourceDocumentFromStructure(input).atoms
+    const next = buildSourceDocumentFromStructure(structure).atoms
+    const newIdByOld = new Map(previous.map((atom, i) => [atom.id, next[i]!.id]))
+    const ids = input.projectionSlideGroups.flatMap((group) => group.sourceSpanIds)
+    structure.projectionSlideGroups =
+      ids.length === previous.length && ids.every((id, i) => id === previous[i]?.id)
+        ? input.projectionSlideGroups.map((group) => ({
+            sourceSpanIds: group.sourceSpanIds.map((id) => newIdByOld.get(id)!)
+          }))
+        : null
+  }
   return structure
 }

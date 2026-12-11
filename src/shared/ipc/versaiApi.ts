@@ -1347,6 +1347,27 @@ export interface VersaiOperatorBusApi {
 }
 
 export interface VersaiAPI {
+  cancelRecordingLyrics: (id: string) => void
+  searchOnlineLyrics: (
+    title: string,
+    artist: string
+  ) => Promise<import('../songModel/prepareLyrics').LyricSearchMatch[]>
+  recordingLyrics: (
+    request:
+      | {
+          id: string
+          method: 'captions' | 'ocr' | 'audio'
+          mediaUrl?: string
+          brightText?: boolean
+        }
+      | {
+          id: string
+          method: 'youtube' | 'youtube-screen' | 'youtube-audio'
+          url: string
+          language: string
+          brightText?: boolean
+        }
+  ) => Promise<import('../songModel/prepareLyrics').RecordingLyrics | null>
   stream: VersaiStreamApi
   fs: VersaiFsApi
   display: VersaiDisplayApi

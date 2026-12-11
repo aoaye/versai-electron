@@ -1,3 +1,4 @@
+import { buildProjectionSlidesFromStructure } from './projectionSlides'
 import type { ProjectSlide } from '../types'
 import { splitSectionIntoSlideChunks } from '../lyricTracking/sectionSlideChunks'
 import type {
@@ -137,6 +138,24 @@ export function toLyricTrackingDocument(
     if (i < occurrences.length - 1) occurrences[i]!.nextOccurrenceId = occurrences[i + 1]!.id
   }
 
+  const authored = buildProjectionSlidesFromStructure(structure, idPrefix)
+  if (authored && structure.projectionSlideGroups) {
+    // The source document and the tracking document walk the same arrangement.
+    const performed = orderedOcc.flatMap((occ) =>
+      (linesByDefinition.get(occ.definitionId) ?? []).map((_, i) => `${occ.id}:L${i}`)
+    )
+    logicalSlideMaps.length = 0
+    let offset = 0
+    structure.projectionSlideGroups.forEach((group, i) => {
+      const ids = performed.slice(offset, offset + group.sourceSpanIds.length)
+      logicalSlideMaps.push({
+        slideId: authored[i]!.id,
+        occurrenceId: linesById[ids[0]!]!.occurrenceId,
+        lineIds: ids
+      })
+      offset += ids.length
+    })
+  }
   const deck = input.slides && input.slides.length > 0 ? input.slides : builtSlides
   const slides: LyricTrackingSlide[] = []
   const slidesById: Record<string, LyricTrackingSlide> = {}

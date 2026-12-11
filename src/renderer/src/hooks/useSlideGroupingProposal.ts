@@ -1,3 +1,5 @@
+import { resolveGeneratedPlainTextDisplayFit } from '../utils/generatedPlainTextSlidesWithDisplayFit'
+import { useSettingsStore } from '../stores/settingsStore'
 import { useCallback, useMemo, useState } from 'react'
 import type { SongEditorDocument } from '../../../shared/songModel'
 import {
@@ -11,7 +13,6 @@ import type { SlideGroupingProposal } from '../../../shared/structuredGeneration
 import { validateSlideGroupingProposal } from '../../../shared/structuredGeneration/tasks/slideGrouping'
 import type { SourceDocument } from '../../../shared/structuredGeneration/sourceSpans'
 import type { EvaluateSlideGroupingProposalResult } from '../../../shared/songModel/evaluateSlideGroupingProposal'
-import { createDomTextMeasurer } from '../utils/domTextMeasurer'
 
 export type SlideGroupingReviewPhase = 'idle' | 'running' | 'review' | 'error'
 
@@ -120,11 +121,29 @@ export function useSlideGroupingProposal(document: SongEditorDocument): {
       return
     }
 
-    const measurer = createDomTextMeasurer()
+    const settings = useSettingsStore.getState()
+    const fit = resolveGeneratedPlainTextDisplayFit({
+      templates: settings.displayTemplates,
+      assignments: settings.displayTemplateAssignments,
+      defaultPresentationFont: settings.defaultPresentationFont,
+      contentType: 'song'
+    })
+    if (!fit) {
+      setState((current) => ({
+        ...current,
+        phase: 'error',
+        runErrors: [
+          'Select a song display template with a measurable text region before coaching projection.'
+        ]
+      }))
+      return
+    }
     const evaluation = await evaluateSlideGroupingProposal({
       source: sourceDocument,
       proposal: validation.value,
-      measurer,
+      measurer: fit.measurer,
+      region: fit.region,
+      box: fit.box,
       currentProjectionSlideGroups:
         document.structure.projectionSlideGroups ??
         buildDefaultProjectionSlideGroups(sourceDocument)

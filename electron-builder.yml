@@ -28,6 +28,7 @@ asarUnpack:
   - node_modules/sharp/**/*
   - node_modules/node-llama-cpp/**/*
   - node_modules/@node-llama-cpp/**/*
+  - out/main/recordingLyricsUtility.js
   - out/main/transcriptionUtility.js
   - out/main/structuredGenerationUtility.js
   - out/main/embeddingUtility.js

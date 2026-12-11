@@ -16,6 +16,7 @@ export interface SlideGroupingMeasurementContext {
 }
 
 export interface EvaluateSlideGroupingProposalInput {
+  box?: { width: number; height: number }
   source: SourceDocument
   proposal: SlideGroupingProposal
   measurer: TextMeasurer
@@ -65,20 +66,21 @@ export async function evaluateSlideGroupingProposal(
 
   const { template, region: defaultRegion } = defaultTemplateAndRegion()
   const region = input.region ?? defaultRegion
-  const box = resolveAvailableBox({
-    template,
-    regionId: region.id,
-    outputWidth: template.referenceWidth,
-    outputHeight: template.referenceHeight,
-    fitMode: 'none'
-  }) ?? {
-    width: template.referenceWidth,
-    height: template.referenceHeight,
-    frameWidth: template.referenceWidth,
-    frameHeight: template.referenceHeight,
-    x: 0,
-    y: 0
-  }
+  const box = input.box ??
+    resolveAvailableBox({
+      template,
+      regionId: region.id,
+      outputWidth: template.referenceWidth,
+      outputHeight: template.referenceHeight,
+      fitMode: 'none'
+    }) ?? {
+      width: template.referenceWidth,
+      height: template.referenceHeight,
+      frameWidth: template.referenceWidth,
+      frameHeight: template.referenceHeight,
+      x: 0,
+      y: 0
+    }
   const sourceGroupId = `coach:${input.source.hash}`
 
   async function measureGroups(groups: ProjectionSlideGroupRecord[]): Promise<{
