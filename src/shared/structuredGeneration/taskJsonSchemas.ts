@@ -1,3 +1,4 @@
+import { TRANSCRIPT_DISPLAY_POLISH_TASK_VERSION } from './tasks/transcriptDisplayPolish'
 import type { StructuredTaskId } from './types'
 
 export interface GbnfCompatibleJsonSchema {
@@ -9,11 +10,11 @@ export interface GbnfCompatibleJsonSchema {
   additionalProperties?: boolean
 }
 
-function envelopeProperties(sourceHash?: string): Record<string, unknown> {
+function envelopeProperties(sourceHash?: string, taskVersion = '1.0.0'): Record<string, unknown> {
   return {
     schemaVersion: { type: 'integer', enum: [1] },
     sourceHash: sourceHash ? { type: 'string', enum: [sourceHash] } : { type: 'string' },
-    taskVersion: { type: 'string', enum: ['1.0.0'] }
+    taskVersion: { type: 'string', enum: [taskVersion] }
   }
 }
 
@@ -175,7 +176,7 @@ function buildTranscriptDisplayPolishSchema(sourceHash?: string): GbnfCompatible
   return {
     type: 'object',
     properties: {
-      ...envelopeProperties(sourceHash),
+      ...envelopeProperties(sourceHash, TRANSCRIPT_DISPLAY_POLISH_TASK_VERSION),
       polishedText: { type: 'string' }
     },
     required: ['schemaVersion', 'sourceHash', 'taskVersion', 'polishedText'],

@@ -234,9 +234,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
     this.modelDir = resolvedDir
     this.punctuationService = this.options.punctuation ?? new OnlinePunctuationService()
-    this.secondPassFinalizer =
-      this.options.secondPass ??
-      new WhisperSecondPassFinalizer(this.options.onFinalizationAudio ? null : undefined)
+    this.configureSecondPass()
     this.allowlist = this.buildAllowlist()
     this.clearSegmentBuffer()
     this.audioTimeMs = 0
@@ -334,10 +332,23 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   setPerformanceMode(mode: SystemPerformanceMode): void {
+    const wasLowPower = this.performanceMode === 'low-power'
     this.performanceMode = mode
+    if (this.running) this.configureSecondPass()
+    if (wasLowPower && this.segmentOpen) this.segmentTruncated = true
     if (mode === 'low-power') {
       this.clearSegmentBuffer()
       this.segmentTruncated = this.segmentOpen
+    }
+  }
+
+  private configureSecondPass(): void {
+    if (this.performanceMode === 'low-power') {
+      this.secondPassFinalizer = undefined
+    } else {
+      this.secondPassFinalizer ??=
+        this.options.secondPass ??
+        (this.options.onFinalizationAudio ? undefined : new WhisperSecondPassFinalizer())
     }
   }
 
@@ -352,6 +363,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.running = false
     this.stream = null
     this.recognizer = null
+    this.secondPassFinalizer = undefined
     this.lastPartial = ''
     this.clearSegmentBuffer()
   }

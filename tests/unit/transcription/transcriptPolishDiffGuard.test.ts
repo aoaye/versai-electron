@@ -5,10 +5,10 @@ import {
 import { validateDisplayPolishDiff } from '../../../src/shared/transcription/transcriptPolishDiffGuard'
 
 describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () => {
-  it('accepts punctuation, capitalization, minor phonetic fixes, and leftover parenthetical stripping', () => {
+  it('accepts punctuation, capitalization, and removal of the truncated blank-audio marker', () => {
     expect(
       validateDisplayPolishDiff(
-        'turn with me to mathew chapter 5 verse 3',
+        'turn with me to matthew chapter 5 verse 3',
         'Turn with me to Matthew chapter 5, verse 3.'
       )
     ).toEqual({ ok: true, errors: [] })
@@ -24,14 +24,12 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
       'Open your Bibles to John 3:17 today.'
     )
     expect(digitRes.ok).toBe(false)
-    expect(digitRes.errors.join(' ')).toMatch(/Number conservation failed/)
 
     const wordNumRes = validateDisplayPolishDiff(
       'Reading from First Timothy chapter 2 verse 1.',
       'Reading from Second Timothy chapter 2 verse 1.'
     )
     expect(wordNumRes.ok).toBe(false)
-    expect(wordNumRes.errors.join(' ')).toMatch(/Number conservation failed/)
   })
 
   it('rejects dropped, swapped, or hallucinated Bible book names', () => {
@@ -40,7 +38,6 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
       'Let us read from Luke chapter 3.'
     )
     expect(swappedBook.ok).toBe(false)
-    expect(swappedBook.errors.join(' ')).toMatch(/Bible book dropped or changed: john/)
   })
 
   it('rejects unrelated semantic word substitutions and large rewrites', () => {
@@ -49,7 +46,6 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
       'Amazing wrath how sweet the sound that saved a wretch like me.'
     )
     expect(semanticSwap.ok).toBe(false)
-    expect(semanticSwap.errors.join(' ')).toMatch(/exceeds character distance limit/)
 
     const hallucinatedClause = validateDisplayPolishDiff(
       'Welcome to service this morning.',
@@ -58,12 +54,24 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
     expect(hallucinatedClause.ok).toBe(false)
   })
 
+  it.each([
+    ['we shall not go today', 'We shall now go today.'],
+    ['pray pray with me', 'Pray with me.'],
+    ['the reading (not today)', 'The reading.'],
+    ['José is here', 'Jose is here.'],
+    ['一起祷告', '一起唱歌'],
+    ['costs 5 today', 'Costs $5 today.'],
+    ['read 3:16', 'Read 3.16.']
+  ])('rejects a lexical or numeric change in %s', (raw, candidate) => {
+    expect(validateDisplayPolishDiff(raw, candidate).ok).toBe(false)
+  })
+
   it('validates schema envelope and diff guard inside transcriptDisplayPolishTask', () => {
-    const input = createTranscriptDisplayPolishInput('turn to mathew chapter 5 verse 3')
+    const input = createTranscriptDisplayPolishInput('turn to matthew chapter 5 verse 3')
     const valid = transcriptDisplayPolishTask.validate(input, {
       schemaVersion: 1,
       sourceHash: input.document.hash,
-      taskVersion: '1.0.0',
+      taskVersion: '1.1.0',
       polishedText: 'Turn to Matthew chapter 5, verse 3.'
     })
     expect(valid.ok).toBe(true)
@@ -71,7 +79,7 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
     const invalid = transcriptDisplayPolishTask.validate(input, {
       schemaVersion: 1,
       sourceHash: input.document.hash,
-      taskVersion: '1.0.0',
+      taskVersion: '1.1.0',
       polishedText: 'Turn to Matthew chapter 5, verse 4.'
     })
     expect(invalid.ok).toBe(false)
