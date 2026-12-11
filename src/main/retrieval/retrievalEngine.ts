@@ -383,12 +383,46 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
 
+      const parsed = deps.parse(query, options.languageTag, 'auto')
+      let rawRefIds = parsed.ok ? parsed.value.canonicalIds : []
+      if (rawRefIds.length === 0 && deps.parseEmbedded) {
+        const embedded = deps.parseEmbedded(query, options.languageTag)
+        rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
+      }
+      // A current explicit citation takes precedence over a mention, denial, or
+      // ambiguous quotation elsewhere in the utterance. Historical citations
+      // may yield to independently verified wording that follows them.
+      const mentionsPast = /\b(?:previously|earlier|last (?:week|time|group)|yesterday)\b/iu.test(
+        query
+      )
       const wording =
-        surface === 'live'
+        surface === 'live' && (!rawRefIds.length || mentionsPast)
           ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse)
           : undefined
-      if (wording && (wording.exact.length || wording.ambiguous || wording.reported)) {
-        const hits = wording.exact
+      let corroboration: SourceHit[] = []
+      const semanticOptions = {
+        supersedeKey: options.supersedeKey ?? 'live-semantic',
+        signal: options.signal
+      }
+      if (wording?.terminalQuery) {
+        const ready = (await deps.getSemanticReadiness?.()) ?? 'ready'
+        if (ready === 'ready') {
+          const outcome = await raceSemanticSearch(
+            deps.semanticSearch(wording.terminalQuery, semanticK, semanticOptions),
+            profile.semanticTimeoutMs
+          )
+          if (outcome.kind === 'ok')
+            corroboration = outcome.hits.filter(
+              (hit) => hit.rank === 1 && hit.canonicalVerseId === wording.exact[0]?.canonicalVerseId
+            )
+        }
+      }
+      const confirmed = wording?.exact.length && (!wording.terminalQuery || corroboration.length)
+      if (
+        wording &&
+        (confirmed || (!rawRefIds.length && (wording.ambiguous || wording.reported)))
+      ) {
+        const hits = [...wording.exact, ...corroboration]
         return {
           query,
           surface,
@@ -409,12 +443,6 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
             ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) }
             : {})
         }
-      }
-      const parsed = deps.parse(query, options.languageTag, 'auto')
-      let rawRefIds = parsed.ok ? parsed.value.canonicalIds : []
-      if (rawRefIds.length === 0 && deps.parseEmbedded) {
-        const embedded = deps.parseEmbedded(query, options.languageTag)
-        rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
       }
       // Exact citations have a complete answer. Preserve their order, ranges and gaps,
       // and avoid a semantic neighbor being attached to the verse the operator named.

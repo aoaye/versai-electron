@@ -22,7 +22,7 @@ function lexicalHits(rows: WordingRow[]): SourceHit[] {
 
 // Quotation, reporting and negation are different speech acts, even when the words match.
 const REPORTED_WORDING =
-  /\b(?:called|titled|named|motto|slogan|poster|film|lyrics|denied|deny|denies|whether|never said|did not say|didnt say)\b/u
+  /\b(?:called|titled|named|motto|slogan|poster|film|lyrics|piece|novel|title|song|phrase|denied|deny|denies|whether|what if|suppose|no one believes|did not|didnt|never|not true)\b/u
 const QUOTE_CUE =
   /\b(?:scripture|bible|passage|verse|reading|words?)\b.{0,45}\b(?:says?|reads?|written|are|remember)\s*$|\b(?:we|us) (?:will )?(?:read|remember the words)\s*$/u
 
@@ -31,6 +31,8 @@ export interface LiveWordingEvidence {
   exact: SourceHit[]
   ambiguous: boolean
   reported?: boolean
+  /** Confirm the complete verse against this window before promoting within continuous speech. */
+  terminalQuery?: string
 }
 
 export function inspectLiveWording(
@@ -74,15 +76,13 @@ export function inspectLiveWording(
       const lead = clause.endsWith(longest) ? clause.slice(0, -longest.length).trim() : prefix
       if (REPORTED_WORDING.test(lead.split(' ').slice(-10).join(' ')))
         return { ...empty, reported: true }
-      // A substantial setup followed by a uniquely identifiable *complete* verse
-      // is eligible when its subject actually changes. An immediate clause break,
-      // quotation introduction, or standalone wording independently qualifies.
-      const prefixWords = lead.split(/\s+/)
-      const laterTopic =
-        prefixWords.length >= 12 &&
-        !longest.split(' ').some((word) => word.length > 3 && prefixWords.includes(word))
-      if (!lead || prefixWords.length === 1 || QUOTE_CUE.test(lead) || laterTopic) {
-        return { exact: lexicalHits(matches), ambiguous: false }
+      if (!lead || QUOTE_CUE.test(lead)) return { exact: lexicalHits(matches), ambiguous: false }
+      // Preserve the words before the quote. Require an independent semantic vote
+      // on that local context before letting a suffix override the full utterance.
+      return {
+        exact: lexicalHits(matches),
+        ambiguous: false,
+        terminalQuery: words.slice(-Math.max(6, longest.split(' ').length + 3)).join(' ')
       }
     }
   }
