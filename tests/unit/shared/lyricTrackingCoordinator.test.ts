@@ -50,6 +50,60 @@ function transcript(
 }
 
 describe('lyricTrackingCoordinator (VRS-167)', () => {
+  it('accepts the opening words of a new song after a long prior song and advances at wall speed', () => {
+    let nowMs = 0
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs })
+    const context = {
+      serviceRunId: 'run',
+      itemId: 'first',
+      songId: 'first',
+      lyrics: 'Old familiar song'
+    }
+    coordinator.bindLiveSong(context)
+    nowMs = 180000
+    coordinator.ingestTranscript(transcript('Old familiar song'))
+    coordinator.unbindLiveSong()
+    const bound = coordinator.bindLiveSong({
+      ...context,
+      itemId: 'next',
+      songId: 'next',
+      lyrics: 'Amazing grace how sweet the sound'
+    })
+    nowMs += 800
+    coordinator.ingestTranscript(transcript('Amazing grace how sweet the sound'))
+    const tracker = coordinator.getSnapshot().tracker!
+    expect(tracker.slideId).toBe('next-1')
+    expect(tracker.tMs - bound.tracker!.tMs).toBeGreaterThanOrEqual(799)
+    expect(tracker.sourceRevision).toBe(bound.document!.sourceRevision)
+  })
+
+  it('matches a complete committed line against the split deck after an anchor', () => {
+    let nowMs = 0
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs })
+    const first = 'Amazing grace how sweet the sound'
+    const second = 'That saved a wretch like me'
+    coordinator.bindLiveSong({
+      serviceRunId: 'run',
+      itemId: 'hymn',
+      songId: 'hymn',
+      lyrics: '[verse]\n' + first + '\n' + second,
+      slides: [
+        { id: 'first', sourceSlideId: 'hymn-1', text: first },
+        { id: 'second', sourceSlideId: 'hymn-1', text: second }
+      ],
+      initialSlideId: 'first'
+    })
+    nowMs = 10000
+    const committed = first + ' ' + first + ' ' + second
+    coordinator.ingestTranscript({
+      ...transcript(committed),
+      revision: { previousCommitted: first + ' ' + first, committedText: committed }
+    })
+    expect(
+      coordinator.getSnapshot().followSuggestions.find((s) => s.kind === 'current')?.slideId
+    ).toBe('second')
+  })
+
   it('cues the next slide from provisional words and withdraws it when they change', () => {
     let nowMs = 1000
     const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs })
@@ -588,6 +642,7 @@ O lord of my heart`
         wallTimeMs: 3_000,
         backend: 'energy'
       })
+      coordinator.ingestTranscript(transcript('Amazing grace how sweet the sound'))
       clock = 4000
       jest.advanceTimersByTime(2000)
       const instrumentalSnap = coordinator.getSnapshot()

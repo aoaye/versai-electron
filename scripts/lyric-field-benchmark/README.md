@@ -75,8 +75,8 @@ and reduced early cues outside target intervals from 2 of 20 to 0 of 16. The
 separate higher reacquisition threshold is now enforced after a break. These
 comparisons use the same draft timelines and should be repeated on held-out audio.
 
-In the packaged Linux development run, Balanced Zipformer received both *Abide
-with Me* excerpts with zero dropped frames. The solo emitted 24 partial-bearing
+In the packaged Linux development run, Balanced Zipformer received both _Abide
+with Me_ excerpts with zero dropped frames. The solo emitted 24 partial-bearing
 snapshots and nine committed revisions. The choir emitted no partial-bearing
 snapshots and one committed revision. Neither produced a correct suggestion.
 The offline transcript replay reached both intended solo slides with early cues.
@@ -89,7 +89,7 @@ bounded list of known lyric lines using the existing ASR context API. Compare
 this against the same clips without the setting and include a wrong-song or
 instrumental control before promoting contextual bias into the app.
 
-On the two *Abide with Me* excerpts, Balanced, Low Power and Balanced with
+On the two _Abide with Me_ excerpts, Balanced, Low Power and Balanced with
 song context each produced zero correct cue duration over 58.04 seconds of
 draft lyric labels. Each arm reported zero dropped frames. The retained
 transcripts show that the solo's identifying words were often missing or
@@ -102,3 +102,77 @@ through roughly 21 seconds of the spoken introduction after the title was
 read. The replay now reports false-cue duration on spoken and instrumental
 labels alongside coverage so that a persistent early guess cannot look like
 an unqualified success.
+
+## Split-slide field diagnostics
+
+The current Electron runner binds the labelled split deck, records stabilized
+snapshots with renderer receipt times, and collects the VAD audio-clock events.
+It reports time with the correct current slide, time with either correct cue,
+first-hit delay per slide (null for a miss), and false-cue duration on known
+speech and instrumental labels. Prior occurrence-level reports use a different
+denominator. All recordings, transcripts and reports stay in the local corpus.
+
+For a matched boundary experiment, run the same packaged binary and inputs
+twice. Set `VERSAI_LYRIC_VAD=off` for the continuous arm. This changes capture
+settings only in the runner's temporary profile and retains the recognizer's
+internal endpoint detection. It is not a shipping lyric routing setting.
+
+```sh
+node --import tsx scripts/lyric-field-benchmark/replayTranscripts.mjs "$corpus" "$report" "$capture"
+node --test scripts/lyric-field-benchmark/replayMetrics.test.mjs
+```
+
+The first command compares the actual captured snapshots with a reference-text
+replay through the same coordinator, deck and matcher weights. It omits VAD and
+embedding callbacks. The current bootstrap labels support only interpolation
+within draft line intervals. Reference timing, negative-control speech, and
+operator actions require independent annotation before field acceptance.
+
+The acoustic experiment accepts a local English CTC recognizer and vocabulary.
+The tested files are `onnx/model_quantized.onnx` (save as `model.int8.onnx`)
+and `vocab.json` from Xenova/wav2vec2-base-960h revision
+`a19f851b3d42865797e410752b4c570c871e4825`. It scores distinctive phrases in
+four seconds of past audio, every second, and repeats scoring against a wrong
+active song. The packaged app has no dependency on these weights.
+
+```sh
+node scripts/lyric-field-benchmark/replayAcoustic.mjs "$corpus" "$model_dir" "$report" abide-with-me-choir.ogg abide-with-me-solo.ogg doxology-librivox.mp3 blessed-assurance-librivox.mp3 amazing-grace-hww-accompaniment.ogg
+```
+
+On this development run, the most permissive tested threshold produced no
+correct choir cues, about 1.6 s of correct solo cues, about 3.3 s of cues during
+the Doxology introduction, and about 12.4 s of wrong-song cues on Blessed
+Assurance. An additional active-deck control over 158.5 s of accompaniment
+reported no cue. This configuration stays in the benchmark.
+
+The broadest tracker experiment replaced accumulated retrieval text with every
+newly committed phrase. Draft decoder replay improved from 40 to 57 of 89
+intended slides, yet packaged Doxology fell from 10.7 to 1.2 correct slide
+seconds. Three-, six- and nine-second histories and title-only suppression also
+showed tradeoffs. The narrower change uses a fresh commit only when the tracker
+has an anchor and the complete phrase matches a known line of three or more
+words. Delayed ASR finals also no longer cancel the sustained-silence timer.
+
+Under identical production matcher weights without embeddings, reference-text
+replay covered 490.6 of 1,188.3 labelled seconds before exact-line matching and
+668.9 s afterwards (52 to 73 intended slides reached). Captured ASR snapshots
+produced 50.4 of 254.5 correct seconds in both arms. These paths omit VAD and
+interpolate reference word timing. The early-cue decoder replay reached 41 of
+89 slides with the narrow change, up from 40, with zero wrong early cues.
+
+A long previous song could leave the tracker ahead of the coordinator clock on
+unbind. A subsequent reset and opening hypotheses could be ignored until the
+new song caught up. The coordinator now keeps a monotonic origin across binds
+and advances from factual service timestamps at wall speed. The regression
+starts a short song after a three-minute song and checks both position and time.
+
+A separate shadow experiment hides a visible cue while audio is classified as
+speech and measures the time that would be suppressed. Run
+`node scripts/lyric-field-benchmark/replayActivity.mjs "$corpus" "$yamnet_onnx" "$capture" "$report"`
+with `yamnet.onnx` from zeropointnine/yamnet-onnx revision
+`ac2ca3bd45d12ec1f19f1144205ea529b4e9dedf`. At the 0.8 speech threshold
+it removed all 20.8 seconds of false Doxology cues on a cold replay and preserved
+all 13.0 correct slide seconds. Across 14 development recordings it would also
+suppress 84.2 of 123.6 draft lyric seconds on Lead, Kindly Light and 15.1 of
+38.2 on the Old Irish excerpt. These intervals need listening review. The
+classifier remains a benchmark dependency.

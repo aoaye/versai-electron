@@ -36,6 +36,10 @@ export default defineConfig(
     }
   },
   {
+    files: ['scripts/lyric-field-benchmark/*.mjs'],
+    rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     plugins: {
       'react-hooks': eslintPluginReactHooks,

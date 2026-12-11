@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
+import { replayDeck, scoreCues } from './replayMetrics.mjs'
+
+const vadEnabled = process.env.VERSAI_LYRIC_VAD !== 'off'
 const songContext = process.env.VERSAI_LYRIC_CONTEXT === '1'
 const performanceMode = process.env.VERSAI_ASR_MODE ?? 'balanced'
 const [corpus, output, ...names] = process.argv.slice(2)
@@ -32,38 +35,51 @@ try {
   for (const name of names) {
     const recording = labels.recordings.find((item) => item.audio === name)
     if (!recording) throw new Error(`Unknown recording ${name}`)
-    const sections = new Map()
-    for (const span of recording.spans.filter((item) => item.kind === 'lyric')) {
-      const section = sections.get(span.occurrence) ?? []
-      section.push(span.referenceText)
-      sections.set(span.occurrence, section)
-    }
-    const lyrics =
-      [...sections]
-        .map(([id, lines]) => `[${id.startsWith('C') ? 'chorus' : 'verse'}]\n${lines.join('\n')}`)
-        .join('\n\n') ||
-      '[verse]\nAmazing grace how sweet the sound\n[chorus]\nI once was lost but now am found'
+    const { lyrics, pages, title } = replayDeck(recording)
     const pcm = execFileSync(
       'ffmpeg',
       ['-v', 'error', '-i', join(corpus, name), '-ac', '1', '-ar', '16000', '-f', 's16le', '-'],
       { maxBuffer: 32 * 1024 * 1024 }
     )
     const data = await page.evaluate(
-      async ({ pcm, lyrics, name, performanceMode, songContext }) => {
+      async ({ pcm, lyrics, pages, title, name, performanceMode, songContext, vadEnabled }) => {
         const api = window.api
-        const settings = await api.settings.update({ audioCaptureEnabled: true })
+        const settings = await api.settings.update({
+          audioCaptureEnabled: true,
+          audioVadEnabled: vadEnabled
+        })
         if (!settings.success) throw new Error(JSON.stringify(settings.error))
         const start = await api.transcription.start({ performanceMode })
         if (!start.success) throw new Error(JSON.stringify(start.error))
         await api.audio.setConsumerPaused(false)
         await api.audio.resetVadSession()
-        const bind = await api.lyricTracking.bindLiveSong({
+        const context = {
           serviceRunId: 'worship-replay',
           itemId: name,
           songId: name,
+          title,
           lyrics
-        })
+        }
+        let bind = await api.lyricTracking.bindLiveSong(context)
         if (!bind.success) throw new Error(JSON.stringify(bind.error))
+        if (pages.length) {
+          const logical = bind.data.document.slides
+          if (logical.length !== pages.length) throw new Error('Occurrence count mismatch')
+          const slides = pages.flatMap((section, index) =>
+            section.map((page, pageIndex) => ({
+              ...page,
+              sourceSlideId: logical[index].slideId,
+              pageIndex,
+              pageCount: section.length
+            }))
+          )
+          bind = await api.lyricTracking.bindLiveSong({ ...context, slides })
+          if (
+            !bind.success ||
+            slides.some((slide) => !bind.data.document?.slidesById[slide.id]?.lineIds.length)
+          )
+            throw new Error('Split slide did not bind')
+        }
         if (songContext) {
           const phrases = [
             ...new Set(lyrics.split('\n').filter((line) => line && !line.startsWith('[')))
@@ -79,6 +95,15 @@ try {
         const samples = new Int16Array(bytes.buffer)
         const started = performance.now()
         const suggestions = []
+        const transcriptEvents = []
+        const vadEvents = new Map()
+        const collectVad = async () => {
+          const snapshot = await api.audio.getVadSnapshot()
+          if (!snapshot.success || snapshot.data.enabled !== vadEnabled)
+            throw new Error('Unexpected VAD configuration')
+          for (const event of snapshot.data.recentEvents)
+            vadEvents.set(event.type + event.audioTimeMs, event)
+        }
         let previous = ''
         let partials = 0
         let commits = 0
@@ -96,6 +121,7 @@ try {
           previous = key
         })
         const unsubscribe = api.transcription.onStabilized((snap) => {
+          transcriptEvents.push({ atMs: Math.round(performance.now() - started), snapshot: snap })
           if (snap.display.provisionalTail) partials++
           if (snap.revision) {
             commits++
@@ -104,6 +130,7 @@ try {
         })
         try {
           for (let i = 0; i < samples.length + 24000; i += 320) {
+            if (i % 32000 === 0) await collectVad()
             const wait = started + i / 16 - performance.now()
             if (wait > 0) await new Promise((done) => setTimeout(done, wait))
             api.audio.pushFrame(
@@ -111,13 +138,17 @@ try {
             )
           }
           await new Promise((done) => setTimeout(done, 1000))
+          await collectVad()
           return {
+            vadEvents: [...vadEvents.values()],
+            transcriptEvents,
             suggestions,
             partials,
             commits,
             committedTranscript,
             sections: bind.data.document?.occurrences,
             slides: bind.data.document?.slides,
+            diagnostics: (await api.lyricTracking.getDiagnostics()).data,
             audio: await api.audio.getStats(),
             backend: start.data?.backendId
           }
@@ -128,77 +159,26 @@ try {
           await api.transcription.stop()
         }
       },
-      { pcm: pcm.toString('base64'), lyrics, name, performanceMode, songContext }
-    )
-    const ids = [...sections.keys()]
-    const firstCorrect = new Map()
-    const earlyOutsideLabel = data.suggestions.filter((event, index) => {
-      if (!event.early || event.early === data.suggestions[index - 1]?.early) return false
-      const span = recording.spans.find(
-        (item) => item.startMs <= event.atMs && event.atMs < item.endMs
-      )
-      const expected = data.sections?.[ids.indexOf(span?.occurrence)]?.id
-      return data.slides?.find((item) => item.slideId === event.early)?.occurrenceId !== expected
-    }).length
-    const falseCueDurationMs = recording.spans
-      .filter((span) => span.kind === 'spoken' || span.kind === 'instrumental')
-      .reduce(
-        (total, span) =>
-          total +
-          data.suggestions.reduce((duration, event, index) => {
-            if (!event.current && !event.early) return duration
-            return (
-              duration +
-              Math.max(
-                0,
-                Math.min(span.endMs, data.suggestions[index + 1]?.atMs ?? span.endMs) -
-                  Math.max(span.startMs, event.atMs)
-              )
-            )
-          }, 0),
-        0
-      )
-    let correctDurationMs = 0
-    let labelledDurationMs = 0
-    for (const span of recording.spans.filter((item) => item.kind === 'lyric')) {
-      labelledDurationMs += span.endMs - span.startMs
-      const expected = data.sections?.[ids.indexOf(span.occurrence)]?.id
-      for (const [index, event] of data.suggestions.entries()) {
-        const start = Math.max(span.startMs, event.atMs)
-        const end = Math.min(span.endMs, data.suggestions[index + 1]?.atMs ?? span.endMs)
-        if (start >= end || !expected) continue
-        const ids =
-          data.slides
-            ?.filter((item) => item.occurrenceId === expected)
-            .map((item) => item.slideId) ?? []
-        if (!ids.includes(event.current) && !ids.includes(event.early)) continue
-        correctDurationMs += end - start
-        if (!firstCorrect.has(expected)) {
-          const firstSpan = recording.spans.find((item) => item.occurrence === span.occurrence)
-          firstCorrect.set(expected, {
-            occurrence: span.occurrence,
-            delayMs: start - firstSpan.startMs
-          })
-        }
+      {
+        pcm: pcm.toString('base64'),
+        lyrics,
+        pages,
+        title,
+        name,
+        performanceMode,
+        songContext,
+        vadEnabled
       }
-    }
-    reports.push({
-      name,
-      expectedOccurrences: sections.size,
-      firstCorrect: [...firstCorrect.values()],
-      earlyOutsideLabel,
-      falseCueDurationMs,
-      correctDurationMs,
-      labelledDurationMs,
-      ...data
-    })
+    )
+    reports.push({ name, ...scoreCues(recording.spans, data.suggestions), ...data })
     writeFileSync(
       output,
       JSON.stringify(
         {
           evidence:
-            'Development audio with draft labels. Real-time IPC replay through Electron. Timing ends at renderer receipt and uses one slide per occurrence.',
+            'Development audio with draft labels. Real-time IPC replay through Electron. Timing ends at renderer receipt and scores the intended split slides. Delays start at the draft slide onset.',
           performanceMode,
+          vadEnabled,
           songContext,
           reports
         },

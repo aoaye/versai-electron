@@ -39,6 +39,12 @@ jobs:
           VERSAI_ASR_ISOLATED_REPLAY: '1'
         run: npm exec -- jest --runInBand --coverage=false tests/unit/transcription/liveTranscriptionReplay.test.ts
 
+      - name: Gate lyric replay scoring and synthetic transitions
+        run: |
+          node --test scripts/lyric-field-benchmark/replayMetrics.test.mjs
+          npm ci --prefix scripts/lyric-following-benchmark
+          npm run benchmark:lyric-following -- --tracker adaptive-tracker-v1 --measurement disabled --thresholds thresholds.v2.json --out "$RUNNER_TEMP/lyric-regression"
+
       - name: Run Tests
         run: npm test
 
