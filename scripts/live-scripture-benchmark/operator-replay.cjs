@@ -12,15 +12,17 @@ if (!profile || !output || !fs.existsSync(path.join(profile, 'database.db'))) {
 
 async function checkTypedUi(page, results) {
   // Smoke-test the actual operator input, submit, rendered verse, and abstention.
+  const welcome = page.getByRole('dialog').filter({ hasText: 'Welcome to VersAI' })
+  if (await welcome.isVisible()) {
+    await welcome.getByRole('button', { name: 'Close', exact: true }).click()
+    await welcome.waitFor({ state: 'hidden' })
+  }
   const libraryCollapse = page.getByTestId('dockview-tab-collapse-library-browser')
   if ((await libraryCollapse.getAttribute('aria-expanded')) === 'false')
     await libraryCollapse.click({ force: true })
   const libraryTab = page.getByTestId('library-tab-scriptures')
   await libraryTab.focus()
   await libraryTab.press('Enter')
-  await page.waitForTimeout(150)
-  console.log('Library state', await page.getByTestId('song-library-browser').innerText())
-  console.log('Visible dialogs', await page.getByRole('dialog').allTextContents())
   await page
     .getByTestId('song-library-browser')
     .getByRole('button', { name: 'Search', exact: true })
@@ -87,9 +89,6 @@ async function main() {
     if (!page) throw Error('Operator window did not open')
     await page.waitForFunction(() => window.api?.retrieval)
     await page.keyboard.press('Escape')
-    const welcome = page.getByRole('heading', { name: 'Welcome to VersAI' })
-    if (await welcome.isVisible())
-      await welcome.locator('..').getByRole('button', { name: 'Close' }).click()
     const collapse = page.getByTestId('dockview-tab-collapse-live-transcript')
     await collapse.waitFor({ state: 'attached' })
     if ((await collapse.getAttribute('aria-expanded')) === 'false')
@@ -216,6 +215,10 @@ async function main() {
       results.live.push({ ...item, partialMs, finalMs, frames })
     }
     results.memory.push(await memory())
+    results.inference = await page.evaluate(async () => {
+      const status = await window.api.diagnostics.status()
+      return (status.data?.checks ?? []).filter((check) => check.id.startsWith('local-inference-'))
+    })
     fs.writeFileSync(output, JSON.stringify(results, null, 2))
     await checkTypedUi(page, results)
     fs.writeFileSync(output, JSON.stringify(results, null, 2))

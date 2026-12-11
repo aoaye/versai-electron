@@ -1005,6 +1005,8 @@ export interface ModelInstallProgressEvent {
 
 /** Renderer-facing snapshot from ModelManager.list() (opaque manifest payload). */
 export interface RetrievalModelSnapshot {
+  /** Resident semantic index for the active encoder, supplied by getModelStatus. */
+  activeSemanticCorpusId?: string | null
   desiredTier: EmbeddingModelTier
   activeModelId: string | null
   models: Array<{

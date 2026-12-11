@@ -1361,6 +1361,7 @@ describe('ScriptureStore', () => {
       data: {
         desiredTier: 'fast',
         activeModelId: 'balanced-bge-small-en',
+        activeSemanticCorpusId: 'WEB',
         models: [
           {
             phase: 'active',
@@ -1385,6 +1386,7 @@ describe('ScriptureStore', () => {
     })
     expect(mockActivateModel).toHaveBeenCalledWith('balanced-bge-small-en')
     expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(true)
+    expect(useScriptureStore.getState().retrievalSemanticCorpusId).toBe('WEB')
     expect(useScriptureStore.getState().retrievalPreparing).toBe(false)
   })
 })

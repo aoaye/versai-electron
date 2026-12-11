@@ -44,12 +44,14 @@ function score(report, include) {
       timingN: timing.length
     }
   }
-  const freshNegativeDelays = live.flatMap(row => {
+  const freshNegativeDelays = live.flatMap((row) => {
     if (row.expected.length || row.frames[0].cards.length === 0) return []
-    const cleared = row.frames.find(frame => frame.ms >= row.finalMs && frame.cards.length === 0)
+    const cleared = row.frames.find((frame) => frame.ms >= row.finalMs && frame.cards.length === 0)
     return cleared ? [cleared.ms - row.finalMs] : []
   })
-  result.staleNegativeStarts = live.filter(row => !row.expected.length && row.frames[0].cards.length > 0).length
+  result.staleNegativeStarts = live.filter(
+    (row) => !row.expected.length && row.frames[0].cards.length > 0
+  ).length
   result.clearedStaleNegatives = freshNegativeDelays.length
   result.clearP95Ms = percentile(freshNegativeDelays, 0.95)
   const partials = live.filter((r) => r.partial)
@@ -76,7 +78,10 @@ if (process.argv.includes('--check')) {
   const { typed, live, partialBeforeFinal, partials } = summary.all
   const checks = {
     complete:
-      report.manual.length === 30 && report.live.length === 30 && report.typedUi?.length === 3,
+      report.manual.length === 30 &&
+      report.live.length === 30 &&
+      report.typedUi?.length === 3 &&
+      report.live[0]?.frames[0]?.cards.length === 0,
     typedRecall: typed.top5 >= 19,
     liveRecall: live.top5 >= 17,
     abstention: typed.abstain >= 9 && live.abstain >= 9,
