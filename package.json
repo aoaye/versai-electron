@@ -20,6 +20,8 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "electron-vite build && electron-builder --mac",
+    "inference:stage-linux-cuda": "node scripts/stage-linux-cuda.mjs",
+    "build:linux:cuda": "npm run inference:stage-linux-cuda && npm run build:linux",
     "build:linux": "npm run ndi:package-runtime && electron-vite build && electron-builder --linux",
     "ndi:package-runtime": "make -C native/ndi-sender package-runtime",
     "prepare": "husky",

@@ -1,3 +1,4 @@
+import * as providerSelection from '../../../src/main/ml/inferenceProvider'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +19,66 @@ describe('SherpaZipformerEngine', () => {
 
   afterEach(() => {
     rmSync(hotwordsDir, { recursive: true, force: true })
+  })
+
+  it('replays only the open utterance after device loss and emits its final once', async () => {
+    const providers = jest.spyOn(providerSelection, 'preferredProvider').mockReturnValue('cuda')
+    const accepted: string[] = []
+    let fail = false
+    const engine = new SherpaZipformerEngine({
+      modelDir: resolveZipformerModelDir()!,
+      hotwordsDir,
+      secondPass: new WhisperSecondPassFinalizer(null),
+      sherpaModule: {
+        OnlineRecognizer: class {
+          readonly device: string
+          constructor(config: Record<string, unknown>) {
+            this.device = (config.modelConfig as { provider: string }).provider
+          }
+          createStream(): {
+            acceptWaveform(packet: { samples: Float32Array }): void
+            inputFinished(): void
+          } {
+            return {
+              acceptWaveform: ({ samples }: { samples: Float32Array }) => {
+                if (this.device === 'cuda' && fail) throw new Error('device lost')
+                if (samples.length === 320) accepted.push(this.device + ':' + samples[0])
+              },
+              inputFinished: jest.fn()
+            }
+          }
+          isReady(): boolean {
+            return false
+          }
+          decode = jest.fn()
+          isEndpoint(): boolean {
+            return false
+          }
+          getResult(): { text: string } {
+            return { text: 'test' }
+          }
+        }
+      }
+    })
+    const finals: string[] = []
+    engine.onHypothesis((h) => {
+      if (h.kind === 'final') finals.push(h.utteranceId!)
+    })
+    try {
+      await engine.start(defaultTranscriptionConfig({ performanceMode: 'low-power' }))
+      engine.pushAudio(new Float32Array(320).fill(1))
+      engine.notifySpeechEnd()
+      engine.pushAudio(new Float32Array(320).fill(2))
+      fail = true
+      engine.pushAudio(new Float32Array(320).fill(3))
+      engine.notifySpeechEnd()
+      expect(accepted).toEqual(['cuda:1', 'cuda:2', 'cpu:2', 'cpu:3'])
+      expect(finals).toHaveLength(2)
+      expect(new Set(finals).size).toBe(2)
+    } finally {
+      providers.mockRestore()
+      await engine.stop()
+    }
   })
 
   it('resolves bundled Zipformer model directory in resources/models/asr', () => {

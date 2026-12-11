@@ -1,3 +1,5 @@
+import type { SherpaSpeakerEmbeddingExtractorInstance } from '../speakerDiarization/sherpaSpeakerDiarizationRunner'
+import { createSherpaModel } from '../ml/inferenceProvider'
 import type { SpeakerMemorySuggestionEvent } from '../../shared/liveSuggestions/types'
 import { getVadPipeline } from '../audio/vadPipeline'
 import { getLyricTrackingCoordinator } from '../lyricTracking/lyricTrackingHost'
@@ -44,27 +46,31 @@ export function installSpeakerMemoryBridge(): void {
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const sherpa = require('sherpa-onnx-node') as {
-      SpeakerEmbeddingExtractor?: new (config: Record<string, unknown>) => ConstructorParameters<
-        typeof LiveSpeakerTurnMatcher
-      >[0]['extractor'] & {
-        readonly dim?: number
-      }
+      SpeakerEmbeddingExtractor?: new (
+        config: Record<string, unknown>
+      ) => SherpaSpeakerEmbeddingExtractorInstance
       SpeakerEmbeddingManager?: new (dim: number) => SherpaEmbeddingManagerInstance
     }
-    if (!sherpa.SpeakerEmbeddingExtractor) return
+    const { SpeakerEmbeddingExtractor } = sherpa
+    if (!SpeakerEmbeddingExtractor) return
 
-    const extractor = new sherpa.SpeakerEmbeddingExtractor({
-      model: models.embeddingModel,
-      numThreads: 1,
-      provider: 'cpu',
-      debug: 0
-    })
+    const extractor = createSherpaModel(
+      'Live speaker embeddings · 3D-Speaker',
+      (provider) =>
+        new SpeakerEmbeddingExtractor({
+          model: models.embeddingModel,
+          numThreads: 1,
+          provider,
+          debug: 0
+        })
+    )
 
     let manager: SherpaEmbeddingManagerInstance | undefined
-    if (sherpa.SpeakerEmbeddingManager && extractor.dim && extractor.dim > 0) {
-      const m = new sherpa.SpeakerEmbeddingManager(extractor.dim)
+    const dimension = extractor.current.dim
+    if (sherpa.SpeakerEmbeddingManager && dimension && dimension > 0) {
+      const m = new sherpa.SpeakerEmbeddingManager(dimension)
       for (const profile of index.profiles.values()) {
-        const sameDim = profile.centroids.filter((c) => c.length === extractor.dim)
+        const sameDim = profile.centroids.filter((c) => c.length === dimension)
         if (sameDim.length > 0) {
           m.addMulti({ name: profile.speakerKey, v: sameDim })
         }

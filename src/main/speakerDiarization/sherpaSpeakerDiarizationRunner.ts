@@ -1,3 +1,4 @@
+import { createSherpaModel } from '../ml/inferenceProvider'
 import fs from 'node:fs'
 import path from 'node:path'
 import { downsampleTo16kHz } from '../../shared/audioPcm'
@@ -288,16 +289,21 @@ function extractClusterCentroids(
   segments: readonly SherpaDiarizationSegment[],
   labelBySpeaker: ReadonlyMap<number, string>
 ): ClusterCentroidEntry[] {
-  if (!sherpa.SpeakerEmbeddingExtractor || segments.length === 0 || labelBySpeaker.size === 0) {
+  const { SpeakerEmbeddingExtractor } = sherpa
+  if (!SpeakerEmbeddingExtractor || segments.length === 0 || labelBySpeaker.size === 0) {
     return []
   }
   try {
-    const extractor = new sherpa.SpeakerEmbeddingExtractor({
-      model: embeddingModelPath,
-      numThreads: 2,
-      provider: 'cpu',
-      debug: 0
-    })
+    const extractor = createSherpaModel(
+      'Speaker archive embeddings',
+      (provider) =>
+        new SpeakerEmbeddingExtractor({
+          model: embeddingModelPath,
+          numThreads: 2,
+          provider,
+          debug: 0
+        })
+    )
 
     const vectorsByLabel = new Map<string, Float32Array[]>()
     for (const seg of segments) {
@@ -307,13 +313,15 @@ function extractClusterCentroids(
       const endSample = Math.min(samples.length, Math.ceil(seg.end * sampleRate))
       if (endSample - startSample < Math.floor(sampleRate * 0.25)) continue
 
-      const stream = extractor.createStream()
-      stream.acceptWaveform({ sampleRate, samples: samples.subarray(startSample, endSample) })
-      stream.inputFinished()
-      if (!extractor.isReady(stream)) continue
-      // enableExternalBuffer=false avoids shared ArrayBuffer crashes in Electron.
-      const vec = extractor.compute(stream, false)
-      if (vec.length === 0) continue
+      const vec = extractor.run((model) => {
+        const stream = model.createStream()
+        stream.acceptWaveform({ sampleRate, samples: samples.subarray(startSample, endSample) })
+        stream.inputFinished()
+        if (!model.isReady(stream)) return null
+        // enableExternalBuffer=false avoids shared ArrayBuffer crashes in Electron.
+        return model.compute(stream, false)
+      })
+      if (!vec?.length) continue
 
       const bucket = vectorsByLabel.get(label) ?? []
       bucket.push(vec)
@@ -391,29 +399,33 @@ export async function runSherpaDiarizationInProcess(
 
   try {
     const sherpa = options.sherpaModule ?? loadSherpaModule()
-    const diarization = new sherpa.OfflineSpeakerDiarization({
-      segmentation: {
-        pyannote: { model: modelPaths.segmentationModel },
-        numThreads: 2,
-        provider: 'cpu',
-        debug: 0
-      },
-      embedding: {
-        model: modelPaths.embeddingModel,
-        numThreads: 2,
-        provider: 'cpu',
-        debug: 0
-      },
-      clustering: {
-        numClusters: options.numClusters ?? -1,
-        threshold: options.clusteringThreshold ?? DEFAULT_CLUSTERING_THRESHOLD
-      },
-      minDurationOn: options.minDurationOn ?? MIN_SEGMENT_DURATION_SEC,
-      minDurationOff: options.minDurationOff ?? MIN_SEGMENT_GAP_SEC
-    })
+    const diarization = createSherpaModel(
+      'Speaker diarization',
+      (provider) =>
+        new sherpa.OfflineSpeakerDiarization({
+          segmentation: {
+            pyannote: { model: modelPaths.segmentationModel },
+            numThreads: 2,
+            provider,
+            debug: 0
+          },
+          embedding: {
+            model: modelPaths.embeddingModel,
+            numThreads: 2,
+            provider,
+            debug: 0
+          },
+          clustering: {
+            numClusters: options.numClusters ?? -1,
+            threshold: options.clusteringThreshold ?? DEFAULT_CLUSTERING_THRESHOLD
+          },
+          minDurationOn: options.minDurationOn ?? MIN_SEGMENT_DURATION_SEC,
+          minDurationOff: options.minDurationOff ?? MIN_SEGMENT_GAP_SEC
+        })
+    )
 
     const rawSegments = diarization
-      .process(maskedSamples)
+      .run((model) => model.process(maskedSamples))
       .filter((seg) => seg.end > seg.start)
       .map((seg) => ({
         ...seg,

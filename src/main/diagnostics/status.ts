@@ -1,3 +1,4 @@
+import { inferenceChecks } from '../ml/inferenceDiagnostics'
 import fs from 'fs/promises'
 import path from 'path'
 import { app, screen } from 'electron'
@@ -153,7 +154,8 @@ export async function collectDiagnosticStatus(): Promise<DiagnosticStatus> {
     ),
     summarizeBinaryPath('ffmpeg', 'FFmpeg', ffmpeg, ffmpegExists),
     summarizeBinaryPath('ffprobe', 'FFprobe', ffprobe, ffprobeExists),
-    summarizeWritable('logs', 'Logs folder', logsWritable, logsDir)
+    summarizeWritable('logs', 'Logs folder', logsWritable, logsDir),
+    ...inferenceChecks()
   ]
 
   return {

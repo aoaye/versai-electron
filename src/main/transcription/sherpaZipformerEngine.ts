@@ -1,3 +1,4 @@
+import { createSherpaModel, preferredProvider, type SherpaModel } from '../ml/inferenceProvider'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -195,7 +196,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
   private config: TranscriptionConfig = defaultTranscriptionConfig()
   private modelDir: string | null = null
-  private recognizer: SherpaOnlineRecognizer | null = null
+  private recognizer: SherpaModel<SherpaOnlineRecognizer> | null = null
+  private cpuAfterFailure = false
+  private streamOwner: SherpaOnlineRecognizer | null = null
+  private recoveryFrames: Float32Array[] = []
+  private recoverySamples = 0
   private stream: SherpaOnlineStream | null = null
   private activeContext: TranscriptionContext | undefined
   private hotwordsHash = ''
@@ -224,6 +229,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
   async start(config: TranscriptionConfig): Promise<void> {
     this.config = config
+    this.cpuAfterFailure = false
     this.performanceMode = config.performanceMode ?? 'balanced'
     const resolvedDir =
       this.options.modelDir ?? resolveZipformerModelDir(config.modelId || ZIPFORMER_EN_MODEL_ID)
@@ -259,24 +265,15 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
     this.capturedEndMs =
       timing?.capturedStartMs === undefined ? undefined : timing.capturedStartMs + durationMs
-    this.stream.acceptWaveform({
-      sampleRate: this.config.sampleRate || AUDIO_SAMPLE_RATE,
-      samples: pcm
-    })
     this.appendSegmentAudio(pcm)
     this.audioTimeMs = (timing?.audioStartMs ?? this.audioTimeMs) + durationMs
-
-    while (this.recognizer.isReady(this.stream)) {
-      this.recognizer.decode(this.stream)
-    }
-
-    if (this.recognizer.isEndpoint(this.stream)) {
+    const result = this.decodeFrame(pcm, false)
+    if (result.endpoint) {
       this.notifySpeechEnd()
       return
     }
 
-    const result = this.recognizer.getResult(this.stream)
-    const text = formatTranscriptCase(result.text ?? '')
+    const text = formatTranscriptCase(result.text)
     if (text && text !== this.lastPartial) {
       this.lastPartial = text
       this.emit('partial', text)
@@ -287,16 +284,43 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     if (!this.running || !this.recognizer || !this.stream || !this.segmentOpen) return
     const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
     // Supply right context to the streaming encoder without extending the captured interval.
-    this.stream.acceptWaveform({
-      sampleRate,
-      samples: new Float32Array(Math.round((sampleRate * ZIPFORMER_FINAL_PADDING_MS) / 1000))
+    const padding = new Float32Array(Math.round((sampleRate * ZIPFORMER_FINAL_PADDING_MS) / 1000))
+    this.finishUtterance(formatTranscriptCase(this.decodeFrame(padding, true).text))
+  }
+
+  private decodeFrame(pcm: Float32Array, final: boolean): { text: string; endpoint: boolean } {
+    const recognizer = this.recognizer!
+    const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
+    // Keep at most thirty seconds of uncommitted audio for recovery. On unusually long
+    // utterances only the retained tail can be reconstructed after device loss.
+    const result = recognizer.run((model) => {
+      if (this.streamOwner !== model) {
+        this.cpuAfterFailure = true
+        this.stream = model.createStream()
+        this.streamOwner = model
+        for (const samples of this.recoveryFrames) {
+          this.stream.acceptWaveform({ sampleRate, samples })
+          while (model.isReady(this.stream)) model.decode(this.stream)
+        }
+      }
+      const stream = this.stream!
+      stream.acceptWaveform({ sampleRate, samples: pcm })
+      if (final) stream.inputFinished()
+      while (model.isReady(stream)) model.decode(stream)
+      const endpoint = !final && model.isEndpoint(stream)
+      return { text: endpoint ? '' : (model.getResult(stream).text ?? ''), endpoint }
     })
-    this.stream.inputFinished()
-    while (this.recognizer.isReady(this.stream)) {
-      this.recognizer.decode(this.stream)
+    if (!final && recognizer.requestedProvider !== 'cpu') {
+      this.recoveryFrames.push(pcm.slice())
+      this.recoverySamples += pcm.length
+      while (this.recoverySamples > sampleRate * 30 && this.recoveryFrames.length) {
+        this.recoverySamples -= this.recoveryFrames.shift()!.length
+      }
+    } else {
+      this.recoveryFrames = []
+      this.recoverySamples = 0
     }
-    const text = formatTranscriptCase(this.recognizer.getResult(this.stream).text ?? '')
-    this.finishUtterance(text)
+    return result
   }
 
   private finishUtterance(text: string): void {
@@ -305,6 +329,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   resetBuffer(): void {
+    this.recoveryFrames = []
+    this.recoverySamples = 0
     this.clearSegmentBuffer()
     this.segmentOpen = false
     if (!this.recognizer || !this.stream) return
@@ -315,7 +341,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.allowlist = this.buildAllowlist()
       this.rebuildRecognizer(this.activeContext)
     } else {
-      this.stream = this.recognizer.createStream()
+      this.stream = this.recognizer.run((model) => model.createStream())
+      this.streamOwner = this.recognizer.current
     }
   }
 
@@ -363,6 +390,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.running = false
     this.stream = null
     this.recognizer = null
+    this.streamOwner = null
+    this.recoveryFrames = []
+    this.recoverySamples = 0
     this.secondPassFinalizer = undefined
     this.lastPartial = ''
     this.clearSegmentBuffer()
@@ -386,7 +416,6 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       transducer: { encoder, decoder, joiner },
       tokens,
       numThreads: 2,
-      provider: 'cpu',
       debug: 0
     }
     if (bpeVocab) {
@@ -412,8 +441,20 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       recognizerConfig.hotwordsFile = this.hotwordsPath
     }
 
-    this.recognizer = new sherpa.OnlineRecognizer(recognizerConfig)
-    this.stream = this.recognizer.createStream()
+    const provider = this.cpuAfterFailure ? 'cpu' : preferredProvider('sherpa')
+    const selected = createSherpaModel(
+      'Live speech · ' + this.config.modelId,
+      (provider) =>
+        new sherpa.OnlineRecognizer({
+          ...recognizerConfig,
+          modelConfig: { ...modelConfig, provider }
+        }),
+      provider
+    )
+    if (provider !== 'cpu' && selected.requestedProvider === 'cpu') this.cpuAfterFailure = true
+    this.recognizer = selected
+    this.stream = this.recognizer.run((model) => model.createStream())
+    this.streamOwner = this.recognizer.current
     this.lastPartial = ''
   }
 
