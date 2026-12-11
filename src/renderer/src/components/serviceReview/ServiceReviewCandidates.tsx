@@ -208,6 +208,7 @@ function FactRow({
 }
 
 export interface ServiceReviewCandidatesProps {
+  fitContent?: boolean
   factOccurrences: FactOccurrence[]
   selectedId: string | null
   busy: boolean
@@ -217,6 +218,7 @@ export interface ServiceReviewCandidatesProps {
 }
 
 export function ServiceReviewCandidates({
+  fitContent = false,
   factOccurrences,
   selectedId,
   busy,
@@ -287,6 +289,7 @@ export function ServiceReviewCandidates({
             }}
             rowComponent={FactRow}
             className="h-full w-full"
+            style={fitContent ? { height: Math.min(flatRows.length, 8) * 32 } : undefined}
             defaultHeight={200}
           />
         )}

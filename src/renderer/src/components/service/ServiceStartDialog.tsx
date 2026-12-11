@@ -1,5 +1,5 @@
 import React from 'react'
-import { Button, Checkbox, Modal, Switch } from '../ui'
+import { Button, Checkbox, Input, Modal, Switch } from '../ui'
 import { useSettingsStore } from '../../stores'
 import { useProductionPreflightStore } from '../../stores/productionPreflightStore'
 import { useServiceEventStore } from '../../stores/serviceEventStore'
@@ -15,6 +15,8 @@ export const ServiceStartDialog: React.FC = () => {
   const open = useServiceStartPromptStore((s) => s.open)
   const trigger = useServiceStartPromptStore((s) => s.trigger)
   const pendingTitle = useServiceStartPromptStore((s) => s.pendingTitle)
+  const pendingPlanId = useServiceStartPromptStore((s) => s.pendingPlanId)
+  const setPendingTitle = useServiceStartPromptStore((s) => s.setPendingTitle)
   const recordAudio = useServiceStartPromptStore((s) => s.recordAudio)
   const dontAskAgain = useServiceStartPromptStore((s) => s.dontAskAgain)
   const busy = useServiceStartPromptStore((s) => s.busy)
@@ -77,7 +79,7 @@ export const ServiceStartDialog: React.FC = () => {
             type="button"
             variant="primary"
             size="sm"
-            disabled={busy}
+            disabled={busy || !pendingTitle.trim()}
             data-testid="service-start-confirm"
             onClick={() => void confirm()}
           >
@@ -91,6 +93,13 @@ export const ServiceStartDialog: React.FC = () => {
           <p className="text-xs text-text-secondary">
             Confirm audio recording for the active service.
           </p>
+        ) : trigger === 'explicit' && !pendingPlanId ? (
+          <Input
+            label="Service title"
+            value={pendingTitle}
+            disabled={busy}
+            onChange={(event) => setPendingTitle(event.target.value)}
+          />
         ) : (
           <p className="text-xs text-text-secondary">
             Start <span className="font-semibold text-text-primary">{pendingTitle}</span> to track

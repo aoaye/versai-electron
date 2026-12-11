@@ -43,6 +43,17 @@ export async function waitForMainWindow(app: ElectronApplication): Promise<Page>
   throw new Error('Main window (index.html) did not appear')
 }
 
+/** Tear down a disposable profile after checking its user-visible result. */
+export async function closeRehearsal(app: ElectronApplication): Promise<void> {
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const window of BrowserWindow.getAllWindows()) window.destroy()
+    })
+  } finally {
+    await app.close()
+  }
+}
+
 export async function dismissLaunchOverlay(page: Page): Promise<void> {
   const welcome = page.getByRole('heading', { name: 'Welcome to VersAI' })
   try {

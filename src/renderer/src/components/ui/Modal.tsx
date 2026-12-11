@@ -72,13 +72,7 @@ export const Modal: React.FC<ModalProps> = ({
             align === 'top' ? 'top-[10vh] translate-y-0' : 'top-[50%] translate-y-[-50%]',
             contentClassName
           )}
-          onOpenAutoFocus={(event) => {
-            if (onOpenAutoFocus) {
-              onOpenAutoFocus(event)
-              return
-            }
-            event.preventDefault()
-          }}
+          onOpenAutoFocus={onOpenAutoFocus}
           {...restContentProps}
         >
           <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0 bg-background rounded-t-xl">

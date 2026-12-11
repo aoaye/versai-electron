@@ -1,3 +1,4 @@
+import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { OperatorHelp } from './help/OperatorHelp'
 import type { HelpAction, SongAction } from './help/operatorManual'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
@@ -225,6 +226,7 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
+  const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | null>(null)
   const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
@@ -445,7 +447,9 @@ function App(): React.JSX.Element {
       )
       return
     }
-    toast(res.isFrozen ? 'Output Frozen' : 'Output Unfrozen', 'info')
+    toast(res.isFrozen ? 'Output Frozen' : 'Output Unfrozen', 'info', {
+      replacementKey: 'output-freeze'
+    })
   }, [toast])
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
   const {
@@ -542,33 +546,36 @@ function App(): React.JSX.Element {
     },
     [workspaceUserPresets, updateWorkspaceLayout, setActiveWorkflowPresetId]
   )
-  const handleSaveWorkflowPreset = useCallback(async () => {
-    const name = window.prompt('Save current layout as preset:')
-    if (!name) return
+  const handleSaveWorkflowPreset = useCallback(() => {
     const snapshot = dockviewControllerRef.current?.captureWorkingLayoutSnapshot()
     if (!snapshot) {
       toast('Workspace is not ready to save a layout.', 'warning')
       return
     }
-    const result = await saveWorkspaceUserPreset(name, snapshot)
-    if (!result.ok) {
-      toast(result.error, 'warning')
-      return
-    }
-    toast(`Saved layout preset “${result.preset.name}”.`, 'success')
+    setTextEntry({
+      title: 'Save layout preset',
+      label: 'Preset name',
+      onSubmit: async (name) => {
+        const result = await saveWorkspaceUserPreset(name, snapshot)
+        if (!result.ok) toast(result.error, 'warning')
+        else toast(`Saved layout preset “${result.preset.name}”.`, 'success')
+      }
+    })
   }, [saveWorkspaceUserPreset, toast])
   const handleRenameWorkflowPreset = useCallback(
-    async (presetId: string) => {
+    (presetId: string) => {
       const preset = workspaceUserPresets.find((p) => p.id === presetId)
       if (!preset) return
-      const name = window.prompt('Rename preset:', preset.name)
-      if (!name) return
-      const result = await renameWorkspaceUserPreset(presetId, name)
-      if (!result.ok) {
-        toast(result.error, 'warning')
-        return
-      }
-      toast('Preset renamed.', 'success')
+      setTextEntry({
+        title: 'Rename layout preset',
+        label: 'Preset name',
+        initialValue: preset.name,
+        onSubmit: async (name) => {
+          const result = await renameWorkspaceUserPreset(presetId, name)
+          if (!result.ok) toast(result.error, 'warning')
+          else toast('Preset renamed.', 'success')
+        }
+      })
     },
     [workspaceUserPresets, renameWorkspaceUserPreset, toast]
   )
@@ -651,13 +658,9 @@ function App(): React.JSX.Element {
   const formatServiceElapsed = (ms: number): string => formatElapsedMs(ms, { padMinutes: true })
 
   const handleStartService = useCallback(() => {
-    const title =
-      activeProject?.name?.trim() ||
-      window.prompt('Enter a title for this service:', 'Untitled service')?.trim()
-    if (!title) return
     useServiceStartPromptStore.getState().openPrompt({
       trigger: 'explicit',
-      title,
+      title: activeProject?.name?.trim(),
       planId: activeProject?.id ?? null
     })
   }, [activeProject?.id, activeProject?.name])
@@ -1564,10 +1567,10 @@ function App(): React.JSX.Element {
         window.api.project.open(res.data).then((pRes) => {
           if (pRes.success && pRes.data) {
             handleProjectOpenSuccess(pRes.data)
-            toast(`Opened project: ${pRes.data.metadata.name}`, 'success')
+            toast(`Opened plan: ${pRes.data.metadata.name}`, 'success')
             setIsLaunchModalOpen(false)
           } else {
-            toast(pRes.error?.message || 'Failed to open project', 'danger')
+            toast(pRes.error?.message || 'Failed to open plan', 'danger')
           }
         })
       }
@@ -1613,11 +1616,11 @@ function App(): React.JSX.Element {
   const handleCreateProject = useCallback((): void => {
     void (async () => {
       if (!newProjectName.trim()) {
-        setNewProjectError('Project name is required')
+        setNewProjectError('Plan name is required')
         return
       }
       if (!newProjectPath.trim()) {
-        setNewProjectError('Project directory path is required')
+        setNewProjectError('Choose a folder for the plan')
         return
       }
       const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
@@ -1646,7 +1649,7 @@ function App(): React.JSX.Element {
       )
       if (res.success && res.data) {
         handleProjectOpenSuccess(res.data)
-        toast(`Project "${res.data.metadata.name}" created successfully!`, 'success')
+        toast(`Created plan: ${res.data.metadata.name}`, 'success')
         setIsNewProjectModalOpen(false)
         setIsLaunchModalOpen(false)
         setNewProjectName('')
@@ -1654,7 +1657,7 @@ function App(): React.JSX.Element {
         setNewProjectError('')
         setNewProjectTemplateId('blank')
       } else {
-        setNewProjectError(res.error?.message || 'Failed to create project')
+        setNewProjectError(res.error?.message || 'Failed to create plan')
       }
     })()
   }, [
@@ -1679,10 +1682,10 @@ function App(): React.JSX.Element {
         const res = await window.api.project.open(project.path)
         if (res.success && res.data) {
           handleProjectOpenSuccess(res.data)
-          toast(`Opened project: ${res.data.metadata.name}`, 'success')
+          toast(`Opened plan: ${res.data.metadata.name}`, 'success')
           setIsLaunchModalOpen(false)
         } else {
-          toast(res.error?.message || 'Failed to open project', 'danger')
+          toast(res.error?.message || 'Failed to open plan', 'danger')
           const updated = recentProjects.filter((p) => p.path !== project.path)
           void updateSettings({ recentProjects: updated })
         }
@@ -1698,9 +1701,9 @@ function App(): React.JSX.Element {
         setActiveProject(res.data)
         addRecentProject(res.data)
         setHasUnsavedChanges(false)
-        toast('Project saved successfully!', 'success')
+        toast('Plan saved', 'success')
       } else if (res.error?.message !== 'Save canceled') {
-        toast(res.error?.message || 'Failed to save project', 'danger')
+        toast(res.error?.message || 'Failed to save plan', 'danger')
       }
     })
   }, [activeProject, items, addRecentProject, toast])
@@ -2238,11 +2241,13 @@ function App(): React.JSX.Element {
     else void handleImportSongAction()
   }
 
-  const projectName = activeProject?.name || 'No Active Plan'
+  const projectName = activeProject?.name || 'Temporary workspace'
+  const temporaryPlanHasWork = !activeProject && (items.length > 0 || hasUnsavedChanges)
 
   return (
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+        {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
         {helpOpen && (
           <OperatorHelp
             context={
@@ -2384,29 +2389,19 @@ function App(): React.JSX.Element {
 
         {/* 2. Main Workspace Layout */}
         <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
-          {!activeProject && (
+          {temporaryPlanHasWork && (
             <Banner
               variant="warning"
-              title="No Active Plan:"
+              title="Temporary plan"
               data-testid="no-plan-banner"
               className="mb-xs rounded-md border"
               action={
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => setIsNewProjectModalOpen(true)}
-                  >
-                    Create Plan
-                  </Button>
-                  <Button type="button" variant="warning" size="xs" onClick={handleOpenPlan}>
-                    Open Plan
-                  </Button>
-                </>
+                <Button type="button" variant="secondary" size="xs" onClick={handleSavePlan}>
+                  Save Plan
+                </Button>
               }
             >
-              You are working in a temporary workspace. Changes will not be saved.
+              Agenda changes will be lost when you close this workspace.
             </Banner>
           )}
           {settingsHydrated ? (
@@ -2620,11 +2615,38 @@ function App(): React.JSX.Element {
                             : undefined
                         }
                       />
+                    ) : !activeProject && !temporaryPlanHasWork ? (
+                      <section
+                        aria-labelledby="plan-start-heading"
+                        className="flex h-full flex-col items-center justify-center gap-sm overflow-auto p-md text-center"
+                      >
+                        <h2
+                          id="plan-start-heading"
+                          className="text-lg font-semibold text-text-primary"
+                        >
+                          Start a service plan
+                        </h2>
+                        <p className="text-xs text-text-secondary">
+                          Save your agenda in a plan, or use the Library for a temporary session.
+                        </p>
+                        <div className="flex flex-wrap justify-center gap-xs">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setIsNewProjectModalOpen(true)}
+                          >
+                            Create Plan
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={handleOpenPlan}>
+                            Open Plan
+                          </Button>
+                        </div>
+                      </section>
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
                         <TextT size={32} className="text-text-muted/40 mb-xs" />
                         <span className="text-xs font-semibold text-text-primary">
-                          No Song Selected
+                          Select an item to preview
                         </span>
                         <span className="text-[10px] text-text-muted max-w-[280px]">
                           Select a song or slide deck, or an item in the Agenda to view its slides.
@@ -2691,6 +2713,10 @@ function App(): React.JSX.Element {
         </main>
 
         <WorkspaceFooter
+          onOpenShortcuts={() => {
+            setSettingsSection('shortcuts')
+            setIsSettingsModalOpen(true)
+          }}
           outputs={outputs}
           ndiPhase={ndiPhase}
           shortcuts={shortcuts}

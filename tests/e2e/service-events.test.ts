@@ -1,8 +1,30 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import type { ServiceEvent } from '../../src/shared/serviceEvents'
 import { mkdtemp, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
+
+type StoredFact = Pick<ServiceEvent, 'id' | 'sequence' | 'eventType' | 'payload'>
+
+async function readEvents(page: Page, runId: string): Promise<StoredFact[]> {
+  return page.evaluate(async (id) => {
+    const response = await window.api.serviceEvents.list(id, {})
+    if (!response.success || !response.data)
+      throw new Error(response.error?.message ?? 'Could not list service events')
+    return response.data.map(({ id, sequence, eventType, payload }) => ({
+      id,
+      sequence,
+      eventType,
+      payload
+    }))
+  }, runId)
+}
 
 test('service event stream survives start, live, end, and restart', async () => {
   test.setTimeout(120_000)
@@ -12,7 +34,7 @@ test('service event stream survives start, live, end, and restart', async () => 
   const deckTitle = `VRS-161 Deck ${stamp}`
   const liveText = `VRS-161-live-${stamp}`
   let capturedRunId = ''
-  let capturedTypes: string[] = []
+  let capturedEvents: Awaited<ReturnType<typeof readEvents>> = []
 
   try {
     const app = await launchVersai({ userDataDir })
@@ -21,14 +43,16 @@ test('service event stream survives start, live, end, and restart', async () => 
       await page.setViewportSize({ width: 1600, height: 900 })
       await dismissLaunchOverlay(page)
 
-      const started = await page.evaluate(async () =>
-        window.api.serviceEvents.startRun({
-          title: 'E2E Service',
-          startSource: 'EXPLICIT'
-        })
-      )
+      await page.getByTestId('start-service').click()
+      const start = page.getByRole('dialog')
+      await start.getByRole('textbox', { name: 'Service title' }).fill(deckTitle)
+      const record = start.getByRole('switch', { name: 'Also record audio' })
+      if ((await record.getAttribute('aria-checked')) === 'true') await record.click()
+      await start.getByTestId('service-start-confirm').click()
+      await expect(page.getByTestId('service-elapsed')).toBeVisible()
+      const started = await page.evaluate(() => window.api.serviceEvents.getOpenRun())
       expect(started.success).toBe(true)
-      expect(started.data?.status).toBe('ACTIVE')
+      expect(started.data).toMatchObject({ status: 'ACTIVE', title: deckTitle })
 
       const created = await page.evaluate(
         async ({ id, title, text }) => {
@@ -53,46 +77,39 @@ test('service event stream survives start, live, end, and restart', async () => 
         timeout: 10_000
       })
 
-      await page.getByText('Go Live', { exact: true }).first().click()
+      const output = page.getByTestId('workspace-panel-output-preview')
+      await expect(output.getByTestId('preview-monitor-box')).toContainText(liveText)
+      await output.getByRole('button', { name: 'Go Live', exact: true }).click()
+      await expect(output.getByTestId('live-monitor-box')).toContainText(liveText)
 
+      capturedRunId = started.data!.id
       await expect
-        .poll(
-          async () => {
-            const listed = await page.evaluate(async (runId) => {
-              const res = await window.api.serviceEvents.list(runId, {})
-              return res.success ? (res.data?.map((e) => e.eventType) ?? []) : []
-            }, started.data!.id)
-            return listed.includes('OPERATOR_ACTION')
-          },
-          { timeout: 15_000 }
+        .poll(() => readEvents(page, capturedRunId))
+        .toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              eventType: 'OPERATOR_ACTION',
+              payload: expect.objectContaining({ action: 'take' })
+            }),
+            expect.objectContaining({
+              eventType: 'AGENDA_ITEM_DISPLAYED',
+              payload: expect.objectContaining({ title: deckTitle })
+            }),
+            expect.objectContaining({
+              eventType: 'SLIDE_DISPLAYED',
+              payload: expect.objectContaining({ textPreview: liveText })
+            })
+          ])
         )
-        .toBe(true)
-
-      const snapshot = await page.evaluate(async (runId) => {
-        const listed = await window.api.serviceEvents.list(runId, {})
-        if (!listed.success || !listed.data) {
-          return { ok: false as const, reason: listed.error?.message ?? 'list failed' }
-        }
-        return {
-          ok: true as const,
-          runId,
-          types: listed.data.map((e) => e.eventType)
-        }
-      }, started.data!.id)
-      expect(snapshot.ok).toBe(true)
-      if (!snapshot.ok) throw new Error(snapshot.reason)
-      capturedRunId = snapshot.runId
-      capturedTypes = snapshot.types
-      expect(capturedTypes[0]).toBe('SERVICE_STARTED')
-      expect(capturedTypes).toContain('OPERATOR_ACTION')
-
-      const ended = await page.evaluate(
-        async (runId) => window.api.serviceEvents.endRun(runId),
-        capturedRunId
-      )
-      expect(ended.success).toBe(true)
+      await page.getByTestId('end-service').click()
+      await expect(page.getByTestId('service-elapsed')).toHaveCount(0)
+      await expect
+        .poll(async () => (await readEvents(page, capturedRunId)).map((row) => row.eventType))
+        .toContain('SERVICE_ENDED')
+      capturedEvents = await readEvents(page, capturedRunId)
+      expect(capturedEvents[0].eventType).toBe('SERVICE_STARTED')
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
 
     const app2 = await launchVersai({ userDataDir })
@@ -100,24 +117,10 @@ test('service event stream survives start, live, end, and restart', async () => 
       const page = await waitForMainWindow(app2)
       await dismissLaunchOverlay(page)
 
-      const afterRestart = await page.evaluate(async (runId) => {
-        const listed = await window.api.serviceEvents.list(runId, {})
-        if (!listed.success || !listed.data) {
-          return { ok: false as const, reason: listed.error?.message ?? 'list failed' }
-        }
-        return {
-          ok: true as const,
-          types: listed.data.map((e) => e.eventType)
-        }
-      }, capturedRunId)
-
-      expect(afterRestart.ok).toBe(true)
-      if (!afterRestart.ok) throw new Error(afterRestart.reason)
-      expect(afterRestart.types[0]).toBe('SERVICE_STARTED')
-      expect(afterRestart.types[afterRestart.types.length - 1]).toBe('SERVICE_ENDED')
-      expect(afterRestart.types).toEqual(expect.arrayContaining(capturedTypes))
+      const persisted = await readEvents(page, capturedRunId)
+      expect(persisted.slice(0, capturedEvents.length)).toEqual(capturedEvents)
     } finally {
-      await app2.close()
+      await closeRehearsal(app2)
     }
   } finally {
     await rm(userDataDir, { recursive: true, force: true })

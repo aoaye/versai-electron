@@ -1,8 +1,13 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { mkdtemp, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
 
 test('opens multiple song document sessions without cross-contamination', async () => {
   test.setTimeout(90_000)
@@ -41,20 +46,39 @@ test('opens multiple song document sessions without cross-contamination', async 
       expect(created.success).toBe(true)
     }
 
-    await page.getByRole('button', { name: 'Songs' }).click()
-
+    const library = page.getByTestId('song-library-browser')
+    const query = library.getByPlaceholder('Search songs...')
+    const tabs = page.locator('.versai-dockview-tab[data-panel-id^="doc-"]')
+    const editorFor = async (title: string): Promise<Locator> => {
+      const tab = tabs.filter({ hasText: title })
+      await expect(tab).toHaveCount(1)
+      const id = (await tab.getAttribute('data-panel-id'))!.slice('doc-'.length)
+      return page.locator(`[data-document-session="${id}"]`)
+    }
     for (const title of [songA, songB]) {
-      const row = page.getByText(title, { exact: true })
+      await query.fill(title)
+      const row = library
+        .getByTitle('Click to preview, Double click to add to Agenda')
+        .filter({ hasText: title })
       await expect(row).toBeVisible({ timeout: 15_000 })
       await row.hover()
-      await row.getByTitle('Edit song').click()
+      await row.getByRole('button', { name: 'Edit song' }).click()
+      await expect((await editorFor(title)).getByLabel('Title *', { exact: true })).toHaveValue(
+        title
+      )
     }
 
-    await expect(page.locator('[data-testid^="document-panel-doc-"]')).toHaveCount(2, {
-      timeout: 15_000
-    })
+    await expect(tabs).toHaveCount(2)
+    for (const title of [songA, songB]) {
+      await tabs.filter({ hasText: title }).getByText(title, { exact: true }).click()
+      const editor = await editorFor(title)
+      const field = editor.getByLabel('Title *', { exact: true })
+      await expect(field).toHaveValue(title)
+      await editor.getByText('Title *', { exact: true }).click()
+      await expect(field).toBeFocused()
+    }
   } finally {
-    await app.close()
+    await closeRehearsal(app)
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {})
   }
 })

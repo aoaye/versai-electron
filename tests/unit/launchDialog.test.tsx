@@ -19,7 +19,7 @@ describe('LaunchDialog', () => {
       />
     )
     expect(screen.getByRole('heading', { name: 'Welcome to VersAI' })).toBeInTheDocument()
-    expect(screen.getByText('No recent services')).toBeInTheDocument()
+    expect(screen.getByText('No recent plans')).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: /Show this dashboard on startup/i }))
     expect(onShowDashboardChange).toHaveBeenCalledWith(true)
   })

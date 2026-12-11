@@ -1198,7 +1198,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       {/* Bar 1: Categories tab bar (left) + folder/import & Audio Channels actions (right) */}
       <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs shrink-0">
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-[160px] flex-1">
+        <div className="flex basis-full flex-wrap items-center gap-1 min-w-0 @[800px]:basis-auto @[800px]:flex-1">
           {TABS.map(({ id, label, Icon }) => (
             <Button
               key={id}
@@ -1207,6 +1207,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               size="sm"
               title={label}
               aria-label={label}
+              aria-pressed={activeCategory === id}
               onClick={() => setActiveCategory(id)}
               className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-xs py-[5px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
                 activeCategory === id

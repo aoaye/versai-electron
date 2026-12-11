@@ -93,6 +93,65 @@ test.describe('workspace viewport matrix (Dockview)', () => {
     })
   }
 
+  test('header actions remain reachable on both sides of each density change', async () => {
+    test.setTimeout(120_000)
+    const app = await launchVersai()
+    try {
+      const page = await waitForMainWindow(app)
+      await dismissLaunchOverlay(page)
+      const header = page.getByTestId('workspace-header')
+      const widths = [
+        1024, 1039, 1040, 1041, 1139, 1140, 1141, 1259, 1260, 1261, 1399, 1400, 1401, 1920
+      ]
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: MAIN_WINDOW_MIN_HEIGHT })
+        await expect.poll(() => header.evaluate((el) => el.clientWidth)).toBe(width)
+        if (width < 1140) {
+          const trigger = header.getByRole('button', { name: 'Search', exact: true })
+          await expect(trigger).toBeVisible()
+          await trigger.click()
+          const input = header.getByRole('textbox', { name: 'Search workspace' })
+          await expect(input).toBeFocused()
+          await input.press('Escape')
+          await expect(trigger).toBeVisible()
+        }
+        for (const category of ['slides', 'style', 'view']) {
+          await header.getByTestId('toolbar-category-' + category).click()
+          await expect(header.getByTestId('toolbar-context-' + category)).toBeVisible()
+          await expect
+            .poll(
+              () =>
+                header.evaluate((el) => {
+                  const actions = el.querySelectorAll<HTMLElement>(
+                    'button:not(:disabled), select:not(:disabled), input:not(:disabled), [role="radio"]'
+                  )
+                  return Array.from(actions)
+                    .filter((action) => {
+                      const r = action.getBoundingClientRect()
+                      if (action.closest('.sr-only')) return false
+                      if (!r.width || !r.height || getComputedStyle(action).visibility === 'hidden')
+                        return false
+                      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+                      return !hit || !action.contains(hit)
+                    })
+                    .map(
+                      (action) =>
+                        action.getAttribute('aria-label') ||
+                        action.title ||
+                        action.textContent?.trim() ||
+                        action.tagName
+                    )
+                }),
+              { message: 'Occluded header actions at ' + width + 'px in ' + category }
+            )
+            .toEqual([])
+        }
+      }
+    } finally {
+      await app.close()
+    }
+  })
+
   test('shrinking from 1920 to the minimum has no horizontal overflow', async () => {
     test.setTimeout(60_000)
     const app = await launchVersai()
@@ -131,12 +190,13 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertDockviewShellVisible(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Hide Output Preview', { exact: true }).click()
+      await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
       await assertNoHorizontalOverflow(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Show Output Preview', { exact: true }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.getByRole('menuitem', {name:/^Show Output Preview/}).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
@@ -157,7 +217,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await assertDockviewShellVisible(page)
 
         await page.getByTestId('workspace-menu').click()
-        await page.getByText('Hide Output Preview', { exact: true }).click()
+        await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
         await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
         await page.waitForTimeout(800)
       } finally {
@@ -227,7 +287,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertScripturePanesFit()
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByText('Library', { exact: true }).click()
+      await page.getByRole('menuitem',{name:/^Library/}).click()
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {

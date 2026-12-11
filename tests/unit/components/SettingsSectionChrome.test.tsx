@@ -28,11 +28,11 @@ describe('SettingsSectionChrome primitives (UI-27)', () => {
     expect(screen.getByText('Visible Group Content')).toBeInTheDocument()
   })
 
-  it('defaults SettingsFieldLabel align="right" to full width and align="inline" to inline-flex', () => {
+  it('places help beside fields by default and supports an explicit right rail', () => {
     const { container } = render(
       <>
-        <SettingsFieldLabel label="Right Rail Label" tooltip="Right tooltip" />
-        <SettingsFieldLabel label="Inline Label" align="inline" tooltip="Inline tooltip" />
+        <SettingsFieldLabel align="right" label="Right Rail Label" tooltip="Right tooltip" />
+        <SettingsFieldLabel label="Inline Label" tooltip="Inline tooltip" />
       </>
     )
 

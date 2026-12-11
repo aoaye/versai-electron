@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
@@ -29,7 +29,11 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
   const provisional = snapshot.display.provisionalTail.trim()
   const maxCommittedLines = provisional.length > 0 ? 7 : 8
-  const lines = recentCommittedLines(snapshot.display.committedText, maxCommittedLines)
+  const committedText = snapshot.display.committedText
+  const lines = useMemo(
+    () => recentCommittedLines(committedText, maxCommittedLines),
+    [committedText, maxCommittedLines]
+  )
   const idle = lines.length === 0 && provisional.length === 0
   const bodyRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)

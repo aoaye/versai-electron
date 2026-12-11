@@ -39,7 +39,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   inputRef: externalRef,
   query,
   onQueryChange,
-  placeholder = 'Search songs, scriptures, media',
+  placeholder = 'Search workspace…',
   onSearch,
   onSelectResult,
   onResultAction,
@@ -166,8 +166,10 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
         <SearchInput
           ref={inputRef}
           inputSize="xs"
+          tabIndex={showCollapsedTrigger ? -1 : undefined}
           shortcut="Ctrl+K"
           placeholder={placeholder}
+          aria-label="Search workspace"
           value={query}
           onChange={onQueryChange}
           onClear={() => setAsyncResults([])}

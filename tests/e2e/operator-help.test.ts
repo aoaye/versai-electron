@@ -3,7 +3,12 @@ import { test, expect, type Locator } from '@playwright/test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
 
 for (const width of [1440, 1024]) {
   test(`song preparation, live preview and layout recovery at ${width}px`, async () => {
@@ -137,13 +142,7 @@ for (const width of [1440, 1024]) {
       })
       console.log(width, JSON.stringify(measurements))
     } finally {
-      try {
-        await app.evaluate(({ BrowserWindow }) => {
-          for (const window of BrowserWindow.getAllWindows()) window.destroy()
-        })
-      } finally {
-        await app.close()
-      }
+      await closeRehearsal(app)
       await rm(dir, { recursive: true, force: true })
     }
   })
@@ -171,7 +170,7 @@ test('dictates a local microphone fixture into an editable question', async () =
     await dialog.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(dialog.getByRole('button', { name: 'Show Import Song' })).toBeVisible()
   } finally {
-    await app.close()
+    await closeRehearsal(app)
     await rm(dir, { recursive: true, force: true })
   }
 })

@@ -152,7 +152,7 @@ export function ArchiveServiceDetail({
 
   return (
     <section
-      className={`flex min-h-0 flex-1 flex-col overflow-hidden ${PANE_DENSITY_CLASS.padding}`}
+      className={`min-h-0 flex-1 overflow-y-auto ${PANE_DENSITY_CLASS.padding}`}
       data-testid="archive-detail"
       aria-label={`Archive detail for ${archiveServiceTitle(summary)}`}
     >
@@ -308,11 +308,12 @@ export function ArchiveServiceDetail({
         </p>
       ) : null}
 
-      <div className="mt-2xs flex min-h-0 flex-1 flex-col @[720px]:flex-row">
-        <div className="flex min-h-0 min-w-0 flex-[1.2] flex-col">
+      <div className="mt-2xs grid min-w-0 items-start @[720px]:grid-cols-[1.2fr_1fr]">
+        <div className="min-w-0">
           {data ? (
             <>
               <ServiceReviewTimeline
+                fitContent
                 timelineSegments={data.timelineSegments}
                 topicOccurrences={data.topicOccurrences}
                 alignmentPairs={data.alignmentPairs}
@@ -320,6 +321,7 @@ export function ArchiveServiceDetail({
                 onSelect={handleSelect}
               />
               <ServiceReviewCandidates
+                fitContent
                 factOccurrences={data.factOccurrences}
                 selectedId={activeSelection?.id ?? null}
                 busy={false}
@@ -330,7 +332,7 @@ export function ArchiveServiceDetail({
             </>
           ) : null}
         </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="min-w-0">
           <ServiceReviewEvidenceInspector
             selection={activeSelection}
             transcriptSegments={data?.transcriptSegments ?? []}

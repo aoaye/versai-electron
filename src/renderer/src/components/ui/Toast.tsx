@@ -12,11 +12,13 @@ import { cn } from '@/lib/utils'
 export type ToastType = 'success' | 'warning' | 'info' | 'danger'
 
 export interface ToastOptions {
+  replacementKey?: string
   duration?: number
   icon?: React.ReactNode
 }
 
 export interface ToastItem {
+  replacementKey?: string
   id: string
   message: string
   type?: ToastType
@@ -69,8 +71,21 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : (durationOrOptions.duration ?? 3000)
       const icon = typeof durationOrOptions === 'object' ? durationOrOptions.icon : undefined
       const isPersistent = duration === 0
-      const newToast: ToastItem = { id, message, type, duration, isPersistent, icon }
-      setToasts((prev) => [...prev, newToast])
+      const replacementKey =
+        typeof durationOrOptions === 'object' ? durationOrOptions.replacementKey : undefined
+      const newToast: ToastItem = {
+        id,
+        message,
+        type,
+        duration,
+        isPersistent,
+        icon,
+        replacementKey
+      }
+      setToasts((prev) => [
+        ...(replacementKey ? prev.filter((item) => item.replacementKey !== replacementKey) : prev),
+        newToast
+      ])
 
       if (!isPersistent) {
         setTimeout(() => {
@@ -123,7 +138,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               if (!open) removeToast(t.id)
             }}
             className={cn(
-              'pointer-events-auto rounded-r-md shadow-lg flex flex-col gap-xs',
+              'pointer-events-auto w-fit max-w-full p-xs pl-sm rounded-r-md shadow-lg flex flex-col gap-xs',
               typeStyles[t.type || 'info']
             )}
           >
@@ -138,7 +153,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   {t.message}
                 </ToastTitle>
               </div>
-              <ToastClose className="static opacity-100 relative right-0 top-0" />
+              <ToastClose
+                aria-label="Dismiss notification"
+                className="static opacity-100 relative right-0 top-0"
+              />
             </div>
             {t.progress !== undefined && (
               <div className="w-full bg-border/20 h-1.5 rounded-full overflow-hidden mt-1 select-none">
@@ -157,7 +175,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             )}
           </RadixToast>
         ))}
-        <ToastViewport className="fixed bottom-14 sm:bottom-14 right-4 sm:right-4 top-auto left-auto flex flex-col gap-sm z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm w-full p-0 pointer-events-none" />
+        <ToastViewport className="fixed bottom-14 sm:bottom-14 left-1/2 right-auto sm:right-auto -translate-x-1/2 top-auto flex flex-col items-center gap-xs z-50 w-max max-w-[min(42vw,24rem)] p-0 pointer-events-none" />
       </RadixToastProvider>
     </ToastContext.Provider>
   )

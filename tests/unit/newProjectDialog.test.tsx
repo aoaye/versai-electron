@@ -29,7 +29,7 @@ describe('NewProjectDialog', () => {
 
   it('renders the create title and selected template', () => {
     render(<NewProjectDialog {...baseProps} />)
-    expect(screen.getByRole('heading', { name: 'Create New Worship Project' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Create a service plan' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Order of service template' })).toHaveTextContent(
       /Blank/
     )
@@ -46,7 +46,7 @@ describe('NewProjectDialog', () => {
   it('fires create, close, and browse callbacks', async () => {
     const user = userEvent.setup()
     render(<NewProjectDialog {...baseProps} />)
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create Plan' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await user.click(screen.getByRole('button', { name: 'Browse...' }))
     expect(baseProps.onCreate).toHaveBeenCalledTimes(1)
@@ -55,8 +55,8 @@ describe('NewProjectDialog', () => {
   })
 
   it('shows an error string', () => {
-    render(<NewProjectDialog {...baseProps} error="Project name is required" />)
-    expect(screen.getByText('Project name is required')).toBeInTheDocument()
+    render(<NewProjectDialog {...baseProps} error="Plan name is required" />)
+    expect(screen.getByText('Plan name is required')).toBeInTheDocument()
   })
 
   it('displays pre-populated default directory and allows creating without browsing', async () => {
@@ -72,7 +72,7 @@ describe('NewProjectDialog', () => {
       />
     )
     expect(screen.getByDisplayValue(defaultDir)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create Plan' }))
     expect(onCreate).toHaveBeenCalledTimes(1)
     expect(baseProps.onBrowseDirectory).not.toHaveBeenCalled()
   })

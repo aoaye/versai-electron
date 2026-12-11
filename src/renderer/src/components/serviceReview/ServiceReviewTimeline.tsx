@@ -56,6 +56,7 @@ function TimelineRow({
 }
 
 export interface ServiceReviewTimelineProps {
+  fitContent?: boolean
   timelineSegments: ServiceTimelineSegment[]
   topicOccurrences: TopicOccurrence[]
   alignmentPairs: AlignmentPair[]
@@ -64,6 +65,7 @@ export interface ServiceReviewTimelineProps {
 }
 
 export function ServiceReviewTimeline({
+  fitContent = false,
   timelineSegments,
   topicOccurrences,
   alignmentPairs,
@@ -112,6 +114,7 @@ export function ServiceReviewTimeline({
             }}
             rowComponent={TimelineRow}
             className="h-full w-full"
+            style={fitContent ? { height: Math.min(items.length, 8) * 28 } : undefined}
             defaultHeight={240}
           />
         )}

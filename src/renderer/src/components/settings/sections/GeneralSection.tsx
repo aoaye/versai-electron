@@ -300,11 +300,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                       const res = await window.api.project.open(project.path)
                       if (res.success && res.data) {
                         onProjectOpenSuccess(res.data)
-                        toast(`Opened project: ${res.data.metadata.name}`, 'success')
+                        toast(`Opened plan: ${res.data.metadata.name}`, 'success')
                         onClose()
                         onDismissLaunch?.()
                       } else {
-                        toast(res.error?.message || 'Failed to open project', 'danger')
+                        toast(res.error?.message || 'Failed to open plan', 'danger')
                         const updated = recentProjects.filter((p) => p.path !== project.path)
                         updateSettings({ recentProjects: updated })
                       }

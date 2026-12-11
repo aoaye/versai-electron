@@ -43,21 +43,21 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Create New Worship Project"
+      title="Create a service plan"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" onClick={onCreate}>
-            Create Project
+            Create Plan
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-md py-sm">
         <Input
-          label="Project Name"
+          label="Plan name"
           placeholder="e.g. Sunday Morning Worship"
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
@@ -80,7 +80,7 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
           </Select>
         </div>
         <div className="flex flex-col gap-2xs">
-          <Label className="text-xs font-semibold text-text-secondary">Project Directory</Label>
+          <Label className="text-xs font-semibold text-text-secondary">Plan folder</Label>
           <div className="flex gap-xs">
             <Input
               readOnly
