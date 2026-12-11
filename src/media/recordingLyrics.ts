@@ -156,12 +156,41 @@ export async function withYoutubeRecording(
   }
 }
 
+/** Tesseract TSV retains word confidence and block, paragraph and line boundaries. */
+export function readLyricFrame(tsv: string): string[] {
+  const lines = new Map<string, string[]>()
+  let characters = 0
+  let confidenceSum = 0
+  let confidentWord = false
+  for (const row of tsv.split(/\r?\n/)) {
+    const columns = row.split('\t')
+    if (columns[0] !== '5' || columns.length < 12) continue
+    const text = columns.slice(11).join(' ').trim()
+    const confidence = Number(columns[10])
+    if (!text || !Number.isFinite(confidence) || confidence < 0) continue
+    const count = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0
+    if (count) {
+      characters += count
+      confidenceSum += confidence * count
+      if (confidence >= (count === 1 ? 90 : 65)) confidentWord = true
+    }
+    const key = columns.slice(1, 5).join('/')
+    const words = lines.get(key)
+    if (words) words.push(text)
+    else lines.set(key, [text])
+  }
+  // Score the whole frame so accepted lines keep uncertain spellings for review.
+  if (!confidentWord || confidenceSum < 60 * characters) return []
+  return [...lines.values()].map((words) => words.join(' '))
+}
+
 export async function localRecordingLyrics(
   file: string,
   method: 'captions' | 'ocr',
   signal?: AbortSignal,
   brightText = false,
-  region: 'full' | 'center' | 'lower' = 'full'
+  region: 'full' | 'center' | 'lower' = 'full',
+  captionTrack = 1
 ): Promise<RecordingLyrics> {
   if (/\.(srt|vtt)$/i.test(file)) return fromCaptions('Caption file', await captionText(file))
   const ffmpeg = await resolveFfmpegPath()
@@ -178,10 +207,12 @@ export async function localRecordingLyrics(
     file
   ]
   if (method === 'captions') {
+    if (!Number.isSafeInteger(captionTrack) || captionTrack < 1)
+      throw new Error('Choose a positive whole number for the embedded caption track.')
     let output: string
     try {
       output = (
-        await run(ffmpeg, [...input, '-map', '0:s:0', '-f', 'webvtt', 'pipe:1'], {
+        await run(ffmpeg, [...input, '-map', `0:s:${captionTrack - 1}`, '-f', 'webvtt', 'pipe:1'], {
           signal,
           timeout: 60000,
           maxBuffer: maxBytes
@@ -189,10 +220,10 @@ export async function localRecordingLyrics(
       ).stdout
     } catch {
       throw new Error(
-        'No readable embedded text captions. Try on-screen text or open a caption file.'
+        `Could not read embedded caption track ${captionTrack}. Choose another track, open a VTT or SRT file, or try on-screen text.`
       )
     }
-    return fromCaptions('Embedded captions (first track)', output)
+    return fromCaptions(`Embedded captions (track ${captionTrack})`, output)
   }
   try {
     await run('tesseract', ['--version'], { signal, timeout: 5000 })
@@ -232,26 +263,25 @@ export async function localRecordingLyrics(
     for (const [index, frame] of frames.entries()) {
       const { stdout } = await run(
         'tesseract',
-        [path.join(dir, frame), 'stdout', '-l', 'eng', '--psm', '6'],
+        [path.join(dir, frame), 'stdout', '-l', 'eng', '--psm', '6', 'tsv'],
         {
           signal,
           timeout: 10000,
-          maxBuffer: 16384,
+          maxBuffer: 512 * 1024,
           windowsHide: true,
           env: { ...process.env, OMP_THREAD_LIMIT: '1' }
         }
       )
-      const lines = stdout
-        .trim()
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-      const text = lines.some((line) => /[\p{L}\p{N}]/u.test(line)) ? lines.join('\n') : ''
+      const lines = readLyricFrame(stdout)
+      const text = lines.join('\n')
       if (text && text === previous) cues[cues.length - 1].endMs = (index + 1) * 2000
       else if (text) cues.push({ startMs: index * 2000, endMs: (index + 1) * 2000, lines })
       previous = text
     }
-    if (!cues.length) throw new Error('No on-screen text was recognized.')
+    if (!cues.length)
+      throw new Error(
+        'No clear English on-screen lyrics were recognized. Try another screen area, turn bright lettering on or off, or search by song name.'
+      )
     return { source: 'On-screen text (English OCR, sampled every two seconds)', cues }
   } finally {
     await fs.rm(dir, { recursive: true, force: true })

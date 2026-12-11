@@ -1363,6 +1363,7 @@ export interface VersaiAPI {
       | {
           id: string
           method: 'captions' | 'ocr' | 'audio'
+          captionTrack?: number
           mediaUrl?: string
           region?: 'full' | 'center' | 'lower'
           brightText?: boolean

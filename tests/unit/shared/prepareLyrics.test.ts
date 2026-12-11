@@ -8,7 +8,7 @@ import { buildPersistedStructureFromLyrics } from '../../../src/shared/songModel
 import { buildProjectionSlidesFromStructure } from '../../../src/shared/songModel/projectionSlides'
 import { toLyricTrackingDocument } from '../../../src/shared/songModel/toLyricTrackingDocument'
 import { remapPersistedStructureIds } from '../../../src/shared/songModel/remapPersistedStructureIds'
-import { youtubeVideoUrl } from '../../../src/media/recordingLyrics'
+import { readLyricFrame, youtubeVideoUrl } from '../../../src/media/recordingLyrics'
 
 it('partitions within source boundaries and treats a marker as literal whole-line text', () => {
   const verse = 'a\nb\nc\nd\ne\nf\ng'
@@ -107,4 +107,17 @@ it('collapses touching YouTube roll-up fragments without losing a real consecuti
     cue('00:00:01.010', '00:00:02.000', 'Sing\nSing')
   ].join('\n\n')
   expect(parseCaptionCues(raw).flatMap((c) => c.lines)).toEqual(['Sing', 'Sing'])
+})
+
+it('rejects uncertain scene texture and keeps the original lines of a confident lyric frame', () => {
+  const word = (line: number, position: number, confidence: number, text: string): string =>
+    ['5', 1, 1, 1, line, position, 0, 0, 20, 10, confidence, text].join('\t')
+  expect(readLyricFrame(word(1, 1, 54, 'aa') + '\n' + word(1, 2, 10, '%'))).toEqual([])
+  expect(readLyricFrame(word(1, 1, 94, '?'))).toEqual([])
+  expect(readLyricFrame(word(1, 1, 95, 'I'))).toEqual(['I'])
+  expect(
+    readLyricFrame(
+      [word(1, 1, 96, 'Sing'), word(1, 2, 35, 'on'), word(2, 1, 92, 'Together')].join('\n')
+    )
+  ).toEqual(['Sing on', 'Together'])
 })
