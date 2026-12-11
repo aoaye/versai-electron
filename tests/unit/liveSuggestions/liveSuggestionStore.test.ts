@@ -273,3 +273,95 @@ describe('liveSuggestionStore', () => {
     expect(usePresentationStore.getState().liveSlideId).toBe('live-1')
   })
 })
+
+describe('reference partial and final reuse', () => {
+  it.each([
+    ['reference_resolved', 1],
+    ['timed_out', 2],
+    ['failed', 2]
+  ] as const)('performs the appropriate number of requests after %s', async (outcome, requests) => {
+    jest.clearAllMocks()
+    const sample = searchResult('JHN.3.16', 0.08)
+    mockRetrievalSearch.mockResolvedValue({
+      ...sample,
+      data: {
+        ...sample.data,
+        partial: { semantic: outcome !== 'reference_resolved', semanticOutcome: outcome }
+      }
+    })
+    mockHydrateCanonicalRefs.mockResolvedValue({
+      success: true,
+      data: [hydratedRef('JHN.3.16', 'Test')]
+    })
+    const store = useLiveSuggestionStore.getState()
+    store.setEnabled(false)
+    store.setEnabled(true)
+    const raw = 'John 3:16'
+    const snapshot = { ...snapshotWithCommitted(''), policyId: 'streaming-direct' as const }
+    store.ingestSnapshot({ ...snapshot, display: { committedText: '', provisionalTail: raw } })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    store.ingestSnapshot({
+      ...snapshot,
+      display: { committedText: raw, provisionalTail: '' },
+      retrieval: { committedText: raw },
+      revision: { previousCommitted: '', committedText: raw }
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(mockRetrievalSearch).toHaveBeenCalledTimes(requests)
+    store.reset()
+  })
+})
+
+it.each([
+  [200, true],
+  [1100, false]
+] as const)(
+  'uses measured gap %i ms to bound recent passage context',
+  async (gap, expectContext) => {
+    jest.clearAllMocks()
+    mockRetrievalSearch.mockResolvedValue(searchResult('LUK.1.26', 0.1))
+    mockHydrateCanonicalRefs.mockResolvedValue({
+      success: true,
+      data: [hydratedRef('LUK.1.26', 'Gabriel')]
+    })
+    const store = useLiveSuggestionStore.getState()
+    store.setEnabled(false)
+    store.setEnabled(true)
+    const anchor = 'The angel spoke to Mary about the child'
+    const first = {
+      ...snapshotWithCommitted(anchor),
+      policyId: 'streaming-direct' as const,
+      revision: { previousCommitted: '', committedText: anchor }
+    }
+    store.ingestSnapshot(first)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    // Advance the assembler clock only after the first search has fully settled.
+    const baseline = Date.now()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(baseline + 1200)
+    try {
+      const next = anchor + ' Fear not'
+      store.ingestSnapshot({
+        ...first,
+        display: { committedText: next, provisionalTail: '' },
+        retrieval: { committedText: next, precedingSpeechGapMs: gap },
+        revision: { previousCommitted: anchor, committedText: next }
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+      expect(mockRetrievalSearch).toHaveBeenCalledTimes(2)
+      expect(mockRetrievalSearch.mock.calls[1][1].nearbyVerse).toBe(
+        expectContext ? 'LUK.1.26' : undefined
+      )
+    } finally {
+      now.mockRestore()
+      store.reset()
+    }
+  }
+)
