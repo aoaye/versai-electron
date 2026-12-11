@@ -58,6 +58,10 @@ export interface LyricDiagnosticsSnapshot {
   queue: LyricDiagnosticTrace['queue']
   latencyP50Ms: number | null
   latencyP95Ms: number | null
+  embeddingCache?: {
+    lyric: { queryHits: number; queryMisses: number; passageHits: number; passageMisses: number }
+    sharedQuery: { hits: number; misses: number }
+  }
   traces: LyricDiagnosticTrace[]
   redacted: boolean
 }

@@ -74,12 +74,21 @@ export interface SongSectionDefinitionRecord {
   orderedLineIds: string[]
 }
 
+export interface SongPerformanceAnnotations {
+  concertKey?: string
+  tempoBpm?: number
+  timeSignature?: string
+  bars?: number
+  cue?: string
+}
+
 export interface SongArrangementRecord {
   id: string
   songVersionId: string
   name: string
   isDefault: boolean
   orderedOccurrenceIds: string[]
+  performance?: SongPerformanceAnnotations
 }
 
 export interface SongSectionOccurrenceRecord {
@@ -88,6 +97,7 @@ export interface SongSectionOccurrenceRecord {
   definitionId: string
   position: number
   parseIndex: number
+  performance?: SongPerformanceAnnotations
   /** Occurrence-scoped label (e.g. "Verse 2"); definition may keep the first label. */
   label: string
 }

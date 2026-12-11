@@ -37,3 +37,15 @@ re-implement duration-v2 metrics.
 
 Packaged capture→VAD→ASR→stabilize→lyric measurement on each hardware class, and first rights-clean
 held-out corpus items, land as later VRS-318 commits after these gates exist.
+
+## Exploratory lyric candidate comparison
+
+`python3 src/compareShortlists.py local/bootstrap --out local/bootstrap/shortlist-experiment.draft.json`
+compares an in-memory exact-token index with SQLite FTS5 using `unicode61` and
+`porter unicode61`. It consumes `labels.draft.json` plus timestamped
+`drafts/<recording-stem>.alignment.json` decoder output. On 159 draft English
+lyric intervals, the correct occurrence line appeared in the first five candidates
+136 times for the exact-token index, 136 for unstemmed FTS5, and 135 for Porter.
+The exact index ranked the expected line first 93 times, compared with 91 and 92.
+The decoder output also helped prepare the draft labels. These figures are for
+exploration and do not measure independently annotated cue accuracy.

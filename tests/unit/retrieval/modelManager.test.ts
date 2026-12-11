@@ -95,6 +95,24 @@ describe('VRS-127 model manager and embedding runtime', () => {
     expect(result.vectors[0]?.length).toBe(384)
   })
 
+  it('reuses exact query embeddings and separates query and passage roles', async () => {
+    const manager = await ModelManager.create({
+      rootDir,
+      allowEngineOnlyActivate: true,
+      createEngine: async (manifest) =>
+        new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
+    })
+    await manager.install('fast-minilm-l6-v2')
+    await manager.activate('fast-minilm-l6-v2')
+    const original = await manager.embedWithActive(['sing with joy'], 'query')
+    const expected = original.vectors[0]!.slice()
+    original.vectors[0]!.fill(0)
+    await manager.embedWithActive(['sing with joy'], 'passage')
+    const reused = await manager.embedWithActive(['sing with joy'], 'query')
+    expect(reused.vectors[0]).toEqual(expected)
+    expect(manager.getQueryCacheStats()).toEqual({ hits: 1, misses: 1 })
+  })
+
   it('prefixed engine owns BGE query prefixes', async () => {
     const manifest = getModelManifest('balanced-bge-small-en')!
     const seen: string[] = []

@@ -116,7 +116,8 @@ export function insertPersistedSongStructure(
         id: arrangement.id,
         songVersionId: arrangement.songVersionId,
         name: arrangement.name,
-        isDefault: arrangement.isDefault
+        isDefault: arrangement.isDefault,
+        performance: arrangement.performance
       })
       .onConflictDoNothing()
       .run()
@@ -130,7 +131,8 @@ export function insertPersistedSongStructure(
         definitionId: occ.definitionId,
         position: occ.position,
         parseIndex: occ.parseIndex,
-        label: occ.label
+        label: occ.label,
+        performance: occ.performance
       })
       .onConflictDoNothing()
       .run()

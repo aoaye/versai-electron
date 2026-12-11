@@ -8,6 +8,7 @@ import type {
 import type { SourceDocument } from '../structuredGeneration/sourceSpans'
 import { lineIdFromSourceSpanId } from './buildSourceDocumentFromEditor'
 import { newSongModelId } from './ids'
+import { preserveOccurrencePerformance } from './preserveOccurrencePerformance'
 import type {
   ChordEventRecord,
   LyricLineRecord,
@@ -179,5 +180,6 @@ export function applyLyricFormattingProposal(
     chords
   }
 
+  preserveOccurrencePerformance(current, structure, arrangement.id)
   return { ok: true, structure }
 }

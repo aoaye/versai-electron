@@ -52,14 +52,22 @@ async function persistInterpretedSafe(event: InterpretedLyricTrackerEvent): Prom
 
 export function getLyricTrackingCoordinator(): LyricTrackingCoordinator {
   if (!coordinator) {
-    semanticAdapter = new SemanticLyricAdapter()
+    semanticAdapter = SemanticLyricAdapter.forActiveModel()
     coordinator = createLyricTrackingCoordinator({
       matcher: createLexicalEvidenceMatcher({
         config: { semanticEnabled: true },
         semanticAdapter
       }),
       persistInterpreted: persistInterpretedSafe,
-      onSnapshot: broadcastSnapshot
+      onSnapshot: (snapshot) => {
+        if (snapshot.document) {
+          const lines = Object.values(snapshot.document.linesById).map(
+            (line) => normalizeMatchText(line.displayText, { maxTokens: 48 }).text
+          )
+          void semanticAdapter?.warmLines(lines)
+        }
+        broadcastSnapshot(snapshot)
+      }
     })
   }
   if (!boundVad) {
@@ -81,19 +89,6 @@ export function feedLyricTrackingFactual(events: readonly ServiceEvent[]): void 
   const c = getLyricTrackingCoordinator()
   for (const event of events) {
     c.ingestFactualEvent(event)
-    if (event.eventType === 'SONG_STARTED' && semanticAdapter) {
-      const payload = event.payload as unknown as { lyrics?: unknown } | undefined
-      const rawLyrics = typeof payload?.lyrics === 'string' ? payload.lyrics : ''
-      if (rawLyrics) {
-        const lines = rawLyrics
-          .split(/\r?\n/)
-          .map((line) => normalizeMatchText(line).text)
-          .filter(Boolean)
-        if (lines.length > 0) {
-          void semanticAdapter.warmLines(lines)
-        }
-      }
-    }
   }
 }
 
@@ -106,6 +101,13 @@ export function feedLyricTrackingVadEvent(event: VadEvent): void {
   coordinator.ingestVadEvent(event)
 }
 
+export function getLyricTrackingDiagnostics(options?: {
+  includeRawText?: boolean
+}): ReturnType<LyricTrackingCoordinator['getDiagnostics']> {
+  const diagnostics = getLyricTrackingCoordinator().getDiagnostics(options)
+  return { ...diagnostics, embeddingCache: semanticAdapter?.getCacheStats() }
+}
+
 export function stopLyricTracking(reason = 'stopped'): void {
   getLyricTrackingCoordinator().stop(reason)
 }
@@ -115,6 +117,7 @@ export function setLyricTrackingCoordinatorForTests(next: LyricTrackingCoordinat
     unsubVad?.()
     unsubVad = null
     boundVad = null
+    semanticAdapter = null
   }
   coordinator = next
 }

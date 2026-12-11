@@ -15,7 +15,8 @@ import {
 import type {
   SongEditorCommand,
   SongEditorDocument,
-  SongEditorProjectionState
+  SongEditorProjectionState,
+  SongPerformanceAnnotations
 } from '../../../../shared/songModel'
 
 const KEY_OPTIONS = [
@@ -56,7 +57,27 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen)
   const contentId = useId()
+  const [occurrenceId, setOccurrenceId] = useState('')
   const meta = document.structure.version.meta
+  const arrangement =
+    document.structure.arrangements.find((item) => item.isDefault) ??
+    document.structure.arrangements[0]
+  const occurrences =
+    arrangement?.orderedOccurrenceIds.flatMap((id) =>
+      document.structure.occurrences.filter((item) => item.id === id)
+    ) ?? []
+  const occurrence = occurrences.find((item) => item.id === occurrenceId)
+  const target = occurrence ?? arrangement
+  const performance = target?.performance ?? {}
+  const updatePerformance = (patch: SongPerformanceAnnotations): void => {
+    if (!target) return
+    onDispatch({
+      type: 'set_performance_annotations',
+      target: occurrence ? 'occurrence' : 'arrangement',
+      id: target.id,
+      performance: { ...performance, ...patch }
+    })
+  }
 
   const concertKey = meta.defaultKey ?? meta.originalKey
   const summaryItems: string[] = []
@@ -289,6 +310,103 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
               </SelectContent>
             </Select>
           </div>
+          {arrangement && (
+            <fieldset className="col-span-full grid grid-cols-2 gap-sm border-t border-border-subtle pt-sm md:grid-cols-4">
+              <legend className="text-xs font-semibold text-text-secondary">
+                Performance annotations
+              </legend>
+              <div className="col-span-full flex flex-col gap-1 text-xs">
+                <Label>Applies to</Label>
+                <Select
+                  value={occurrence?.id ?? '__arrangement__'}
+                  onValueChange={(value) => setOccurrenceId(value)}
+                >
+                  <SelectTrigger aria-label="Performance annotation scope">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__arrangement__">Arrangement defaults</SelectItem>
+                    {occurrences.map((item, index) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {index + 1}. {item.label || 'Section'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex flex-col gap-1 text-xs">
+                Concert key
+                <Input
+                  value={performance.concertKey ?? ''}
+                  maxLength={12}
+                  placeholder={
+                    occurrence ? (arrangement.performance?.concertKey ?? 'Inherit') : 'e.g. Dm'
+                  }
+                  onChange={(event) =>
+                    updatePerformance({ concertKey: event.target.value || undefined })
+                  }
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                Tempo (BPM)
+                <Input
+                  type="number"
+                  min={1}
+                  max={400}
+                  value={performance.tempoBpm ?? ''}
+                  placeholder={
+                    occurrence ? String(arrangement.performance?.tempoBpm ?? 'Inherit') : undefined
+                  }
+                  onChange={(event) =>
+                    updatePerformance({
+                      tempoBpm: event.target.value
+                        ? Math.min(400, Math.max(1, Number(event.target.value)))
+                        : undefined
+                    })
+                  }
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                Performance time signature
+                <Input
+                  maxLength={12}
+                  value={performance.timeSignature ?? ''}
+                  placeholder={
+                    occurrence ? (arrangement.performance?.timeSignature ?? 'Inherit') : 'e.g. 6/8'
+                  }
+                  onChange={(event) =>
+                    updatePerformance({ timeSignature: event.target.value || undefined })
+                  }
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                Bar count
+                <Input
+                  type="number"
+                  min={1}
+                  max={512}
+                  step={1}
+                  value={performance.bars ?? ''}
+                  onChange={(event) =>
+                    updatePerformance({
+                      bars: event.target.value
+                        ? Math.min(512, Math.max(1, Math.round(Number(event.target.value))))
+                        : undefined
+                    })
+                  }
+                />
+              </label>
+              <label className="col-span-full flex flex-col gap-1 text-xs">
+                Musician cue
+                <Input
+                  value={performance.cue ?? ''}
+                  maxLength={160}
+                  placeholder="e.g. Repeat until leader cues the ending"
+                  onChange={(event) => updatePerformance({ cue: event.target.value || undefined })}
+                />
+              </label>
+            </fieldset>
+          )}
         </div>
       ) : null}
     </div>

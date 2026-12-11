@@ -2,6 +2,7 @@ import { createTestDatabase, closeActiveTestDatabase, getActiveTestSqlite } from
 import {
   createSong,
   deleteSong,
+  getSongStructure,
   saveContentVersion,
   searchSongs,
   updateSong
@@ -55,6 +56,34 @@ describe('songs_fts tag indexing & 4-col upgrade', () => {
     })
     expect(searchSongIdsViaFts('Easter')).toEqual(['song-tag-1'])
     expect(searchSongIdsViaFts('New')).toEqual(['song-tag-1'])
+  })
+
+  it('round-trips musical arrangement defaults and individual occurrence overrides', async () => {
+    const songId = 'performance-song'
+    const lyrics = '[chorus]\nSing with joy\n[verse]\nHope returns\n[chorus]\nSing with joy'
+    const structure = buildPersistedStructureFromLyrics({ songId, lyrics })
+    structure.arrangements[0]!.performance = { tempoBpm: 90, timeSignature: '6/8' }
+    structure.occurrences.at(-1)!.performance = {
+      concertKey: 'D',
+      bars: 8,
+      cue: 'Hold final chord'
+    }
+    await saveContentVersion({
+      songId,
+      title: 'Sing with joy',
+      structure,
+      projectedLyrics: lyrics,
+      projectedVerseArrangement: null,
+      createIfMissing: true
+    })
+    const loaded = await getSongStructure(songId)
+    expect(loaded?.arrangements[0]?.performance).toEqual({ tempoBpm: 90, timeSignature: '6/8' })
+    expect(loaded?.occurrences[0]?.performance).toBeUndefined()
+    expect(loaded?.occurrences.at(-1)?.performance).toEqual({
+      concertKey: 'D',
+      bars: 8,
+      cue: 'Hold final chord'
+    })
   })
 
   it('upgrades legacy 4-column songs_fts table without tags column on ensureSongsFtsReady', async () => {

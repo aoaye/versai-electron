@@ -198,6 +198,18 @@ export function applySongEditorCommand(
     case 'set_favorite':
       next.isFavorite = command.isFavorite
       break
+    case 'set_performance_annotations': {
+      const records =
+        command.target === 'arrangement' ? structure.arrangements : structure.occurrences
+      const record = records.find((item) => item.id === command.id)
+      if (record) {
+        const performance = Object.fromEntries(
+          Object.entries(command.performance).filter(([, value]) => value !== undefined)
+        )
+        record.performance = Object.keys(performance).length > 0 ? performance : undefined
+      }
+      break
+    }
     case 'set_original_key':
       structure.version.meta.originalKey = command.originalKey
       break

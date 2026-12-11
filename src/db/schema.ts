@@ -546,6 +546,9 @@ export const songArrangements = sqliteTable(
       .notNull()
       .references(() => songVersions.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    performance: text('performance', { mode: 'json' }).$type<
+      import('../shared/songModel/types').SongPerformanceAnnotations
+    >(),
     isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(true)
   },
   (table) => ({
@@ -565,6 +568,9 @@ export const songSectionOccurrences = sqliteTable(
       .references(() => songSectionDefinitions.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
     parseIndex: integer('parse_index').notNull(),
+    performance: text('performance', { mode: 'json' }).$type<
+      import('../shared/songModel/types').SongPerformanceAnnotations
+    >(),
     label: text('label').notNull().default('')
   },
   (table) => ({

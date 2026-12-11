@@ -1,3 +1,4 @@
+import { preserveOccurrencePerformance } from './preserveOccurrencePerformance'
 import { buildPersistedStructureFromLyrics } from './buildFromLyrics'
 import type { ChordAnchorConflict } from './editorTypes'
 import type { ChordEventRecord, LyricLineRecord, PersistedSongStructure } from './types'
@@ -55,6 +56,12 @@ export function applyBulkLyricsToStructure(
     meta: current.version.meta,
     verseArrangement: null
   })
+
+  const rebuiltArrangement = scaffold.arrangements[0]
+  if (rebuiltArrangement && arrangement?.performance) {
+    rebuiltArrangement.performance = { ...arrangement.performance }
+  }
+  preserveOccurrencePerformance(current, scaffold, arrangement?.id)
 
   const pool = new Map<string, LyricLineRecord[]>()
   for (const line of linesInOccurrenceOrder(scaffold)) {

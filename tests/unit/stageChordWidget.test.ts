@@ -72,6 +72,24 @@ Sing loud`
     expect(current.every((r) => r.kind !== 'suggestion')).toBe(true)
   })
 
+  it('shows arrangement annotations and occurrence overrides once per section', () => {
+    const { structure, liveSlideId, lyricTracking } = fixture()
+    structure.arrangements[0]!.performance = { concertKey: 'G', tempoBpm: 90 }
+    structure.occurrences[1]!.performance = { concertKey: 'A', bars: 8, cue: 'Hold' }
+    const result = buildMusicianChordViewModel({
+      structure,
+      lyricTracking,
+      liveSlideId,
+      options: { contentMode: 'both', lookAheadOccurrences: 1 }
+    })
+    expect(result.status).toBe('live')
+    if (result.status !== 'live') return
+    expect(result.value.rows.map((row) => row.performanceSummary).filter(Boolean)).toEqual([
+      'G · 90 BPM',
+      'A · 90 BPM · 8 bars · Hold'
+    ])
+  })
+
   it('looks ahead to next occurrences without moving Live kind', () => {
     const { structure, liveSlideId, lyricTracking } = fixture()
     const result = buildMusicianChordViewModel({

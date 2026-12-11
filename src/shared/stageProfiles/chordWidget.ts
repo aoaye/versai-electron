@@ -35,6 +35,7 @@ export interface MusicianChordRow {
   chords: MusicianChordToken[]
   kind: MusicianChordRowKind
   instrumentalOnly: boolean
+  performanceSummary?: string
 }
 
 export interface MusicianChordViewModel {
@@ -211,6 +212,20 @@ export function buildMusicianChordViewModel(input: {
 
   const pushOccurrence = (occurrenceId: string, kind: MusicianChordRowKind): void => {
     const label = occurrenceLabel(doc, occurrenceId)
+    const occurrence = input.structure!.occurrences.find((item) => item.id === occurrenceId)
+    const arrangement = input.structure!.arrangements.find(
+      (item) => item.id === occurrence?.arrangementId
+    )
+    const performance = { ...arrangement?.performance, ...occurrence?.performance }
+    let summary = [
+      performance.concertKey,
+      performance.tempoBpm ? `${performance.tempoBpm} BPM` : null,
+      performance.timeSignature,
+      performance.bars ? `${performance.bars} bars` : null,
+      performance.cue
+    ]
+      .filter(Boolean)
+      .join(' · ')
     for (const trackingLineId of collectOccurrenceLineIds(doc, occurrenceId)) {
       const structureLineId = structureLineIdForTrackingLine(input.structure!, trackingLineId, doc)
       const structureLine = structureLines.get(structureLineId)
@@ -232,8 +247,15 @@ export function buildMusicianChordViewModel(input: {
       })
       const instrumentalOnly = lyricText.length === 0 && chords.length > 0
       if (instrumentalOnly && !options.showInstrumentalRows) continue
-      if (options.contentMode === 'chords' && chords.length === 0 && !instrumentalOnly) continue
-      if (options.contentMode === 'lyrics' && lyricText.length === 0 && !instrumentalOnly) continue
+      if (options.contentMode === 'chords' && chords.length === 0 && !instrumentalOnly && !summary)
+        continue
+      if (
+        options.contentMode === 'lyrics' &&
+        lyricText.length === 0 &&
+        !instrumentalOnly &&
+        !summary
+      )
+        continue
       rows.push({
         lineId: structureLineId,
         occurrenceId,
@@ -241,8 +263,10 @@ export function buildMusicianChordViewModel(input: {
         lyricText,
         chords,
         kind,
-        instrumentalOnly
+        instrumentalOnly,
+        ...(summary ? { performanceSummary: summary } : {})
       })
+      summary = ''
     }
   }
 
