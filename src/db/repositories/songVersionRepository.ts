@@ -73,6 +73,7 @@ export async function loadPersistedSongStructure(
   }
 
   return {
+    lyricReview: version.lyricReview ?? null,
     projectionSlideGroups: version.projectionSlideGroups ?? null,
     version: {
       id: version.id,

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildSourceDocument } from '../../../src/shared/structuredGeneration/sourceSpans'
 import { getStructuredTask } from '../../../src/shared/structuredGeneration/taskRegistry'
+import { lyricCopyeditTask } from '../../../src/shared/structuredGeneration/tasks/lyricCopyedit'
 import { LYRIC_FORMATTING_TASK_VERSION } from '../../../src/shared/structuredGeneration/tasks/lyricFormatting'
 import { SLIDE_GROUPING_TASK_VERSION } from '../../../src/shared/structuredGeneration/tasks/slideGrouping'
 import { ANOMALY_CLASSIFICATION_TASK_VERSION } from '../../../src/shared/structuredGeneration/tasks/anomalyClassification'
@@ -11,6 +12,7 @@ import { percentile } from './schema'
 import { createRuntime, type GenerationRuntime } from './runtimes/fake'
 
 const TASK_VERSIONS: Record<string, string> = {
+  'lyric-copyedit': lyricCopyeditTask.version,
   'lyric-formatting': LYRIC_FORMATTING_TASK_VERSION,
   'slide-grouping': SLIDE_GROUPING_TASK_VERSION,
   'anomaly-classification': ANOMALY_CLASSIFICATION_TASK_VERSION,

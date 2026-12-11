@@ -1,3 +1,6 @@
+import { LyricReviewTools } from './LyricReviewTools'
+import { toLocalFileUrl } from '../../../../shared/utils'
+import type { VocalNote } from '../../../../shared/songModel/lyricReview'
 import { newSongModelId } from '../../../../shared/songModel/ids'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -36,6 +39,47 @@ export function PrepareLyricsDialog({
 }: Props): React.JSX.Element {
   const [initialText] = useState(() => editorLyricPageText(structure))
   const [text, setText] = useState(initialText)
+  const [original, setOriginal] = useState(structure.lyricReview?.original ?? initialText)
+  const [reference, setReference] = useState(structure.lyricReview?.reference ?? '')
+  const [notes, setNotes] = useState<VocalNote[]>(structure.lyricReview?.notes ?? [])
+  const reviewStarted = useRef(0)
+  useEffect(() => {
+    reviewStarted.current = performance.now()
+  }, [])
+  const audio = useRef<HTMLAudioElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  function editBreak(join: boolean): void {
+    if (!original && text) setOriginal(text)
+    const cursor = textarea.current?.selectionStart ?? 0
+    if (join) {
+      const next = text.indexOf('\n', cursor)
+      if (next >= 0) setText(text.slice(0, next).trimEnd() + ' ' + text.slice(next + 1).trimStart())
+    } else {
+      let boundary = cursor
+      while (boundary < text.length && !/\s/.test(text[boundary])) boundary++
+      if (boundary > 0 && boundary < text.length)
+        setText(text.slice(0, boundary).trimEnd() + '\n' + text.slice(boundary).trimStart())
+    }
+    textarea.current?.focus()
+  }
+  async function webSearch(): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await window.api.searchLyricWeb(songName, artist)
+      if (!result) return
+      setReference(result.text)
+      setOnlineSource(result.page)
+      if (!text.trim()) {
+        setText(result.text)
+        setOriginal(result.text)
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Web search failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [songName, setSongName] = useState(title)
   const [marker, setMarker] = useState(() => localStorage.getItem('songEditor.splitMarker') ?? '')
   const [keepPages, setKeepPages] = useState(
@@ -59,20 +103,29 @@ export function PrepareLyricsDialog({
   const remote = method === 'youtube' || method === 'youtube-screen' || method === 'youtube-audio'
   const [mediaUrl, setMediaUrl] = useState('')
   const [url, setUrl] = useState('')
+  const [region, setRegion] = useState<'full' | 'center' | 'lower'>('full')
   const [brightText, setBrightText] = useState(true)
   const [artist, setArtist] = useState('')
   const [matches, setMatches] = useState<LyricSearchMatch[]>([])
-  const [onlineSource, setOnlineSource] = useState('')
+  const [onlineSource, setOnlineSource] = useState(structure.lyricReview?.attribution ?? '')
   const [language, setLanguage] = useState('en')
   const [busy, setBusy] = useState(false)
-  const [recording, setRecording] = useState<RecordingLyrics | null>(null)
+  const [recording, setRecording] = useState<RecordingLyrics | null>(
+    structure.lyricReview?.recording ?? null
+  )
   const [error, setError] = useState('')
   const pages = useMemo(
     () =>
       validLines || keepPages
-        ? previewLyricPages(text, marker, keepPages, keepPages ? 1 : preferredLines)
+        ? previewLyricPages(
+            text,
+            marker,
+            keepPages,
+            keepPages ? 1 : preferredLines,
+            !initialText.trim()
+          )
         : [],
-    [text, marker, keepPages, preferredLines, validLines]
+    [text, marker, keepPages, preferredLines, validLines, initialText]
   )
   async function search(): Promise<void> {
     setBusy(true)
@@ -93,6 +146,9 @@ export function PrepareLyricsDialog({
     setText(match.text)
     setSongName(match.title)
     setRecording(null)
+    setOriginal(match.text)
+    setReference(match.text)
+    setNotes([])
     setMatches([])
     setOnlineSource('LRCLIB · ' + match.title + ' · ' + match.artist + ' · record ' + match.id)
   }
@@ -110,13 +166,16 @@ export function PrepareLyricsDialog({
       activeRequest.current = id
       const result = await window.api.recordingLyrics(
         remote
-          ? { id, method, url, language, brightText }
-          : { id, method, brightText, mediaUrl: mediaUrl.trim() }
+          ? { id, method, url, language, brightText, region }
+          : { id, method, brightText, region, mediaUrl: mediaUrl.trim() }
       )
       if (activeRequest.current !== id) return
       if (!result) return
       setOnlineSource('')
+      setReference('')
       setRecording(result)
+      setOriginal(result.cues.map((c) => c.lines.join('\n')).join('\n\n'))
+      setNotes([])
       const separator = keepPages ? '\n\n' : '\n'
       setText(result.cues.map((cue) => cue.lines.join('\n')).join(separator))
     } catch (err) {
@@ -135,9 +194,17 @@ export function PrepareLyricsDialog({
     }
     setKeepPages(next)
   }
-  function apply(): void {
+  function apply(finishedAt: number): void {
     try {
-      const prepared = structureWithReviewedPages(structure, pages)
+      const prepared = structureWithReviewedPages(structure, pages, true, { text, marker })
+      prepared.lyricReview = {
+        original: original || text,
+        lastReviewDurationMs: Math.round(finishedAt - reviewStarted.current),
+        recording: recording ?? undefined,
+        reference,
+        attribution: onlineSource,
+        notes
+      }
       localStorage.setItem('songEditor.splitMarker', marker)
       if (validLines) localStorage.setItem('songEditor.preferredLines', lineInput)
       localStorage.setItem('songEditor.keepPages', String(keepPages))
@@ -157,7 +224,7 @@ export function PrepareLyricsDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy || !pages.length} onClick={apply}>
+          <Button disabled={busy || !pages.length} onClick={(event) => apply(event.timeStamp)}>
             Apply reviewed slides
           </Button>
         </>
@@ -185,12 +252,33 @@ export function PrepareLyricsDialog({
           >
             Search LRCLIB
           </Button>
+          <Button
+            variant="secondary"
+            disabled={busy || !songName.trim()}
+            onClick={() => void webSearch()}
+          >
+            Search the web
+          </Button>
+          <p>On the source page, select the lyrics and right-click to use them as a reference.</p>
           <ul>
             {matches.map((match) => (
               <li key={match.id}>
                 <Button variant="ghost" onClick={() => selectMatch(match)}>
                   {match.title} · {match.artist}
                   {match.album ? ' · ' + match.album : ''}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setReference(match.text)
+                    setOnlineSource(
+                      'LRCLIB · ' + match.title + ' · ' + match.artist + ' · record ' + match.id
+                    )
+                    setMatches([])
+                  }}
+                >
+                  Use as reference
                 </Button>
               </li>
             ))}
@@ -224,6 +312,18 @@ export function PrepareLyricsDialog({
             <Checkbox checked={brightText} onCheckedChange={(v) => setBrightText(v === true)} />{' '}
             Isolate bright lettering
           </label>
+        )}
+        {(method === 'ocr' || method === 'youtube-screen') && (
+          <Select value={region} onValueChange={(v) => setRegion(v as typeof region)}>
+            <SelectTrigger aria-label="Lyric screen area">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="full">Full frame</SelectItem>
+              <SelectItem value="center">Center lyrics</SelectItem>
+              <SelectItem value="lower">Lower-third lyrics</SelectItem>
+            </SelectContent>
+          </Select>
         )}
         {!remote && (
           <label>
@@ -294,6 +394,14 @@ export function PrepareLyricsDialog({
           Split marker (optional, on its own line){' '}
           <Input value={marker} onChange={(e) => setMarker(e.target.value)} placeholder="xxx" />
         </label>
+        {recording?.playbackPath && (
+          <audio
+            ref={audio}
+            controls
+            preload="metadata"
+            src={toLocalFileUrl(recording.playbackPath)}
+          />
+        )}
         {recording && (
           <details>
             <summary>
@@ -305,6 +413,45 @@ export function PrepareLyricsDialog({
                   {Math.floor(cue.startMs / 60000)}:
                   {String(Math.floor(cue.startMs / 1000) % 60).padStart(2, '0')} ·{' '}
                   {cue.lines.join(' / ')}
+                  {cue.words !== undefined && (
+                    <small>
+                      {' '}
+                      · {cue.words.length}/{cue.lines.join(' ').trim().split(/\s+/).length} words
+                      with timing evidence · {cue.pausesMs?.length ?? 0} quiet intervals
+                    </small>
+                  )}
+                  {recording.playbackPath && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (audio.current) {
+                          audio.current.currentTime = cue.startMs / 1000
+                          void audio.current
+                            .play()
+                            .catch(() => setError('The source recording is unavailable.'))
+                        }
+                      }}
+                    >
+                      Play here
+                    </Button>
+                  )}
+                  {(recording.youtubeId || recording.mediaUrl) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        void window.api
+                          .openLyricVideo(
+                            (recording.youtubeId || recording.mediaUrl)!,
+                            Math.floor(cue.startMs / 1000)
+                          )
+                          .catch(() => setError('Could not open the recording.'))
+                      }
+                    >
+                      Watch here
+                    </Button>
+                  )}
                 </li>
               ))}
             </ol>
@@ -313,13 +460,53 @@ export function PrepareLyricsDialog({
         <label>
           Lyric draft{' '}
           <Textarea
+            ref={textarea}
             className="w-full bg-surface-2"
             rows={8}
             disabled={busy}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              if (!original && !text) setOriginal(e.clipboardData.getData('text/plain'))
+            }}
+            onChange={(e) => {
+              setText(e.target.value)
+            }}
           />
         </label>
+        <div className="flex gap-xs">
+          <Button variant="secondary" size="sm" onClick={() => editBreak(false)}>
+            Split at cursor
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => editBreak(true)}>
+            Join next line
+          </Button>
+        </div>
+        {structure.lyricReview?.lastReviewDurationMs !== undefined && (
+          <p>
+            Previous review session ·{' '}
+            {Math.round(structure.lyricReview.lastReviewDurationMs / 1000)} s
+          </p>
+        )}
+        {original && (
+          <details>
+            <summary>Original lyrics</summary>
+            <pre className="whitespace-pre-wrap">{original}</pre>
+          </details>
+        )}
+        <LyricReviewTools
+          text={text}
+          reference={reference}
+          marker={marker}
+          recording={recording}
+          notes={notes}
+          onChange={(draft) => {
+            if (!original) setOriginal(text)
+            setText(draft)
+          }}
+          onNote={(note) => setNotes((items) => [...items, note])}
+          onReference={setReference}
+          busy={busy}
+        />
         <div aria-live="polite">
           {pages.length} slides · {pages.filter((page) => page.length === 1).length} single-line
           slides

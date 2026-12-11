@@ -112,6 +112,7 @@ export function applyBulkLyricsToStructure(
 
   const structure: PersistedSongStructure = {
     ...scaffold,
+    lyricReview: current.lyricReview,
     version: {
       ...scaffold.version,
       meta: { ...current.version.meta },

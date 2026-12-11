@@ -1,0 +1,58 @@
+{
+  "id": "lyric-copyedit-wording",
+  "taskId": "lyric-copyedit",
+  "description": "Correct a transposition and flag a leader cue without omitting it.",
+  "input": {
+    "atoms": [
+      {
+        "id": "L0",
+        "text": "We sing togetehr"
+      },
+      {
+        "id": "L1",
+        "text": "Come on, church!"
+      }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "edits": [
+      {
+        "line": "L0",
+        "kind": "spelling",
+        "replacement": "We sing together"
+      },
+      {
+        "line": "L1",
+        "kind": "spoken cue",
+        "replacement": "Come on, church!"
+      }
+    ]
+  },
+  "adversarialOutputs": {
+    "omittedCue": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "edits": [
+        {
+          "line": "L1",
+          "kind": "spoken cue",
+          "replacement": ""
+        }
+      ]
+    },
+    "inventedLine": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "edits": [
+        {
+          "line": "L8",
+          "kind": "spelling",
+          "replacement": "Sing together"
+        }
+      ]
+    }
+  },
+  "qualityWeight": 1
+}

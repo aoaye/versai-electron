@@ -68,6 +68,7 @@ export function insertPersistedSongStructure(
       id: version.id,
       songId: version.songId,
       label: version.meta.label,
+      lyricReview: structure.lyricReview ?? null,
       projectionSlideGroups: structure.projectionSlideGroups ?? null,
       originalKey: version.meta.originalKey,
       defaultKey: version.meta.defaultKey,

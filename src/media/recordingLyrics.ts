@@ -79,10 +79,13 @@ export async function youtubeCaptionLyrics(
     }
     const filename = (await fs.readdir(dir)).find((name) => name.endsWith('.vtt'))
     if (!filename) throw new Error('This video has no available captions in the selected language.')
-    return fromCaptions(
-      'YouTube captions (' + language + ', may be automatic)',
-      await captionText(path.join(dir, filename))
-    )
+    return {
+      youtubeId: new URL(url).searchParams.get('v')!,
+      ...fromCaptions(
+        'YouTube captions (' + language + ', may be automatic)',
+        await captionText(path.join(dir, filename))
+      )
+    }
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
@@ -103,6 +106,7 @@ export async function withYoutubeRecording(
         [
           '--ignore-config',
           '--no-playlist',
+          '--no-progress',
           '--match-filter',
           'duration <= 600 & !is_live',
           '--max-filesize',
@@ -120,9 +124,14 @@ export async function withYoutubeRecording(
           '--',
           url
         ],
-        { signal, timeout: 120000, maxBuffer: maxBytes, windowsHide: true }
+        { signal, timeout: 600000, maxBuffer: maxBytes, windowsHide: true }
       )
     } catch (error) {
+      signal.throwIfAborted()
+      if ((error as { killed?: boolean }).killed)
+        throw new Error(
+          'YouTube download timed out after ten minutes. Retry or select a local recording.'
+        )
       throw new Error(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
           ? 'YouTube import requires yt-dlp on PATH.'
@@ -137,7 +146,11 @@ export async function withYoutubeRecording(
         'Choose a public video under ten minutes and 64 MiB with an available media format.'
       )
     const result = await read(path.join(dir, filename))
-    return { ...result, source: 'YouTube · ' + result.source }
+    return {
+      ...result,
+      youtubeId: new URL(url).searchParams.get('v')!,
+      source: 'YouTube · ' + result.source
+    }
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
@@ -147,7 +160,8 @@ export async function localRecordingLyrics(
   file: string,
   method: 'captions' | 'ocr',
   signal?: AbortSignal,
-  brightText = false
+  brightText = false,
+  region: 'full' | 'center' | 'lower' = 'full'
 ): Promise<RecordingLyrics> {
   if (/\.(srt|vtt)$/i.test(file)) return fromCaptions('Caption file', await captionText(file))
   const ffmpeg = await resolveFfmpegPath()
@@ -196,6 +210,11 @@ export async function localRecordingLyrics(
         '-sn',
         '-vf',
         'fps=1/2,scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2' +
+          (region === 'center'
+            ? ',crop=iw:ih*0.56:0:ih*0.22'
+            : region === 'lower'
+              ? ',crop=iw*0.68:ih*0.20:iw*0.16:ih*0.747'
+              : '') +
           (brightText ? ",format=gray,lut=y='if(gt(val,190),0,255)'" : ''),
         '-frames:v',
         '301',
@@ -227,7 +246,7 @@ export async function localRecordingLyrics(
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter(Boolean)
-      const text = lines.join('\n')
+      const text = lines.some((line) => /[\p{L}\p{N}]/u.test(line)) ? lines.join('\n') : ''
       if (text && text === previous) cues[cues.length - 1].endMs = (index + 1) * 2000
       else if (text) cues.push({ startMs: index * 2000, endMs: (index + 1) * 2000, lines })
       previous = text

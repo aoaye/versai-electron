@@ -1,8 +1,15 @@
+import { reflowReviewedLyrics } from './reflowReviewedLyrics'
 import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { buildSourceDocumentFromStructure } from './buildSourceDocumentFromEditor'
 import type { PersistedSongStructure } from './types'
 
-export type CaptionCue = { startMs: number; endMs: number; lines: string[] }
+export type CaptionCue = {
+  startMs: number
+  endMs: number
+  lines: string[]
+  words?: import('./lyricReview').TimedWord[]
+  pausesMs?: number[]
+}
 export type LyricSearchMatch = {
   id: number
   title: string
@@ -10,7 +17,13 @@ export type LyricSearchMatch = {
   album: string
   text: string
 }
-export type RecordingLyrics = { source: string; cues: CaptionCue[] }
+export type RecordingLyrics = {
+  source: string
+  cues: CaptionCue[]
+  playbackPath?: string
+  mediaUrl?: string
+  youtubeId?: string
+}
 
 function clockMs(time: string): number {
   return Math.round(
@@ -71,11 +84,16 @@ export function parseCaptionCues(text: string): CaptionCue[] {
   return cues
 }
 
+function sectionHeader(row: string): string | undefined {
+  return /^\[?(verse|chorus|bridge|tag|outro)(?: +\d+)?\]?:?$/i.exec(row.trim())?.[1].toLowerCase()
+}
+
 export function previewLyricPages(
   text: string,
   marker: string,
   keepPages: boolean,
-  preferredLines = 3
+  preferredLines = 3,
+  recognizeSections = false
 ): string[][] {
   if (!Number.isSafeInteger(preferredLines) || preferredLines < 1)
     throw new RangeError('Enter a positive whole number of lines.')
@@ -92,7 +110,12 @@ export function previewLyricPages(
     block = []
   }
   for (const row of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) flush()
+    if (
+      (recognizeSections && sectionHeader(row)) ||
+      !row.trim() ||
+      (marker.trim() && row.trim() === marker.trim())
+    )
+      flush()
     else block.push(row)
   }
   flush()
@@ -119,7 +142,9 @@ export function editorLyricPageText(structure: PersistedSongStructure): string {
 
 export function structureWithReviewedPages(
   current: PersistedSongStructure,
-  pages: string[][]
+  pages: string[][],
+  allowEdits = false,
+  source?: { text: string; marker: string }
 ): PersistedSongStructure {
   const words = pages.flat()
   if (!words.length) throw new Error('Add lyrics before applying.')
@@ -133,11 +158,24 @@ export function structureWithReviewedPages(
     )
   }
   if (!matches()) {
-    if (atoms.some((atom) => atom.text.trim()))
-      throw new Error(
-        'Use a new song to import different words. Existing songs support changes to slide breaks here.'
-      )
-    structure = applyBulkLyricsToStructure(current, words.join('\n')).structure
+    if (atoms.some((atom) => atom.text.trim())) {
+      if (!allowEdits)
+        throw new Error('Use a new song to import different words or review the edits first.')
+      structure = reflowReviewedLyrics(current, words)
+    } else {
+      const lyrics = source
+        ? source.text
+            .split('\n')
+            .flatMap((row) => {
+              if (!row.trim() || (source.marker.trim() && row.trim() === source.marker.trim()))
+                return []
+              const section = sectionHeader(row)
+              return [section ? '[' + section + ']' : row]
+            })
+            .join('\n')
+        : words.join('\n')
+      structure = applyBulkLyricsToStructure(current, lyrics).structure
+    }
     atoms = buildSourceDocumentFromStructure(structure).atoms
     if (!matches())
       throw new Error(

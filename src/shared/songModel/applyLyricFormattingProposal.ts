@@ -189,6 +189,7 @@ export function applyLyricFormattingProposal(
 
   const structure: PersistedSongStructure = {
     version: { ...current.version },
+    lyricReview: current.lyricReview,
     definitions: [
       ...current.definitions.filter((def) => sharedDefinitions.has(def.id)),
       ...definitions

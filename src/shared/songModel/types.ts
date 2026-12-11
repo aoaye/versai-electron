@@ -132,6 +132,7 @@ export interface PersistedSongStructure {
   occurrences: SongSectionOccurrenceRecord[]
   chords: ChordEventRecord[]
   /** Optional operator-approved slide groups keyed by VRS-211 source spans. */
+  lyricReview?: import('./lyricReview').LyricReviewSource | null
   projectionSlideGroups?: ProjectionSlideGroupRecord[] | null
 }
 

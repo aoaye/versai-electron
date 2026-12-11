@@ -1,3 +1,4 @@
+import { lyricCopyeditTask } from './tasks/lyricCopyedit'
 /**
  * Registered structured tasks for benchmark and VRS-210 engine.
  */
@@ -15,6 +16,7 @@ import { noteServiceOrganizeTask } from './tasks/noteServiceOrganize'
 import { transcriptDisplayPolishTask } from './tasks/transcriptDisplayPolish'
 
 export const STRUCTURED_TASK_REGISTRY = {
+  'lyric-copyedit': lyricCopyeditTask,
   'lyric-formatting': lyricFormattingTask,
   'slide-grouping': slideGroupingTask,
   'anomaly-classification': anomalyClassificationTask,

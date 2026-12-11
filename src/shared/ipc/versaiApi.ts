@@ -1307,6 +1307,7 @@ export interface VersaiStructuredGenerationApi {
         atoms: Array<{ id: string; text: string }>
       }
       allowedTaxonomyIds?: string[]
+      glossary?: string
       ambiguousCandidates?: Array<{
         code: string
         sourceSpanIds: string[]
@@ -1348,6 +1349,11 @@ export interface VersaiOperatorBusApi {
 
 export interface VersaiAPI {
   cancelRecordingLyrics: (id: string) => void
+  openLyricVideo: (id: string, seconds: number) => Promise<void>
+  searchLyricWeb: (
+    title: string,
+    artist: string
+  ) => Promise<{ text: string; page: string; title: string } | null>
   searchOnlineLyrics: (
     title: string,
     artist: string
@@ -1358,6 +1364,7 @@ export interface VersaiAPI {
           id: string
           method: 'captions' | 'ocr' | 'audio'
           mediaUrl?: string
+          region?: 'full' | 'center' | 'lower'
           brightText?: boolean
         }
       | {
@@ -1365,6 +1372,7 @@ export interface VersaiAPI {
           method: 'youtube' | 'youtube-screen' | 'youtube-audio'
           url: string
           language: string
+          region?: 'full' | 'center' | 'lower'
           brightText?: boolean
         }
   ) => Promise<import('../songModel/prepareLyrics').RecordingLyrics | null>
