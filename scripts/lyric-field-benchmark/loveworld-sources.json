@@ -1,0 +1,35 @@
+[
+  {
+    "slug": "glorious-in-all-your-ways",
+    "title": "Glorious In All Your Ways",
+    "url": "https://loveworldlyrics.com/song/glorious-in-all-your-ways",
+    "audioUrl": "https://worshiplyrics.s3.amazonaws.com/Praise+NightVol+8/PN+with+Pst+Chris+Vol.8/01.+GLORIOUS+IN+ALL+YOUR+WAYS.mp3",
+    "duration": 405.552,
+    "sha256": "d1d634357f1f67774526f53772999692d27d88f88240af71d1311cb519ea32ce",
+    "pages": 32,
+    "lines": 79,
+    "deckSha256": "c1cd45b8b91f7f1bae477ffed92588b933c129d367d69e070484e9c30c6eb306"
+  },
+  {
+    "slug": "god-of-love",
+    "title": "God Of Love",
+    "url": "https://loveworldlyrics.com/song/god-of-love",
+    "audioUrl": "https://worshiplyrics.s3.amazonaws.com/Praise+Night+Vol+10/GOD+OF+LOVE.mp3",
+    "duration": 453.36,
+    "sha256": "2318c890e6392c291542258dac0d1b4fce14b04dc4df219122b988ae3afd17e0",
+    "pages": 28,
+    "lines": 78,
+    "deckSha256": "9aec9161f718b7d646229f21ca0c7cf236683a28843b59cea1e8bd3b7494af5c"
+  },
+  {
+    "slug": "freely",
+    "title": "Freely",
+    "url": "https://loveworldlyrics.com/song/freely",
+    "audioUrl": "https://worshiplyrics.s3.amazonaws.com/Praise+Night+Vol+9/06.+FREELY.mp3",
+    "duration": 444.578,
+    "sha256": "05379db12c7c08fe615eeee3ab64460d717fb1f42169894106e793f9b25ac51a",
+    "pages": 31,
+    "lines": 87,
+    "deckSha256": "a1f9da5a72c5548d7ccf7aace38ca36ee65d484e6ce74f236d40a4d22362d6f5"
+  }
+]

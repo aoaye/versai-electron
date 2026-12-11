@@ -142,6 +142,28 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     ).toBe(document!.slides[2]!.slideId)
   })
 
+  it('maps repeated split pages to their own lines in pagination order', () => {
+    const block = 'Lift every voice\nSing with joy'
+    const context = {
+      serviceRunId: 'run',
+      itemId: 'song',
+      songId: 'song',
+      lyrics: [block, 'Join together\nRaise the song', block].join('\n')
+    }
+    const coordinator = createLyricTrackingCoordinator()
+    const source = coordinator.bindLiveSong(context).document!.slides[0]!
+    const pages = [block, 'Join together\nRaise the song', block].map((text, pageIndex) => ({
+      id: 'page-' + pageIndex,
+      sourceSlideId: source.slideId,
+      pageIndex,
+      pageCount: 3,
+      text
+    }))
+    const deck = coordinator.bindLiveSong({ ...context, slides: pages.reverse() }).document!
+    expect(deck.slidesById['page-0']!.lineIds).toEqual(source.lineIds.slice(0, 2))
+    expect(deck.slidesById['page-2']!.lineIds).toEqual(source.lineIds.slice(4, 6))
+  })
+
   it('cues the next slide from provisional words and withdraws it when they change', () => {
     let nowMs = 1000
     const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs })

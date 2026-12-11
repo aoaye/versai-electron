@@ -1,0 +1,182 @@
+[
+  {
+    "audio": "glorious-in-all-your-ways-0s.wav",
+    "spans": [
+      {
+        "startMs": 8000,
+        "endMs": 11000,
+        "slideIds": [
+          "glorious-in-all-your-ways-p02",
+          "glorious-in-all-your-ways-p04",
+          "glorious-in-all-your-ways-p06",
+          "glorious-in-all-your-ways-p08",
+          "glorious-in-all-your-ways-p10",
+          "glorious-in-all-your-ways-p12",
+          "glorious-in-all-your-ways-p18",
+          "glorious-in-all-your-ways-p20",
+          "glorious-in-all-your-ways-p22",
+          "glorious-in-all-your-ways-p24"
+        ]
+      }
+    ]
+  },
+  {
+    "audio": "glorious-in-all-your-ways-202s.wav",
+    "spans": [
+      {
+        "startMs": 370,
+        "endMs": 1110,
+        "slideIds": [
+          "glorious-in-all-your-ways-p14",
+          "glorious-in-all-your-ways-p16",
+          "glorious-in-all-your-ways-p26",
+          "glorious-in-all-your-ways-p28",
+          "glorious-in-all-your-ways-p30"
+        ]
+      },
+      {
+        "startMs": 1300,
+        "endMs": 3000,
+        "slideIds": [
+          "glorious-in-all-your-ways-p13",
+          "glorious-in-all-your-ways-p15",
+          "glorious-in-all-your-ways-p25",
+          "glorious-in-all-your-ways-p27",
+          "glorious-in-all-your-ways-p29"
+        ]
+      },
+      {
+        "startMs": 4040,
+        "endMs": 4360,
+        "slideIds": [
+          "glorious-in-all-your-ways-p14",
+          "glorious-in-all-your-ways-p16",
+          "glorious-in-all-your-ways-p26",
+          "glorious-in-all-your-ways-p28",
+          "glorious-in-all-your-ways-p30"
+        ]
+      },
+      {
+        "startMs": 5010,
+        "endMs": 5400,
+        "slideIds": [
+          "glorious-in-all-your-ways-p13",
+          "glorious-in-all-your-ways-p15",
+          "glorious-in-all-your-ways-p25",
+          "glorious-in-all-your-ways-p27",
+          "glorious-in-all-your-ways-p29"
+        ]
+      },
+      {
+        "startMs": 9000,
+        "endMs": 10100,
+        "slideIds": [
+          "glorious-in-all-your-ways-p14",
+          "glorious-in-all-your-ways-p16",
+          "glorious-in-all-your-ways-p26",
+          "glorious-in-all-your-ways-p28",
+          "glorious-in-all-your-ways-p30"
+        ]
+      },
+      {
+        "startMs": 10790,
+        "endMs": 13770,
+        "slideIds": [
+          "glorious-in-all-your-ways-p14",
+          "glorious-in-all-your-ways-p16",
+          "glorious-in-all-your-ways-p26",
+          "glorious-in-all-your-ways-p28",
+          "glorious-in-all-your-ways-p30"
+        ]
+      },
+      {
+        "startMs": 30500,
+        "endMs": 32000,
+        "slideIds": [
+          "glorious-in-all-your-ways-p02",
+          "glorious-in-all-your-ways-p04",
+          "glorious-in-all-your-ways-p06",
+          "glorious-in-all-your-ways-p08",
+          "glorious-in-all-your-ways-p10",
+          "glorious-in-all-your-ways-p12",
+          "glorious-in-all-your-ways-p18",
+          "glorious-in-all-your-ways-p20",
+          "glorious-in-all-your-ways-p22",
+          "glorious-in-all-your-ways-p24"
+        ]
+      }
+    ]
+  },
+  {
+    "audio": "god-of-love-0s.wav",
+    "spans": []
+  },
+  {
+    "audio": "god-of-love-226s.wav",
+    "spans": [
+      {
+        "startMs": 36170,
+        "endMs": 39870,
+        "slideIds": [
+          "god-of-love-p01",
+          "god-of-love-p04",
+          "god-of-love-p07",
+          "god-of-love-p13"
+        ]
+      }
+    ]
+  },
+  {
+    "audio": "freely-0s.wav",
+    "spans": []
+  },
+  {
+    "audio": "freely-222s.wav",
+    "spans": [
+      {
+        "startMs": 810,
+        "endMs": 1530,
+        "slideIds": [
+          "freely-p14"
+        ]
+      },
+      {
+        "startMs": 5390,
+        "endMs": 7320,
+        "slideIds": [
+          "freely-p15"
+        ]
+      },
+      {
+        "startMs": 10000,
+        "endMs": 11110,
+        "slideIds": [
+          "freely-p05",
+          "freely-p15",
+          "freely-p23",
+          "freely-p30"
+        ]
+      },
+      {
+        "startMs": 14000,
+        "endMs": 14630,
+        "slideIds": [
+          "freely-p05",
+          "freely-p15",
+          "freely-p23",
+          "freely-p30"
+        ]
+      },
+      {
+        "startMs": 16060,
+        "endMs": 18430,
+        "slideIds": [
+          "freely-p05",
+          "freely-p15",
+          "freely-p23",
+          "freely-p30"
+        ]
+      }
+    ]
+  }
+]
