@@ -30,10 +30,17 @@ export function configureTransformersEnv(env: TransformersEnvLike | undefined): 
  * Keep this in one module so ASR and embeddings share the same load failure
  * and environment configuration.
  */
-export async function importHuggingfaceTransformers(): Promise<
-  typeof import('@huggingface/transformers')
-> {
-  const transformers = await import('@huggingface/transformers')
+export async function importHuggingfaceTransformers(
+  device: string
+): Promise<typeof import('@huggingface/transformers')> {
+  // Transformers.js 3.8 caches the first ONNX session promise, including a
+  // rejection. Its separately built CommonJS entry has its own cache, allowing
+  // a CPU session to start after a GPU initialization failure in the ESM entry.
+  const transformers: typeof import('@huggingface/transformers') =
+    device === 'cpu'
+      ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('@huggingface/transformers')
+      : await import('@huggingface/transformers')
   const moduleWithEnv = transformers as unknown as { env?: TransformersEnvLike }
   configureTransformersEnv(moduleWithEnv.env)
   return transformers

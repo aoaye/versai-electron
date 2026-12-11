@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
 import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
 import { getVadPipeline, resetVadPipeline } from '../../../src/main/audio/vadPipeline'
@@ -365,11 +366,11 @@ describe('transcription backend registry', () => {
 })
 
 describe('resolveTranscriptionUtilityPath', () => {
-  it('rewrites app.asar to app.asar.unpacked so utilityProcess can fork', async () => {
+  it('preserves the archive package lookup path for transcription workers', async () => {
     const { resolveTranscriptionUtilityPath } =
       await import('../../../src/main/transcription/transcriptionHost')
     const packed = '/tmp/app.asar/out/main'
-    expect(resolveTranscriptionUtilityPath(packed)).toContain('app.asar.unpacked')
+    expect(resolveTranscriptionUtilityPath(packed)).toBe(join(packed, 'transcriptionUtility.js'))
     expect(resolveTranscriptionUtilityPath('/tmp/out/main')).toMatch(/transcriptionUtility\.js$/)
   })
 })

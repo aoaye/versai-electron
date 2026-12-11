@@ -14,8 +14,9 @@ export interface UtilityChild<THostToUtility = unknown> {
 export type ForkFn<THostToUtility = unknown> = (modulePath: string) => UtilityChild<THostToUtility>
 
 export function resolveUtilityModulePath(fromDir: string, fileName: string): string {
-  const bundled = join(fromDir, fileName)
-  return bundled.replace(/([/\\])app\.asar([/\\])/, '$1app.asar.unpacked$2')
+  // Electron resolves unpacked native files through the archive as well. Starting
+  // at the physical sibling hides JavaScript dependencies stored in app.asar.
+  return join(fromDir, fileName)
 }
 
 export function getElectronUtilityFork<THostToUtility = unknown>(
