@@ -1,8 +1,6 @@
-import { createWriteStream } from 'node:fs'
+import { downloadFile } from '../downloadFile'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { pipeline as streamPipeline } from 'node:stream/promises'
-import { Readable } from 'node:stream'
 import type {
   IndexKey,
   ModelInstallPhase,
@@ -100,7 +98,7 @@ export class ModelManager {
 
   constructor(options: ModelManagerOptions) {
     this.rootDir = options.rootDir
-    this.download = options.download ?? defaultHttpDownload
+    this.download = options.download ?? downloadFile
     this.createEngine = options.createEngine ?? defaultEngineFactory
     this.onProgress = options.onProgress
     this.allowEngineOnlyActivate = options.allowEngineOnlyActivate ?? false
@@ -530,27 +528,6 @@ export class ModelManager {
     await mkdir(this.rootDir, { recursive: true })
     await writeFile(this.statePath(), JSON.stringify(this.state, null, 2), 'utf-8')
   }
-}
-
-async function defaultHttpDownload(
-  url: string,
-  destPath: string,
-  onProgress?: (ratio: number) => void
-): Promise<void> {
-  const response = await fetch(url)
-  if (!response.ok || !response.body) {
-    throw new Error(`Download failed (${response.status}) for ${url}`)
-  }
-  const total = Number(response.headers.get('content-length') ?? 0)
-  let received = 0
-  const nodeReadable = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
-  const file = createWriteStream(destPath)
-  nodeReadable.on('data', (chunk: Buffer) => {
-    received += chunk.byteLength
-    if (total > 0) onProgress?.(Math.min(1, received / total))
-  })
-  await streamPipeline(nodeReadable, file)
-  onProgress?.(1)
 }
 
 async function defaultEngineFactory(manifest: ModelManifest): Promise<EmbeddingEngine> {

@@ -1,3 +1,4 @@
+import { ASR_PACK_IDS, isAsrPackId } from './transcription/modelPacks'
 import type { SpokenLanguage } from './transcription/languagePolicy'
 import { AUDIO_SAMPLE_RATE } from './audioCapture'
 import type { TranscriptionContext } from './transcriptionContext'
@@ -44,7 +45,11 @@ export const WHISPER_TINY_EN_BACKEND_ID = 'whisper-tiny-en-transformers'
 export const LIVE_TRANSCRIPTION_WINDOW_MS = 2000
 export const LIVE_TRANSCRIPTION_HOP_MS = 1000
 
-export const LIVE_TRANSCRIPTION_BACKENDS = ['zipformer-en', 'moonshine-base'] as const
+export const LIVE_TRANSCRIPTION_BACKENDS = [
+  'zipformer-en',
+  'moonshine-base',
+  ...ASR_PACK_IDS
+] as const
 export type LiveTranscriptionBackendId = (typeof LIVE_TRANSCRIPTION_BACKENDS)[number]
 
 export type TranscriptionPolicy = 'windowed' | 'vad-gated-decode-once'
@@ -53,6 +58,8 @@ export type TranscriptionPhase = 'idle' | 'loading' | 'ready' | 'running' | 'err
 export type SystemPerformanceMode = 'quality' | 'balanced' | 'low-power'
 
 export interface TranscriptionConfig {
+  /** Main-process-resolved verified model pack, never accepted from renderer IPC. */
+  packDirectory?: string
   sampleRate: number
   windowMs: number
   hopMs: number
@@ -171,7 +178,11 @@ export function defaultTranscriptionConfig(
   partial?: Partial<TranscriptionConfig>
 ): TranscriptionConfig {
   const profile = liveAsrProfileForBackend(
-    partial?.backendId === MOONSHINE_BASE_BACKEND_ID ? 'moonshine-base' : 'zipformer-en'
+    isAsrPackId(partial?.backendId)
+      ? partial.backendId
+      : partial?.backendId === MOONSHINE_BASE_BACKEND_ID
+        ? 'moonshine-base'
+        : 'zipformer-en'
   )
   const base = transcriptionConfigFromProfile(profile, partial)
   const windowMs = partial?.windowMs ?? base.windowMs

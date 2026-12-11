@@ -1,3 +1,4 @@
+import { listAsrPacks } from '../../../src/main/transcription/packInstaller'
 import { ipcMain } from 'electron'
 import { registerTranscriptionHandlers } from '../../../src/main/ipc/handlers/transcription'
 import {
@@ -11,6 +12,7 @@ import { setTranscriptStabilizerForTests } from '../../../src/main/transcription
 import { TranscriptionContextStack } from '../../../src/main/transcription/transcriptionContextStack'
 
 jest.mock('electron', () => ({
+  app: { getPath: () => '/test-profile' },
   ipcMain: {
     handle: jest.fn(),
     on: jest.fn()
@@ -18,6 +20,11 @@ jest.mock('electron', () => ({
   BrowserWindow: {
     getAllWindows: () => []
   }
+}))
+
+jest.mock('../../../src/main/transcription/packInstaller', () => ({
+  ...jest.requireActual('../../../src/main/transcription/packInstaller'),
+  listAsrPacks: jest.fn()
 }))
 
 jest.mock('../../../src/main/windowManager', () => {
@@ -92,6 +99,54 @@ describe('transcription IPC handlers', () => {
         display: expect.objectContaining({ committedText: '', provisionalTail: '' })
       })
     })
+  })
+
+  it('uses the installed English Quality pack, keeps Balanced and falls back when absent', async () => {
+    const start = registeredHandle('transcription:start')
+    const operator = { sender: { id: 1 } }
+    const installed = jest.mocked(listAsrPacks)
+    installed.mockResolvedValue([{ id: 'nemotron-en', installed: true, bytes: 42, progress: null }])
+    const running = (backendId: string): { success: boolean; data: unknown } => ({
+      success: true,
+      data: expect.objectContaining({ phase: 'running', backendId })
+    })
+    await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual(
+      running('nemotron-en')
+    )
+    await expect(start(operator, { performanceMode: 'balanced' })).resolves.toEqual(
+      running('zipformer-en-sherpa')
+    )
+    installed.mockResolvedValue([])
+    await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual(
+      running('zipformer-en-sherpa')
+    )
+    await expect(start(operator, { backendId: 'qwen-mixed' })).resolves.toMatchObject({
+      success: false
+    })
+  })
+
+  it('validates the installed checkpoint language and discards a pending start after stop', async () => {
+    const start = registeredHandle('transcription:start')
+    const operator = { sender: { id: 1 } }
+    const installed = jest.mocked(listAsrPacks)
+    installed.mockResolvedValue([{ id: 'nemotron-en', installed: true, bytes: 42, progress: null }])
+    await expect(
+      start(operator, {
+        backendId: 'nemotron-en',
+        spokenLanguage: { mode: 'fixed', language: 'fr' }
+      })
+    ).resolves.toMatchObject({ success: false })
+    let release!: () => void
+    installed.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([])
+        })
+    )
+    const pending = start(operator, { performanceMode: 'quality' })
+    await registeredHandle('transcription:stop')(operator)
+    release()
+    await expect(pending).resolves.toMatchObject({ success: true, data: { phase: 'idle' } })
   })
 
   it('rejects non-operator callers', async () => {

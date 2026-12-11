@@ -255,7 +255,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'live-transcription-backend',
     section: 'audio',
-    label: 'Live transcription backend',
+    label: 'Live transcription model and language',
     keywords: ['moonshine', 'whisper', 'asr', 'model', 'backend', 'quality']
   },
   {

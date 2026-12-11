@@ -1,3 +1,7 @@
+import {
+  isLiveTranscriptionBackendId,
+  type LiveTranscriptionBackendId
+} from '../../../shared/transcription'
 import { create } from 'zustand'
 import {
   PanelStates,
@@ -133,7 +137,7 @@ export interface SettingsState {
   audioVadEnabled: boolean
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
-  liveTranscriptionBackend: 'zipformer-en' | 'moonshine-base'
+  liveTranscriptionBackend: LiveTranscriptionBackendId
   recordingEnabledDefault: boolean
   recordingRetentionDays: number
   recordingMaxGb: number
@@ -545,10 +549,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? Math.max(0, Math.min(1, res.data.audioVadSensitivity))
             : 0.35,
         liveTranscriptVisible: res.data.liveTranscriptVisible !== false,
-        liveTranscriptionBackend:
-          res.data.liveTranscriptionBackend === 'moonshine-base'
-            ? 'moonshine-base'
-            : 'zipformer-en',
+        liveTranscriptionBackend: isLiveTranscriptionBackendId(res.data.liveTranscriptionBackend)
+          ? res.data.liveTranscriptionBackend
+          : 'zipformer-en',
         recordingEnabledDefault: res.data.recordingEnabledDefault === true,
         recordingRetentionDays:
           typeof res.data.recordingRetentionDays === 'number'

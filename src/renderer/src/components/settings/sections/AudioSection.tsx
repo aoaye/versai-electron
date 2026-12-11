@@ -1,3 +1,4 @@
+import { AsrModelControl } from './AsrModelControl'
 import React from 'react'
 import {
   Button,
@@ -310,34 +311,11 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         }
       >
         <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
-          <SettingsFieldLabel
-            label="Live transcription backend"
-            tooltip="Zipformer (default) gives fast speech recognition with Bible terms; Moonshine base is an offline fallback."
+          <AsrModelControl
+            key={liveTranscriptionBackend}
+            backend={liveTranscriptionBackend}
+            onChange={(backend) => void updateSettings({ liveTranscriptionBackend: backend })}
           />
-          <Select
-            value={
-              liveTranscriptionBackend === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'
-            }
-            onValueChange={(value) => {
-              void updateSettings({
-                liveTranscriptionBackend:
-                  value === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'
-              })
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              className="mt-2xs max-w-sm"
-              aria-label="Live transcription backend"
-              data-testid="live-transcription-backend-select"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="zipformer-en">Streaming Zipformer (fast)</SelectItem>
-              <SelectItem value="moonshine-base">Moonshine base (fallback)</SelectItem>
-            </SelectContent>
-          </Select>
         </SettingsRow>
 
         <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>

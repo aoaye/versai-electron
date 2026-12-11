@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-02T00:00:00.000Z",
-  "notes": "Regression-only synthetic gates for VRS-314 factorial profiles. Held-out worship fixtures require manual runs.",
+  "updatedAt": "2026-12-11T00:00:00Z",
+  "notes": "Regression-only synthetic gates for VRS-314 factorial profiles. Held-out worship fixtures require manual runs. Optional transcription packs inherit existing quality, streaming and utterance-final regression budgets. Cold-start, multilingual unit errors and service qualification are reported independently.",
   "minimumCohorts": {
     "utterances": 24,
     "speakers": 3,
@@ -53,6 +53,30 @@
       "maxEntityErrorRate": 0.16,
       "maxP95LatencyMs": 1200,
       "maxSustainedRtf": 1.1,
+      "maxPeakRssBytes": 2147483648,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "nemotron-en": {
+      "maxWordErrorRate": 0.18,
+      "maxEntityErrorRate": 0.1,
+      "maxP95LatencyMs": 350,
+      "maxSustainedRtf": 0.35,
+      "maxPeakRssBytes": 1610612736,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "nemotron-multi": {
+      "maxWordErrorRate": 0.18,
+      "maxEntityErrorRate": 0.12,
+      "maxP95LatencyMs": 900,
+      "maxSustainedRtf": 0.85,
+      "maxPeakRssBytes": 2147483648,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "qwen-mixed": {
+      "maxWordErrorRate": 0.18,
+      "maxEntityErrorRate": 0.12,
+      "maxP95LatencyMs": 900,
+      "maxSustainedRtf": 0.85,
       "maxPeakRssBytes": 2147483648,
       "maxConcurrentRetrievalFrameDeltaMs": 16
     }

@@ -106,6 +106,8 @@ const api: VersaiAPI = {
     setConsumerPaused: (paused) => ipcRenderer.invoke('audio:set-consumer-paused', paused)
   },
   transcription: {
+    listPacks: () => ipcRenderer.invoke('transcription:list-packs'),
+    installPack: (id) => ipcRenderer.invoke('transcription:install-pack', id),
     start: (config) => ipcRenderer.invoke('transcription:start', config),
     stop: () => ipcRenderer.invoke('transcription:stop'),
     getStatus: () => ipcRenderer.invoke('transcription:get-status'),

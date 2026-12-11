@@ -23,6 +23,12 @@ and cohort means and p95 timings. The small bundled English fixture remains the 
 smoke gate. The development corpus can contain material seen during upstream model
 training. Use held-out service recordings to establish operator performance thresholds.
 
+To replay an installed production pack through the same desktop gateway and VAD, add
+`--skip-baselines --asr-pack nemotron-en --asr-pack-dir /path/to/verified-revision`.
+The other pack IDs are `nemotron-multi` and `qwen-mixed`. Each lane selects compatible
+manifest languages. Use `--paced` for wall-clock replay and keep each manifest batch
+small enough to fit in memory.
+
 To compare a multilingual candidate, pass `--whisper-base /path/to/model-directory`.
 Use the encoder, decoder and token files from the pinned
 [sherpa-onnx export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/tree/bb53ee204431c90d314c1cc08d28d23e5b7927cc).

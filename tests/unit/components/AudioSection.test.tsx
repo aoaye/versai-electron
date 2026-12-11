@@ -103,12 +103,53 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
     expect(screen.getByTestId('live-transcription-backend-select')).toHaveTextContent(
-      'Streaming Zipformer (fast)'
+      'English · Follow performance mode'
     )
     expect(screen.queryByText(/Whisper tiny\.en/i)).not.toBeInTheDocument()
     expect(screen.getByTestId('live-retrieval-quality-select')).toHaveTextContent(
       'Balanced — Instant Offline (Bundled)'
     )
+  })
+
+  it('keeps the active model until an operator-approved speech pack download succeeds', async () => {
+    const status = { id: 'nemotron-en', installed: false, bytes: 661919416, progress: null }
+    const installPack = jest
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: { message: 'Offline' } })
+      .mockResolvedValueOnce({ success: true, data: [{ ...status, installed: true }] })
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: [status] }),
+          installPack
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      const option = await screen.findByRole('option', { name: 'English · Quality (Nemotron)' })
+      fireEvent.keyDown(option, { key: 'Enter' })
+      const download = await screen.findByRole('button', {
+        name: 'Download and use Nemotron English (632 MiB)'
+      })
+      expect(installPack).not.toHaveBeenCalled()
+      fireEvent.click(download)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+      expect(updateSettings).not.toHaveBeenCalled()
+      fireEvent.click(download)
+      await waitFor(() =>
+        expect(updateSettings).toHaveBeenCalledWith({ liveTranscriptionBackend: 'nemotron-en' })
+      )
+    } finally {
+      Object.assign(window, { api })
+    }
   })
 
   it('renders Download button for uninstalled Accurate retrieval tier and surfaces install error', async () => {
@@ -193,7 +234,7 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.querySelector('.max-w-lg')).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Live transcription backend information' })
+      screen.getByRole('button', { name: 'Live transcription model information' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Scripture search quality information' })

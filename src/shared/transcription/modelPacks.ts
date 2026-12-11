@@ -1,0 +1,82 @@
+import type { SpokenLanguage, TranscriptionLanguageProfile } from './languagePolicy'
+
+export const ASR_PACK_IDS = ['nemotron-en', 'nemotron-multi', 'qwen-mixed'] as const
+export type AsrPackId = (typeof ASR_PACK_IDS)[number]
+
+export interface AsrPack {
+  label: string
+  modelId: string
+  language: SpokenLanguage
+  capability: TranscriptionLanguageProfile
+}
+
+export const ASR_PACKS: Record<AsrPackId, AsrPack> = {
+  'nemotron-en': {
+    label: 'Nemotron English',
+    modelId: 'sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25',
+    language: { mode: 'fixed', language: 'en' },
+    capability: { id: 'nemotron-en', languages: ['en'], autoDetect: false, mixedLanguageSets: [] }
+  },
+  'nemotron-multi': {
+    label: 'Nemotron multilingual',
+    modelId: 'sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11',
+    language: { mode: 'auto' },
+    capability: {
+      id: 'nemotron-multi',
+      languages: [
+        'en',
+        'es',
+        'fr',
+        'it',
+        'pt',
+        'nl',
+        'de',
+        'tr',
+        'ru',
+        'ar',
+        'hi',
+        'ja',
+        'ko',
+        'vi',
+        'uk',
+        'pl',
+        'sv',
+        'cs',
+        'nb',
+        'da',
+        'bg',
+        'fi',
+        'hr',
+        'sk',
+        'zh',
+        'hu',
+        'ro',
+        'et'
+      ],
+      autoDetect: true,
+      mixedLanguageSets: [['en', 'zh']]
+    }
+  },
+  'qwen-mixed': {
+    label: 'Qwen English–Mandarin',
+    modelId: 'sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25',
+    language: { mode: 'mixed', languages: ['en', 'zh'] },
+    capability: {
+      id: 'qwen-mixed',
+      languages: [],
+      autoDetect: false,
+      mixedLanguageSets: [['en', 'zh']]
+    }
+  }
+}
+
+export function isAsrPackId(id: unknown): id is AsrPackId {
+  return typeof id === 'string' && Object.hasOwn(ASR_PACKS, id)
+}
+
+export interface AsrPackStatus {
+  id: AsrPackId
+  bytes: number
+  installed: boolean
+  progress: number | null
+}

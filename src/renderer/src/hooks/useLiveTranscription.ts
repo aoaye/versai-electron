@@ -12,6 +12,10 @@ export function useLiveTranscription(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const liveTranscriptionBackend = useSettingsStore((s) => s.liveTranscriptionBackend)
 
+  const quality = useSettingsStore(
+    (s) => s.performanceMode === 'quality' && s.liveTranscriptionBackend === 'zipformer-en'
+  )
+
   useEffect(() => {
     if (!window.api?.transcription) return
     if (!audioCaptureEnabled) {
@@ -50,5 +54,5 @@ export function useLiveTranscription(): void {
       unsubscribe?.()
       void window.api.transcription?.stop()
     }
-  }, [audioCaptureEnabled, liveTranscriptionBackend])
+  }, [audioCaptureEnabled, liveTranscriptionBackend, quality])
 }

@@ -1,3 +1,4 @@
+import type { LiveTranscriptionBackendId } from './transcription'
 export interface WindowState {
   x?: number
   y?: number
@@ -456,7 +457,7 @@ export interface AppSettings {
    * Live ASR backend. Default zipformer-en (streaming sherpa-onnx int8 with Bible hotwords).
    * Moonshine base (2 s windows) is available as a fallback.
    */
-  liveTranscriptionBackend?: 'zipformer-en' | 'moonshine-base'
+  liveTranscriptionBackend?: LiveTranscriptionBackendId
   /** One-shot AI-03 migration marker: legacy moonshine/whisper default moved to zipformer-en. */
   liveAsrDefaultMigrated?: boolean
   /**
