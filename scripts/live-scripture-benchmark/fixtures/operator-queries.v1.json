@@ -1,0 +1,22 @@
+[
+  {"kind":"reference","query":"John 3:16","partial":"John chapter three verse sixteen","expected":["JHN.3.16"]},
+  {"kind":"reference","query":"Psalm 23:1","partial":"Psalm 23 1","expected":["PSA.23.1"]},
+  {"kind":"reference","query":"Romans 8:28","partial":"Romans chapter eight verse twenty eight","expected":["ROM.8.28"]},
+  {"kind":"reference","query":"First Corinthians 13:4","partial":"first Corinthians chapter thirteen verse four","expected":["1CO.13.4"]},
+  {"kind":"reference","query":"turn with me to Micah chapter six verse eight","expected":["MIC.6.8"]},
+  {"kind":"quote","query":"For God so loved the world","expected":["JHN.3.16"]},
+  {"kind":"quote","query":"The Lord is my shepherd I shall not want","expected":["PSA.23.1"]},
+  {"kind":"quote","query":"Faith is the substance of things hoped for","expected":["HEB.11.1"]},
+  {"kind":"quote","query":"Thy word is a lamp unto my feet","expected":["PSA.119.105"]},
+  {"kind":"quote","query":"In the beginning God created the heaven and the earth","expected":["GEN.1.1"]},
+  {"kind":"paraphrase","query":"When I feel weak Christ gives me strength to do everything","expected":["PHP.4.13","2CO.12.9"]},
+  {"kind":"paraphrase","query":"God loved the world enough to give his only son","expected":["JHN.3.16"]},
+  {"kind":"paraphrase","query":"Love is patient and kind","expected":["1CO.13.4"]},
+  {"kind":"paraphrase","query":"a shepherd takes care of me so I lack nothing","expected":["PSA.23.1"]},
+  {"kind":"negative","query":"Could the ushers open the parking lot gate please","expected":[]},
+  {"kind":"negative","query":"John is running late for choir rehearsal","expected":[]},
+  {"kind":"negative","query":"The projector has a blue screen and the cable is loose","expected":[]},
+  {"kind":"negative","query":"Please put the recycling bins out this evening","expected":[]},
+  {"kind":"negative","query":"We will end the meeting at three sixteen this afternoon","expected":[]},
+  {"kind":"negative","query":"Remember to turn off your mobile phone","expected":[]}
+]

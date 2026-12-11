@@ -20,6 +20,7 @@ export type SemanticReadiness =
  */
 export type SemanticOutcome =
   | 'included'
+  | 'reference_resolved'
   | 'unavailable'
   | 'building'
   | 'timed_out'
@@ -99,11 +100,13 @@ export function readinessToOutcome(readiness: SemanticReadiness): SemanticOutcom
 }
 
 export function outcomeOmitsSemantic(outcome: SemanticOutcome): boolean {
-  return outcome !== 'included'
+  return outcome !== 'included' && outcome !== 'reference_resolved'
 }
 
 export function describeSemanticOutcome(outcome: SemanticOutcome): string {
   switch (outcome) {
+    case 'reference_resolved':
+      return 'Exact scripture reference resolved'
     case 'included':
       return 'Semantic results included'
     case 'unavailable':

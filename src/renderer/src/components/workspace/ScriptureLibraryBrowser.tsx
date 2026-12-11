@@ -48,7 +48,10 @@ import {
 } from './scripturePickerDensity'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { RetrievalSensitivity } from '../../../../shared/retrieval/sensitivity'
-import type { SearchCorpusMode } from '../../../../shared/retrieval/searchCorpus'
+import {
+  resolveSearchTranslationIds,
+  type SearchCorpusMode
+} from '../../../../shared/retrieval/searchCorpus'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -95,6 +98,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     retrievalPartialSemantic,
     retrievalSearchError,
     retrievalSemanticAvailable,
+    retrievalSemanticCorpusId,
     retrievalPreparing,
     retrievalPrepareStatus,
     retrievalSensitivity,
@@ -159,6 +163,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
   const [searchOptionsOpen, setSearchOptionsOpen] = useState(false)
+  const wordingCorpus = resolveSearchTranslationIds({
+    mode: searchCorpusMode,
+    displayTranslationId: primaryTranslationId,
+    selectedIds: searchTranslationIds,
+    installedIds: installedBibles.map((bible) => bible.id)
+  }).join(', ')
   const lookupRailsRef = useRef<HTMLDivElement>(null)
   const lookupWidth = useElementWidth(lookupRailsRef, subTab)
   const pickerDensity = getScripturePickerDensity(lookupWidth)
@@ -972,6 +982,17 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           }))}
                         />
                       </div>
+                      <p
+                        className="text-2xs text-text-secondary"
+                        data-testid="scripture-search-corpus-hint"
+                      >
+                        Search wording in {wordingCorpus || 'available Bibles'}.{' '}
+                        {retrievalSemanticAvailable && retrievalSemanticCorpusId
+                          ? `Match meaning using ${retrievalSemanticCorpusId}. `
+                          : 'Meaning search is unavailable. '}
+                        Show passages in {translationLabel || primaryTranslationId}. Sensitivity
+                        changes how many candidates are searched and shown.
+                      </p>
                       {searchCorpusMode === 'selected' && (
                         <div className="flex flex-wrap gap-2xs">
                           {installedBibles.map((bible) => {

@@ -111,7 +111,11 @@ export class UtteranceAssembler {
     const gapMs = Math.max(0, now - this.lastIngestMs)
     this.lastIngestMs = now
 
-    const committedDelta = committed.length - this.lastCommitted.length
+    // A replacement can be shorter than the previous hypothesis and still name
+    // an entirely different passage. Evaluate the replacement as a new query.
+    const committedDelta = committed.startsWith(this.lastCommitted)
+      ? committed.length - this.lastCommitted.length
+      : committed.length
     const hadRevision = snapshot.revision != null
     const wordDelta = countWords(committed) - countWords(this.lastCommitted)
 
@@ -155,7 +159,11 @@ export class UtteranceAssembler {
       (provisionalChanged && PROVISIONAL_REFERENCE_CUE_RE.test(provisional))
 
     let reason: SearchTriggerReason | null = null
-    if (hadRevision && committedDelta >= this.config.minMeaningfulChars) {
+    if (
+      hadRevision &&
+      committedChanged &&
+      (hasReferenceCue || committedDelta >= this.config.minMeaningfulChars)
+    ) {
       reason = 'segment_finality'
     } else if (committedDelta >= this.config.minMeaningfulChars) {
       reason = 'meaningful_tokens'
@@ -173,6 +181,18 @@ export class UtteranceAssembler {
 
     this.lastCommitted = committed
     this.lastProvisional = provisional
+
+    // Streaming-direct extends committed text once per finalized utterance.
+    // Retrieve its new speech, or the current provisional cue. Keeping past
+    // citations in every search makes an announcement repeat the previous card.
+    if (snapshot.policyId === 'streaming-direct') {
+      const previous = snapshot.revision?.previousCommitted
+      if (provisional && !committedChanged) {
+        this.queryOriginCommittedLength = committed.length
+      } else if (previous != null && committed.startsWith(previous)) {
+        this.queryOriginCommittedLength = previous.length
+      }
+    }
 
     const bounded = buildBoundedQueryWindow({
       committed,

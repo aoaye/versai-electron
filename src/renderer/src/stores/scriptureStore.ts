@@ -105,6 +105,7 @@ export interface ScriptureState {
   retrievalResults: HydratedCanonicalRef[]
   retrievalPartialSemantic: boolean
   retrievalSearchError: string | null
+  retrievalSemanticCorpusId: string | null
   retrievalSemanticAvailable: boolean | null
   retrievalPreparing: boolean
   retrievalPrepareStatus: string | null
@@ -200,6 +201,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   retrievalResults: [],
   retrievalPartialSemantic: false,
   retrievalSearchError: null,
+  retrievalSemanticCorpusId: null,
   retrievalSemanticAvailable: null,
   retrievalPreparing: false,
   retrievalPrepareStatus: null,
@@ -656,6 +658,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const generation = ++retrievalSearchGeneration
     if (!query.trim()) {
       set({
+        loading: false,
+        searchQuery: '',
         searchResults: [],
         retrievalResults: [],
         lastSearchBackend: 'like',
@@ -720,6 +724,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const generation = ++retrievalSearchGeneration
     if (!trimmed) {
       set({
+        loading: false,
+        searchQuery: '',
         retrievalResults: [],
         searchResults: [],
         retrievalPartialSemantic: false,
@@ -827,16 +833,19 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     try {
       const res = await window.api.retrieval.getModelStatus()
       if (!res.success || !res.data) {
-        set({ retrievalSemanticAvailable: false })
+        set({ retrievalSemanticAvailable: false, retrievalSemanticCorpusId: null })
         return
       }
       const active = res.data.models.find((model) => model.isActive)
       set({
-        retrievalSemanticAvailable: Boolean(active?.modelInstalled && active.indexReady)
+        retrievalSemanticCorpusId: res.data.activeSemanticCorpusId ?? null,
+        retrievalSemanticAvailable: Boolean(
+          active?.modelInstalled && active.indexReady && res.data.activeSemanticCorpusId !== null
+        )
       })
     } catch (err) {
       console.error('Failed to refresh retrieval availability:', err)
-      set({ retrievalSemanticAvailable: false })
+      set({ retrievalSemanticAvailable: false, retrievalSemanticCorpusId: null })
     }
   },
 

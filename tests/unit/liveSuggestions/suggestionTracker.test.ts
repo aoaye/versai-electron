@@ -22,6 +22,29 @@ function candidate(
 }
 
 describe('SuggestionTracker', () => {
+  it('bounds scoring history during a long uninterrupted service', () => {
+    let now = 0
+    const tracker = new SuggestionTracker({}, { nowMs: () => now })
+    for (let i = 0; i < 3600; i++) {
+      now += 1000
+      const entry = candidate(`verse-${i}`, 0.6)
+      tracker.ingest({ candidates: [entry.candidate] })
+    }
+    expect(Object.keys(tracker.snapshot().trackerByRef)).toHaveLength(61)
+  })
+  it('promotes new strong evidence for an earlier unshown weak neighbor', () => {
+    const tracker = new SuggestionTracker()
+    const weak = candidate('JHN.3.16', 0.1)
+    expect(
+      tracker.ingest({ candidates: [weak.candidate], promotionByRef: weak.promotionByRef })
+    ).toEqual([])
+    const strong = candidate('JHN.3.16', 0.6)
+    expect(
+      tracker.ingest({ candidates: [strong.candidate], promotionByRef: strong.promotionByRef })[0]
+        ?.canonicalVerseId
+    ).toBe('JHN.3.16')
+  })
+
   it('does not flip visibility every tick when scores oscillate', () => {
     let now = 0
     const tracker = new SuggestionTracker(

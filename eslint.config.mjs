@@ -36,7 +36,7 @@ export default defineConfig(
     }
   },
   {
-    files: ['scripts/lyric-field-benchmark/*.mjs'],
+    files: ['scripts/lyric-field-benchmark/*.mjs', 'scripts/live-scripture-benchmark/*.mjs'],
     rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
   },
   {

@@ -9,7 +9,8 @@ import {
   parseScriptureReferenceQuery
 } from '../referenceParserService'
 import { getIndexService, getModelManager } from '../modelManagerDriver'
-import { l2Normalize, quantizeInt8 } from '../../shared/retrieval/quantize'
+import { INT8_QUANT_SCALE, l2Normalize, quantizeInt8 } from '../../shared/retrieval/quantize'
+import type { VectorIndexHit } from './vectorIndex'
 import { maybeTruncate } from './embeddingEngine'
 import {
   buildFusionDebug,
@@ -193,6 +194,22 @@ export function mapSemanticHitsToVerses(
   return mapped
 }
 
+/** Local calibration uses only this measured WEB matrix and BGE query encoder (VRS-342). */
+export function calibratedSemanticHits(
+  hits: VectorIndexHit[],
+  modelId: string,
+  matrixSha256?: string
+): VectorIndexHit[] {
+  if (
+    modelId !== 'balanced-bge-small-en' ||
+    matrixSha256 !== 'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e'
+  )
+    return hits
+  // The index scores unit vectors quantized at 127 per axis. The replay report
+  // records the measured separation and the independent transfer cases.
+  return hits.filter((hit) => hit.score >= 0.65 * INT8_QUANT_SCALE ** 2)
+}
+
 async function semanticToSourceHits(
   query: string,
   k: number,
@@ -215,7 +232,11 @@ async function semanticToSourceHits(
   }
   const dimension = record?.indexKey.dimension ?? vector.length
   const int8 = quantizeInt8(l2Normalize(maybeTruncate(vector, dimension)))
-  const hits = service.search(int8, k)
+  const hits = calibratedSemanticHits(
+    service.search(int8, k),
+    embedded.modelId,
+    record?.rawChecksum
+  )
   const mapped = mapSemanticHitsToVerses(hits.map((hit) => hit.canonicalTextId))
   const byText = new Map(hits.map((hit, index) => [hit.canonicalTextId, index + 1] as const))
   return mapped.map((row) => ({
@@ -350,6 +371,30 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       if (rawRefIds.length === 0 && deps.parseEmbedded) {
         const embedded = deps.parseEmbedded(query, options.languageTag)
         rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
+      }
+      // Exact citations have a complete answer. Preserve their order, ranges and gaps,
+      // and avoid a semantic neighbor being attached to the verse the operator named.
+      const exactOrdinals = new Map([...new Set(rawRefIds)].map((id) => [id, deps.getOrdinal(id)]))
+      if (exactOrdinals.size && [...exactOrdinals.values()].every((ordinal) => ordinal != null)) {
+        const ids = [...exactOrdinals.keys()]
+        const hits = sourceHitsFromCanonicalIds('reference', ids)
+        const candidates = fuseSourceHits(hits, profile.rrfK)
+        const passages = expandAdjacentCandidates(
+          candidates,
+          (id) => exactOrdinals.get(id) ?? null,
+          1,
+          profile.maxSpanVerses
+        )
+        return {
+          query,
+          profileVersion: profile.version,
+          surface,
+          candidates: passages.slice(0, limit),
+          partial: { semantic: false, semanticOutcome: 'reference_resolved' },
+          ...(options.includeFusionDebug
+            ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) }
+            : {})
+        }
       }
       const validRefIds = resolveReferenceCanonicalIds(rawRefIds, deps.getOrdinal)
       const referenceHits =

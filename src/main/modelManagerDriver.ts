@@ -66,8 +66,14 @@ export async function listRetrievalModels(): Promise<ModelManagerSnapshot> {
   return manager.list()
 }
 
-export async function getRetrievalModelStatus(): Promise<ModelManagerSnapshot> {
-  return listRetrievalModels()
+export async function getRetrievalModelStatus(): Promise<
+  ModelManagerSnapshot & { activeSemanticCorpusId: string | null }
+> {
+  const snapshot = await listRetrievalModels()
+  const record = (await getIndexService()).getActiveRecord()
+  const activeSemanticCorpusId =
+    record && record.indexKey.modelId === snapshot.activeModelId ? record.indexKey.pivotId : null
+  return { ...snapshot, activeSemanticCorpusId }
 }
 
 export async function installRetrievalModel(modelId: string): Promise<ModelManagerSnapshot> {

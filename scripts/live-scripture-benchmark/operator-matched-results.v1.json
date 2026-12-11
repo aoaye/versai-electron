@@ -1,0 +1,197 @@
+{
+  "base": "b9a22609",
+  "upgradeBase": "521fe032",
+  "fixtureRevision": 1,
+  "before": {
+    "all": {
+      "typed": {
+        "positive": 20,
+        "negative": 10,
+        "top1": 19,
+        "top5": 20,
+        "abstain": 0,
+        "relevantShown": 21,
+        "totalShown": 150,
+        "p50Ms": 93,
+        "p95Ms": 169,
+        "timingN": 30
+      },
+      "live": {
+        "positive": 20,
+        "negative": 10,
+        "top1": 4,
+        "top5": 8,
+        "abstain": 0,
+        "relevantShown": 8,
+        "totalShown": 74,
+        "p50Ms": 129,
+        "p95Ms": 173,
+        "timingN": 6
+      },
+      "staleNegativeStarts": 9,
+      "clearedStaleNegatives": 0,
+      "clearP95Ms": null,
+      "partialBeforeFinal": 4,
+      "partials": 5
+    },
+    "development": {
+      "typed": {
+        "positive": 14,
+        "negative": 6,
+        "top1": 14,
+        "top5": 14,
+        "abstain": 0,
+        "relevantShown": 15,
+        "totalShown": 100,
+        "p50Ms": 90,
+        "p95Ms": 169,
+        "timingN": 20
+      },
+      "live": {
+        "positive": 14,
+        "negative": 6,
+        "top1": 2,
+        "top5": 5,
+        "abstain": 0,
+        "relevantShown": 5,
+        "totalShown": 54,
+        "p50Ms": 115,
+        "p95Ms": 129,
+        "timingN": 3
+      },
+      "staleNegativeStarts": 5,
+      "clearedStaleNegatives": 0,
+      "clearP95Ms": null,
+      "partialBeforeFinal": 3,
+      "partials": 4
+    },
+    "transfer": {
+      "typed": {
+        "positive": 6,
+        "negative": 4,
+        "top1": 5,
+        "top5": 6,
+        "abstain": 0,
+        "relevantShown": 6,
+        "totalShown": 50,
+        "p50Ms": 93,
+        "p95Ms": 130,
+        "timingN": 10
+      },
+      "live": {
+        "positive": 6,
+        "negative": 4,
+        "top1": 2,
+        "top5": 3,
+        "abstain": 0,
+        "relevantShown": 3,
+        "totalShown": 20,
+        "p50Ms": 147,
+        "p95Ms": 173,
+        "timingN": 3
+      },
+      "staleNegativeStarts": 4,
+      "clearedStaleNegatives": 0,
+      "clearP95Ms": null,
+      "partialBeforeFinal": 1,
+      "partials": 1
+    },
+    "maxSampledAppRssMiB": 1227
+  },
+  "after": {
+    "all": {
+      "typed": {
+        "positive": 20,
+        "negative": 10,
+        "top1": 19,
+        "top5": 20,
+        "abstain": 10,
+        "relevantShown": 21,
+        "totalShown": 62,
+        "p50Ms": 57,
+        "p95Ms": 174,
+        "timingN": 30
+      },
+      "live": {
+        "positive": 20,
+        "negative": 10,
+        "top1": 19,
+        "top5": 20,
+        "abstain": 10,
+        "relevantShown": 20,
+        "totalShown": 21,
+        "p50Ms": 47,
+        "p95Ms": 96,
+        "timingN": 20
+      },
+      "staleNegativeStarts": 2,
+      "clearedStaleNegatives": 2,
+      "clearP95Ms": 49,
+      "partialBeforeFinal": 5,
+      "partials": 5
+    },
+    "development": {
+      "typed": {
+        "positive": 14,
+        "negative": 6,
+        "top1": 14,
+        "top5": 14,
+        "abstain": 6,
+        "relevantShown": 15,
+        "totalShown": 42,
+        "p50Ms": 57,
+        "p95Ms": 174,
+        "timingN": 20
+      },
+      "live": {
+        "positive": 14,
+        "negative": 6,
+        "top1": 14,
+        "top5": 14,
+        "abstain": 6,
+        "relevantShown": 14,
+        "totalShown": 14,
+        "p50Ms": 47,
+        "p95Ms": 103,
+        "timingN": 14
+      },
+      "staleNegativeStarts": 1,
+      "clearedStaleNegatives": 1,
+      "clearP95Ms": 49,
+      "partialBeforeFinal": 4,
+      "partials": 4
+    },
+    "transfer": {
+      "typed": {
+        "positive": 6,
+        "negative": 4,
+        "top1": 5,
+        "top5": 6,
+        "abstain": 4,
+        "relevantShown": 6,
+        "totalShown": 20,
+        "p50Ms": 57,
+        "p95Ms": 111,
+        "timingN": 10
+      },
+      "live": {
+        "positive": 6,
+        "negative": 4,
+        "top1": 5,
+        "top5": 6,
+        "abstain": 4,
+        "relevantShown": 6,
+        "totalShown": 7,
+        "p50Ms": 42,
+        "p95Ms": 74,
+        "timingN": 6
+      },
+      "staleNegativeStarts": 1,
+      "clearedStaleNegatives": 1,
+      "clearP95Ms": 40,
+      "partialBeforeFinal": 1,
+      "partials": 1
+    },
+    "maxSampledAppRssMiB": 1213
+  }
+}

@@ -60,6 +60,26 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     } as never)
   })
 
+  it('explains the lexical, semantic and display translations in current-only mode', async () => {
+    useSettingsStore.setState({ searchCorpusMode: 'current' })
+    useScriptureStore.setState({
+      retrievalSemanticAvailable: true,
+      retrievalSemanticCorpusId: 'WEB'
+    })
+    render(
+      <ToastProvider>
+        <ScriptureLibraryBrowser />
+      </ToastProvider>
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Search/i }))
+    await user.click(screen.getByRole('button', { name: 'Semantic' }))
+    await user.click(screen.getByTestId('semantic-search-options-toggle'))
+    expect(screen.getByTestId('scripture-search-corpus-hint')).toHaveTextContent(
+      /Search wording in kjv\. Match meaning using WEB\. Show passages in/i
+    )
+  })
+
   it('collapses Search sensitivity and Search in options by default and expands on click', async () => {
     const user = userEvent.setup()
     render(
@@ -85,6 +105,9 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     // Expand Search options
     await user.click(optionsToggle)
     expect(optionsToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('scripture-search-corpus-hint')).toHaveTextContent(
+      'Meaning search is unavailable.'
+    )
     expect(screen.getByRole('radiogroup', { name: 'Search sensitivity' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Search in' })).toBeInTheDocument()
 
