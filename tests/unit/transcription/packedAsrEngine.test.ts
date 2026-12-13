@@ -1,4 +1,10 @@
-import { PackedAsrEngine } from '../../../src/main/transcription/packedAsrEngine'
+import {
+  PackedAsrEngine,
+  extractStreamDelta
+} from '../../../src/main/transcription/packedAsrEngine'
+import { TranscriptStabilizer } from '../../../src/main/transcription/transcriptStabilizer'
+import * as inferenceProvider from '../../../src/main/ml/inferenceProvider'
+import { ASR_PACKS } from '../../../src/shared/transcription/modelPacks'
 import {
   defaultTranscriptionConfig,
   type TranscriptionHypothesis
@@ -7,10 +13,11 @@ import {
 const accept = jest.fn()
 const setOption = jest.fn()
 const decode = jest.fn()
+const inputFinished = jest.fn()
 const mockCreateStream = jest.fn(() => ({
   acceptWaveform: accept,
   setOption,
-  inputFinished: jest.fn()
+  inputFinished
 }))
 const mockGetResult = jest.fn(() => ({ text: 'sample words' }))
 const mockReady = jest.fn()
@@ -24,12 +31,30 @@ jest.mock('sherpa-onnx-node', () => {
   return { OnlineRecognizer: recognizer, OfflineRecognizer: recognizer }
 })
 
+const CHUNK_560MS_SAMPLES = 8960
+
 describe('downloadable speech packs', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockReady.mockReturnValue(false)
+    mockGetResult.mockReturnValue({ text: 'sample words' })
   })
-  it('pins auto language for each multilingual stream and emits a single timestamped final', async () => {
+
+  it('defines 560ms continuous streaming metadata for Nemotron packs and omits it for Qwen', () => {
+    expect(ASR_PACKS['nemotron-en'].streaming).toEqual({
+      chunkMs: 560,
+      tailMs: 560,
+      streamPolicy: 'continuous'
+    })
+    expect(ASR_PACKS['nemotron-multi'].streaming).toEqual({
+      chunkMs: 560,
+      tailMs: 560,
+      streamPolicy: 'continuous'
+    })
+    expect(ASR_PACKS['qwen-mixed'].streaming).toBeUndefined()
+  })
+
+  it('pins auto language for each multilingual stream and emits timestamped partial and final', async () => {
     const config = defaultTranscriptionConfig({
       backendId: 'nemotron-multi',
       spokenLanguage: { mode: 'auto' }
@@ -39,7 +64,10 @@ describe('downloadable speech packs', () => {
     engine.onHypothesis((event) => events.push(event))
     await engine.start(config)
     mockReady.mockReturnValueOnce(true)
-    engine.pushAudio(new Float32Array(320), { audioStartMs: 100, capturedStartMs: 1000 })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), {
+      audioStartMs: 100,
+      capturedStartMs: 1000
+    })
     engine.notifySpeechEnd()
     engine.notifySpeechEnd()
     expect(setOption).toHaveBeenCalledWith('language', 'auto')
@@ -48,11 +76,317 @@ describe('downloadable speech packs', () => {
       utteranceId: events[0].utteranceId,
       revision: 2,
       windowStartMs: 100,
-      windowEndMs: 120,
-      capturedEndMs: 1020,
+      windowEndMs: 660,
+      capturedEndMs: 1560,
       profileId: 'nemotron-multi'
     })
   })
+
+  it('batches 20ms frames into 560ms chunks before calling acceptWaveform', async () => {
+    const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+    await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+    // 27 frames * 320 = 8,640 samples (< 8,960): should buffer without native calls
+    for (let i = 0; i < 27; i++) {
+      engine.pushAudio(new Float32Array(320))
+    }
+    expect(accept).not.toHaveBeenCalled()
+
+    // 28th frame reaches exact 8,960 samples (560 ms)
+    engine.pushAudio(new Float32Array(320))
+    expect(accept).toHaveBeenCalledTimes(1)
+    expect(accept.mock.calls[0][0].samples.length).toBe(CHUNK_560MS_SAMPLES)
+  })
+
+  it('flushes short utterances (< 560ms) with a 560ms silence tail on notifySpeechEnd', async () => {
+    const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+    const events: TranscriptionHypothesis[] = []
+    engine.onHypothesis((e) => events.push(e))
+    await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+    engine.pushAudio(new Float32Array(320), { audioStartMs: 50, capturedStartMs: 500 })
+    expect(accept).not.toHaveBeenCalled()
+
+    engine.notifySpeechEnd()
+    expect(accept.mock.calls.map(([p]) => p.samples.length)).toEqual([320, CHUNK_560MS_SAMPLES])
+    expect(events.map((e) => e.kind)).toEqual(['final'])
+    expect(events[0]).toMatchObject({
+      revision: 1,
+      windowStartMs: 50,
+      windowEndMs: 70,
+      capturedEndMs: 520
+    })
+  })
+
+  it('keeps the native stream alive across VAD pauses and strips cumulative prefix for TranscriptStabilizer', async () => {
+    const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    const events: TranscriptionHypothesis[] = []
+    let latestCommitted = ''
+    engine.onHypothesis((e) => {
+      events.push(e)
+      const snap = stabilizer.ingest(e)
+      if (snap) latestCommitted = snap.display.committedText
+    })
+    await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+    // Utterance 1
+    mockGetResult.mockReturnValue({ text: 'Romans eight' })
+    mockReady.mockReturnValueOnce(true)
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+    mockGetResult.mockReturnValue({ text: 'Romans eight twenty eight' })
+    engine.notifySpeechEnd()
+
+    expect(mockCreateStream).toHaveBeenCalledTimes(1)
+    expect(inputFinished).not.toHaveBeenCalled()
+
+    // Utterance 2 on same continuous stream (cumulative native result includes Utterance 1)
+    mockGetResult.mockReturnValue({ text: 'Romans eight twenty eight for we know' })
+    mockReady.mockReturnValueOnce(true)
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 2000 })
+    mockGetResult.mockReturnValue({ text: 'Romans eight twenty eight for we know that all things' })
+    engine.notifySpeechEnd()
+
+    expect(mockCreateStream).toHaveBeenCalledTimes(1)
+    expect(inputFinished).not.toHaveBeenCalled()
+    expect(events.map((e) => [e.kind, e.text])).toEqual([
+      ['partial', 'Romans eight'],
+      ['final', 'Romans eight twenty eight'],
+      ['partial', 'for we know'],
+      ['final', 'for we know that all things']
+    ])
+    expect(events[2].utteranceId).not.toBe(events[0].utteranceId)
+    expect(events[2].revision).toBe(1)
+    expect(latestCommitted).toBe('Romans eight twenty eight for we know that all things')
+  })
+
+  it('rolls over continuous streams at 30s with inputFinished and resets committed prefix', async () => {
+    const engine = new PackedAsrEngine('nemotron-multi', '/fixture')
+    const events: TranscriptionHypothesis[] = []
+    engine.onHypothesis((e) => events.push(e))
+    await engine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-multi',
+        spokenLanguage: { mode: 'fixed', language: 'en-US' }
+      })
+    )
+
+    // Utterance 1 commits a long prefix before rollover
+    mockGetResult.mockReturnValue({ text: 'prior long committed prefix before rollover happens' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+    engine.notifySpeechEnd()
+
+    // Remaining capacity to 30s + 560ms overflow triggers rollover and resets committedStreamText
+    mockGetResult.mockReturnValue({
+      text: 'prior long committed prefix before rollover happens first thirty seconds'
+    })
+    const toCap = 30 * 16000 - CHUNK_560MS_SAMPLES * 2
+    engine.pushAudio(new Float32Array(toCap), { audioStartMs: 1000 })
+    mockGetResult.mockReturnValue({ text: 'short' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 30000 })
+
+    expect(inputFinished).toHaveBeenCalledTimes(1)
+    expect(mockCreateStream).toHaveBeenCalledTimes(2)
+    expect(setOption).toHaveBeenCalledTimes(2)
+    expect(setOption).toHaveBeenLastCalledWith('language', 'en')
+
+    engine.notifySpeechEnd()
+    // Even though 'short' is shorter than the pre-rollover prefix, it must emit cleanly
+    expect(events.at(-1)).toMatchObject({ kind: 'final', text: 'short' })
+  })
+
+  it('replays buffered chunks once without double-feeding tail on GPU-to-CPU recovery', async () => {
+    const prefSpy = jest.spyOn(inferenceProvider, 'preferredProvider').mockReturnValue('dml')
+    try {
+      const engine = new PackedAsrEngine('nemotron-multi', '/fixture')
+      const events: TranscriptionHypothesis[] = []
+      engine.onHypothesis((e) => events.push(e))
+      await engine.start(
+        defaultTranscriptionConfig({
+          backendId: 'nemotron-multi',
+          spokenLanguage: { mode: 'fixed', language: 'fr-FR' }
+        })
+      )
+
+      // Chunk 1 succeeds on GPU
+      mockReady.mockReturnValueOnce(true)
+      mockGetResult.mockReturnValueOnce({ text: 'bonjour' })
+      engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+
+      // On notifySpeechEnd(), GPU decode fails on the tail pass -> falls back to CPU
+      accept.mockClear()
+      setOption.mockClear()
+      mockReady
+        .mockReset()
+        .mockReturnValueOnce(true)
+        .mockReturnValueOnce(true)
+        .mockReturnValue(false)
+      decode.mockImplementationOnce(() => {
+        throw new Error('directml decode failed')
+      })
+      mockGetResult.mockReturnValue({ text: 'bonjour monde' })
+      engine.notifySpeechEnd()
+
+      // GPU attempt feeds tail (8960) before decode throws; recovered CPU stream replays Chunk 1 (8960) + ONE tail (8960)
+      expect(mockCreateStream).toHaveBeenCalledTimes(2)
+      expect(setOption).toHaveBeenCalledWith('language', 'fr')
+      expect(accept.mock.calls.map(([p]) => p.samples.length)).toEqual([
+        CHUNK_560MS_SAMPLES,
+        CHUNK_560MS_SAMPLES,
+        CHUNK_560MS_SAMPLES
+      ])
+      expect(events.at(-1)).toMatchObject({ kind: 'final', text: 'bonjour monde' })
+    } finally {
+      prefSpy.mockRestore()
+    }
+  })
+
+  it('replays prior utterances and extracts only Utterance 2 delta on GPU->CPU fallback during Utterance 2', async () => {
+    const prefSpy = jest.spyOn(inferenceProvider, 'preferredProvider').mockReturnValue('dml')
+    try {
+      const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+      const events: TranscriptionHypothesis[] = []
+      engine.onHypothesis((e) => events.push(e))
+      await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+      // Utterance 1 completes on GPU and sets committedStreamText = 'first verse'
+      mockReady.mockReturnValueOnce(true).mockReturnValueOnce(true)
+      mockGetResult.mockReturnValue({ text: 'first verse' })
+      engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+      engine.notifySpeechEnd()
+      expect(events.at(-1)).toMatchObject({ kind: 'final', text: 'first verse' })
+
+      // Utterance 2 starts on GPU and throws during decode -> falls back to CPU
+      accept.mockClear()
+      mockReady
+        .mockReset()
+        .mockReturnValueOnce(true)
+        .mockReturnValueOnce(true)
+        .mockReturnValue(false)
+      decode.mockImplementationOnce(() => {
+        throw new Error('directml decode failed on utterance 2')
+      })
+      mockGetResult.mockReturnValue({ text: 'first verse second verse' })
+      engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 2000 })
+
+      // GPU attempt feeds Utterance 2 chunk (8960); recovered CPU stream replays Utterance 1 (8960) + tail (8960) + Utterance 2 (8960)
+      expect(mockCreateStream).toHaveBeenCalledTimes(2)
+      expect(accept.mock.calls.map(([p]) => p.samples.length)).toEqual([
+        CHUNK_560MS_SAMPLES,
+        CHUNK_560MS_SAMPLES,
+        CHUNK_560MS_SAMPLES,
+        CHUNK_560MS_SAMPLES
+      ])
+      expect(events.at(-1)).toMatchObject({ kind: 'partial', text: 'second verse' })
+    } finally {
+      prefSpy.mockRestore()
+    }
+  })
+
+  it('resets pending chunks and cumulative prefix on resetBuffer', async () => {
+    const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+    const events: TranscriptionHypothesis[] = []
+    engine.onHypothesis((e) => events.push(e))
+    await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+    // Commit an utterance so committedStreamText is populated, then resetBuffer()
+    mockGetResult.mockReturnValue({ text: 'prior committed utterance' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES))
+    engine.notifySpeechEnd()
+    accept.mockClear()
+
+    // New shorter text after resetBuffer() must emit cleanly (proving committedStreamText cleared)
+    engine.resetBuffer()
+    mockGetResult.mockReturnValue({ text: 'fresh' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES))
+    engine.notifySpeechEnd()
+    expect(events.at(-1)).toMatchObject({ kind: 'final', text: 'fresh' })
+
+    accept.mockClear()
+    events.length = 0
+    engine.pushAudio(new Float32Array(320))
+    engine.resetBuffer()
+    engine.notifySpeechEnd()
+    expect(accept).not.toHaveBeenCalled()
+    expect(events).toHaveLength(0)
+
+    await engine.stop()
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES))
+    engine.notifySpeechEnd()
+    expect(accept).not.toHaveBeenCalled()
+  })
+
+  it('triggers 30s rollover on notifySpeechEnd when streamSamples + tailSamples >= 30s', async () => {
+    const engine = new PackedAsrEngine('nemotron-en', '/fixture')
+    await engine.start(defaultTranscriptionConfig({ backendId: 'nemotron-en' }))
+
+    // Feed 30s - 320 samples (479,680 < 480,000), then notifySpeechEnd adds 8,960 tail >= 480,000
+    engine.pushAudio(new Float32Array(30 * 16000 - 320), { audioStartMs: 0 })
+    expect(inputFinished).not.toHaveBeenCalled()
+    engine.notifySpeechEnd()
+    expect(inputFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('extractStreamDelta handles exact, Unicode, minor prefix revision, and word-boundary shifts cleanly', () => {
+    expect(extractStreamDelta('hello world', '')).toBe('hello world')
+    expect(extractStreamDelta('Hello world. Next line', 'Hello world.')).toBe('Next line')
+    expect(extractStreamDelta('Hello world, next line', 'Hello world.')).toBe('next line')
+    expect(extractStreamDelta('Hello world', 'Hello world')).toBe('')
+    // Word-boundary guard: 'read' must not slice mid-word into 'ing now'
+    expect(extractStreamDelta('reading', 'read')).toBe('')
+    expect(extractStreamDelta('reading now', 'read')).toBe('now')
+    // Leading punctuation after exact prefix is stripped cleanly
+    expect(extractStreamDelta('Hello world.', 'Hello world')).toBe('')
+    expect(extractStreamDelta('Hello world, next', 'Hello world')).toBe('next')
+    // Spaceless CJK and mixed en+zh code-switching (including word-boundary protection)
+    expect(extractStreamDelta('你好世界。明天见', '你好世界，')).toBe('明天见')
+    expect(extractStreamDelta('Hello 你好明天见', 'Hello 你好')).toBe('明天见')
+    expect(extractStreamDelta('Hello 你好。明天见', 'Hello 你好，')).toBe('明天见')
+    expect(extractStreamDelta('Hello你好', 'Hello')).toBe('你好')
+    expect(extractStreamDelta('Hello world你好', 'Hello, world')).toBe('你好')
+    expect(extractStreamDelta('你好 reading', '你好 read')).toBe('')
+    expect(extractStreamDelta('你好 reading now', '你好 read')).toBe('now')
+    expect(extractStreamDelta("你好 he's here", '你好 he')).toBe('here')
+    expect(extractStreamDelta("你好 It's good", '你好 It')).toBe('good')
+    // Minor prefix revision ("It is" <-> "It's") anchors on tail without duplicating prior text
+    expect(extractStreamDelta("It's good and right to praise him", 'It is good and right')).toBe(
+      'to praise him'
+    )
+    expect(extractStreamDelta("It's good to praise him", 'It is good')).toBe('to praise him')
+    expect(extractStreamDelta('Praise Him it is good and right', "Praise Him it's good")).toBe(
+      'and right'
+    )
+    expect(extractStreamDelta("The Lord's the Shepherd", 'The Lord is the')).toBe('Shepherd')
+    expect(extractStreamDelta("The Lord's Shepherd", 'The Lord the')).toBe('')
+    expect(extractStreamDelta("And I'm here", 'And I and')).toBe('')
+    expect(extractStreamDelta("We're in Christ in peace", 'We are in Christ in')).toBe('peace')
+    expect(extractStreamDelta("And it's and right", 'And it is and')).toBe('right')
+    expect(extractStreamDelta("It's good 你好明天见", 'It is good 你好')).toBe('明天见')
+    expect(extractStreamDelta("It's good 你好。明天见", 'It is good 你好，')).toBe('明天见')
+    expect(extractStreamDelta("It's good 你好明天见", 'It is good 你好。')).toBe('明天见')
+    expect(extractStreamDelta('Chapter 28 你好明天见', 'Chapter twenty eight 你好')).toBe('明天见')
+    expect(extractStreamDelta("It's good 好的。好的，明天见", 'It is good 好的')).toBe(
+      '好的，明天见'
+    )
+    expect(extractStreamDelta("It's good 你好，请问你好吗", 'It is good 你好')).toBe('请问你好吗')
+    expect(extractStreamDelta("It's good 阿门，请阿门", 'It is good 阿门')).toBe('请阿门')
+    expect(extractStreamDelta("It's good コーヒー。おいしい", 'It is good コーヒー')).toBe(
+      'おいしい'
+    )
+    // Unicode multilingual text, combining marks (\p{M}), Turkish İ, and space-before-punct (fr)
+    expect(
+      extractStreamDelta('Bonjour tout le monde. Merci beaucoup', 'Bonjour tout le monde,')
+    ).toBe('Merci beaucoup')
+    expect(extractStreamDelta('Bonjour ! Merci', 'Bonjour')).toBe('Merci')
+    expect(extractStreamDelta('你好 世界 明天见', '你好 世界')).toBe('明天见')
+    expect(extractStreamDelta('Привет мир, как дела', 'Привет мир.')).toBe('как дела')
+    expect(extractStreamDelta('\u0915\u093e', '\u0915')).toBe('')
+    expect(
+      extractStreamDelta('\u4f60\u597d, \u0915\u093e \u0915\u092e', '\u4f60\u597d \u0915\u093e')
+    ).toBe('\u0915\u092e')
+    expect(extractStreamDelta('你好 İstanbul。明天见', '你好 İstanbul，')).toBe('明天见')
+  })
+
   it('submits the full mixed-language utterance once and discards audio on reset', async () => {
     const engine = new PackedAsrEngine('qwen-mixed', '/fixture')
     const events: TranscriptionHypothesis[] = []
@@ -68,6 +402,7 @@ describe('downloadable speech packs', () => {
     expect(accept.mock.calls[0][0].samples).toEqual(Float32Array.of(1, 2, 3))
     expect(events.map((e) => e.kind)).toEqual(['final'])
   })
+
   it('limits continuous mixed-language speech to 30 seconds per decode and keeps the remaining samples', async () => {
     const engine = new PackedAsrEngine('qwen-mixed', '/fixture')
     const events: TranscriptionHypothesis[] = []
