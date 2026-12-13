@@ -854,7 +854,7 @@ manual override, stale/degraded fail-closed guards, and separate interpreted ver
 
 ### VRS-350 — Fix PackedAsrEngine streaming cadence so Nemotron runs faster than real time on CPU
 
-Buffer 20 ms frames into 560 ms model chunks, replace the 1.0 s end-of-speech padding with a one-chunk tail flush and keep the encoder cache alive across VAD pauses (measured RTF 1.06–1.44 → 0.60–0.79, sermon-scripture WER 13.7% → 10.5%). Blocks VRS-348.
+Buffer 20 ms frames into 560 ms model chunks, replace the 1.0 s end-of-speech padding with a one-chunk tail flush and keep the encoder cache alive across VAD pauses (measured RTF 1.06–1.44 → 0.47–0.59, sermon-scripture WER 13.7% → 10.3%). Blocks VRS-348.
 
 ### VRS-351 — Add NVIDIA Parakeet-TDT 0.6B v2 INT8 as the high-accuracy local transcription pack and Pass-2 finalizer
 

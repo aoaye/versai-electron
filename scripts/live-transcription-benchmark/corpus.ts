@@ -93,6 +93,7 @@ interface ClipResult extends Measure {
   cohort: string
   seconds: number
   computeMs: number
+  rtf?: number
   firstTextMs?: number
   firstUsefulMs?: number
   referenceWordCount?: number
@@ -336,6 +337,7 @@ async function replay(
     cohort: clip.cohort,
     seconds: clip.duration_seconds,
     computeMs,
+    rtf: computeMs / (1000 * clip.duration_seconds),
     firstTextMs,
     firstUsefulMs,
     referenceWordCount: referenceWords.length,
@@ -786,6 +788,15 @@ async function main(): Promise<void> {
         const issues: string[] = []
         if (row.droppedFrames) issues.push('dropped audio frames')
         if (row.committedRewrites) issues.push('committed transcript rewrites')
+        if (
+          isAsrPackId(pack) &&
+          run === pack &&
+          ASR_PACKS[pack].streaming &&
+          row.rtf !== undefined &&
+          row.rtf >= 1
+        ) {
+          issues.push(`RTF ${row.rtf.toFixed(3)} >= 1.0`)
+        }
         return issues.map((issue) => `${run}/${row.id}: ${issue}`)
       })
     )
