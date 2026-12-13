@@ -58,7 +58,7 @@ Build reusable Button, Input, Modal, Panel, Toolbar, Tabs, SplitPane, Toast, Dro
 
 Create resizable/collapsible workspace panels for service flow, output preview, and bottom browser zones. **Shipped collapse-only (correction 2026-08-17); real resizing → VRS-101, shrink defects → VRS-090.**
 
-### VRS-229 — Collapse left-stack panes and host the live transcript there
+### VRS-229 — Collapse left-stack panes and host the live transcript there (Complete — Superseded by VRS-191/VRS-197)
 
 Per-pane accordion collapse for Agenda and Library; move the VRS-139 live transcript into that left stack, starting collapsed. **Supersedes VRS-139's right-column placement (2026-08-29).**
 
@@ -1673,7 +1673,7 @@ labels, assignment, person picker, suggestions, split/merge, undo via supersessi
 play/seek; identity IPC over VRS-277. Shipped PR #201; review fixes for evidence wiring,
 undo/race, adjacent merge, turn-scoped person link, cross-run assignment binding.
 
-### VRS-279 — Benchmark opt-in speaker recognition profiles (In review)
+### VRS-279 — Benchmark opt-in speaker recognition profiles (Complete)
 
 Create a consented local benchmark for closed-set speaker suggestion using reviewed turns.
 Mirror VRS-275: freeze `SELECTED_SPEAKER_RECOGNITION_PROFILE` to `manual_baseline` with
@@ -1916,7 +1916,7 @@ concurrent workload tests.
 Create a fresh tracker per case and replace invalid endpoint/default/macro metrics with versioned weighted coverage,
 recovery, abstention, latency, and actual-correctness calibration before any lyric field decision.
 
-### VRS-329 — Isolate Live Transcription Utterances
+### VRS-329 — Isolate Live Transcription Utterances (Complete)
 
 Keep native decoder state from crossing utterance boundaries and gate the behavior with a two-clip replay.
 
