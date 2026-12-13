@@ -196,7 +196,10 @@ describe('downloadable speech packs', () => {
   })
 
   it('replays buffered chunks once without double-feeding tail on GPU-to-CPU recovery', async () => {
-    const prefSpy = jest.spyOn(inferenceProvider, 'preferredProvider').mockReturnValue('dml')
+    const origCreateSherpaModel = inferenceProvider.createSherpaModel
+    const modelSpy = jest
+      .spyOn(inferenceProvider, 'createSherpaModel')
+      .mockImplementation((model, create) => origCreateSherpaModel(model, create, 'dml'))
     try {
       const engine = new PackedAsrEngine('nemotron-multi', '/fixture')
       const events: TranscriptionHypothesis[] = []
@@ -235,14 +238,18 @@ describe('downloadable speech packs', () => {
         CHUNK_560MS_SAMPLES,
         CHUNK_560MS_SAMPLES
       ])
+      expect(modelSpy).toHaveBeenCalledTimes(1)
       expect(events.at(-1)).toMatchObject({ kind: 'final', text: 'bonjour monde' })
     } finally {
-      prefSpy.mockRestore()
+      modelSpy.mockRestore()
     }
   })
 
   it('replays prior utterances and extracts only Utterance 2 delta on GPU->CPU fallback during Utterance 2', async () => {
-    const prefSpy = jest.spyOn(inferenceProvider, 'preferredProvider').mockReturnValue('dml')
+    const origCreateSherpaModel = inferenceProvider.createSherpaModel
+    const modelSpy = jest
+      .spyOn(inferenceProvider, 'createSherpaModel')
+      .mockImplementation((model, create) => origCreateSherpaModel(model, create, 'dml'))
     try {
       const engine = new PackedAsrEngine('nemotron-en', '/fixture')
       const events: TranscriptionHypothesis[] = []
@@ -277,9 +284,10 @@ describe('downloadable speech packs', () => {
         CHUNK_560MS_SAMPLES,
         CHUNK_560MS_SAMPLES
       ])
+      expect(modelSpy).toHaveBeenCalledTimes(1)
       expect(events.at(-1)).toMatchObject({ kind: 'partial', text: 'second verse' })
     } finally {
-      prefSpy.mockRestore()
+      modelSpy.mockRestore()
     }
   })
 
