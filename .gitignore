@@ -63,3 +63,7 @@ native/better-sqlite3/*.node
 # AI-01 pre-bake temporary download caches
 .cache/
 resources/models/retrieval/.cache/
+
+# UI tour generated output (scripts/ui-tour.mjs)
+.ui-tour-profile/
+artifacts/ui-tour/

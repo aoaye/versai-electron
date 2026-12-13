@@ -1,4 +1,4 @@
-# VERSAI_DEVELOPMENT_TICKETS
+﻿# VERSAI_DEVELOPMENT_TICKETS
 
 ### Detailed Delivery Backlog (Not overly granular)
 
@@ -798,6 +798,10 @@ Global / session / mode / current / recent vocabulary biasing, mapped onto whate
 
 Explicit opt-in, obvious recording state, retention controls. Needs a consent and retention policy decision, not just UI indication.
 
+### VRS-346 — Add custom church hotwords and cross-backend vocabulary correction
+
+User-editable Custom Hotwords & Vocabulary setting in Live Audio & AI wired into the permanent base layer of `TranscriptionContextStack`/`buildHotwordsContent` for Zipformer plus a deterministic post-ASR phonetic/alias corrector across all ASR backends.
+
 ---
 
 ## EPIC 29: LIVE SCRIPTURE SUGGESTIONS
@@ -847,6 +851,22 @@ Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capab
 
 Enable only VRS-216-approved Auto-select/Auto-display capabilities through existing Preview/Take commands with
 manual override, stale/degraded fail-closed guards, and separate interpreted versus factual events. Merged PR #163.
+
+### VRS-350 — Fix PackedAsrEngine streaming cadence so Nemotron runs faster than real time on CPU
+
+Buffer 20 ms frames into 560 ms model chunks, replace the 1.0 s end-of-speech padding with a one-chunk tail flush and keep the encoder cache alive across VAD pauses (measured RTF 1.06–1.44 → 0.60–0.79, sermon-scripture WER 13.7% → 10.5%). Blocks VRS-348.
+
+### VRS-351 — Add NVIDIA Parakeet-TDT 0.6B v2 INT8 as the high-accuracy local transcription pack and Pass-2 finalizer
+
+460 MB `sherpa-onnx` offline pack with silence-valley splitting and gain normalisation, replacing Whisper Tiny as Pass 2 when installed (measured 7.0% / 4.7% sermon WER, 4/4 verse references, RTF 0.17–0.26 on CPU). Blocks VRS-352.
+
+### VRS-347 — Add scripture passage history stack and verse-completion auto-advance follow-along
+
+Live Scripture Passage History Stack with same-chapter collapsing and a 1-click "Back to `<ref>`" toolbar chip, plus opt-in Verse-Completion Follow-Along (`off` / `pre-stage` / `auto-advance`) with mid-verse pause guards.
+
+### VRS-348 — Add context-gated voice navigation cues and fast Pass-1 live action path
+
+Opt-in, scripture-live-gated voice navigation cues ("next verse", "previous verse", "go back", pause/reading-gated "next"/"move on") over VRS-347's passage stack, plus a `< 500 ms` Pass-1 live action path decoupled from Pass-2 Whisper / Qwen SLM polish and right-sized `PackedAsrEngine` `numThreads`.
 
 ---
 
@@ -974,6 +994,10 @@ Fail-closed capability policy from VRS-169: Suggestions Only enabled; Auto-selec
 field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live mutation paths.
 
 ---
+
+### VRS-352 — Add worship auto-follow: rolling Parakeet lyric evidence, global recovery scope and cross-section hysteresis
+
+Rolling 5 s / 2.5 s Parakeet decode while a Song is live, global recovery scope, order-insensitive phonetic slide-bag evidence and 1-vs-2 window cross-section hysteresis (measured 74.8% lock, 4/4 slides vs Zipformer 1.7%). Blocked by VRS-351.
 
 ## EPIC 32: CANONICAL SONG & MUSIC MODEL
 
@@ -1951,6 +1975,12 @@ BLOCKED (no canary). Full shadow runs and opt-in rehearsal canary deferred until
 
 Fail-closed Auto-display gates freeze while VRS-318 corpus / VRS-320 Auto-select PASS / Live-shadow evidence
 remain empty; keep Auto-display BLOCKED (no Live canary). Full Live-shadow and rehearsal canary deferred.
+
+### VRS-349 — Enable Windows DirectML GPU acceleration for Sherpa ONNX models
+
+Stage SHA-256-verified DirectML-enabled `sherpa-onnx-win-x64` binaries (`scripts/stage-win-directml.mjs`,
+`build:win:dml`) with pre-flight DirectML detection in `inferenceProvider.ts`, optional CPU-only override for
+contending iGPUs, and Windows GPU/iGPU packaged verification so NVIDIA, AMD, and Intel GPUs run off CPU.
 
 ---
 
