@@ -90,3 +90,26 @@
    - Added gated `semantic_strong_margin` (+0.15) and `semantic_lexical_overlap` (`+0.20 * lexicalOverlap`) boosts in `computePromotionScore` while keeping `PROMOTION_SCORE_POLICY_VERSION = 'v1'` and all VRS-322 / VRS-316 invariants untouched.
 3. **Non-Intrusive Semantic Readiness Cue (`liveSuggestionStore.ts`, `SuggestionCardStrip.tsx`):**
    - Added `semanticStatus` + `refreshSemanticStatus()` (via `mapInstallPhaseToReadiness` with `semanticStatusGeneration` race guard and live `semanticOutcome` sync) and rendered `suggestion-semantic-status-cue` in the strip header when live listening is enabled and semantic search is unavailable, building, or failed.
+
+---
+
+## Follow-up Fix (`vrs-354-fix`)
+
+### Root Cause & Changes
+
+1. **Invisible hold countdown bar (`SuggestionCardStrip.tsx`):** `tailwind.config.js` maps `primary.DEFAULT` to `'var(--primary)'` (a hex custom property in `src/renderer/src/assets/theme.css`). Tailwind v3 does not generate opacity-modifier classes like `bg-primary/70` for plain CSS custom properties, leaving the hold bar with no background color. Replaced `bg-primary/70` with solid `bg-primary` (`var(--primary)` — `#5c7cff` dark / `#005bfc` light).
+2. **Removed obsolete dwell label (`SuggestionCardStrip.tsx`):** Removed `· dwell ${Math.ceil(card.dwellRemainingMs / 1000)}s` from the card footer since the 10-second hold bar supersedes the old 3-second dwell text.
+3. **Regression test (`tests/unit/suggestions/suggestionCardStrip.test.tsx`):** Added `renders a solid bg-primary hold bar and omits the obsolete dwell text (VRS-354 fix)`.
+4. **Backlog housekeeping (`docs/tickets/`):** Marked `VRS-354` `Complete` in `vrs-354.md` & `vrs-master`, drafted `VRS-357` (shelved), `VRS-358`, and `VRS-359`.
+
+### Follow-up Review Iterations
+
+- **Iteration 1 (`3d79cb51`):** `UX`, `Correctness`, `Edge cases`, `Performance`, `Testing`, `Architecture` — **PASS**; `Consistency` — **CHANGES_REQUIRED** (PowerShell BOM/mojibake in `vrs-354.md`/`vrs-357.md`, stale `bg-primary/70` wording in `vrs-357.md`, missing `vrs-354-fix` log addendum).
+- **Iteration 2 (`4bee7204`):** `UX`, `Correctness`, `Edge cases`, `Performance`, `Testing`, `Architecture` — **PASS**; `Consistency` — **CHANGES_REQUIRED** (residual UTF-8 BOM in `docs/tickets/vrs-357.md` and pre-populated `PASS` line in log). Stripped the BOM from `vrs-357.md` and removed the pre-populated line.
+- **Iteration 3 (`63db3cfe`):** **PASS** across all 7 dimensions (`UX`, `Correctness`, `Edge cases`, `Performance`, `Testing`, `Architecture`, `Consistency`), including byte-level UTF-8/BOM/LF verification.
+
+### Follow-up Quality Gates
+
+- `npm run typecheck`: **PASS** (exit 0).
+- `npx eslint --max-warnings=0 src/renderer/src/components/suggestions/SuggestionCardStrip.tsx tests/unit/suggestions/suggestionCardStrip.test.tsx`: **PASS** (exit 0, 0 warnings).
+- `npx jest --maxWorkers=1 tests/unit/suggestions/suggestionCardStrip.test.tsx tests/unit/components/SuggestionCardStrip.test.tsx tests/unit/liveSuggestions/liveSuggestionStore.test.ts tests/unit/liveSuggestions/liveSuggestionLifecycle.test.tsx tests/unit/components/LiveTranscriptPanel.test.tsx tests/unit/live/suggestionMemoryCard.test.tsx`: **PASS** (6/6 suites passed, 47/47 tests passed).

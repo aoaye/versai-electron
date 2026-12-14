@@ -173,4 +173,19 @@ describe('SuggestionCardStrip', () => {
     unmount()
     expect(useLiveSuggestionStore.getState().frozenRefId).toBeNull()
   })
+
+  it('renders a solid bg-primary hold bar and omits the obsolete dwell text (VRS-354 fix)', () => {
+    act(() => {
+      useLiveSuggestionStore.setState({
+        cards: [{ ...card, dwellRemainingMs: 3_000, heldUntilMs: Date.now() + 10_000 }]
+      })
+    })
+
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+
+    const holdBar = screen.getByTestId('suggestion-hold-bar-JHN.3.16')
+    expect(holdBar).toHaveClass('bg-primary')
+    expect(holdBar).not.toHaveClass('bg-primary/70')
+    expect(screen.queryByText(/dwell/i)).not.toBeInTheDocument()
+  })
 })
