@@ -79,6 +79,14 @@
       "maxSustainedRtf": 0.85,
       "maxPeakRssBytes": 2147483648,
       "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "parakeet-tdt-en": {
+      "maxWordErrorRate": 0.1,
+      "maxEntityErrorRate": 0.08,
+      "maxP95LatencyMs": 1500,
+      "maxSustainedRtf": 0.35,
+      "maxPeakRssBytes": 1610612736,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
     }
   },
   "twoTier": {

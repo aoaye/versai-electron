@@ -1,6 +1,11 @@
 import type { SpokenLanguage, TranscriptionLanguageProfile } from './languagePolicy'
 
-export const ASR_PACK_IDS = ['nemotron-en', 'nemotron-multi', 'qwen-mixed'] as const
+export const ASR_PACK_IDS = [
+  'nemotron-en',
+  'nemotron-multi',
+  'qwen-mixed',
+  'parakeet-tdt-en'
+] as const
 export type AsrPackId = (typeof ASR_PACK_IDS)[number]
 
 export type AsrStreamPolicy = 'per-utterance' | 'continuous'
@@ -20,6 +25,8 @@ export interface AsrPack {
   language: SpokenLanguage
   capability: TranscriptionLanguageProfile
   streaming?: AsrStreamingConfig
+  attribution?: string
+  operatorNote?: string
 }
 
 const NEMOTRON_STREAMING_CONFIG: AsrStreamingConfig = {
@@ -87,6 +94,19 @@ export const ASR_PACKS: Record<AsrPackId, AsrPack> = {
       autoDetect: false,
       mixedLanguageSets: [['en', 'zh']]
     }
+  },
+  'parakeet-tdt-en': {
+    label: 'Parakeet TDT English',
+    modelId: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8',
+    language: { mode: 'fixed', language: 'en' },
+    capability: {
+      id: 'parakeet-tdt-en',
+      languages: ['en'],
+      autoDetect: false,
+      mixedLanguageSets: []
+    },
+    attribution: 'NVIDIA Parakeet-TDT 0.6B v2 (CC-BY-4.0) · sherpa-onnx export (Apache-2.0)',
+    operatorNote: 'English only, finalizes after each pause.'
   }
 }
 

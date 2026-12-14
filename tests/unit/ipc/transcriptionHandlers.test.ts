@@ -125,6 +125,103 @@ describe('transcription IPC handlers', () => {
     })
   })
 
+  it('passes secondPassPackDirectory to nemotron-en only when parakeet-tdt-en is installed', async () => {
+    const startConfigs: Array<{ backendId: string; secondPassPackDirectory?: string }> = []
+    setTranscriptionHostForTests(
+      new TranscriptionHost({
+        inProcess: true,
+        contextStack: new TranscriptionContextStack({ listBookDisplayNames: () => ['John'] }),
+        createEngine: () => ({
+          id: 'inject',
+          capabilities: { languages: ['en'], contextPrompt: false },
+          start: async (cfg) => {
+            startConfigs.push({
+              backendId: cfg.backendId,
+              secondPassPackDirectory: cfg.secondPassPackDirectory
+            })
+          },
+          pushAudio: () => undefined,
+          onHypothesis: () => () => undefined,
+          stop: async () => undefined
+        })
+      })
+    )
+    ;(ipcMain.handle as jest.Mock).mockClear()
+    registerTranscriptionHandlers()
+    const start = registeredHandle('transcription:start')
+    const operator = { sender: { id: 1 } }
+    const installed = jest.mocked(listAsrPacks)
+
+    installed.mockResolvedValue([
+      { id: 'nemotron-en', installed: true, bytes: 42, progress: null },
+      { id: 'parakeet-tdt-en', installed: true, bytes: 661288526, progress: null }
+    ])
+    await expect(
+      start(operator, { backendId: 'nemotron-en', performanceMode: 'quality' })
+    ).resolves.toEqual({
+      success: true,
+      data: expect.anything()
+    })
+    expect(startConfigs.at(-1)?.secondPassPackDirectory).toContain('parakeet-tdt-en')
+
+    // Deleting parakeet-tdt-en omits secondPassPackDirectory cleanly without error
+    installed.mockResolvedValue([
+      { id: 'nemotron-en', installed: true, bytes: 42, progress: null },
+      { id: 'parakeet-tdt-en', installed: false, bytes: 661288526, progress: null }
+    ])
+    await expect(
+      start(operator, { backendId: 'nemotron-en', performanceMode: 'quality' })
+    ).resolves.toEqual({
+      success: true,
+      data: expect.anything()
+    })
+    expect(startConfigs.at(-1)?.secondPassPackDirectory).toBeUndefined()
+
+    // automaticQuality (performanceMode: 'quality' without backendId) also wires secondPassPackDirectory
+    installed.mockResolvedValue([
+      { id: 'nemotron-en', installed: true, bytes: 42, progress: null },
+      { id: 'parakeet-tdt-en', installed: true, bytes: 661288526, progress: null }
+    ])
+    await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual({
+      success: true,
+      data: expect.anything()
+    })
+    expect(startConfigs.at(-1)?.backendId).toBe('nemotron-en')
+    expect(startConfigs.at(-1)?.secondPassPackDirectory).toContain('parakeet-tdt-en')
+
+    // Security: renderer-supplied packDirectory / secondPassPackDirectory are stripped by configSchema
+    installed.mockResolvedValue([{ id: 'nemotron-en', installed: true, bytes: 42, progress: null }])
+    await expect(
+      start(operator, {
+        backendId: 'nemotron-en',
+        performanceMode: 'quality',
+        packDirectory: '/evil/pack',
+        secondPassPackDirectory: '/evil/parakeet'
+      })
+    ).resolves.toEqual({
+      success: true,
+      data: expect.anything()
+    })
+    expect(startConfigs.at(-1)?.secondPassPackDirectory).toBeUndefined()
+
+    // Explicit parakeet-tdt-en succeeds when installed and rejects when absent
+    installed.mockResolvedValue([
+      { id: 'parakeet-tdt-en', installed: true, bytes: 661288526, progress: null }
+    ])
+    await expect(
+      start(operator, { backendId: 'parakeet-tdt-en', performanceMode: 'quality' })
+    ).resolves.toEqual({
+      success: true,
+      data: expect.anything()
+    })
+    installed.mockResolvedValue([
+      { id: 'parakeet-tdt-en', installed: false, bytes: 661288526, progress: null }
+    ])
+    await expect(
+      start(operator, { backendId: 'parakeet-tdt-en', performanceMode: 'quality' })
+    ).resolves.toMatchObject({ success: false })
+  })
+
   it('validates the installed checkpoint language and discards a pending start after stop', async () => {
     const start = registeredHandle('transcription:start')
     const operator = { sender: { id: 1 } }

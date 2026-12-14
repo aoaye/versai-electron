@@ -7,7 +7,7 @@ import {
   listAsrPacks
 } from '../../../src/main/transcription/packInstaller'
 jest.mock('../../../src/main/transcription/packFiles.json', () =>
-  ['nemotron-en', 'nemotron-multi', 'qwen-mixed'].map((id) => ({
+  ['nemotron-en', 'nemotron-multi', 'qwen-mixed', 'parakeet-tdt-en'].map((id) => ({
     id,
     repo: 'test/fixture',
     revision: 'abc',

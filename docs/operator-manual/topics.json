@@ -144,7 +144,7 @@
       "path": "Workspace › Live transcript",
       "steps": [
         "Choose Workspace › Live transcript to reveal the transcript panel.",
-        "To check the input device, open Edit › Settings and choose Audio. Confirm the selected input before changing the service capture settings."
+        "To check the input device or download optional high-accuracy English speech packs (such as Parakeet TDT, which finalizes after each pause), open Edit › Settings and choose Audio. Confirm the selected input before changing the service capture settings."
       ],
       "action": "live-transcript",
       "actionLabel": "Open Live transcript"

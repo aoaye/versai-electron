@@ -25,7 +25,9 @@ training. Use held-out service recordings to establish operator performance thre
 
 To replay an installed production pack through the same desktop gateway and VAD, add
 `--skip-baselines --asr-pack nemotron-en --asr-pack-dir /path/to/verified-revision`.
-The other pack IDs are `nemotron-multi` and `qwen-mixed`. Each lane selects compatible
+The other pack IDs are `nemotron-multi`, `qwen-mixed`, and `parakeet-tdt-en`. To benchmark
+`Nemotron → Parakeet` dual-pass, combine `--asr-pack nemotron-en` with
+`--second-pass-parakeet-dir /path/to/parakeet-tdt-en`. Each lane selects compatible
 manifest languages. Use `--paced` for wall-clock replay and keep each manifest batch
 small enough to fit in memory.
 

@@ -256,7 +256,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'live-transcription-backend',
     section: 'audio',
     label: 'Live transcription model and language',
-    keywords: ['moonshine', 'whisper', 'asr', 'model', 'backend', 'quality']
+    keywords: ['moonshine', 'whisper', 'parakeet', 'nemotron', 'asr', 'model', 'backend', 'quality']
   },
   {
     id: 'live-retrieval-quality',
