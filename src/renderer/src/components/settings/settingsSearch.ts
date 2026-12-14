@@ -72,12 +72,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['advanced', 'advanced mode', 'production', 'topology', 'diagnostics', 'power user']
   },
   {
-    id: 'system-performance-mode',
-    section: 'general',
-    label: 'System Performance Mode',
-    keywords: ['system performance', 'performance mode', 'quality', 'low power', 'balanced']
-  },
-  {
     id: 'recent-projects',
     section: 'general',
     label: 'Recent Services',
@@ -255,8 +249,19 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'live-transcription-backend',
     section: 'audio',
-    label: 'Live transcription model and language',
-    keywords: ['moonshine', 'whisper', 'parakeet', 'nemotron', 'asr', 'model', 'backend', 'quality']
+    label: 'Transcription quality and spoken language',
+    keywords: [
+      'asr',
+      'transcription',
+      'quality',
+      'basic',
+      'standard',
+      'high',
+      'ultra',
+      'language',
+      'spoken language',
+      'multilingual'
+    ]
   },
   {
     id: 'live-retrieval-quality',

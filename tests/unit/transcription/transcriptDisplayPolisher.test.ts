@@ -9,7 +9,7 @@ import { TranscriptStabilizer } from '../../../src/main/transcription/transcript
 import type { WhisperSecondPassFinalizer } from '../../../src/main/transcription/whisperSecondPassFinalizer'
 
 jest.mock('../../../src/main/store', () => ({
-  getAppSettings: () => ({ performanceMode: 'balanced' })
+  getAppSettings: () => ({ performanceMode: 'standard' })
 }))
 
 jest.mock('../../../src/main/structuredGeneration/driver', () => ({
@@ -29,7 +29,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     await rm(tempDir, { recursive: true, force: true })
   })
 
-  it('skips WhisperSecondPassFinalizer in low-power mode and runs it in balanced/quality modes', async () => {
+  it('skips WhisperSecondPassFinalizer when disableSecondPass is true and runs it in Basic/Standard modes', async () => {
     const transcribeSpy = jest.fn(() => 'John chapter 3 verse 16')
     const fakeSecondPass = {
       isAvailable: () => true,
@@ -61,14 +61,16 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
         }
       })
 
-    const lowPowerEngine = createEngine()
-    await lowPowerEngine.start(defaultTranscriptionConfig({ performanceMode: 'low-power' }))
-    lowPowerEngine.pushAudio(new Float32Array(8000))
+    const pass1OnlyEngine = createEngine()
+    await pass1OnlyEngine.start(
+      defaultTranscriptionConfig({ performanceMode: 'basic', disableSecondPass: true })
+    )
+    pass1OnlyEngine.pushAudio(new Float32Array(8000))
     expect(transcribeSpy).not.toHaveBeenCalled()
 
-    const balancedEngine = createEngine()
-    await balancedEngine.start(defaultTranscriptionConfig({ performanceMode: 'balanced' }))
-    balancedEngine.pushAudio(new Float32Array(8000))
+    const basicEngine = createEngine()
+    await basicEngine.start(defaultTranscriptionConfig({ performanceMode: 'basic' }))
+    basicEngine.pushAudio(new Float32Array(8000))
     expect(transcribeSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -101,14 +103,14 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
       ]
     })
 
-    // 1. Balanced mode must not invoke SLM polish
-    const balancedPolisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'balanced',
+    // 1. Standard mode must not invoke SLM polish
+    const standardPolisher = new TranscriptDisplayPolisher({
+      getPerformanceMode: () => 'standard',
       listModels,
       runTask,
       stabilizer
     })
-    expect(await balancedPolisher.polishRevision(snap1)).toBeNull()
+    expect(await standardPolisher.polishRevision(snap1)).toBeNull()
     expect(runTask).not.toHaveBeenCalled()
 
     // 2. Quality mode polishes display.committedText ONLY, preserving retrieval.committedText
@@ -127,7 +129,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
 
     const broadcasted: string[] = []
     const qualityPolisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'quality',
+      getPerformanceMode: () => 'high',
       listModels,
       runTask,
       stabilizer,
@@ -180,7 +182,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     })!
 
     const polisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'quality',
+      getPerformanceMode: () => 'high',
       listModels: jest.fn().mockResolvedValue({
         activeModelId: 'qwen3-0.6b',
         models: [

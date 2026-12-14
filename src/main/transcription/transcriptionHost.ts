@@ -121,7 +121,7 @@ export class TranscriptionHost {
   }
 
   getPerformanceMode(): SystemPerformanceMode {
-    return this.config.performanceMode ?? 'balanced'
+    return this.config.performanceMode ?? 'basic'
   }
 
   getStatus(): TranscriptionStatus {

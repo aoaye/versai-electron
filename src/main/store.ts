@@ -6,6 +6,7 @@ import {
 } from '../shared/outputAspectRatio'
 import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
+import { migrateLegacyAsrSettings } from '../shared/transcription'
 import {
   createDefaultWorkspaceLayoutSnapshot,
   migrateLegacyWorkspaceLayout,
@@ -68,7 +69,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           scriptureBrowseMode: 'chapter',
           recentProjects: [],
           startupBehavior: 'dashboard',
-          performanceMode: 'balanced',
+          performanceMode: 'basic',
           churchLogoPath: '',
           defaultPresentationFont: 'sans',
           outputAspectRatio: DEFAULT_OUTPUT_ASPECT_RATIO,
@@ -79,6 +80,8 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioVadSensitivity: 0.35,
           liveTranscriptVisible: true,
           liveTranscriptionBackend: 'zipformer-en',
+          spokenLanguage: { mode: 'fixed', language: 'en' },
+          asrTierMigrated: true,
           liveAsrDefaultMigrated: true,
           leftPanelOrder: ['service-flow', 'library-browser', 'live-transcript'],
           leftPanelCollapsed: {
@@ -174,11 +177,24 @@ export function getAppSettings(): AppSettings {
       : {}),
     ...(resolved.layout ? { workspaceLayout: resolved.layout } : {})
   }
+  const hasAsrKeys =
+    settings.performanceMode !== undefined ||
+    settings.liveTranscriptionBackend !== undefined ||
+    settings.spokenLanguage !== undefined
+  const asrMigrated = hasAsrKeys ? migrateLegacyAsrSettings(next) : null
+  const finalSettings: AppSettings = asrMigrated
+    ? {
+        ...next,
+        performanceMode: asrMigrated.performanceMode,
+        spokenLanguage: asrMigrated.spokenLanguage,
+        asrTierMigrated: asrMigrated.asrTierMigrated
+      }
+    : next
   // Persist one-shot migrate / corrupt repair so disk matches what callers receive.
-  if (resolved.persist && resolved.layout) {
-    getStore().set('appSettings', next)
+  if ((resolved.persist && resolved.layout) || asrMigrated?.didMigrate) {
+    getStore().set('appSettings', finalSettings)
   }
-  return next
+  return finalSettings
 }
 
 export type AppSettingsUpdate = Partial<AppSettings> &
@@ -241,8 +257,20 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
 
 export function restoreAppSettings(settings: AppSettings): void {
   const resolved = resolveWorkspaceLayout(settings)
+  const hasAsrKeys =
+    settings.performanceMode !== undefined ||
+    settings.liveTranscriptionBackend !== undefined ||
+    settings.spokenLanguage !== undefined
+  const asrMigrated = hasAsrKeys ? migrateLegacyAsrSettings(settings) : null
   getStore().set('appSettings', {
     ...settings,
+    ...(asrMigrated
+      ? {
+          performanceMode: asrMigrated.performanceMode,
+          spokenLanguage: asrMigrated.spokenLanguage,
+          asrTierMigrated: asrMigrated.asrTierMigrated
+        }
+      : {}),
     ...(settings.outputAspectRatio !== undefined
       ? { outputAspectRatio: normalizeOutputAspectRatio(settings.outputAspectRatio) }
       : {}),

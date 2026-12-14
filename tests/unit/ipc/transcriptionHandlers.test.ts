@@ -27,6 +27,13 @@ jest.mock('../../../src/main/transcription/packInstaller', () => ({
   listAsrPacks: jest.fn()
 }))
 
+jest.mock('../../../src/main/store', () => ({
+  getAppSettings: jest.fn(() => ({
+    performanceMode: 'basic',
+    spokenLanguage: { mode: 'fixed', language: 'en' }
+  }))
+}))
+
 jest.mock('../../../src/main/windowManager', () => {
   const send = jest.fn()
   return {
@@ -101,23 +108,40 @@ describe('transcription IPC handlers', () => {
     })
   })
 
-  it('uses the installed English Quality pack, keeps Balanced and falls back when absent', async () => {
+  it('routes basic/standard/high/ultra tiers automatically and falls back cleanly when optional packs are absent', async () => {
     const start = registeredHandle('transcription:start')
     const operator = { sender: { id: 1 } }
     const installed = jest.mocked(listAsrPacks)
-    installed.mockResolvedValue([{ id: 'nemotron-en', installed: true, bytes: 42, progress: null }])
+    installed.mockResolvedValue([
+      { id: 'nemotron-en', installed: true, bytes: 42, progress: null },
+      { id: 'parakeet-tdt-en', installed: true, bytes: 661288526, progress: null }
+    ])
     const running = (backendId: string): { success: boolean; data: unknown } => ({
       success: true,
       data: expect.objectContaining({ phase: 'running', backendId })
     })
-    await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual(
+    await expect(start(operator, { performanceMode: 'standard' })).resolves.toEqual(
       running('nemotron-en')
     )
-    await expect(start(operator, { performanceMode: 'balanced' })).resolves.toEqual(
+    await expect(start(operator, { performanceMode: 'high' })).resolves.toEqual(
+      running('parakeet-tdt-en')
+    )
+    await expect(start(operator, { performanceMode: 'basic' })).resolves.toEqual(
       running('zipformer-en-sherpa')
     )
-    installed.mockResolvedValue([])
+    // Legacy 'balanced' / 'quality' values normalize cleanly
+    await expect(start(operator, { performanceMode: 'balanced' })).resolves.toEqual(
+      running('nemotron-en')
+    )
     await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual(
+      running('parakeet-tdt-en')
+    )
+    // Uninstalled optional packs fall back to Basic built-in without failing capture
+    installed.mockResolvedValue([])
+    await expect(start(operator, { performanceMode: 'standard' })).resolves.toEqual(
+      running('zipformer-en-sherpa')
+    )
+    await expect(start(operator, { performanceMode: 'high' })).resolves.toEqual(
       running('zipformer-en-sherpa')
     )
     await expect(start(operator, { backendId: 'qwen-mixed' })).resolves.toMatchObject({
@@ -126,7 +150,12 @@ describe('transcription IPC handlers', () => {
   })
 
   it('passes secondPassPackDirectory to nemotron-en only when parakeet-tdt-en is installed', async () => {
-    const startConfigs: Array<{ backendId: string; secondPassPackDirectory?: string }> = []
+    const startConfigs: Array<{
+      backendId: string
+      packDirectory?: string
+      secondPassPackDirectory?: string
+      disableSecondPass?: boolean
+    }> = []
     setTranscriptionHostForTests(
       new TranscriptionHost({
         inProcess: true,
@@ -137,7 +166,9 @@ describe('transcription IPC handlers', () => {
           start: async (cfg) => {
             startConfigs.push({
               backendId: cfg.backendId,
-              secondPassPackDirectory: cfg.secondPassPackDirectory
+              packDirectory: cfg.packDirectory,
+              secondPassPackDirectory: cfg.secondPassPackDirectory,
+              disableSecondPass: cfg.disableSecondPass
             })
           },
           pushAudio: () => undefined,
@@ -177,32 +208,35 @@ describe('transcription IPC handlers', () => {
     })
     expect(startConfigs.at(-1)?.secondPassPackDirectory).toBeUndefined()
 
-    // automaticQuality (performanceMode: 'quality' without backendId) also wires secondPassPackDirectory
+    // Ultra tier (performanceMode: 'ultra' without backendId) wires nemotron-en + secondPassPackDirectory
     installed.mockResolvedValue([
       { id: 'nemotron-en', installed: true, bytes: 42, progress: null },
       { id: 'parakeet-tdt-en', installed: true, bytes: 661288526, progress: null }
     ])
-    await expect(start(operator, { performanceMode: 'quality' })).resolves.toEqual({
+    await expect(start(operator, { performanceMode: 'ultra' })).resolves.toEqual({
       success: true,
       data: expect.anything()
     })
     expect(startConfigs.at(-1)?.backendId).toBe('nemotron-en')
     expect(startConfigs.at(-1)?.secondPassPackDirectory).toContain('parakeet-tdt-en')
 
-    // Security: renderer-supplied packDirectory / secondPassPackDirectory are stripped by configSchema
+    // Security: renderer-supplied packDirectory / secondPassPackDirectory / disableSecondPass are stripped by configSchema
     installed.mockResolvedValue([{ id: 'nemotron-en', installed: true, bytes: 42, progress: null }])
     await expect(
       start(operator, {
         backendId: 'nemotron-en',
         performanceMode: 'quality',
         packDirectory: '/evil/pack',
-        secondPassPackDirectory: '/evil/parakeet'
+        secondPassPackDirectory: '/evil/parakeet',
+        disableSecondPass: true
       })
     ).resolves.toEqual({
       success: true,
       data: expect.anything()
     })
+    expect(startConfigs.at(-1)?.packDirectory).not.toBe('/evil/pack')
     expect(startConfigs.at(-1)?.secondPassPackDirectory).toBeUndefined()
+    expect(startConfigs.at(-1)?.disableSecondPass).toBeUndefined()
 
     // Explicit parakeet-tdt-en succeeds when installed and rejects when absent
     installed.mockResolvedValue([

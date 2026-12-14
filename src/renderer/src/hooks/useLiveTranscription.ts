@@ -1,8 +1,4 @@
 import { useEffect } from 'react'
-import {
-  isLiveTranscriptionBackendId,
-  liveTranscriptionProfile
-} from '../../../shared/transcription'
 import { diagLog } from '../diagnostics/log'
 import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -10,11 +6,8 @@ import { useSettingsStore } from '../stores/settingsStore'
 /** Starts/stops the transcription host with live capture. Visibility of the panel is unrelated. */
 export function useLiveTranscription(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
-  const liveTranscriptionBackend = useSettingsStore((s) => s.liveTranscriptionBackend)
-
-  const quality = useSettingsStore(
-    (s) => s.performanceMode === 'quality' && s.liveTranscriptionBackend === 'zipformer-en'
-  )
+  const performanceMode = useSettingsStore((s) => s.performanceMode)
+  const spokenLanguage = useSettingsStore((s) => s.spokenLanguage)
 
   useEffect(() => {
     if (!window.api?.transcription) return
@@ -29,11 +22,7 @@ export function useLiveTranscription(): void {
       receivedStatus = true
       useAudioCaptureStore.getState().setTranscriptionError(status.error)
     })
-    const backend = isLiveTranscriptionBackendId(liveTranscriptionBackend)
-      ? liveTranscriptionBackend
-      : 'zipformer-en'
-    const profile = liveTranscriptionProfile(backend)
-    void window.api.transcription.start(profile).then((result) => {
+    void window.api.transcription.start({ performanceMode, spokenLanguage }).then((result) => {
       if (cancelled) return
       if (result && result.success === false) {
         const message = result.error?.message ?? 'Transcription failed to start'
@@ -54,5 +43,5 @@ export function useLiveTranscription(): void {
       unsubscribe?.()
       void window.api.transcription?.stop()
     }
-  }, [audioCaptureEnabled, liveTranscriptionBackend, quality])
+  }, [audioCaptureEnabled, performanceMode, spokenLanguage])
 }

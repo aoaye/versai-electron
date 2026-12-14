@@ -355,7 +355,7 @@ export interface AppSettings {
   customTemplates?: ServiceTemplate[]
   defaultTransition?: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration?: number
-  performanceMode?: 'quality' | 'balanced' | 'low-power'
+  performanceMode?: import('./transcription').SystemPerformanceMode
   presentationMode?: PresentationMode
   /** @deprecated Read via `readTranslationLabelFormat`; written as `translationLabelFormat`. */
   bibleVersionDisplay?: 'id' | 'name'
@@ -454,10 +454,13 @@ export interface AppSettings {
    */
   liveTranscriptVisible?: boolean
   /**
-   * Live ASR backend. Default zipformer-en (streaming sherpa-onnx int8 with Bible hotwords).
-   * Moonshine base (2 s windows) is available as a fallback.
+   * @deprecated Migrated to `performanceMode` + `spokenLanguage` (VRS-353).
    */
   liveTranscriptionBackend?: LiveTranscriptionBackendId
+  /** Spoken language policy for automatic tier-based speech recognition routing (VRS-353). */
+  spokenLanguage?: import('./transcription/languagePolicy').SpokenLanguage
+  /** One-shot VRS-353 migration marker: legacy performanceMode/backend moved to 4-tier routing. */
+  asrTierMigrated?: boolean
   /** One-shot AI-03 migration marker: legacy moonshine/whisper default moved to zipformer-en. */
   liveAsrDefaultMigrated?: boolean
   /**

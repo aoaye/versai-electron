@@ -1,7 +1,11 @@
 import {
+  DEFAULT_SPOKEN_LANGUAGE,
   isLiveTranscriptionBackendId,
-  type LiveTranscriptionBackendId
+  migrateLegacyAsrSettings,
+  type LiveTranscriptionBackendId,
+  type SystemPerformanceMode
 } from '../../../shared/transcription'
+import type { SpokenLanguage } from '../../../shared/transcription/languagePolicy'
 import { create } from 'zustand'
 import {
   PanelStates,
@@ -105,7 +109,8 @@ export interface SettingsState {
   customTemplates: ServiceTemplate[]
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
-  performanceMode: 'quality' | 'balanced' | 'low-power'
+  performanceMode: SystemPerformanceMode
+  spokenLanguage: SpokenLanguage
   presentationMode: PresentationMode
   translationLabelFormat: TranslationLabelFormat
   primaryTranslationId: string | null
@@ -257,7 +262,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   customTemplates: [],
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
-  performanceMode: 'balanced',
+  performanceMode: 'basic',
+  spokenLanguage: DEFAULT_SPOKEN_LANGUAGE,
   presentationMode: 'preview-live',
   translationLabelFormat: 'id',
   primaryTranslationId: null,
@@ -487,6 +493,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         await window.api.settings.update(legacyPatch as Partial<AppSettings>)
       }
 
+      const asrMigrated = migrateLegacyAsrSettings(res.data)
       set({
         theme: res.data.theme,
         language: res.data.language,
@@ -502,7 +509,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.defaultTransitionDuration !== undefined
             ? res.data.defaultTransitionDuration
             : 300,
-        performanceMode: res.data.performanceMode || 'balanced',
+        performanceMode: asrMigrated.performanceMode,
+        spokenLanguage: asrMigrated.spokenLanguage,
         presentationMode:
           res.data.presentationMode === 'direct-live' ? 'direct-live' : 'preview-live',
         translationLabelFormat: readTranslationLabelFormat(res.data),

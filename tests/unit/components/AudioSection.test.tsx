@@ -99,19 +99,19 @@ describe('AudioSection', () => {
     expect(screen.getByTestId('live-audio-device-select')).toBeInTheDocument()
   })
 
-  it('does not expose internal VRS ticket IDs in Automation level copy', () => {
+  it('renders 4-tier quality selector without raw ML model names in tier labels', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
-    expect(screen.getByTestId('live-transcription-backend-select')).toHaveTextContent(
-      'English · Follow performance mode'
-    )
-    expect(screen.queryByText(/Whisper tiny\.en/i)).not.toBeInTheDocument()
+    const select = screen.getByTestId('live-transcription-backend-select')
+    expect(select).toHaveTextContent('Basic · Built-in')
+    expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
+    expect(screen.queryByText(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)).toBeNull()
     expect(screen.getByTestId('live-retrieval-quality-select')).toHaveTextContent(
       'Balanced — Instant Offline (Bundled)'
     )
   })
 
-  it('keeps the active model until an operator-approved speech pack download succeeds', async () => {
+  it('requires explicit consent before downloading Standard pack and reverts cleanly on Cancel', async () => {
     const status = { id: 'nemotron-en', installed: false, bytes: 661919416, progress: null }
     const installPack = jest
       .fn()
@@ -134,34 +134,64 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'English · Quality (Nemotron)' })
+      const option = await screen.findByRole('option', { name: 'Standard · Live Captions' })
       fireEvent.keyDown(option, { key: 'Enter' })
-      const download = await screen.findByRole('button', {
-        name: 'Download and use Nemotron English (632 MiB)'
-      })
+
+      // Consent modal opens with exact MiB size; cancelling leaves tier unchanged with 0 downloads
+      expect(
+        await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
+      ).toBeInTheDocument()
       expect(installPack).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(updateSettings).not.toHaveBeenCalled()
+
+      // Re-select Standard and confirm download: handles offline error, then succeeds on retry
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      fireEvent.keyDown(await screen.findByRole('option', { name: 'Standard · Live Captions' }), {
+        key: 'Enter'
+      })
+      const download = await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
       fireEvent.click(download)
       expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
       expect(updateSettings).not.toHaveBeenCalled()
-      fireEvent.click(download)
+      fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' }))
       await waitFor(() =>
-        expect(updateSettings).toHaveBeenCalledWith({ liveTranscriptionBackend: 'nemotron-en' })
+        expect(updateSettings).toHaveBeenCalledWith({
+          performanceMode: 'standard',
+          spokenLanguage: { mode: 'fixed', language: 'en' }
+        })
       )
     } finally {
       Object.assign(window, { api })
     }
   })
 
-  it('displays Parakeet TDT download size, CC-BY-4.0 attribution, and pause-finalization note', async () => {
-    const status = { id: 'parakeet-tdt-en', installed: false, bytes: 661288526, progress: null }
+  it('downloads both required packs sequentially for Ultra tier with combined MiB consent', async () => {
+    const nemotron = { id: 'nemotron-en', installed: false, bytes: 661919416, progress: null }
+    const parakeet = { id: 'parakeet-tdt-en', installed: false, bytes: 661288526, progress: null }
+    const installPack = jest
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        data: [{ ...nemotron, installed: true }, parakeet]
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: [
+          { ...nemotron, installed: true },
+          { ...parakeet, installed: true }
+        ]
+      })
     const api = window.api
     Object.assign(window, {
       api: {
         ...api,
         transcription: {
           ...api?.transcription,
-          listPacks: async () => ({ success: true, data: [status] }),
-          installPack: jest.fn()
+          listPacks: async () => ({ success: true, data: [nemotron, parakeet] }),
+          installPack
         }
       }
     })
@@ -172,17 +202,301 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'English · High Accuracy (Parakeet TDT)'
+        name: 'Ultra · Live + Maximum Accuracy'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
+      expect(await screen.findByText(/CC-BY-4\.0/i)).toBeInTheDocument()
+      const download = await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' })
+      fireEvent.click(download)
+      await waitFor(() =>
+        expect(installPack.mock.calls.map((c) => c[0])).toEqual(['nemotron-en', 'parakeet-tdt-en'])
+      )
+      await waitFor(() =>
+        expect(updateSettings).toHaveBeenCalledWith({
+          performanceMode: 'ultra',
+          spokenLanguage: { mode: 'fixed', language: 'en' }
+        })
+      )
+    } finally {
+      Object.assign(window, { api })
+    }
+  })
+
+  it('does not bypass download consent or save tier when listPacks fails', async () => {
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: false, error: { message: 'Pack index unreachable' } })
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      expect(await screen.findByText('Pack index unreachable')).toBeInTheDocument()
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      const option = await screen.findByRole('option', { name: 'High · Maximum Accuracy' })
+      fireEvent.keyDown(option, { key: 'Enter' })
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('Pack index unreachable')
+      )
+      expect(updateSettings).not.toHaveBeenCalled()
+    } finally {
+      Object.assign(window, { api })
+    }
+  })
+
+  it('auto-upgrades Basic to Standard with consent on non-English selection and notes English-only High boost', async () => {
+    const nemotronMulti = {
+      id: 'nemotron-multi' as const,
+      installed: false,
+      bytes: 682622976,
+      progress: null
+    }
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: [nemotronMulti] }),
+          installPack: jest.fn(async () => ({
+            success: true,
+            data: [{ ...nemotronMulti, installed: true }]
+          }))
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      fireEvent.keyDown(screen.getByTestId('spoken-language-select'), { key: 'ArrowDown' })
+      const spanish = await screen.findByRole('option', { name: 'Spanish' })
+      fireEvent.keyDown(spanish, { key: 'Enter' })
+      expect(await screen.findByText('Enable Standard Transcription')).toBeInTheDocument()
       expect(
-        await screen.findByText(/English only, finalizes after each pause/i)
+        await screen.findByRole('button', { name: 'Download & Enable (651 MiB)' })
       ).toBeInTheDocument()
-      expect(screen.getByText(/CC-BY-4\.0/i)).toBeInTheDocument()
+      expect(updateSettings).not.toHaveBeenCalled()
+
+      useSettingsStore.setState({
+        performanceMode: 'high',
+        spokenLanguage: { mode: 'fixed', language: 'es' }
+      })
       expect(
-        screen.getByRole('button', { name: 'Download and use Parakeet TDT English (631 MiB)' })
+        await screen.findByText(/Pause-level high-accuracy boost is currently English-only/i)
       ).toBeInTheDocument()
     } finally {
+      useSettingsStore.setState({
+        performanceMode: 'basic',
+        spokenLanguage: { mode: 'fixed', language: 'en' }
+      })
+      Object.assign(window, { api })
+    }
+  })
+
+  it('does not save Ultra on partial 2-pack download failure and updates remaining MiB for retry', async () => {
+    const nemotron = {
+      id: 'nemotron-en' as const,
+      installed: false,
+      bytes: 661919416,
+      progress: null
+    }
+    const parakeet = {
+      id: 'parakeet-tdt-en' as const,
+      installed: false,
+      bytes: 661288526,
+      progress: null
+    }
+    let currentPacks = [nemotron, parakeet]
+    const installPack = jest
+      .fn()
+      .mockImplementationOnce(async () => {
+        currentPacks = [{ ...nemotron, installed: true }, parakeet]
+        return { success: true, data: currentPacks }
+      })
+      .mockResolvedValueOnce({
+        success: false,
+        error: { message: 'Second pack timed out' }
+      })
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: currentPacks }),
+          installPack
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      const option = await screen.findByRole('option', {
+        name: 'Ultra · Live + Maximum Accuracy'
+      })
+      fireEvent.keyDown(option, { key: 'Enter' })
+      fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
+      expect(await screen.findByText('Second pack timed out')).toBeInTheDocument()
+      expect(
+        await screen.findByRole('button', { name: 'Download & Enable (631 MiB)' })
+      ).toBeInTheDocument()
+      expect(updateSettings).not.toHaveBeenCalled()
+    } finally {
+      Object.assign(window, { api })
+    }
+  })
+
+  it('keeps multi-pack Ultra progress at 50% (not 100%) when starting pack 2', async () => {
+    const nemotron = {
+      id: 'nemotron-en' as const,
+      installed: false,
+      bytes: 661919416,
+      progress: null
+    }
+    const parakeet = {
+      id: 'parakeet-tdt-en' as const,
+      installed: false,
+      bytes: 661288526,
+      progress: null
+    }
+    let resolveSecond: (value: unknown) => void = () => undefined
+    const secondPromise = new Promise((resolve) => {
+      resolveSecond = resolve
+    })
+    const installPack = jest
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        data: [{ ...nemotron, installed: true }, parakeet]
+      })
+      .mockImplementationOnce(() => secondPromise)
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: [nemotron, parakeet] }),
+          installPack
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      const option = await screen.findByRole('option', {
+        name: 'Ultra · Live + Maximum Accuracy'
+      })
+      fireEvent.keyDown(option, { key: 'Enter' })
+      fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
+      expect(await screen.findByRole('button', { name: 'Downloading 50%' })).toBeInTheDocument()
+      resolveSecond({
+        success: true,
+        data: [
+          { ...nemotron, installed: true },
+          { ...parakeet, installed: true }
+        ]
+      })
+      await waitFor(() =>
+        expect(updateSettings).toHaveBeenCalledWith({
+          performanceMode: 'ultra',
+          spokenLanguage: { mode: 'fixed', language: 'en' }
+        })
+      )
+    } finally {
+      Object.assign(window, { api })
+    }
+  })
+
+  it('shows accurate inline missing-pack fallback hints and regional subtag display fallback', async () => {
+    const nemotronEn = {
+      id: 'nemotron-en' as const,
+      installed: true,
+      bytes: 661919416,
+      progress: null
+    }
+    const parakeet = {
+      id: 'parakeet-tdt-en' as const,
+      installed: false,
+      bytes: 661288526,
+      progress: null
+    }
+    const nemotronMulti = {
+      id: 'nemotron-multi' as const,
+      installed: false,
+      bytes: 682622976,
+      progress: null
+    }
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: [nemotronEn, parakeet, nemotronMulti] })
+        }
+      }
+    })
+    try {
+      useSettingsStore.setState({
+        performanceMode: 'ultra',
+        spokenLanguage: { mode: 'fixed', language: 'fr' }
+      })
+      const { unmount } = render(<AudioSection matchingIds={null} />)
+      expect(
+        await screen.findByText(
+          'Download required before starting live transcription in this language.'
+        )
+      ).toBeInTheDocument()
+      unmount()
+
+      useSettingsStore.setState({
+        performanceMode: 'ultra',
+        spokenLanguage: { mode: 'fixed', language: 'en-GB' }
+      })
+      Object.assign(window, {
+        api: {
+          ...api,
+          transcription: {
+            ...api?.transcription,
+            listPacks: async () => ({
+              success: true,
+              data: [
+                { ...nemotronEn, installed: false },
+                { ...parakeet, installed: true },
+                nemotronMulti
+              ]
+            })
+          }
+        }
+      })
+      render(<AudioSection matchingIds={null} />)
+      await waitFor(() =>
+        expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
+      )
+      expect(
+        await screen.findByText(
+          'Using High pause-level accuracy until live captions model download completes.'
+        )
+      ).toBeInTheDocument()
+    } finally {
+      useSettingsStore.setState({
+        performanceMode: 'basic',
+        spokenLanguage: { mode: 'fixed', language: 'en' }
+      })
       Object.assign(window, { api })
     }
   })
@@ -269,7 +583,7 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.querySelector('.max-w-lg')).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Live transcription model information' })
+      screen.getByRole('button', { name: 'Transcription quality information' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Scripture search quality information' })

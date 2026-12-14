@@ -29,6 +29,7 @@ import { AUDIO_FRAME_TARGET_SAMPLES, AUDIO_SAMPLE_RATE } from '../../src/shared/
 import { floatToPcm16, pcm16ToFloat32 } from '../../src/shared/audioPcm'
 import {
   defaultTranscriptionConfig,
+  normalizePerformanceMode,
   type TranscriptionEngine
 } from '../../src/shared/transcription'
 import { tryCreateWhisperCppBackend } from '../transcribe-spike/src/runtimes/whisperCpp'
@@ -406,7 +407,8 @@ async function desktopReplay(
   vad.subscribePcm((pcm, timing) => engine.pushAudio(pcm16ToFloat32(pcm), timing))
   await engine.start(
     defaultTranscriptionConfig({
-      performanceMode: mode,
+      performanceMode: normalizePerformanceMode(mode),
+      ...(mode === 'low-power' ? { disableSecondPass: true } : {}),
       ...(isAsrPackId(engine.id)
         ? {
             backendId: engine.id,
