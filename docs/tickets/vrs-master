@@ -872,9 +872,21 @@ Reconcile late `Parakeet` Pass-2 finals with active `Nemotron` Pass-1 utterances
 
 Flush standalone `Parakeet` on shorter clause pauses / ~10 s silence valleys and preserve earlier scripture references in `UtteranceAssembler` instead of tail-truncating long paragraphs. Blocked by VRS-351, VRS-353.
 
-### VRS-354 — Add live suggestion card hold window and fast semantic loose-quotation promotion
+### VRS-354 — Add live suggestion card hold window and fast semantic loose-quotation promotion (Complete)
 
 Keep promoted live scripture cards visible for a hold window across non-scripture utterances instead of retiring immediately to Recent, and fast-promote strong semantic rank-1 cross-translation quotes.
+
+### VRS-357 — Make the live suggestion hold countdown bar clearly visible (Shelved)
+
+Raise the 2px hold bar's visibility (height, contrast token, end-of-window cue, reduced-motion fallback) so operators can see how long a card remains clickable.
+
+### VRS-358 — Add "past" suggestion card stack with independent per-card hold timers
+
+When a new scripture card arrives while an earlier card is still held, demote the earlier card to a faded, dashed-border "past" card with its own remaining timer instead of retiring it straight to Recent.
+
+### VRS-359 — Show multiple simultaneous suggestion cards for one utterance as a scored group
+
+Let a single transcribed quotation surface up to a capped number of equal-rank candidate cards (parallel passages, near-ties above a high confidence floor) sharing one group hold timer, distinct from sequential past cards.
 
 ### VRS-347 — Add scripture passage history stack and verse-completion auto-advance follow-along
 

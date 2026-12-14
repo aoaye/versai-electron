@@ -412,16 +412,13 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ) : null}
                 <div className="text-text-muted mt-1.5 text-[10px]">
                   score {card.score.toFixed(3)}
-                  {card.dwellRemainingMs > 0
-                    ? ` · dwell ${Math.ceil(card.dwellRemainingMs / 1000)}s`
-                    : ''}
                 </div>
                 {card.heldUntilMs != null ? (
                   <div
                     key={`${card.canonicalVerseId}-${card.heldUntilMs}`}
                     aria-hidden="true"
                     data-testid={`suggestion-hold-bar-${card.canonicalVerseId}`}
-                    className="bg-primary/70 pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left"
+                    className="bg-primary pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left"
                     style={{
                       animation: `versai-hold-drain ${holdWindowMs}ms linear forwards`,
                       animationPlayState:
