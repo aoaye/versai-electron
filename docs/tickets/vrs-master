@@ -876,7 +876,7 @@ Flush standalone `Parakeet` on shorter clause pauses / ~10 s silence valleys and
 
 Keep promoted live scripture cards visible for a hold window across non-scripture utterances instead of retiring immediately to Recent, and fast-promote strong semantic rank-1 cross-translation quotes.
 
-### VRS-357 — Make the live suggestion hold countdown bar clearly visible (Shelved)
+### VRS-357 — Make the live suggestion hold countdown bar clearly visible
 
 Raise the 2px hold bar's visibility (height, contrast token, end-of-window cue, reduced-motion fallback) so operators can see how long a card remains clickable.
 
