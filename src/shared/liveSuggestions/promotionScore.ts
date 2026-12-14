@@ -109,6 +109,23 @@ export function computePromotionScore(
   if (semanticRank === 1) reasons.push('semantic_rank1')
   else if (semanticRank != null && semanticRank > 4) reasons.push('weak_semantic_rank')
 
+  const semanticStrongMarginBoost =
+    semanticRank === 1 &&
+    ((candidate.semanticScore ?? 0) >= 0.72 ||
+      ((candidate.semanticScore ?? 0) >= 0.65 && (candidate.semanticMargin ?? 0) >= 0.06))
+      ? 0.15
+      : 0
+  if (semanticStrongMarginBoost > 0) reasons.push('semantic_strong_margin')
+
+  const semanticOverlapBoost =
+    semanticRank != null &&
+    semanticRank <= 2 &&
+    (candidate.lexicalOverlapCount ?? 0) >= 3 &&
+    (candidate.lexicalOverlap ?? 0) >= 0.45
+      ? 0.2 * clamp01(candidate.lexicalOverlap ?? 0)
+      : 0
+  if (semanticOverlapBoost > 0) reasons.push('semantic_lexical_overlap')
+
   const agreement = agreementCount > 1 ? clamp01((agreementCount - 1) / 2) : 0
   if (agreementCount > 1) reasons.push('multi_source_agreement')
 
@@ -121,7 +138,9 @@ export function computePromotionScore(
       : mapping.lexicalWeight * lexical) +
       mapping.referenceWeight * reference +
       mapping.semanticWeight * semantic +
-      mapping.agreementWeight * agreement
+      mapping.agreementWeight * agreement +
+      semanticStrongMarginBoost +
+      semanticOverlapBoost
   )
 
   if (value < DEFAULT_PROMOTION_TRACKER_THRESHOLDS.promoteThreshold) {

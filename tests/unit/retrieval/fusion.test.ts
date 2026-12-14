@@ -511,4 +511,61 @@ describe('sourceHitsFromCanonicalIds', () => {
       { source: 'reference', canonicalVerseId: ROM_38, rank: 2 }
     ])
   })
+
+  it('propagates semanticScore and semanticMargin through fuseSourceHits and expandAdjacentCandidates', () => {
+    const fused = fuseSourceHits(
+      [
+        {
+          source: 'semantic',
+          canonicalVerseId: JHN_16,
+          rank: 1,
+          semanticScore: 0.78,
+          semanticMargin: 0.09
+        },
+        {
+          source: 'semantic',
+          canonicalVerseId: ROM_38,
+          rank: 2,
+          semanticScore: 0.69,
+          semanticMargin: 0
+        }
+      ],
+      60
+    )
+    expect(fused[0]?.semanticScore).toBeCloseTo(0.78)
+    expect(fused[0]?.semanticMargin).toBeCloseTo(0.09)
+
+    const expanded = expandAdjacentCandidates(
+      fused,
+      (id) => ({ [JHN_16]: 10, [ROM_38]: 20 })[id] ?? null,
+      2,
+      8
+    )
+    expect(expanded[0]?.semanticScore).toBeCloseTo(0.78)
+    expect(expanded[0]?.semanticMargin).toBeCloseTo(0.09)
+
+    const fusedWithOverlap = fuseSourceHits(
+      [
+        { source: 'semantic', canonicalVerseId: 'JHN.3.15', rank: 1 },
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 2 },
+        { source: 'semantic', canonicalVerseId: 'JHN.3.17', rank: 3 }
+      ],
+      60
+    ).map((c) =>
+      c.canonicalVerseId === JHN_16
+        ? { ...c, lexicalOverlap: 0.75, lexicalOverlapCount: 6 }
+        : { ...c, lexicalOverlap: 0.1, lexicalOverlapCount: 1 }
+    )
+    const mergedSpan = expandAdjacentCandidates(
+      fusedWithOverlap,
+      (id) => ({ 'JHN.3.15': 100, [JHN_16]: 101, 'JHN.3.17': 102 })[id] ?? null,
+      2,
+      8
+    )
+    expect(mergedSpan).toHaveLength(1)
+    expect(mergedSpan[0]?.canonicalVerseId).toBe('JHN.3.15')
+    expect(mergedSpan[0]?.spanEndVerseId).toBe('JHN.3.17')
+    expect(mergedSpan[0]?.lexicalOverlap).toBeCloseTo(0.75)
+    expect(mergedSpan[0]?.lexicalOverlapCount).toBe(6)
+  })
 })

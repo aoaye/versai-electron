@@ -21,6 +21,10 @@ function candidate(options: {
   sourceRanks?: Partial<Record<RetrievalSource, number>>
   agreementCount?: number
   rrfK?: number
+  semanticScore?: number
+  semanticMargin?: number
+  lexicalOverlap?: number
+  lexicalOverlapCount?: number
 }): RetrievalCandidate {
   const rrfK = options.rrfK ?? 60
   const ranks = options.sourceRanks ?? Object.fromEntries(options.sources.map((s) => [s, 1]))
@@ -36,7 +40,13 @@ function candidate(options: {
     sources: options.sources,
     sourceRanks: ranks,
     chunkIds: [],
-    agreementCount: options.agreementCount ?? 0
+    agreementCount: options.agreementCount ?? 0,
+    ...(options.semanticScore !== undefined ? { semanticScore: options.semanticScore } : {}),
+    ...(options.semanticMargin !== undefined ? { semanticMargin: options.semanticMargin } : {}),
+    ...(options.lexicalOverlap !== undefined ? { lexicalOverlap: options.lexicalOverlap } : {}),
+    ...(options.lexicalOverlapCount !== undefined
+      ? { lexicalOverlapCount: options.lexicalOverlapCount }
+      : {})
   }
 }
 
@@ -246,5 +256,73 @@ describe('SuggestionTracker promotion path (VRS-322)', () => {
       promotionByRef: { 'JHN.3.16': 0.78, 'ROM.8.28': 0.76 }
     })
     expect(cards[0]?.canonicalVerseId).toBe('JHN.3.16')
+  })
+})
+
+describe('VRS-354 semantic margin & cross-translation lexical overlap promotion', () => {
+  it('boosts a rank-1 semantic hit with strong margin or score into immediate promotion', () => {
+    const strongSemantic = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 1 },
+      semanticScore: 0.74,
+      semanticMargin: 0.08
+    })
+    const result = computePromotionScore(strongSemantic)
+    expect(result.reasons).toContain('semantic_strong_margin')
+    expect(result.value).toBeGreaterThanOrEqual(0.55)
+  })
+
+  it('boosts a rank-1/2 semantic hit with cross-translation lexical overlap', () => {
+    const looseQuote = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 2 },
+      semanticScore: 0.58,
+      semanticMargin: 0.02,
+      lexicalOverlap: 0.8,
+      lexicalOverlapCount: 4
+    })
+    const result = computePromotionScore(looseQuote)
+    expect(result.reasons).toContain('semantic_lexical_overlap')
+    expect(result.value).toBeGreaterThanOrEqual(0.55)
+  })
+
+  it('requires rank-2 semantic overlap above the 0.528 threshold boundary to promote', () => {
+    const borderline = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 2 },
+      lexicalOverlap: 0.45,
+      lexicalOverlapCount: 3
+    })
+    const borderlineResult = computePromotionScore(borderline)
+    expect(borderlineResult.reasons).toContain('semantic_lexical_overlap')
+    expect(borderlineResult.value).toBeLessThan(0.55)
+
+    const aboveBoundary = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 2 },
+      lexicalOverlap: 0.55,
+      lexicalOverlapCount: 4
+    })
+    expect(computePromotionScore(aboveBoundary).value).toBeGreaterThanOrEqual(0.55)
+  })
+
+  it('does not boost weak semantic hits below margin/overlap gates (VRS-322 negative control)', () => {
+    const weakSemantic = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 3 },
+      semanticScore: 0.45,
+      semanticMargin: 0.01,
+      lexicalOverlap: 0.25,
+      lexicalOverlapCount: 2
+    })
+    const result = computePromotionScore(weakSemantic)
+    expect(result.reasons).not.toContain('semantic_strong_margin')
+    expect(result.reasons).not.toContain('semantic_lexical_overlap')
+    expect(result.value).toBeLessThan(0.55)
   })
 })

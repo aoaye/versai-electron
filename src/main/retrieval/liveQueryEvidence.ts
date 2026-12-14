@@ -143,3 +143,119 @@ export function incidentalShortVerseIds(
   }
   return excluded
 }
+
+const LIVE_OVERLAP_STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'but',
+  'by',
+  'for',
+  'from',
+  'had',
+  'has',
+  'have',
+  'he',
+  'her',
+  'him',
+  'his',
+  'i',
+  'if',
+  'in',
+  'is',
+  'it',
+  'me',
+  'my',
+  'of',
+  'on',
+  'or',
+  'our',
+  'shall',
+  'she',
+  'so',
+  'that',
+  'the',
+  'their',
+  'them',
+  'then',
+  'there',
+  'these',
+  'they',
+  'this',
+  'those',
+  'to',
+  'unto',
+  'us',
+  'was',
+  'we',
+  'were',
+  'what',
+  'when',
+  'who',
+  'will',
+  'with',
+  'you',
+  'your'
+])
+
+function tokenMatchesVerseWord(qToken: string, verseTokens: readonly string[]): boolean {
+  for (const vToken of verseTokens) {
+    if (vToken === qToken) return true
+    if (qToken.length >= 4 && vToken.length >= 4) {
+      const prefixLen = Math.min(qToken.length, vToken.length, 5)
+      if (prefixLen >= 4 && qToken.slice(0, prefixLen) === vToken.slice(0, prefixLen)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
+ * Compute partial content-word overlap against stored verses for live semantic candidates
+ * so cross-translation quotes (e.g. NIV against WEB) promote without exact FTS AND matches (VRS-354).
+ */
+export function scoreLiveCandidateOverlap(
+  query: string,
+  candidates: readonly string[],
+  translations: readonly string[]
+): Map<string, { overlap: number; count: number }> {
+  const result = new Map<string, { overlap: number; count: number }>()
+  if (!candidates.length || !translations.length) return result
+  const queryTokens = [
+    ...new Set(
+      toSearchText(normalizeVerseText(query))
+        .split(/\s+/)
+        .filter((t) => t.length >= 2 && !LIVE_OVERLAP_STOP_WORDS.has(t))
+    )
+  ]
+  if (queryTokens.length < 2) return result
+
+  const rows = getSqlite()
+    .prepare(
+      `SELECT canonical_verse_id AS id, search_text AS wording FROM bible_verses
+       WHERE canonical_verse_id IN (${candidates.map(() => '?').join(',')})
+         AND translation_id IN (${translations.map(() => '?').join(',')})`
+    )
+    .all(...candidates, ...translations) as { id: string; wording: string | null }[]
+
+  for (const row of rows) {
+    if (!row.wording) continue
+    const verseTokens = row.wording.split(/\s+/).filter(Boolean)
+    if (!verseTokens.length) continue
+    let count = 0
+    for (const qToken of queryTokens) {
+      if (tokenMatchesVerseWord(qToken, verseTokens)) count += 1
+    }
+    const overlap = count / queryTokens.length
+    const prev = result.get(row.id)
+    if (!prev || count > prev.count || (count === prev.count && overlap > prev.overlap)) {
+      result.set(row.id, { overlap, count })
+    }
+  }
+  return result
+}
