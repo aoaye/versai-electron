@@ -1011,7 +1011,7 @@ field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live muta
 
 ---
 
-### VRS-352 — Add worship auto-follow: rolling Parakeet lyric evidence, global recovery scope and cross-section hysteresis
+### VRS-352 — Add worship auto-follow: rolling Parakeet lyric evidence, global recovery scope and cross-section hysteresis (Complete)
 
 Rolling 5 s / 2.5 s Parakeet decode while a Song is live, global recovery scope, order-insensitive phonetic slide-bag evidence and 1-vs-2 window cross-section hysteresis (measured 74.8% lock, 4/4 slides vs Zipformer 1.7%). Blocked by VRS-351.
 
