@@ -5,6 +5,7 @@ import {
 } from '../../../src/shared/transcriptStabilization'
 
 const mockRetrievalSearch = jest.fn()
+const mockGetModelStatus = jest.fn()
 const mockHydrateCanonicalRefs = jest.fn()
 const mockGetVersesByRange = jest.fn()
 
@@ -85,7 +86,7 @@ function hydratedRef(
 Object.assign(globalThis, {
   window: {
     api: {
-      retrieval: { search: mockRetrievalSearch },
+      retrieval: { search: mockRetrievalSearch, getModelStatus: mockGetModelStatus },
       bible: {
         hydrateCanonicalRefs: mockHydrateCanonicalRefs,
         getVersesByRange: mockGetVersesByRange,
@@ -102,7 +103,7 @@ import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSug
 
 describe('liveSuggestionStore', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
     act(() => {
       useLiveSuggestionStore.getState().setEnabled(false)
       useBibleStore.setState({
@@ -214,7 +215,8 @@ describe('liveSuggestionStore', () => {
     expect(ids).toEqual(['JHN.3.14'])
   })
 
-  it('moves an unsupported prior suggestion to Recent after a successful abstention', async () => {
+  it('retains a held suggestion across abstentions for the 10s hold window and retires it to Recent on expiry', async () => {
+    jest.useFakeTimers()
     const store = useLiveSuggestionStore.getState()
     const reference = searchResult('JHN.3.16', 0.08)
     mockRetrievalSearch.mockResolvedValueOnce(reference).mockResolvedValueOnce({
@@ -224,17 +226,34 @@ describe('liveSuggestionStore', () => {
     mockHydrateCanonicalRefs
       .mockResolvedValueOnce({ success: true, data: [hydratedRef('JHN.3.16', 'For God so loved')] })
       .mockResolvedValueOnce({ success: true, data: [] })
-    store.setEnabled(true)
-    store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    store.ingestSnapshot(
-      snapshotWithCommitted('For the sound check we will count verse one and verse two and stop')
-    )
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(useLiveSuggestionStore.getState().cards).toEqual([])
-    expect(
-      useLiveSuggestionStore.getState().recentCards.map((card) => card.canonicalVerseId)
-    ).toEqual(['JHN.3.16'])
+    try {
+      store.setEnabled(true)
+      store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      store.ingestSnapshot(
+        snapshotWithCommitted('For the sound check we will count verse one and verse two and stop')
+      )
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+
+      const heldState = useLiveSuggestionStore.getState()
+      expect(heldState.cards.map((card) => card.canonicalVerseId)).toEqual(['JHN.3.16'])
+      expect(heldState.cards[0]?.heldUntilMs).toBeGreaterThan(Date.now())
+      expect(heldState.recentCards).toEqual([])
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000)
+      })
+      expect(useLiveSuggestionStore.getState().cards).toEqual([])
+      expect(
+        useLiveSuggestionStore.getState().recentCards.map((card) => card.canonicalVerseId)
+      ).toEqual(['JHN.3.16'])
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('acceptCard updates preview without changing liveSlideId', async () => {
@@ -365,3 +384,324 @@ it.each([
     }
   }
 )
+
+describe('VRS-354 hold window, freeze, dismiss cooldown, and semantic status', () => {
+  beforeEach(() => {
+    jest.resetAllMocks()
+    act(() => {
+      useLiveSuggestionStore.getState().setEnabled(false)
+      useLiveSuggestionStore.getState().reset()
+      useBibleStore.setState({
+        installedBibles: [
+          {
+            id: 'KJV',
+            name: 'King James Version',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ]
+      })
+      useSettingsStore.setState({
+        scriptureVerseLayout: 'per-verse',
+        translationLabelFormat: 'id',
+        primaryTranslationId: 'KJV'
+      })
+      usePresentationStore.setState({
+        liveSlideId: 'live-1',
+        transientPreviewSlides: []
+      })
+    })
+  })
+
+  it('replaces a held card immediately when a new scripture match arrives', async () => {
+    jest.useFakeTimers()
+    const store = useLiveSuggestionStore.getState()
+    const first = searchResult('JHN.3.16', 0.08)
+    const abstention = { ...first, data: { ...first.data, candidates: [] } }
+    const second = {
+      ...first,
+      data: {
+        ...first.data,
+        candidates: [
+          {
+            canonicalVerseId: 'ROM.8.28',
+            spanEndVerseId: 'ROM.8.28',
+            score: 0.09,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ]
+      }
+    }
+    mockRetrievalSearch
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(abstention)
+      .mockResolvedValueOnce(second)
+    mockHydrateCanonicalRefs
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('JHN.3.16', 'For God so loved')] })
+      .mockResolvedValueOnce({ success: true, data: [] })
+      .mockResolvedValueOnce({
+        success: true,
+        data: [hydratedRef('ROM.8.28', 'We know that all things work together')]
+      })
+
+    try {
+      store.setEnabled(true)
+      store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('Now let us turn our hearts together'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(7_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('Romans chapter eight verse twenty eight'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'ROM.8.28'
+      ])
+      expect(
+        useLiveSuggestionStore.getState().recentCards.some((c) => c.canonicalVerseId === 'JHN.3.16')
+      ).toBe(true)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('pauses hold expiry while frozenRefId is set and retires expired card on release', async () => {
+    jest.useFakeTimers()
+    const store = useLiveSuggestionStore.getState()
+    const first = searchResult('JHN.3.16', 0.08)
+    mockRetrievalSearch.mockResolvedValueOnce(first).mockResolvedValueOnce({
+      ...first,
+      data: { ...first.data, candidates: [] }
+    })
+    mockHydrateCanonicalRefs
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('JHN.3.16', 'For God so loved')] })
+      .mockResolvedValueOnce({ success: true, data: [] })
+
+    try {
+      store.setEnabled(true)
+      store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(500)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('Just speaking generally for a moment'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+
+      act(() => {
+        useLiveSuggestionStore.getState().setFrozenRefId('JHN.3.16')
+      })
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(12_000)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+
+      act(() => {
+        useLiveSuggestionStore.getState().setFrozenRefId(null)
+      })
+      expect(useLiveSuggestionStore.getState().cards).toEqual([])
+      expect(useLiveSuggestionStore.getState().recentCards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('dismisses a card with a 15s semantic cooldown that an explicit reference bypasses', async () => {
+    jest.useFakeTimers()
+    const store = useLiveSuggestionStore.getState()
+    const semanticHit = searchResult('JHN.3.16', 0.08)
+    const refHit = {
+      ...semanticHit,
+      data: {
+        ...semanticHit.data,
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const },
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 0.08,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ]
+      }
+    }
+    mockRetrievalSearch
+      .mockResolvedValueOnce(semanticHit)
+      .mockResolvedValueOnce(semanticHit)
+      .mockResolvedValueOnce(refHit)
+    mockHydrateCanonicalRefs.mockResolvedValue({
+      success: true,
+      data: [hydratedRef('JHN.3.16', 'For God so loved')]
+    })
+
+    try {
+      store.setEnabled(true)
+      store.ingestSnapshot(snapshotWithCommitted('For God so loved the world'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+
+      act(() => {
+        useLiveSuggestionStore.getState().dismissCard('JHN.3.16')
+      })
+      expect(useLiveSuggestionStore.getState().cards).toEqual([])
+
+      // Semantic hit within 15s is suppressed
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('He gave his only begotten son'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(useLiveSuggestionStore.getState().cards).toEqual([])
+
+      // Explicit reference bypasses cooldown immediately
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('clears held cards and refreshes semantic readiness status cleanly', async () => {
+    mockGetModelStatus
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          models: [{ isActive: true, modelInstalled: false, indexReady: false }],
+          activeSemanticCorpusId: null
+        }
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          models: [{ isActive: true, modelInstalled: true, indexReady: true }],
+          activeSemanticCorpusId: 'corpus-1'
+        }
+      })
+
+    await useLiveSuggestionStore.getState().refreshSemanticStatus()
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
+
+    await useLiveSuggestionStore.getState().refreshSemanticStatus()
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('ready')
+
+    useLiveSuggestionStore.getState().setEnabled(false)
+    expect(useLiveSuggestionStore.getState().cards).toEqual([])
+  })
+
+  it('refreshes heldUntilMs and schedules expiry when recalling a recent card', async () => {
+    jest.useFakeTimers()
+    try {
+      const expiredCard = {
+        ...hydratedRef('JHN.3.16', 'For God so loved'),
+        referenceLabel: 'John 3:16',
+        snippet: 'For God so loved',
+        visible: true,
+        promotedAtMs: Date.now() - 20_000,
+        dwellRemainingMs: 0,
+        heldUntilMs: Date.now() - 10_000,
+        hydrated: hydratedRef('JHN.3.16', 'For God so loved')
+      }
+      act(() => {
+        useLiveSuggestionStore.setState({ recentCards: [expiredCard] })
+        useLiveSuggestionStore.getState().recallRecent(expiredCard)
+      })
+      const recalled = useLiveSuggestionStore.getState().cards[0]
+      expect(recalled?.canonicalVerseId).toBe('JHN.3.16')
+      expect(recalled?.heldUntilMs).toBeGreaterThan(Date.now())
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000)
+      })
+      expect(useLiveSuggestionStore.getState().cards).toEqual([])
+      expect(useLiveSuggestionStore.getState().recentCards.map((c) => c.canonicalVerseId)).toEqual([
+        'JHN.3.16'
+      ])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('clears a stale unavailable semanticStatus when live search returns included', async () => {
+    mockGetModelStatus.mockResolvedValueOnce({
+      success: true,
+      data: {
+        models: [{ isActive: true, modelInstalled: false, indexReady: false }],
+        activeSemanticCorpusId: null
+      }
+    })
+    mockRetrievalSearch.mockResolvedValueOnce(searchResult('JHN.3.16', 0.08))
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [hydratedRef('JHN.3.16', 'For God so loved')]
+    })
+
+    await useLiveSuggestionStore.getState().refreshSemanticStatus()
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
+
+    useLiveSuggestionStore.setState({ enabled: true })
+    useLiveSuggestionStore
+      .getState()
+      .ingestSnapshot(snapshotWithCommitted('John chapter three verse sixteen'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('ready')
+  })
+
+  it('reports unavailable when an active model has artifactsInstalled but activeSemanticCorpusId is null', async () => {
+    mockGetModelStatus.mockResolvedValueOnce({
+      success: true,
+      data: {
+        models: [
+          {
+            isActive: true,
+            modelInstalled: true,
+            indexReady: false,
+            artifactsInstalled: ['int8'],
+            phase: 'active'
+          }
+        ],
+        activeSemanticCorpusId: null
+      }
+    })
+
+    await useLiveSuggestionStore.getState().refreshSemanticStatus()
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
+  })
+})

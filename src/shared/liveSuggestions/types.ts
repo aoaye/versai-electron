@@ -63,6 +63,8 @@ export interface SuggestionCardModel {
   snippet: string
   /** Smoothed normalized promotion score in [0, 1] (VRS-322). */
   score: number
+  /** Epoch ms until which an abstaining trigger keeps this card visible (VRS-354). */
+  heldUntilMs?: number | null
   promotionPolicyVersion?: string
   /** Raw RRF retained for diagnostics — not confidence. */
   rawRrfScore?: number

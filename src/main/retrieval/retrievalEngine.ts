@@ -1,4 +1,8 @@
-import { inspectLiveWording, incidentalShortVerseIds } from './liveQueryEvidence'
+import {
+  incidentalShortVerseIds,
+  inspectLiveWording,
+  scoreLiveCandidateOverlap
+} from './liveQueryEvidence'
 import { getSqlite } from '../../db/db'
 import { getCanonicalVerse } from '../../db/repositories/canonRepository'
 import {
@@ -56,6 +60,7 @@ export interface RetrievalSearchOptions {
 export interface RetrievalEngineDeps {
   inspectLiveWording?: typeof inspectLiveWording
   incidentalShortVerseIds?: typeof incidentalShortVerseIds
+  scoreLiveCandidateOverlap?: typeof scoreLiveCandidateOverlap
   profileFor: (surface: RetrievalSurface) => RetrievalProfile
   parse: typeof parseScriptureReferenceQuery
   parseEmbedded?: typeof parseEmbeddedScriptureReferences
@@ -244,14 +249,37 @@ async function semanticToSourceHits(
     record?.rawChecksum,
     options?.longLiveQuery
   )
+  const rawScaleSq = INT8_QUANT_SCALE * INT8_QUANT_SCALE
   const mapped = mapSemanticHitsToVerses(hits.map((hit) => hit.canonicalTextId))
-  const byText = new Map(hits.map((hit, index) => [hit.canonicalTextId, index + 1] as const))
-  return mapped.map((row) => ({
-    source: 'semantic' as const,
-    canonicalVerseId: row.canonicalVerseId,
-    rank: byText.get(row.canonicalTextId) ?? mapped.length,
-    chunkId: row.chunkId
-  }))
+  const byText = new Map(
+    hits.map((hit, index) => [
+      hit.canonicalTextId,
+      {
+        rank: index + 1,
+        cosine: Math.min(1, Math.max(0, hit.score / rawScaleSq))
+      }
+    ])
+  )
+  const topCosine = hits[0] ? Math.min(1, Math.max(0, hits[0].score / rawScaleSq)) : 0
+  const secondHit = hits.find((h, i) => i > 0 && h.canonicalTextId !== hits[0]?.canonicalTextId)
+  const fallbackFloor = options?.longLiveQuery ? 0.69 : 0.65
+  const secondCosine = secondHit
+    ? Math.min(1, Math.max(0, secondHit.score / rawScaleSq))
+    : fallbackFloor
+  const topMargin = Math.max(0, topCosine - secondCosine)
+
+  return mapped.map((row) => {
+    const info = byText.get(row.canonicalTextId)
+    const rank = info?.rank ?? mapped.length
+    return {
+      source: 'semantic' as const,
+      canonicalVerseId: row.canonicalVerseId,
+      rank,
+      chunkId: row.chunkId,
+      ...(info ? { semanticScore: info.cosine } : {}),
+      ...(rank === 1 ? { semanticMargin: topMargin } : {})
+    }
+  })
 }
 
 async function productionSemanticReadiness(): Promise<SemanticReadiness> {
@@ -525,8 +553,30 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
           agreementCap: profile.agreementCap
         }
       )
-      const expanded = expandAdjacentCandidates(
-        fused,
+      const scoreOverlapFn = deps.scoreLiveCandidateOverlap
+      const scoredFused =
+        surface === 'live' && scoreOverlapFn
+          ? (() => {
+              const topSemanticIds = fused
+                .filter((c) => c.sources.includes('semantic'))
+                .sort(
+                  (a, b) =>
+                    (a.sourceRanks?.semantic ?? Number.POSITIVE_INFINITY) -
+                    (b.sourceRanks?.semantic ?? Number.POSITIVE_INFINITY)
+                )
+                .slice(0, 5)
+                .map((c) => c.canonicalVerseId)
+              const overlaps = scoreOverlapFn(query, topSemanticIds, translationIds)
+              if (overlaps.size === 0) return fused
+              return fused.map((c) => {
+                const ov = overlaps.get(c.canonicalVerseId)
+                return ov ? { ...c, lexicalOverlap: ov.overlap, lexicalOverlapCount: ov.count } : c
+              })
+            })()
+          : fused
+
+      const finalCandidates = expandAdjacentCandidates(
+        scoredFused,
         deps.getOrdinal,
         profile.spanWindow,
         profile.maxSpanVerses
@@ -541,7 +591,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         query,
         profileVersion: profile.version,
         surface,
-        candidates: expanded.slice(0, limit),
+        candidates: finalCandidates.slice(0, limit),
         partial: {
           semantic: semanticOutcome !== 'included',
           semanticOutcome
@@ -561,6 +611,7 @@ function productionDeps(): RetrievalEngineDeps {
     profileFor: profileForSurface,
     inspectLiveWording,
     incidentalShortVerseIds,
+    scoreLiveCandidateOverlap,
     parse: parseScriptureReferenceQuery,
     parseEmbedded: parseEmbeddedScriptureReferences,
     lexicalSearch: lexicalToSourceHits,

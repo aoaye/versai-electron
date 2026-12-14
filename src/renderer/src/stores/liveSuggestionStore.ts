@@ -10,6 +10,10 @@ import type {
   SearchTrigger,
   SpeakerMemorySuggestionEvent
 } from '../../../shared/liveSuggestions/types'
+import {
+  mapInstallPhaseToReadiness,
+  type SemanticReadiness
+} from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
@@ -24,6 +28,7 @@ const assembler = new UtteranceAssembler()
 const tracker = new SuggestionTracker()
 
 let searchGeneration = 0
+let semanticStatusGeneration = 0
 let answeredPartial: { origin: number; query: string; atMs: number } | null = null
 function comparableQuery(text: string): string {
   return text
@@ -176,19 +181,68 @@ async function runLiveSearch(
 }
 
 const MAX_RECENT_CARDS = 12
+export const DEFAULT_SUGGESTION_HOLD_MS = 10_000
+const DISMISS_COOLDOWN_MS = 15_000
+
+let holdExpiryTimer: ReturnType<typeof setTimeout> | null = null
+const dismissedCooldownUntilByRef = new Map<string, number>()
+
+function clearHoldExpiryTimer(): void {
+  if (holdExpiryTimer !== null) {
+    clearTimeout(holdExpiryTimer)
+    holdExpiryTimer = null
+  }
+}
+
+function pruneDismissedCooldowns(nowMs: number): void {
+  for (const [refId, untilMs] of dismissedCooldownUntilByRef) {
+    if (untilMs <= nowMs) dismissedCooldownUntilByRef.delete(refId)
+  }
+}
+
+function scheduleHoldExpiry(
+  cards: readonly HydratedSuggestion[],
+  frozenRefId: string | null,
+  onExpire: () => void
+): void {
+  clearHoldExpiryTimer()
+  let earliestMs: number | null = null
+  for (const card of cards) {
+    if (card.memoryHint || card.canonicalVerseId === frozenRefId) continue
+    if (card.heldUntilMs == null) continue
+    if (earliestMs === null || card.heldUntilMs < earliestMs) {
+      earliestMs = card.heldUntilMs
+    }
+  }
+  if (earliestMs === null) return
+  const delayMs = Math.max(0, earliestMs - Date.now())
+  holdExpiryTimer = setTimeout(() => {
+    holdExpiryTimer = null
+    onExpire()
+  }, delayMs)
+}
 
 function mergeCardsForSearchResult(
   hydratedCards: HydratedSuggestion[],
   frozenRefId: string | null,
   currentCards: HydratedSuggestion[],
-  currentRecent: HydratedSuggestion[]
+  currentRecent: HydratedSuggestion[],
+  nowMs: number,
+  holdWindowMs: number
 ): { cards: HydratedSuggestion[]; recentCards: HydratedSuggestion[] } {
   if (hydratedCards.length === 0) {
-    // Successful abstention retires the previous spoken answer. A card under
-    // the pointer and proactive speaker memory remain actionable.
+    // Keep pointer-frozen cards, proactive memory hints, and cards still within their hold window.
     hydratedCards = currentCards.filter(
-      (card) => card.memoryHint || card.canonicalVerseId === frozenRefId
+      (card) =>
+        Boolean(card.memoryHint) ||
+        card.canonicalVerseId === frozenRefId ||
+        (card.heldUntilMs != null && card.heldUntilMs > nowMs)
     )
+  } else {
+    hydratedCards = hydratedCards.map((card) => ({
+      ...card,
+      heldUntilMs: card.memoryHint ? null : nowMs + holdWindowMs
+    }))
   }
   const nextIds = new Set(hydratedCards.map((c) => c.canonicalVerseId))
   let nextCards = hydratedCards
@@ -288,6 +342,8 @@ export interface LiveSuggestionState {
   cards: HydratedSuggestion[]
   recentCards: HydratedSuggestion[]
   frozenRefId: string | null
+  holdWindowMs: number
+  semanticStatus: SemanticReadiness | null
   lastError: string | null
   diagnostics: LiveSuggestionDiagnosticsSnapshot
   setEnabled: (enabled: boolean) => void
@@ -303,6 +359,9 @@ export interface LiveSuggestionState {
     card: HydratedSuggestion,
     onAddToAgenda: (title: string, slides: ProjectSlide[]) => void
   ) => Promise<boolean>
+  dismissCard: (canonicalVerseId: string) => void
+  refreshSemanticStatus: () => Promise<void>
+  expireHeldCards: (nowMs?: number) => void
   setFrozenRefId: (refId: string | null) => void
   recallRecent: (card: HydratedSuggestion) => void
   injectMemorySuggestion: (event: SpeakerMemorySuggestionEvent) => Promise<boolean>
@@ -319,6 +378,8 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   cards: [],
   recentCards: [],
   frozenRefId: null,
+  holdWindowMs: DEFAULT_SUGGESTION_HOLD_MS,
+  semanticStatus: null,
   lastError: null,
   diagnostics: emptyDiagnostics(),
 
@@ -329,17 +390,22 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       assembler.reset()
       tracker.reset()
       searchGeneration += 1
+      semanticStatusGeneration += 1
+      clearHoldExpiryTimer()
+      dismissedCooldownUntilByRef.clear()
       set({
         enabled: false,
         cards: [],
         recentCards: [],
         frozenRefId: null,
+        semanticStatus: null,
         lastError: null,
         diagnostics: emptyDiagnostics()
       })
       return
     }
     set({ enabled: true, lastError: null })
+    void get().refreshSemanticStatus()
   },
 
   reset: () => {
@@ -348,10 +414,14 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     assembler.reset()
     tracker.reset()
     searchGeneration += 1
+    semanticStatusGeneration += 1
+    clearHoldExpiryTimer()
+    dismissedCooldownUntilByRef.clear()
     set({
       cards: [],
       recentCards: [],
       frozenRefId: null,
+      semanticStatus: null,
       diagnostics: emptyDiagnostics()
     })
   },
@@ -365,13 +435,106 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }))
   },
 
-  setFrozenRefId: (frozenRefId) => set({ frozenRefId }),
+  expireHeldCards: (nowMs = Date.now()) => {
+    set((state) => {
+      const retained: HydratedSuggestion[] = []
+      const expired: HydratedSuggestion[] = []
+      for (const card of state.cards) {
+        if (
+          card.memoryHint ||
+          card.canonicalVerseId === state.frozenRefId ||
+          card.heldUntilMs == null ||
+          card.heldUntilMs > nowMs
+        ) {
+          retained.push(card)
+        } else {
+          expired.push(card)
+        }
+      }
+      if (expired.length === 0) return state
+      const retainedIds = new Set(retained.map((c) => c.canonicalVerseId))
+      const nextRecent = [
+        ...expired,
+        ...state.recentCards.filter(
+          (r) =>
+            !retainedIds.has(r.canonicalVerseId) &&
+            !expired.some((e) => e.canonicalVerseId === r.canonicalVerseId)
+        )
+      ].slice(0, MAX_RECENT_CARDS)
+      return { cards: retained, recentCards: nextRecent }
+    })
+    const { cards, frozenRefId, expireHeldCards } = get()
+    scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
+  },
+
+  setFrozenRefId: (frozenRefId) => {
+    set({ frozenRefId })
+    if (frozenRefId === null) {
+      get().expireHeldCards()
+    } else {
+      scheduleHoldExpiry(get().cards, frozenRefId, () => get().expireHeldCards())
+    }
+  },
+
+  dismissCard: (canonicalVerseId) => {
+    const nowMs = Date.now()
+    pruneDismissedCooldowns(nowMs)
+    dismissedCooldownUntilByRef.set(canonicalVerseId, nowMs + DISMISS_COOLDOWN_MS)
+    set((state) => ({
+      cards: state.cards.filter((c) => c.canonicalVerseId !== canonicalVerseId),
+      ...(state.frozenRefId === canonicalVerseId ? { frozenRefId: null } : {})
+    }))
+    const { cards, frozenRefId, expireHeldCards } = get()
+    scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
+  },
+
+  refreshSemanticStatus: async () => {
+    const getModelStatus = window.api?.retrieval?.getModelStatus
+    if (typeof getModelStatus !== 'function') return
+    const generation = ++semanticStatusGeneration
+    try {
+      const res = await getModelStatus()
+      if (generation !== semanticStatusGeneration) return
+      if (!res?.success || !res.data) {
+        set({ semanticStatus: 'unavailable' })
+        return
+      }
+      const target =
+        res.data.models.find((m) => m.isActive) ?? res.data.models.find((m) => m.isDesired)
+      if (!target || (target.isActive && res.data.activeSemanticCorpusId == null)) {
+        set({ semanticStatus: 'unavailable' })
+        return
+      }
+      const mapped = mapInstallPhaseToReadiness({
+        modelInstalled: Boolean(target.modelInstalled),
+        indexReady: Boolean(target.indexReady && res.data.activeSemanticCorpusId != null),
+        artifactsInstalled: Array.isArray(target.artifactsInstalled)
+          ? target.artifactsInstalled.length > 0
+          : false,
+        phase: target.phase
+      })
+      set({ semanticStatus: mapped })
+    } catch {
+      if (generation !== semanticStatusGeneration) return
+      set({ semanticStatus: 'unavailable' })
+    }
+  },
 
   recallRecent: (card) => {
+    const nowMs = Date.now()
+    const refreshedCard = {
+      ...card,
+      heldUntilMs: card.memoryHint ? null : nowMs + get().holdWindowMs
+    }
     set((state) => ({
-      cards: [card, ...state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)],
+      cards: [
+        refreshedCard,
+        ...state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
+      ],
       recentCards: state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
     }))
+    const { cards, frozenRefId, expireHeldCards } = get()
+    scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
   },
 
   injectMemorySuggestion: async (event) => {
@@ -499,8 +662,16 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         }
       }
       set((state) => {
+        const nowMs = Date.now()
+        pruneDismissedCooldowns(nowMs)
+        const isExplicitReference = result.diagnosticsPatch.semanticOutcome === 'reference_resolved'
+        const filteredHydrated = result.hydratedCards.filter((card) => {
+          const until = dismissedCooldownUntilByRef.get(card.canonicalVerseId)
+          if (!until || until <= nowMs) return true
+          return isExplicitReference
+        })
         // Direct spoken scripture results immediately supersede proactive memory cards (AI-20).
-        const hasDirectHits = result.hydratedCards.length > 0
+        const hasDirectHits = filteredHydrated.length > 0
         const baseCards = hasDirectHits ? state.cards.filter((c) => !c.memoryHint) : state.cards
         const frozenNonMemory =
           hasDirectHits &&
@@ -508,19 +679,38 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
             ? null
             : state.frozenRefId
         const merged = mergeCardsForSearchResult(
-          result.hydratedCards,
+          filteredHydrated,
           frozenNonMemory,
           baseCards,
-          state.recentCards
+          state.recentCards,
+          nowMs,
+          state.holdWindowMs
         )
+        const outcome = result.diagnosticsPatch.semanticOutcome
+        const nextSemanticStatus: SemanticReadiness | undefined =
+          outcome === 'included'
+            ? 'ready'
+            : outcome === 'unavailable' ||
+                outcome === 'building' ||
+                outcome === 'incompatible' ||
+                outcome === 'corrupt' ||
+                outcome === 'failed'
+              ? outcome
+              : undefined
+        if (nextSemanticStatus !== undefined) {
+          semanticStatusGeneration += 1
+        }
         return {
           cards: merged.cards,
           recentCards: merged.recentCards,
           ...(frozenNonMemory !== state.frozenRefId ? { frozenRefId: frozenNonMemory } : {}),
+          ...(nextSemanticStatus !== undefined ? { semanticStatus: nextSemanticStatus } : {}),
           lastError: null,
           diagnostics: { ...state.diagnostics, ...result.diagnosticsPatch }
         }
       })
+      const { cards, frozenRefId, expireHeldCards } = get()
+      scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
     })()
   },
 
@@ -553,8 +743,11 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         card,
         ...state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
       ].slice(0, MAX_RECENT_CARDS),
-      cards: state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
+      cards: state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
+      ...(state.frozenRefId === card.canonicalVerseId ? { frozenRefId: null } : {})
     }))
+    const { cards, frozenRefId, expireHeldCards } = get()
+    scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
     return true
   },
 

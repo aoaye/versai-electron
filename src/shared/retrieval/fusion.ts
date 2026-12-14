@@ -9,6 +9,10 @@ export interface SourceHit {
   chunkId?: string | null
   /** Present on lexical hits — which translation produced the hit (VRS-133). */
   translationId?: string | null
+  /** Normalized cosine similarity in [0, 1] when available on semantic hits (VRS-354). */
+  semanticScore?: number
+  /** Rank-1 vs rank-2 cosine gap in [0, 1] when available on semantic hits (VRS-354). */
+  semanticMargin?: number
 }
 
 export interface RetrievalCandidate {
@@ -25,6 +29,14 @@ export interface RetrievalCandidate {
   /** Distinct lexical translation ids that contributed after the agreement cap. */
   agreementCount?: number
   agreementTranslationIds?: string[]
+  /** Normalized semantic cosine similarity in [0, 1] (VRS-354). */
+  semanticScore?: number
+  /** Top-1 vs top-2 distinct-verse semantic cosine margin in [0, 1] (VRS-354). */
+  semanticMargin?: number
+  /** Ratio of distinctive query content tokens matched in the verse text (VRS-354). */
+  lexicalOverlap?: number
+  /** Count of distinctive query content tokens matched in the verse text (VRS-354). */
+  lexicalOverlapCount?: number
 }
 
 export interface RetrievalFusionSourceContribution {
@@ -110,6 +122,40 @@ function bestRankBySourceVerse(hits: readonly SourceHit[]): {
   return { ranks: [...ranks.values()], chunkIdsByVerse }
 }
 
+function semanticMetaByVerse(
+  hits: readonly SourceHit[]
+): Map<string, { semanticScore?: number; semanticMargin?: number }> {
+  const meta = new Map<string, { semanticScore?: number; semanticMargin?: number }>()
+  for (const hit of hits) {
+    if (hit.source !== 'semantic' || !hit.canonicalVerseId) continue
+    if (hit.semanticScore == null && hit.semanticMargin == null) continue
+    const prev = meta.get(hit.canonicalVerseId) ?? {}
+    meta.set(hit.canonicalVerseId, {
+      ...(hit.semanticScore != null
+        ? {
+            semanticScore:
+              prev.semanticScore != null
+                ? Math.max(prev.semanticScore, hit.semanticScore)
+                : hit.semanticScore
+          }
+        : prev.semanticScore != null
+          ? { semanticScore: prev.semanticScore }
+          : {}),
+      ...(hit.semanticMargin != null
+        ? {
+            semanticMargin:
+              prev.semanticMargin != null
+                ? Math.max(prev.semanticMargin, hit.semanticMargin)
+                : hit.semanticMargin
+          }
+        : prev.semanticMargin != null
+          ? { semanticMargin: prev.semanticMargin }
+          : {})
+    })
+  }
+  return meta
+}
+
 export interface FuseSourceHitsOptions {
   /** Max lexical translation contributions per verse (VRS-133 agreement boost cap). */
   agreementCap?: number
@@ -126,6 +172,7 @@ export function fuseSourceHits(
       ? options.agreementCap
       : Number.POSITIVE_INFINITY
   const { ranks, chunkIdsByVerse } = bestRankBySourceVerse(hits)
+  const semanticMeta = semanticMetaByVerse(hits)
   const byVerse = new Map<
     string,
     {
@@ -183,16 +230,21 @@ export function fuseSourceHits(
   }
 
   return [...byVerse.entries()]
-    .map(([canonicalVerseId, value]) => ({
-      canonicalVerseId,
-      spanEndVerseId: canonicalVerseId,
-      score: value.score,
-      sources: uniqueSources(value.sources),
-      sourceRanks: value.sourceRanks,
-      chunkIds: uniqueChunkIds(chunkIdsByVerse.get(canonicalVerseId) ?? []),
-      agreementCount: value.agreementTranslationIds.length,
-      agreementTranslationIds: value.agreementTranslationIds
-    }))
+    .map(([canonicalVerseId, value]) => {
+      const sem = semanticMeta.get(canonicalVerseId)
+      return {
+        canonicalVerseId,
+        spanEndVerseId: canonicalVerseId,
+        score: value.score,
+        sources: uniqueSources(value.sources),
+        sourceRanks: value.sourceRanks,
+        chunkIds: uniqueChunkIds(chunkIdsByVerse.get(canonicalVerseId) ?? []),
+        agreementCount: value.agreementTranslationIds.length,
+        agreementTranslationIds: value.agreementTranslationIds,
+        ...(sem?.semanticScore != null ? { semanticScore: sem.semanticScore } : {}),
+        ...(sem?.semanticMargin != null ? { semanticMargin: sem.semanticMargin } : {})
+      }
+    })
     .sort(
       (a, b) =>
         b.score - a.score ||
@@ -357,6 +409,18 @@ export function expandAdjacentCandidates(
         if (previous == null || rank < previous) sourceRanks[source] = rank
       }
     }
+    const semanticScores = group
+      .map((r) => r.candidate.semanticScore)
+      .filter((v): v is number => v != null)
+    const semanticMargins = group
+      .map((r) => r.candidate.semanticMargin)
+      .filter((v): v is number => v != null)
+    const lexicalOverlaps = group
+      .map((r) => r.candidate.lexicalOverlap)
+      .filter((v): v is number => v != null)
+    const lexicalCounts = group
+      .map((r) => r.candidate.lexicalOverlapCount)
+      .filter((v): v is number => v != null)
     expanded.push({
       canonicalVerseId: first.canonicalVerseId,
       spanEndVerseId: last.canonicalVerseId,
@@ -365,7 +429,11 @@ export function expandAdjacentCandidates(
       sourceRanks: Object.keys(sourceRanks).length > 0 ? sourceRanks : undefined,
       chunkIds: uniqueChunkIds(group.flatMap((row) => row.candidate.chunkIds)),
       agreementCount: agreementIds.length,
-      agreementTranslationIds: agreementIds
+      agreementTranslationIds: agreementIds,
+      ...(semanticScores.length > 0 ? { semanticScore: Math.max(...semanticScores) } : {}),
+      ...(semanticMargins.length > 0 ? { semanticMargin: Math.max(...semanticMargins) } : {}),
+      ...(lexicalOverlaps.length > 0 ? { lexicalOverlap: Math.max(...lexicalOverlaps) } : {}),
+      ...(lexicalCounts.length > 0 ? { lexicalOverlapCount: Math.max(...lexicalCounts) } : {})
     })
   }
 

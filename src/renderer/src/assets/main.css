@@ -214,3 +214,12 @@ textarea {
   content: attr(data-list-marker) ' ';
   white-space: pre;
 }
+
+@keyframes versai-hold-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

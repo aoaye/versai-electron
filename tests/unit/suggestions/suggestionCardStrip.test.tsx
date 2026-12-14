@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
@@ -48,7 +48,10 @@ describe('SuggestionCardStrip', () => {
             referenceLabel: 'John 3:15'
           }
         ],
-        frozenRefId: null
+        frozenRefId: null,
+        enabled: true,
+        semanticStatus: 'ready',
+        holdWindowMs: 10_000
       })
     })
   })
@@ -74,5 +77,100 @@ describe('SuggestionCardStrip', () => {
     await user.click(screen.getByRole('button', { name: 'John 3:15' }))
 
     expect(useLiveSuggestionStore.getState().cards[0]?.referenceLabel).toBe('John 3:15')
+  })
+
+  it('freezes on hover, pauses the hold countdown bar, and dismisses via the close button (VRS-354)', async () => {
+    const user = userEvent.setup()
+    act(() => {
+      useLiveSuggestionStore.setState({
+        cards: [{ ...card, heldUntilMs: Date.now() + 10_000 }]
+      })
+    })
+
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+
+    const suggestionCard = screen.getByTestId('suggestion-card-JHN.3.16')
+    expect(suggestionCard).toHaveAttribute('data-held', 'true')
+
+    const holdBar = screen.getByTestId('suggestion-hold-bar-JHN.3.16')
+    expect(holdBar.style.animationPlayState).toBe('running')
+
+    await user.hover(suggestionCard)
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('JHN.3.16')
+    expect(holdBar.style.animationPlayState).toBe('paused')
+
+    await user.unhover(suggestionCard)
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBeNull()
+
+    await user.click(screen.getByTestId('suggestion-dismiss-JHN.3.16'))
+    expect(useLiveSuggestionStore.getState().cards).toEqual([])
+  })
+
+  it('shows a non-intrusive semantic-not-ready cue when live listening is enabled and semantic index is unavailable', () => {
+    act(() => {
+      useLiveSuggestionStore.setState({
+        enabled: true,
+        semanticStatus: 'unavailable'
+      })
+    })
+
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    expect(screen.getByTestId('suggestion-semantic-status-cue')).toBeInTheDocument()
+  })
+
+  it('keeps a hovered card frozen through pointerdown/pointerup so click-to-accept works after hold expiry', async () => {
+    const user = userEvent.setup()
+    const onAccept = jest.fn()
+    act(() => {
+      useLiveSuggestionStore.setState({
+        cards: [{ ...card, heldUntilMs: Date.now() - 1_000 }]
+      })
+    })
+
+    render(<SuggestionCardStrip onAccept={onAccept} />)
+
+    const suggestionCard = screen.getByTestId('suggestion-card-JHN.3.16')
+    await user.hover(suggestionCard)
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('JHN.3.16')
+
+    await user.click(suggestionCard)
+    expect(onAccept).toHaveBeenCalledTimes(1)
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('JHN.3.16')
+  })
+
+  it('does not clear frozenRefId for another card when pointerLeave fires on a non-hovered card', async () => {
+    const user = userEvent.setup()
+    act(() => {
+      useLiveSuggestionStore.setState({
+        cards: [
+          card,
+          {
+            ...card,
+            canonicalVerseId: 'ROM.8.28',
+            spanEndVerseId: 'ROM.8.28',
+            referenceLabel: 'Romans 8:28'
+          }
+        ]
+      })
+    })
+
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+
+    await user.hover(screen.getByTestId('suggestion-card-ROM.8.28'))
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('ROM.8.28')
+
+    fireEvent.pointerLeave(screen.getByTestId('suggestion-card-JHN.3.16'))
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('ROM.8.28')
+  })
+
+  it('clears frozenRefId when unmounted while a card is hovered', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<SuggestionCardStrip onAccept={jest.fn()} />)
+
+    await user.hover(screen.getByTestId('suggestion-card-JHN.3.16'))
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBe('JHN.3.16')
+
+    unmount()
+    expect(useLiveSuggestionStore.getState().frozenRefId).toBeNull()
   })
 })
