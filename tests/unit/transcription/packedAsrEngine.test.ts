@@ -615,19 +615,17 @@ describe('downloadable speech packs', () => {
     dualEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
     dualEngine.notifySpeechEnd()
 
-    // Utterance 2 starts while U1 Pass 2 is still in flight
+    // Utterance 2 starts while U1 Pass 2 is still in flight -> both U1 and U2 stay visible in provisionalTail
     mockReady.mockReturnValueOnce(true)
     mockGetResult.mockReturnValue({ text: 'first verse second verse' })
     dualEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 1000 })
-    expect(stabilizer.getSnapshot().display.provisionalTail).toBe('second verse')
+    expect(stabilizer.getSnapshot().display.provisionalTail).toBe('first verse second verse')
 
-    // U1 Pass 2 resolves -> clears provisionalTail and resets engine.partial so next U2 chunk re-publishes partial
+    // U1 Pass 2 resolves -> commits U1 while U2 stays immediately visible in provisionalTail without another chunk
     await new Promise((r) => setTimeout(r, 0))
     releaseU1()
     await new Promise((r) => setTimeout(r, 10))
-    mockReady.mockReturnValueOnce(true)
-    mockGetResult.mockReturnValue({ text: 'first verse second verse' })
-    dualEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 1560 })
+    expect(stabilizer.getSnapshot().display.committedText).toBe('First verse finalized.')
     expect(stabilizer.getSnapshot().display.provisionalTail).toBe('second verse')
 
     // U2 ends -> U2 Pass 2 resolves after U1 in strict order
@@ -642,5 +640,293 @@ describe('downloadable speech packs', () => {
       'Second verse finalized.'
     ])
     await dualEngine.stop()
+  })
+
+  it('recovers U1->U2 boundary word shifts in extractStreamDelta and bounds Pass-2 queue/timeout fallback (VRS-355)', async () => {
+    expect(
+      extractStreamDelta('in the book of habakkuk chapter two', 'in the book of have a cook')
+    ).toBe('chapter two')
+    expect(
+      extractStreamDelta('in the book of habakkuk chapter two verse', 'in the book of have a cook')
+    ).toBe('chapter two verse')
+    expect(
+      extractStreamDelta('we should say alright now let us pray', 'we should say all right')
+    ).toBe('now let us pray')
+    // Negative controls: contraction expansions and N->N revisions must not leak spurious words
+    expect(extractStreamDelta('we know he is not', "we know he isn't")).toBe('')
+    expect(extractStreamDelta("we know he isn't", 'we know he is not')).toBe('')
+    expect(extractStreamDelta('the lord said i can not', 'the lord said i cannot')).toBe('')
+    expect(extractStreamDelta('for god so loved the', 'for god so loved the world')).toBe('')
+    expect(extractStreamDelta('for god so loved the earth', 'for god so loved the world')).toBe('')
+    expect(extractStreamDelta('for god so loved this earth', 'for god so loved the world')).toBe('')
+    expect(
+      extractStreamDelta('for god so loved this earth he gave', 'for god so loved the world')
+    ).toBe('he gave')
+
+    let releaseU1!: () => void
+    const createdOptions: Array<unknown> = []
+    const transcribe = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseU1 = () => resolve('U1 parakeet')
+          })
+      )
+      .mockImplementationOnce(
+        (_pcm, _sr, signal?: AbortSignal) =>
+          new Promise<string>((resolve) => {
+            signal?.addEventListener('abort', () => resolve(''), { once: true })
+          })
+      )
+    const engine = new PackedAsrEngine(
+      'nemotron-en',
+      '/nemotron-fixture',
+      (_dir, options) => {
+        createdOptions.push(options)
+        return {
+          isAvailable: () => true,
+          transcribe,
+          dispose: jest.fn()
+        }
+      },
+      { maxPendingSecondPassJobs: 2, secondPassTimeoutMs: 25 }
+    )
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    engine.onHypothesis((e) => {
+      stabilizer.ingest(e)
+    })
+    await engine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    expect(createdOptions[0]).toEqual(expect.objectContaining({ numThreads: expect.any(Number) }))
+
+    // U1 queues (pending = 1): each decodeOnline call checks isReady() until false
+    mockReady
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+    mockGetResult.mockReturnValue({ text: 'u1 nemotron' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+    engine.notifySpeechEnd()
+
+    // U2 queues (pending = 2 -> will time out after 25 ms and fall back to u2 nemotron)
+    mockGetResult.mockReturnValue({ text: 'u1 nemotron u2 nemotron' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 1000 })
+    engine.notifySpeechEnd()
+
+    // U3 exceeds maxPendingSecondPassJobs=2 -> emits Pass-1 fallback immediately, ordered after U1 & U2
+    mockGetResult.mockReturnValue({ text: 'u1 nemotron u2 nemotron u3 nemotron' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 2000 })
+    engine.notifySpeechEnd()
+
+    // Before U1 resolves, U3 must NOT leapfrog U1
+    expect(stabilizer.getSnapshot().retrieval.committedText).toBe('')
+
+    await new Promise((r) => setTimeout(r, 0))
+    releaseU1()
+    await engine.flushPending()
+    expect(stabilizer.getSnapshot().retrieval.committedText).toBe(
+      'U1 parakeet u2 nemotron u3 nemotron'
+    )
+    await engine.stop()
+  })
+
+  it('retires empty Pass-1 partials cleanly and isolates Pass-2 counters across resetBuffer (VRS-355)', async () => {
+    let releaseOld!: () => void
+    const transcribe = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseOld = () => resolve('stale from prior session')
+          })
+      )
+      .mockResolvedValueOnce('fresh session parakeet')
+    const engine = new PackedAsrEngine(
+      'nemotron-en',
+      '/nemotron-fixture',
+      () => ({
+        isAvailable: () => true,
+        transcribe,
+        dispose: jest.fn()
+      }),
+      { maxPendingSecondPassJobs: 1, secondPassTimeoutMs: 0 }
+    )
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    engine.onHypothesis((e) => stabilizer.ingest(e))
+    await engine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+
+    // Session 1: U1 queued then resetBuffer() called while in flight
+    mockReady
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+    mockGetResult.mockReturnValue({ text: 'old partial' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 0 })
+    engine.notifySpeechEnd()
+    await new Promise((r) => setTimeout(r, 0))
+    engine.resetBuffer()
+    stabilizer.reset()
+
+    // Session 2: U1 queues, then old job resolves -> must NOT corrupt Session 2's counter or text
+    mockReady
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+    mockGetResult.mockReturnValue({ text: 'new partial' })
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 1000 })
+    engine.notifySpeechEnd()
+    releaseOld()
+    await engine.flushPending()
+    expect(stabilizer.getSnapshot().display.committedText).toBe('Fresh session parakeet')
+
+    // Pause-boundary soft rollover (>= 22s) resets stream at utterance boundary
+    const callsBefore = mockCreateStream.mock.calls.length
+    for (let i = 0; i < 40; i++) {
+      mockReady.mockReturnValueOnce(true).mockReturnValueOnce(false)
+      mockGetResult.mockReturnValue({ text: 'continuous speech' })
+      engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: i * 560 })
+    }
+    mockReady.mockReturnValueOnce(true).mockReturnValueOnce(false)
+    engine.notifySpeechEnd()
+    mockReady.mockReturnValueOnce(true).mockReturnValueOnce(false)
+    engine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 25_000 })
+    expect(mockCreateStream.mock.calls.length).toBeGreaterThan(callsBefore)
+
+    await engine.stop()
+
+    // Short (<560ms) U1 followed by U2 while U1 Pass-2 is in-flight preserves U1 -> U2 order
+    let releaseShortU1!: () => void
+    const shortEngine = new PackedAsrEngine('nemotron-en', '/nemotron-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: jest
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<string>((resolve) => {
+              releaseShortU1 = () => resolve('Amen.')
+            })
+        )
+        .mockResolvedValueOnce('Second sentence.'),
+      dispose: jest.fn()
+    }))
+    const shortStabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    shortEngine.onHypothesis((e) => shortStabilizer.ingest(e))
+    await shortEngine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    mockReady
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+    mockGetResult.mockReturnValueOnce({ text: 'amen' }).mockReturnValueOnce({ text: 'amen second' })
+    // Short (<560ms) U1: no chunk partial before notifySpeechEnd
+    shortEngine.pushAudio(new Float32Array(1600), { audioStartMs: 0 })
+    shortEngine.notifySpeechEnd()
+    // U2 emits partial while U1 Pass-2 is still pending
+    shortEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 500 })
+    shortEngine.notifySpeechEnd()
+    await new Promise((r) => setTimeout(r, 0))
+    releaseShortU1()
+    await shortEngine.flushPending()
+    expect(shortStabilizer.getSnapshot().display.committedText).toBe('Amen. Second sentence.')
+    await shortEngine.stop()
+
+    // Empty-Pass-1 U1 (Nemotron returns '') followed by U2 partial still commits U1 -> U2 in windowStartMs order
+    let releaseQuietU1!: () => void
+    const quietEngine = new PackedAsrEngine('nemotron-en', '/nemotron-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: jest
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<string>((resolve) => {
+              releaseQuietU1 = () => resolve('Quiet amen.')
+            })
+        )
+        .mockResolvedValueOnce('Next verse.'),
+      dispose: jest.fn()
+    }))
+    const quietStabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    quietEngine.onHypothesis((e) => quietStabilizer.ingest(e))
+    await quietEngine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    mockReady
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+    mockGetResult.mockReturnValueOnce({ text: '' }).mockReturnValueOnce({ text: 'next' })
+    quietEngine.pushAudio(new Float32Array(4800), { audioStartMs: 0 })
+    quietEngine.notifySpeechEnd()
+    quietEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES), { audioStartMs: 500 })
+    quietEngine.notifySpeechEnd()
+    await new Promise((r) => setTimeout(r, 0))
+    releaseQuietU1()
+    await quietEngine.flushPending()
+    expect(quietStabilizer.getSnapshot().display.committedText).toBe('Quiet amen. Next verse.')
+    await quietEngine.stop()
+
+    // Standalone parakeet-tdt-en does NOT drop >45s queued segments or timeout on secondPassTimeoutMs
+    const standaloneTranscribe = jest
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise<string>((resolve) => setTimeout(() => resolve('Segment one.'), 15))
+      )
+      .mockResolvedValueOnce('Segment two.')
+    const standaloneEngine = new PackedAsrEngine(
+      'parakeet-tdt-en',
+      '/parakeet-fixture',
+      () => ({
+        isAvailable: () => true,
+        transcribe: standaloneTranscribe,
+        dispose: jest.fn()
+      }),
+      { secondPassTimeoutMs: 5 }
+    )
+    const standaloneFinals: string[] = []
+    standaloneEngine.onHypothesis((e) => {
+      if (e.kind === 'final') standaloneFinals.push(e.text)
+    })
+    await standaloneEngine.start(defaultTranscriptionConfig({ backendId: 'parakeet-tdt-en' }))
+    standaloneEngine.pushAudio(new Float32Array(25 * 16000).fill(0.1), { audioStartMs: 0 })
+    standaloneEngine.notifySpeechEnd()
+    standaloneEngine.pushAudio(new Float32Array(25 * 16000).fill(0.1), { audioStartMs: 26000 })
+    standaloneEngine.notifySpeechEnd()
+    await standaloneEngine.flushPending()
+    expect(standaloneFinals).toEqual(['Segment one.', 'Segment two.'])
+    await standaloneEngine.stop()
   })
 })

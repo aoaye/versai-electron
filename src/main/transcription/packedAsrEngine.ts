@@ -13,8 +13,22 @@ import type {
   TranscriptionHypothesis
 } from '../../shared/transcription'
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
-import { ParakeetOfflineDecoder } from './parakeetOfflineDecoder'
+import {
+  dualPassParakeetThreads,
+  ParakeetOfflineDecoder,
+  type ParakeetOfflineDecoderOptions
+} from './parakeetOfflineDecoder'
 import type { SecondPassFinalizer } from './whisperSecondPassFinalizer'
+
+export interface PackedAsrEngineOptions {
+  maxPendingSecondPassJobs?: number
+  maxPendingSecondPassSamples?: number
+  secondPassTimeoutMs?: number
+}
+
+const DEFAULT_MAX_PENDING_SECOND_PASS_JOBS = 4
+const DEFAULT_MAX_PENDING_SECOND_PASS_SAMPLES = 45 * AUDIO_SAMPLE_RATE
+const SOFT_ROLLOVER_SAMPLES = 22 * AUDIO_SAMPLE_RATE
 
 interface UtteranceSnapshot {
   utteranceId: string
@@ -205,6 +219,62 @@ export function extractStreamDelta(fullText: string, committedPrefix: string): s
     }
   }
 
+  // 2.5 Boundary-shift recovery when U1's trailing 2-3 words collapse into 1 token on U2 arrival.
+  if (prefixWords.length >= 5) {
+    for (let trim = 2; trim <= 3; trim++) {
+      const anchorLen = Math.min(3, prefixWords.length - trim)
+      if (anchorLen < 2) continue
+      const expected = prefixWords.length - trim - anchorLen
+      const anchor = prefixWords.slice(expected, expected + anchorLen)
+      const trimmedTailList = prefixWords.slice(expected + anchorLen)
+      const trimmedTail = new Set(trimmedTailList)
+      const joinedTrimmed = trimmedTailList.join('')
+      const searchFrom = Math.max(0, expected - 2)
+      const searchTo = Math.min(fullTokens.length - anchorLen - 2, expected + 2)
+      for (let i = searchFrom; i <= searchTo; i++) {
+        let ok = true
+        for (let j = 0; j < anchorLen; j++) {
+          if (fullTokens[i + j].norm !== anchor[j]) {
+            ok = false
+            break
+          }
+        }
+        if (!ok) continue
+        const collapsed = fullTokens[i + anchorLen]?.norm ?? ''
+        const firstNext = fullTokens[i + anchorLen + 1]?.norm ?? ''
+        const isCollapseMatch =
+          collapsed === joinedTrimmed ||
+          (collapsed.length >= 6 &&
+            collapsed.slice(0, 2) === joinedTrimmed.slice(0, 2) &&
+            joinedTrimmed.includes(collapsed[collapsed.length - 1]))
+        if (
+          isCollapseMatch &&
+          !collapsed.includes("'") &&
+          !trimmedTail.has(collapsed) &&
+          !trimmedTail.has(firstNext) &&
+          fullTokens.length - (i + anchorLen + 1) >= 2
+        ) {
+          return cleanTail(
+            fullTokens
+              .slice(i + anchorLen + 1)
+              .map((t) => t.raw)
+              .join(' ')
+          )
+        }
+      }
+    }
+  }
+
+  // 2.6 Guard against 1->2 contraction/compound expansions (e.g. "isn't" -> "is not", "cannot" -> "can not").
+  if (
+    prefixWords.length >= 2 &&
+    fullTokens.length === prefixWords.length + 1 &&
+    prefixWords.slice(0, -1).every((w, idx) => fullTokens[idx]?.norm === w) &&
+    prefixWords.at(-1)!.startsWith(fullTokens[fullTokens.length - 2].norm)
+  ) {
+    return ''
+  }
+
   // 3. Safe tail fallback: never re-emit the entire prior committed stream.
   return fullTokens.length > prefixWords.length
     ? cleanTail(
@@ -240,18 +310,25 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private utteranceId = ''
   private revision = 0
   private partial = ''
+  private emittedPass1ForUtterance = false
   private committedStreamText = ''
   private language = 'auto'
   private sessionGeneration = 0
   private activeAbort?: AbortController
+  private activeSecondPassAbort?: AbortController
   private pendingFinal: Promise<void> = Promise.resolve()
+  private pendingSecondPassJobs = 0
+  private pendingSecondPassSamples = 0
   private readonly listeners = new Set<(event: TranscriptionHypothesis) => void>()
 
   constructor(
     readonly id: AsrPackId,
     private readonly dir?: string,
-    private readonly createParakeet: (dir: string) => SecondPassFinalizer = (modelDir) =>
-      new ParakeetOfflineDecoder(modelDir)
+    private readonly createParakeet: (
+      dir: string,
+      options?: ParakeetOfflineDecoderOptions
+    ) => SecondPassFinalizer = (modelDir, options) => new ParakeetOfflineDecoder(modelDir, options),
+    private readonly engineOptions: PackedAsrEngineOptions = {}
   ) {
     const pack = ASR_PACKS[id]
     this.capabilities = {
@@ -326,7 +403,9 @@ export class PackedAsrEngine implements TranscriptionEngine {
     )
 
     if (this.id === 'nemotron-en' && config.secondPassPackDirectory) {
-      const candidate = this.createParakeet(config.secondPassPackDirectory)
+      const candidate = this.createParakeet(config.secondPassPackDirectory, {
+        numThreads: dualPassParakeetThreads()
+      })
       if (candidate.isAvailable()) {
         this.parakeet = candidate
       } else {
@@ -497,19 +576,80 @@ export class PackedAsrEngine implements TranscriptionEngine {
     parakeet: SecondPassFinalizer,
     samples: Float32Array,
     fallbackText: string,
-    snapshot: UtteranceSnapshot
+    snapshot: UtteranceSnapshot,
+    emittedPass1 = false
   ): void {
+    const hasFallback = this.id !== 'parakeet-tdt-en'
+    const maxJobs =
+      this.engineOptions.maxPendingSecondPassJobs ?? DEFAULT_MAX_PENDING_SECOND_PASS_JOBS
+    const maxSamples =
+      this.engineOptions.maxPendingSecondPassSamples ?? DEFAULT_MAX_PENDING_SECOND_PASS_SAMPLES
+
+    if (
+      hasFallback &&
+      (this.pendingSecondPassJobs >= maxJobs ||
+        this.pendingSecondPassSamples + samples.length > maxSamples)
+    ) {
+      if (fallbackText) {
+        this.emitSnapshot(fallbackText, true, snapshot)
+      } else if (emittedPass1) {
+        this.emitSnapshot('', true, snapshot, { allowEmpty: true })
+      }
+      return
+    }
+
     const generation = this.sessionGeneration
-    const signal = this.ensureAbortController().signal
+    const sessionSignal = this.ensureAbortController().signal
+    this.pendingSecondPassJobs += 1
+    this.pendingSecondPassSamples += samples.length
+
     const run = async (): Promise<void> => {
-      if (generation !== this.sessionGeneration || signal.aborted) return
-      const pass2Text = await parakeet.transcribe(samples, AUDIO_SAMPLE_RATE, signal)
-      if (generation !== this.sessionGeneration || signal.aborted) return
-      const finalText = pass2Text || fallbackText
-      if (!finalText) return
-      this.emitSnapshot(finalText, true, snapshot)
-      // If a subsequent utterance is already active, allow its next partial to refresh provisionalTail.
-      if (this.samples > 0) this.partial = ''
+      const jobAbort = new AbortController()
+      this.activeSecondPassAbort = jobAbort
+      const onSessionAbort = (): void => jobAbort.abort()
+      sessionSignal.addEventListener('abort', onSessionAbort, { once: true })
+      const configuredTimeout = this.engineOptions.secondPassTimeoutMs
+      const timeoutMs = !hasFallback
+        ? 0
+        : (configuredTimeout ??
+          Math.max(6_000, Math.round((samples.length / AUDIO_SAMPLE_RATE) * 2_000)))
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              jobAbort.abort()
+            }, timeoutMs)
+          : null
+      timer?.unref?.()
+
+      try {
+        if (generation !== this.sessionGeneration || sessionSignal.aborted) return
+        let pass2Text = ''
+        try {
+          pass2Text = await parakeet.transcribe(samples, AUDIO_SAMPLE_RATE, jobAbort.signal)
+        } catch {
+          pass2Text = ''
+        }
+        if (generation !== this.sessionGeneration || sessionSignal.aborted) return
+        const finalText = pass2Text || fallbackText
+        if (finalText) {
+          this.emitSnapshot(finalText, true, snapshot)
+        } else if (emittedPass1) {
+          this.emitSnapshot('', true, snapshot, { allowEmpty: true })
+        }
+      } finally {
+        if (timer) clearTimeout(timer)
+        sessionSignal.removeEventListener('abort', onSessionAbort)
+        if (this.activeSecondPassAbort === jobAbort) {
+          this.activeSecondPassAbort = undefined
+        }
+        if (generation === this.sessionGeneration) {
+          this.pendingSecondPassJobs = Math.max(0, this.pendingSecondPassJobs - 1)
+          this.pendingSecondPassSamples = Math.max(
+            0,
+            this.pendingSecondPassSamples - samples.length
+          )
+        }
+      }
     }
     this.pendingFinal = this.pendingFinal.then(run, run)
   }
@@ -521,23 +661,31 @@ export class PackedAsrEngine implements TranscriptionEngine {
     }
     const parakeet = this.parakeet?.isAvailable() ? this.parakeet : undefined
     const { fullText, deltaText } = this.decodeOnline(remainder, true, hardReset, Boolean(parakeet))
+    if (parakeet && !this.emittedPass1ForUtterance && deltaText) {
+      this.emit(deltaText, false)
+    }
     const utterancePcm = parakeet
       ? concatFloat32Arrays(this.utteranceFrames, this.samples)
       : undefined
-    const snapshot = parakeet ? this.captureUtteranceSnapshot() : undefined
+    const emittedPass1 = this.emittedPass1ForUtterance
+    const snapshot =
+      parakeet || (!deltaText && emittedPass1) ? this.captureUtteranceSnapshot() : undefined
     if (hardReset) {
       this.clearStreamState()
     } else {
       if (fullText) this.committedStreamText = fullText
       this.samples = 0
       this.partial = ''
+      this.emittedPass1ForUtterance = false
       this.revision = 0
       this.pendingChunks = []
       this.pendingSamples = 0
       this.utteranceFrames = []
     }
     if (parakeet && utterancePcm && snapshot) {
-      this.enqueueParakeetFinal(parakeet, utterancePcm, deltaText, snapshot)
+      this.enqueueParakeetFinal(parakeet, utterancePcm, deltaText, snapshot, emittedPass1)
+    } else if (!parakeet && !deltaText && emittedPass1 && snapshot) {
+      this.emitSnapshot('', true, snapshot, { allowEmpty: true })
     }
   }
 
@@ -548,7 +696,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
       const snapshot = this.captureUtteranceSnapshot()
       const parakeet = this.parakeet
       this.clearStreamState()
-      this.enqueueParakeetFinal(parakeet, samples, '', snapshot)
+      this.enqueueParakeetFinal(parakeet, samples, '', snapshot, false)
       return
     }
     if (!this.model) return
@@ -565,7 +713,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
     } else {
       const hardReset =
         this.streamPolicy === 'per-utterance' ||
-        this.streamSamples + this.tailSamples >= MAX_SEGMENT_SAMPLES
+        this.streamSamples + this.tailSamples >= SOFT_ROLLOVER_SAMPLES
       this.finalizeOnline(hardReset)
     }
   }
@@ -573,11 +721,17 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private emit(text: string, final: boolean): void {
     if (!text || (!final && this.partial === text)) return
     this.partial = text
+    if (!final) this.emittedPass1ForUtterance = true
     this.emitSnapshot(text, final, this.captureUtteranceSnapshot())
   }
 
-  private emitSnapshot(text: string, final: boolean, snapshot: UtteranceSnapshot): void {
-    if (!text) return
+  private emitSnapshot(
+    text: string,
+    final: boolean,
+    snapshot: UtteranceSnapshot,
+    options?: { allowEmpty?: boolean }
+  ): void {
+    if (!text && !options?.allowEmpty) return
     const isOffline = !ASR_PACKS[this.id].streaming
     const event: TranscriptionHypothesis = {
       text,
@@ -608,6 +762,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
     this.samples = 0
     this.streamSamples = 0
     this.partial = ''
+    this.emittedPass1ForUtterance = false
     this.committedStreamText = ''
     this.revision = 0
   }
@@ -616,6 +771,10 @@ export class PackedAsrEngine implements TranscriptionEngine {
     this.sessionGeneration++
     this.activeAbort?.abort()
     this.activeAbort = undefined
+    this.activeSecondPassAbort?.abort()
+    this.activeSecondPassAbort = undefined
+    this.pendingSecondPassJobs = 0
+    this.pendingSecondPassSamples = 0
     this.clearStreamState()
   }
 

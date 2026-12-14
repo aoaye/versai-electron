@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
 import { updateInferenceMetrics } from '../ml/inferenceDiagnostics'
@@ -7,6 +8,12 @@ import { stripNonSpeechTags } from './nonWordGuard'
 import { MIN_SECOND_PASS_SAMPLES, type SecondPassFinalizer } from './whisperSecondPassFinalizer'
 
 export const PARAKEET_DEFAULT_NUM_THREADS = 4
+
+export function dualPassParakeetThreads(cpuCount = cpus().length): number {
+  if (cpuCount <= 4) return 1
+  if (cpuCount <= 8) return 2
+  return Math.min(PARAKEET_DEFAULT_NUM_THREADS, Math.max(2, Math.floor(cpuCount / 4)))
+}
 export const PARAKEET_SILENCE_WINDOW_MIN_S = 11
 export const PARAKEET_SILENCE_WINDOW_MAX_S = 18
 export const PARAKEET_ENERGY_FRAME_MS = 40

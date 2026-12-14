@@ -39,6 +39,7 @@ export default defineConfig({
             'src/main/transcription/recordingLyricsUtility.ts'
           ),
           transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts'),
+          secondPassUtility: resolve(__dirname, 'src/main/transcription/secondPassUtility.ts'),
           structuredGenerationUtility: resolve(
             __dirname,
             'src/main/structuredGeneration/utilityEntry.ts'

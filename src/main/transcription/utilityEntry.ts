@@ -1,4 +1,7 @@
+import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
 import { PackedAsrEngine } from './packedAsrEngine'
+import { dualPassParakeetThreads } from './parakeetOfflineDecoder'
+import { RemoteSecondPassFinalizer, type SecondPassPortLike } from './remoteSecondPassFinalizer'
 import { isAsrPackId } from '../../shared/transcription/modelPacks'
 import { parentPort } from 'node:worker_threads'
 import { ZIPFORMER_EN_BACKEND_ID, type TranscriptionEngine } from '../../shared/transcription'
@@ -68,14 +71,17 @@ let activeEngine: TranscriptionEngine | null = null
 let unsubHypothesis: (() => void) | null = null
 
 let audioPort: { close?: () => void } | null = null
+let secondPassFinalizer: RemoteSecondPassFinalizer | null = null
 
 port?.on('message', (event) => {
   const raw = event as {
-    ports?: Array<{
-      on?: (ev: string, fn: (e: unknown) => void) => void
-      start?: () => void
-      close?: () => void
-    }>
+    ports?: Array<
+      Partial<SecondPassPortLike> & {
+        on?: (ev: string, fn: (e: unknown) => void) => void
+        start?: () => void
+        close?: () => void
+      }
+    >
   }
   const payload = unwrapUtilityMessage<HostToUtility>(event)
   if (payload?.type === 'audio-port' && Array.isArray(raw?.ports) && raw.ports[0]) {
@@ -89,6 +95,16 @@ port?.on('message', (event) => {
     transferred.start?.()
     return
   }
+  if (
+    payload?.type === 'second-pass-port' &&
+    Array.isArray(raw?.ports) &&
+    raw.ports[0] &&
+    typeof raw.ports[0].postMessage === 'function'
+  ) {
+    secondPassFinalizer?.dispose()
+    secondPassFinalizer = new RemoteSecondPassFinalizer(raw.ports[0] as SecondPassPortLike)
+    return
+  }
   void handle(payload)
 })
 
@@ -98,8 +114,28 @@ async function handle(message: HostToUtility): Promise<void> {
       unsubHypothesis?.()
       unsubHypothesis = null
       await activeEngine?.stop()
+      const remotePass2 =
+        secondPassFinalizer &&
+        message.config.backendId === 'nemotron-en' &&
+        message.config.secondPassPackDirectory
+          ? secondPassFinalizer
+          : null
+      if (remotePass2 && message.config.secondPassPackDirectory) {
+        await remotePass2.init(message.config.secondPassPackDirectory, dualPassParakeetThreads())
+      }
       activeEngine = isAsrPackId(message.config.backendId)
-        ? new PackedAsrEngine(message.config.backendId, message.config.packDirectory)
+        ? new PackedAsrEngine(
+            message.config.backendId,
+            message.config.packDirectory,
+            remotePass2
+              ? () => ({
+                  isAvailable: () => remotePass2.isAvailable(),
+                  transcribe: (samples, sampleRate, signal) =>
+                    remotePass2.transcribe(samples, sampleRate ?? AUDIO_SAMPLE_RATE, signal),
+                  dispose: () => remotePass2.resetDecoder()
+                })
+              : undefined
+          )
         : message.config.backendId === ZIPFORMER_EN_BACKEND_ID
           ? new SherpaZipformerEngine()
           : createMoonshineWithScheduler()
