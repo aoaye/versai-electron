@@ -19,6 +19,24 @@ describe('same-model provider fallback', () => {
     expect(build).toHaveBeenCalledTimes(2)
   })
 
+  it('replays a failed async operation once on CPU via runAsync and stays there', async () => {
+    const build = jest.fn((device: string) => device)
+    const session = createSherpaModel('test-async', build, 'dml')
+    const result = await session.runAsync(async (device) => {
+      if (device === 'directml') throw new Error('async device lost')
+      return 'async transcript'
+    })
+    expect(result).toBe('async transcript')
+    expect(await session.runAsync(async (device) => device)).toBe('cpu')
+    expect(build.mock.calls).toEqual([['directml'], ['cpu']])
+    await expect(
+      session.runAsync(async () => {
+        throw new Error('async cpu failure')
+      })
+    ).rejects.toThrow('async cpu failure')
+    expect(build).toHaveBeenCalledTimes(2)
+  })
+
   it('releases the GPU pipeline before replay and serializes overlapping requests', async () => {
     const events: string[] = []
     const session = await createDevicePipeline(

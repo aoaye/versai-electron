@@ -858,7 +858,11 @@ Buffer 20 ms frames into 560 ms model chunks, replace the 1.0 s end-of-speech pa
 
 ### VRS-351 — Add NVIDIA Parakeet-TDT 0.6B v2 INT8 as the high-accuracy local transcription pack and Pass-2 finalizer
 
-460 MB `sherpa-onnx` offline pack with silence-valley splitting and gain normalisation, replacing Whisper Tiny as Pass 2 when installed (measured 7.0% / 4.7% sermon WER, 4/4 verse references, RTF 0.17–0.26 on CPU). Blocks VRS-352.
+460 MB `sherpa-onnx` offline pack with silence-valley splitting and gain normalisation, wired into `PackedAsrEngine` for standalone high-accuracy mode and `Nemotron → Parakeet` dual-pass finalization (measured 7.0% / 4.7% sermon WER, 4/4 verse references, RTF 0.17–0.26 on CPU). Blocks VRS-352, VRS-353.
+
+### VRS-353 — Replace manual ASR model picker with 4-tier automatic quality routing (Basic / Standard / High / Ultra)
+
+Remove raw ML model selection from Settings UI and route `Basic` (`Zipformer + Whisper`), `Standard` (`Nemotron`), `High` (`Parakeet Standalone`), and `Ultra` (`Nemotron → Parakeet`) automatically with explicit user-consented pack downloads. Blocked by VRS-351.
 
 ### VRS-347 — Add scripture passage history stack and verse-completion auto-advance follow-along
 

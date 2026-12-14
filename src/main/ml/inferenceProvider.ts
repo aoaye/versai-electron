@@ -24,6 +24,7 @@ export interface SherpaModel<T> {
   readonly current: T
   readonly requestedProvider: string
   run<R>(operation: (model: T) => R): R
+  runAsync<R>(operation: (model: T) => Promise<R>): Promise<R>
 }
 
 export function createSherpaModel<T>(
@@ -64,6 +65,14 @@ export function createSherpaModel<T>(
       } catch (error) {
         current = fallback(error)
         return operation(current)
+      }
+    },
+    async runAsync(operation) {
+      try {
+        return await operation(current)
+      } catch (error) {
+        current = fallback(error)
+        return await operation(current)
       }
     }
   }

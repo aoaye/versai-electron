@@ -60,6 +60,8 @@ export type SystemPerformanceMode = 'quality' | 'balanced' | 'low-power'
 export interface TranscriptionConfig {
   /** Main-process-resolved verified model pack, never accepted from renderer IPC. */
   packDirectory?: string
+  /** Main-process-resolved verified Pass-2 offline finalizer pack, never accepted from renderer IPC. */
+  secondPassPackDirectory?: string
   sampleRate: number
   windowMs: number
   hopMs: number
@@ -131,6 +133,8 @@ export interface TranscriptionEngine {
   updateContext?(context: TranscriptionContext): Promise<void>
   /** Update unified system performance mode dynamically (AI-14). */
   setPerformanceMode?(mode: SystemPerformanceMode): void
+  /** Await any in-flight async finalization before reading final transcript state. */
+  flushPending?(): Promise<void>
   onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void
   stop(): Promise<void>
 }

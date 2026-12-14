@@ -152,6 +152,41 @@ describe('AudioSection', () => {
     }
   })
 
+  it('displays Parakeet TDT download size, CC-BY-4.0 attribution, and pause-finalization note', async () => {
+    const status = { id: 'parakeet-tdt-en', installed: false, bytes: 661288526, progress: null }
+    const api = window.api
+    Object.assign(window, {
+      api: {
+        ...api,
+        transcription: {
+          ...api?.transcription,
+          listPacks: async () => ({ success: true, data: [status] }),
+          installPack: jest.fn()
+        }
+      }
+    })
+    Element.prototype.scrollIntoView ??= jest.fn()
+    try {
+      render(<AudioSection matchingIds={null} />)
+      fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
+        key: 'ArrowDown'
+      })
+      const option = await screen.findByRole('option', {
+        name: 'English · High Accuracy (Parakeet TDT)'
+      })
+      fireEvent.keyDown(option, { key: 'Enter' })
+      expect(
+        await screen.findByText(/English only, finalizes after each pause/i)
+      ).toBeInTheDocument()
+      expect(screen.getByText(/CC-BY-4\.0/i)).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Download and use Parakeet TDT English (631 MiB)' })
+      ).toBeInTheDocument()
+    } finally {
+      Object.assign(window, { api })
+    }
+  })
+
   it('renders Download button for uninstalled Accurate retrieval tier and surfaces install error', async () => {
     const installModel = jest.fn(async () => ({
       success: false,

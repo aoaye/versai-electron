@@ -309,6 +309,9 @@ async function replay(
     engine.notifySpeechEnd?.()
     if (engine instanceof WhisperOnlyReplayEngine && engine.hasPendingDecode()) await engine.flush()
     if (engine instanceof HybridReplayEngine && !paced) await engine.flush()
+    if (!(engine instanceof WhisperOnlyReplayEngine) && !(engine instanceof HybridReplayEngine)) {
+      await engine.flushPending?.()
+    }
     frameWorkTotalMs += performance.now() - frameStarted
     if (engine instanceof HybridReplayEngine && paced) await engine.flush()
   } finally {
@@ -382,7 +385,12 @@ async function desktopReplay(
   trace = false,
   replayEngine?: TranscriptionEngine,
   paced = false,
-  capture: { continuous?: boolean; preRollMs?: number; minSilenceMs?: number } = {}
+  capture: {
+    continuous?: boolean
+    preRollMs?: number
+    minSilenceMs?: number
+    secondPassPackDirectory?: string
+  } = {}
 ): Promise<ClipResult[]> {
   const utterances: ZipformerFinalizationTrace[] = []
   const engine =
@@ -400,7 +408,13 @@ async function desktopReplay(
     defaultTranscriptionConfig({
       performanceMode: mode,
       ...(isAsrPackId(engine.id)
-        ? { backendId: engine.id, spokenLanguage: ASR_PACKS[engine.id].language }
+        ? {
+            backendId: engine.id,
+            spokenLanguage: ASR_PACKS[engine.id].language,
+            ...(capture.secondPassPackDirectory
+              ? { secondPassPackDirectory: capture.secondPassPackDirectory }
+              : {})
+          }
         : {})
     })
   )
@@ -551,6 +565,7 @@ async function main(): Promise<void> {
       'whisper-base': { type: 'string' },
       'asr-pack': { type: 'string' },
       'asr-pack-dir': { type: 'string' },
+      'second-pass-parakeet-dir': { type: 'string' },
       gate: { type: 'boolean' },
       stages: { type: 'boolean' },
       'whisper-only': { type: 'boolean' },
@@ -585,7 +600,7 @@ async function main(): Promise<void> {
   const pack = values['asr-pack']
   if (Boolean(pack) !== Boolean(values['asr-pack-dir']) || (pack && !isAsrPackId(pack)))
     throw new Error(
-      'Provide --asr-pack <nemotron-en|nemotron-multi|qwen-mixed> and --asr-pack-dir <verified-directory>'
+      'Provide --asr-pack <nemotron-en|nemotron-multi|qwen-mixed|parakeet-tdt-en> and --asr-pack-dir <verified-directory>'
     )
   if (!values['skip-baselines'] && !resolveWhisperSecondPassModelDir())
     throw new Error('Bundled Whisper Tiny English is required for the Balanced comparison')
@@ -748,19 +763,24 @@ async function main(): Promise<void> {
     }
     if (isAsrPackId(pack) && values['asr-pack-dir']) {
       const covered = clips.filter(({ language }) => {
-        if (pack === 'nemotron-en') return /^en(?:-|$)/.test(language)
+        if (pack === 'nemotron-en' || pack === 'parakeet-tdt-en') return /^en(?:-|$)/.test(language)
         const tags = language.split('+').map((tag) => new Intl.Locale(tag).language)
         if (tags.length > 1) return tags.length === 2 && tags.includes('en') && tags.includes('zh')
         return ASR_PACKS[pack].capability.languages.includes(tags[0])
       })
       if (!covered.length) throw new Error('No matching clips for this transcription pack')
-      runs[pack] = await desktopReplay(
+      const secondPassPackDirectory = values['second-pass-parakeet-dir']
+        ? resolve(values['second-pass-parakeet-dir'])
+        : undefined
+      const runKey = secondPassPackDirectory ? `${pack}+parakeet-tdt-en` : pack
+      runs[runKey] = await desktopReplay(
         covered,
         'quality',
         temp,
         false,
         new PackedAsrEngine(pack, resolve(values['asr-pack-dir'])),
-        values.paced
+        values.paced,
+        secondPassPackDirectory ? { secondPassPackDirectory } : {}
       )
     }
     if (values.stages) {

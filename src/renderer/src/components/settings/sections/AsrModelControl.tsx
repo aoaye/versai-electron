@@ -17,7 +17,8 @@ const labels: Record<LiveTranscriptionBackendId, string> = {
   'moonshine-base': 'English · Moonshine Base',
   'nemotron-en': 'English · Quality (Nemotron)',
   'nemotron-multi': 'Multilingual · Streaming (Nemotron)',
-  'qwen-mixed': 'English–Mandarin · Utterance end (Qwen)'
+  'qwen-mixed': 'English–Mandarin · Utterance end (Qwen)',
+  'parakeet-tdt-en': 'English · High Accuracy (Parakeet TDT)'
 }
 
 export function AsrModelControl({
@@ -120,6 +121,17 @@ export function AsrModelControl({
         <p className="text-xs text-text-secondary">
           Captions and suggestions update after each speech segment, up to 30 seconds.
         </p>
+      )}
+      {selected === 'parakeet-tdt-en' && (
+        <div className="space-y-0.5 text-xs text-text-secondary">
+          <p>{ASR_PACKS['parakeet-tdt-en'].operatorNote}</p>
+          {ASR_PACKS['parakeet-tdt-en'].attribution && (
+            <p className="text-[11px] text-text-muted">
+              {ASR_PACKS['parakeet-tdt-en'].attribution}
+              {pack ? ` · ${Math.ceil(pack.bytes / 1048576)} MiB` : ''}
+            </p>
+          )}
+        </div>
       )}
       {needsDownload && (
         <div className="mt-xs flex flex-wrap items-center gap-xs">

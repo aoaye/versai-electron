@@ -13,6 +13,17 @@ import type {
   TranscriptionHypothesis
 } from '../../shared/transcription'
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
+import { ParakeetOfflineDecoder } from './parakeetOfflineDecoder'
+import type { SecondPassFinalizer } from './whisperSecondPassFinalizer'
+
+interface UtteranceSnapshot {
+  utteranceId: string
+  revision: number
+  startMs: number
+  endMs: number
+  capturedStartMs?: number
+  capturedEndMs?: number
+}
 
 interface Stream {
   acceptWaveform(packet: { sampleRate: number; samples: Float32Array }): void
@@ -213,9 +224,11 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private readonly tailSamples: number
   private readonly streamPolicy: AsrStreamPolicy
   private model?: SherpaModel<Recognizer>
+  private parakeet?: SecondPassFinalizer
   private stream?: Stream
   private owner?: Recognizer
   private frames: Float32Array[] = []
+  private utteranceFrames: Float32Array[] = []
   private pendingChunks: Float32Array[] = []
   private pendingSamples = 0
   private samples = 0
@@ -229,11 +242,16 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private partial = ''
   private committedStreamText = ''
   private language = 'auto'
+  private sessionGeneration = 0
+  private activeAbort?: AbortController
+  private pendingFinal: Promise<void> = Promise.resolve()
   private readonly listeners = new Set<(event: TranscriptionHypothesis) => void>()
 
   constructor(
     readonly id: AsrPackId,
-    private readonly dir?: string
+    private readonly dir?: string,
+    private readonly createParakeet: (dir: string) => SecondPassFinalizer = (modelDir) =>
+      new ParakeetOfflineDecoder(modelDir)
   ) {
     const pack = ASR_PACKS[id]
     this.capabilities = {
@@ -257,6 +275,19 @@ export class PackedAsrEngine implements TranscriptionEngine {
       config.spokenLanguage?.mode === 'fixed'
         ? new Intl.Locale(config.spokenLanguage.language).language
         : 'auto'
+
+    if (this.id === 'parakeet-tdt-en') {
+      const decoder = this.createParakeet(dir)
+      if (!decoder.isAvailable()) {
+        decoder.dispose?.()
+        throw new Error(
+          'Parakeet transcription pack is incomplete. Re-download it in Settings → Audio.'
+        )
+      }
+      this.parakeet = decoder
+      return
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const sherpa = require('sherpa-onnx-node') as Record<
       'OnlineRecognizer' | 'OfflineRecognizer',
@@ -293,10 +324,19 @@ export class PackedAsrEngine implements TranscriptionEngine {
           enableEndpoint: false
         })
     )
+
+    if (this.id === 'nemotron-en' && config.secondPassPackDirectory) {
+      const candidate = this.createParakeet(config.secondPassPackDirectory)
+      if (candidate.isAvailable()) {
+        this.parakeet = candidate
+      } else {
+        candidate.dispose?.()
+      }
+    }
   }
 
   pushAudio(pcm: Float32Array, timing?: TranscriptionAudioFrameTiming): void {
-    if (!this.model || !pcm.length) return
+    if ((!this.model && !this.parakeet) || !pcm.length) return
     let offset = 0
     const baseTime = timing?.audioStartMs ?? this.endMs
     const capSamples = this.chunkSamples > 0 ? this.streamSamples : this.samples
@@ -331,6 +371,9 @@ export class PackedAsrEngine implements TranscriptionEngine {
           : timing.capturedStartMs + (offset * 1000) / AUDIO_SAMPLE_RATE
 
       if (this.chunkSamples > 0) {
+        if (this.parakeet?.isAvailable()) {
+          this.utteranceFrames.push(frame)
+        }
         this.pendingChunks.push(frame)
         this.pendingSamples += count
         while (this.pendingSamples >= this.chunkSamples) {
@@ -382,8 +425,9 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private decodeOnline(
     chunk: Float32Array | undefined,
     final: boolean,
-    hardReset: boolean
-  ): string {
+    hardReset: boolean,
+    suppressFinalEmit = false
+  ): { fullText: string; deltaText: string } {
     const tail = final && this.tailSamples > 0 ? new Float32Array(this.tailSamples) : undefined
     const fullText = this.model!.run((recognizer) => {
       const createStream = !this.stream || this.owner !== recognizer
@@ -421,12 +465,53 @@ export class PackedAsrEngine implements TranscriptionEngine {
       this.frames.push(tail)
       this.streamSamples += tail.length
     }
-    const text =
+    const deltaText =
       this.streamPolicy === 'continuous'
         ? extractStreamDelta(fullText, this.committedStreamText)
         : fullText
-    this.emit(text, final)
-    return fullText
+    if (!suppressFinalEmit) {
+      this.emit(deltaText, final)
+    }
+    return { fullText, deltaText }
+  }
+
+  private ensureAbortController(): AbortController {
+    if (!this.activeAbort || this.activeAbort.signal.aborted) {
+      this.activeAbort = new AbortController()
+    }
+    return this.activeAbort
+  }
+
+  private captureUtteranceSnapshot(): UtteranceSnapshot {
+    return {
+      utteranceId: this.utteranceId,
+      revision: ++this.revision,
+      startMs: this.startMs,
+      endMs: this.endMs,
+      capturedStartMs: this.capturedStartMs,
+      capturedEndMs: this.capturedEndMs
+    }
+  }
+
+  private enqueueParakeetFinal(
+    parakeet: SecondPassFinalizer,
+    samples: Float32Array,
+    fallbackText: string,
+    snapshot: UtteranceSnapshot
+  ): void {
+    const generation = this.sessionGeneration
+    const signal = this.ensureAbortController().signal
+    const run = async (): Promise<void> => {
+      if (generation !== this.sessionGeneration || signal.aborted) return
+      const pass2Text = await parakeet.transcribe(samples, AUDIO_SAMPLE_RATE, signal)
+      if (generation !== this.sessionGeneration || signal.aborted) return
+      const finalText = pass2Text || fallbackText
+      if (!finalText) return
+      this.emitSnapshot(finalText, true, snapshot)
+      // If a subsequent utterance is already active, allow its next partial to refresh provisionalTail.
+      if (this.samples > 0) this.partial = ''
+    }
+    this.pendingFinal = this.pendingFinal.then(run, run)
   }
 
   private finalizeOnline(hardReset: boolean): void {
@@ -434,9 +519,14 @@ export class PackedAsrEngine implements TranscriptionEngine {
     if (remainder && remainder.length > 0) {
       this.frames.push(remainder)
     }
-    const fullText = this.decodeOnline(remainder, true, hardReset)
+    const parakeet = this.parakeet?.isAvailable() ? this.parakeet : undefined
+    const { fullText, deltaText } = this.decodeOnline(remainder, true, hardReset, Boolean(parakeet))
+    const utterancePcm = parakeet
+      ? concatFloat32Arrays(this.utteranceFrames, this.samples)
+      : undefined
+    const snapshot = parakeet ? this.captureUtteranceSnapshot() : undefined
     if (hardReset) {
-      this.resetBuffer()
+      this.clearStreamState()
     } else {
       if (fullText) this.committedStreamText = fullText
       this.samples = 0
@@ -444,11 +534,24 @@ export class PackedAsrEngine implements TranscriptionEngine {
       this.revision = 0
       this.pendingChunks = []
       this.pendingSamples = 0
+      this.utteranceFrames = []
+    }
+    if (parakeet && utterancePcm && snapshot) {
+      this.enqueueParakeetFinal(parakeet, utterancePcm, deltaText, snapshot)
     }
   }
 
   notifySpeechEnd(): void {
-    if (!this.model || !this.samples) return
+    if ((!this.model && !this.parakeet) || !this.samples) return
+    if (this.id === 'parakeet-tdt-en' && this.parakeet) {
+      const samples = concatFloat32Arrays(this.frames, this.samples)
+      const snapshot = this.captureUtteranceSnapshot()
+      const parakeet = this.parakeet
+      this.clearStreamState()
+      this.enqueueParakeetFinal(parakeet, samples, '', snapshot)
+      return
+    }
+    if (!this.model) return
     if (this.chunkSamples === 0) {
       const samples = concatFloat32Arrays(this.frames, this.samples)
       const text = this.model.run((recognizer) => {
@@ -458,7 +561,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
         return recognizer.getResult(stream).text?.trim() ?? ''
       })
       this.emit(text, true)
-      this.resetBuffer()
+      this.clearStreamState()
     } else {
       const hardReset =
         this.streamPolicy === 'per-utterance' ||
@@ -470,30 +573,36 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private emit(text: string, final: boolean): void {
     if (!text || (!final && this.partial === text)) return
     this.partial = text
+    this.emitSnapshot(text, final, this.captureUtteranceSnapshot())
+  }
+
+  private emitSnapshot(text: string, final: boolean, snapshot: UtteranceSnapshot): void {
+    if (!text) return
+    const isOffline = !ASR_PACKS[this.id].streaming
     const event: TranscriptionHypothesis = {
       text,
       kind: final ? 'final' : 'partial',
-      utteranceId: this.utteranceId,
-      revision: ++this.revision,
+      utteranceId: snapshot.utteranceId,
+      revision: snapshot.revision,
       backendId: this.id,
       profileId: this.id,
-      hypothesisContract:
-        this.id === 'qwen-mixed' ? 'cumulative-utterance' : 'streaming-incremental',
-      windowStartMs: this.startMs,
-      windowEndMs: this.endMs,
-      audioTimeMs: this.endMs,
+      hypothesisContract: isOffline ? 'cumulative-utterance' : 'streaming-incremental',
+      windowStartMs: snapshot.startMs,
+      windowEndMs: snapshot.endMs,
+      audioTimeMs: snapshot.endMs,
       wallTimeMs: Date.now(),
-      capturedStartMs: this.capturedStartMs,
-      capturedEndMs: this.capturedEndMs,
-      hopMs: this.chunkMs > 0 ? this.chunkMs : this.endMs - this.startMs
+      capturedStartMs: snapshot.capturedStartMs,
+      capturedEndMs: snapshot.capturedEndMs,
+      hopMs: this.chunkMs > 0 ? this.chunkMs : snapshot.endMs - snapshot.startMs
     }
     for (const listener of this.listeners) listener(event)
   }
 
-  resetBuffer(): void {
+  private clearStreamState(): void {
     this.stream = undefined
     this.owner = undefined
     this.frames = []
+    this.utteranceFrames = []
     this.pendingChunks = []
     this.pendingSamples = 0
     this.samples = 0
@@ -502,14 +611,30 @@ export class PackedAsrEngine implements TranscriptionEngine {
     this.committedStreamText = ''
     this.revision = 0
   }
+
+  resetBuffer(): void {
+    this.sessionGeneration++
+    this.activeAbort?.abort()
+    this.activeAbort = undefined
+    this.clearStreamState()
+  }
+
+  async flushPending(): Promise<void> {
+    await this.pendingFinal
+  }
+
   onHypothesis(listener: (event: TranscriptionHypothesis) => void): () => void {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)
     }
   }
+
   async stop(): Promise<void> {
     this.resetBuffer()
+    this.parakeet?.dispose?.()
+    this.parakeet = undefined
     this.model = undefined
+    await this.pendingFinal
   }
 }

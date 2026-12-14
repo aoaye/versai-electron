@@ -81,12 +81,22 @@ function loadSherpaOnnx(): SherpaOfflineAsrModule {
   return require('sherpa-onnx-node') as SherpaOfflineAsrModule
 }
 
+export interface SecondPassFinalizer {
+  isAvailable(): boolean
+  transcribe(
+    samples: Float32Array,
+    sampleRate?: number,
+    signal?: AbortSignal
+  ): string | Promise<string>
+  dispose?(): void
+}
+
 /**
  * Second-pass offline Whisper utterance finalizer powered by `sherpa-onnx-node`
  * `OfflineRecognizer`. Degrades cleanly to unavailable (`isAvailable() === false`)
  * when model files are absent so Pass 1 streaming continues uninterrupted.
  */
-export class WhisperSecondPassFinalizer {
+export class WhisperSecondPassFinalizer implements SecondPassFinalizer {
   private recognizer: SherpaModel<SherpaOfflineRecognizer> | null = null
   private readonly available: boolean
 

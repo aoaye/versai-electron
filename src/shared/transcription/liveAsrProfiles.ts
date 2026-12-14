@@ -141,20 +141,23 @@ const PROFILES: LiveAsrProfile[] = [
 ]
 
 for (const id of ASR_PACK_IDS) {
+  const isOffline = !ASR_PACKS[id].streaming
   PROFILES.push({
     ...PROFILES[0],
     id,
     backendId: id,
     modelId: ASR_PACKS[id].modelId,
-    windowMs: 560,
+    windowMs: id === 'parakeet-tdt-en' ? 18000 : 560,
     hopMs: 560,
     minWindowMs: 20,
-    hypothesisContract: id === 'qwen-mixed' ? 'cumulative-utterance' : 'streaming-incremental',
-    policy: id === 'qwen-mixed' ? 'vad-gated-decode-once' : 'windowed',
+    hypothesisContract: isOffline ? 'cumulative-utterance' : 'streaming-incremental',
+    policy: isOffline ? 'vad-gated-decode-once' : 'windowed',
     notes:
       id === 'qwen-mixed'
         ? 'English–Mandarin utterance-end decoding'
-        : 'Streaming transducer with 560 ms chunks'
+        : id === 'parakeet-tdt-en'
+          ? 'English high-accuracy offline transducer (silence-split <= 18 s)'
+          : 'Streaming transducer with 560 ms chunks'
   })
 }
 

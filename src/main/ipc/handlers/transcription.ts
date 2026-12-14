@@ -185,12 +185,18 @@ export function registerTranscriptionHandlers(): void {
             : 'No installed transcription profile supports the selected spoken language'
         )
       }
+      const secondPassPackDirectory =
+        packId === 'nemotron-en' &&
+        installedPacks.some((entry) => entry.id === 'parakeet-tdt-en' && entry.installed)
+          ? asrPackDirectory(packRoot(), 'parakeet-tdt-en')
+          : undefined
       await host.start({
         ...parsed,
         ...(packId
           ? {
               ...liveTranscriptionProfile(packId),
-              packDirectory: asrPackDirectory(packRoot(), packId)
+              packDirectory: asrPackDirectory(packRoot(), packId),
+              ...(secondPassPackDirectory ? { secondPassPackDirectory } : {})
             }
           : {}),
         performanceMode,
