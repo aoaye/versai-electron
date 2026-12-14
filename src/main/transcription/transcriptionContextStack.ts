@@ -14,6 +14,7 @@ export type BookDisplayNamesFn = (languageTag?: string) => string[]
  */
 export class TranscriptionContextStack {
   private layers: TranscriptionContextLayers = emptyTranscriptionContextLayers()
+  private songOverride: { lyricLines: readonly string[]; songTitle?: string } | null = null
   private lastContext: TranscriptionContext = buildTranscriptionContext(this.layers)
   private readonly listBooks: BookDisplayNamesFn
 
@@ -29,6 +30,23 @@ export class TranscriptionContextStack {
     return this.lastContext
   }
 
+  private rebuildContext(): TranscriptionContext {
+    if (this.songOverride) {
+      this.lastContext = buildTranscriptionContext({
+        language: this.layers.language ?? 'en',
+        mode: 'song',
+        session: this.songOverride.songTitle ? [this.songOverride.songTitle] : [],
+        current: this.songOverride.lyricLines,
+        recent: []
+      })
+      return this.lastContext
+    }
+    const language = this.layers.language ?? 'en'
+    const bookDisplayNames = this.layers.mode === 'scripture' ? this.listBooks(language) : undefined
+    this.lastContext = buildTranscriptionContext(this.layers, { bookDisplayNames })
+    return this.lastContext
+  }
+
   /** Patch layers and rebuild. Does not restart transcription. */
   applyLayers(patch: TranscriptionContextLayers): TranscriptionContext {
     this.layers = {
@@ -39,14 +57,24 @@ export class TranscriptionContextStack {
       current: patch.current !== undefined ? patch.current : this.layers.current,
       recent: patch.recent !== undefined ? patch.recent : this.layers.recent
     }
-    const language = this.layers.language ?? 'en'
-    const bookDisplayNames = this.layers.mode === 'scripture' ? this.listBooks(language) : undefined
-    this.lastContext = buildTranscriptionContext(this.layers, { bookDisplayNames })
-    return this.lastContext
+    return this.rebuildContext()
+  }
+
+  /** Replace ASR vocabulary with the live song's lyrics and suppress Bible-book hotwords. */
+  enterSongContext(lyricLines: readonly string[], songTitle?: string): TranscriptionContext {
+    this.songOverride = { lyricLines: [...lyricLines], songTitle }
+    return this.rebuildContext()
+  }
+
+  /** Clear active song override and restore underlying base layers (including Bible hotwords). */
+  exitSongContext(): TranscriptionContext {
+    this.songOverride = null
+    return this.rebuildContext()
   }
 
   reset(): TranscriptionContext {
     this.layers = emptyTranscriptionContextLayers()
+    this.songOverride = null
     this.lastContext = buildTranscriptionContext(this.layers)
     return this.lastContext
   }

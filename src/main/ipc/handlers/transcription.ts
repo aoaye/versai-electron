@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { ASR_PACKS, isAsrPackId, type AsrPackId } from '../../../shared/transcription/modelPacks'
 import {
   DEFAULT_SPOKEN_LANGUAGE,
@@ -9,7 +8,12 @@ import {
   resolveTranscriptionStart,
   type SystemPerformanceMode
 } from '../../../shared/transcription'
-import { asrPackDirectory, listAsrPacks, installAsrPack } from '../../transcription/packInstaller'
+import {
+  asrPackDirectory,
+  installAsrPack,
+  listAsrPacks,
+  resolveAsrPackRoot
+} from '../../transcription/packInstaller'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { getVadPipeline } from '../../audio/vadPipeline'
@@ -141,7 +145,7 @@ export function registerTranscriptionHandlers(): void {
     }
   })
 
-  const packRoot = (): string => join(app.getPath('userData'), 'models', 'asr')
+  const packRoot = (): string => resolveAsrPackRoot(app.getPath('userData'))
   ipcMain.handle('transcription:list-packs', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => listAsrPacks(packRoot()))(event)

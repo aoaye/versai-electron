@@ -345,10 +345,15 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
   }
 
+  private effectiveBookNames(context: TranscriptionContext | undefined): readonly string[] {
+    if (context?.mode === 'song') return []
+    return this.options.bookNames ?? DEFAULT_BOOK_NAMES
+  }
+
   async updateContext(context: TranscriptionContext): Promise<void> {
     this.activeContext = context
     if (!this.running || !this.modelDir) return
-    const content = buildHotwordsContent(context, this.options.bookNames ?? DEFAULT_BOOK_NAMES)
+    const content = buildHotwordsContent(context, this.effectiveBookNames(context))
     const nextHash = hashHotwordsContent(content)
     this.contextPending = nextHash !== this.hotwordsHash
     if (this.segmentOpen || !this.contextPending) return
@@ -392,9 +397,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
   private rebuildRecognizer(context: TranscriptionContext | undefined): void {
     if (!this.modelDir) return
-    const content = buildHotwordsContent(context, this.options.bookNames ?? DEFAULT_BOOK_NAMES)
+    const content = buildHotwordsContent(context, this.effectiveBookNames(context))
     this.hotwordsHash = hashHotwordsContent(content)
-    this.hotwordsPath = writeHotwordsFile(content, this.options.hotwordsDir)
+    this.hotwordsPath = content ? writeHotwordsFile(content, this.options.hotwordsDir) : ''
 
     const bpeVocab = ensureBpeVocab(this.modelDir)
     const sherpa = this.options.sherpaModule ?? loadSherpaOnnx()
@@ -415,13 +420,14 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       modelConfig.bpeVocab = bpeVocab
     }
 
+    const useHotwords = Boolean(bpeVocab && this.hotwordsPath)
     const recognizerConfig: Record<string, unknown> = {
       featConfig: {
         sampleRate: this.config.sampleRate || AUDIO_SAMPLE_RATE,
         featureDim: 80
       },
       modelConfig,
-      decodingMethod: bpeVocab ? 'modified_beam_search' : 'greedy_search',
+      decodingMethod: useHotwords ? 'modified_beam_search' : 'greedy_search',
       maxActivePaths: 4,
       enableEndpoint: 1,
       rule1MinTrailingSilence: 2.4,
@@ -429,7 +435,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       rule3MinUtteranceLength: 9,
       hotwordsScore: 1.6
     }
-    if (bpeVocab && this.hotwordsPath) {
+    if (useHotwords && this.hotwordsPath) {
       recognizerConfig.hotwordsFile = this.hotwordsPath
     }
 
@@ -453,7 +459,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private buildAllowlist(): Set<string> {
     const allowlist = new Set<string>()
     const sources = [
-      ...(this.options.bookNames ?? DEFAULT_BOOK_NAMES),
+      ...this.effectiveBookNames(this.activeContext),
       ...(this.activeContext?.vocabulary ?? []),
       ...(this.activeContext?.phrases ?? [])
     ]

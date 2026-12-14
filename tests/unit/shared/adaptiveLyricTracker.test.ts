@@ -282,4 +282,73 @@ describe('adaptiveLyricTracker (VRS-166)', () => {
     expect(result.report.configuration.trackerId).toBe('adaptive-tracker-v1')
     expect(result.report.metrics.length).toBeGreaterThan(0)
   })
+
+  it('enforces 1-vs-2 window cross-section hysteresis and manual anchor precedence', () => {
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: [
+        '[Verse 1]',
+        'Alpha one two',
+        '',
+        '[Chorus]',
+        'Beta three four',
+        '',
+        '[Bridge]',
+        'Gamma five six'
+      ].join('\n'),
+      idPrefix: 'song-hyst',
+      songId: 'hyst-1'
+    })
+    const matcher = createLexicalEvidenceMatcher()
+    const tracker = createAdaptiveLyricTracker({
+      crossSectionConfirmWindows: 2,
+      crossSectionFastConfidence: 0.72,
+      minDwellMs: 0
+    })
+    tracker.bindDocument(document)
+    tracker.apply({ type: 'reset', tMs: 0, sourceRevision: document.sourceRevision })
+
+    const verseEv = matcher.match({ committedText: 'Alpha one two' }, document, { mode: 'global' })
+    tracker.apply({ type: 'evidence', tMs: 100, evidence: verseEv })
+    expect(tracker.getSnapshot().slideId).toBe(document.slides[0]!.slideId)
+
+    // Sequential-next slide (Verse 1 -> Chorus) confirms in 1 window even at 0.55
+    const chorusEv = matcher
+      .match({ committedText: 'Beta three four' }, document, { mode: 'global' })
+      .map((e, i) => (i === 0 ? { ...e, contentScore: 0.55 } : e))
+    tracker.apply({ type: 'evidence', tMs: 500, evidence: chorusEv })
+    expect(tracker.getSnapshot().slideId).toBe(document.slides[1]!.slideId)
+
+    // Low-confidence non-sequential jump (Chorus -> Verse 1 at 0.55) holds on window 1
+    const lowVerseEv = verseEv.map((e, i) => (i === 0 ? { ...e, contentScore: 0.55 } : e))
+    const holdRes = tracker.apply({ type: 'evidence', tMs: 1000, evidence: lowVerseEv })
+    expect(holdRes.snapshot.transitionReason).toBe('dwell_hold')
+    expect(holdRes.snapshot.slideId).toBe(document.slides[1]!.slideId)
+
+    // Window 2 commits the non-sequential jump
+    tracker.apply({ type: 'evidence', tMs: 1500, evidence: lowVerseEv })
+    expect(tracker.getSnapshot().slideId).toBe(document.slides[0]!.slideId)
+
+    // High-confidence (>= 0.72) non-sequential jump (Verse 1 -> Bridge) commits in 1 window
+    const bridgeEv = matcher
+      .match({ committedText: 'Gamma five six' }, document, { mode: 'global' })
+      .map((e, i) => (i === 0 ? { ...e, contentScore: 0.85 } : e))
+    tracker.apply({ type: 'evidence', tMs: 2000, evidence: bridgeEv })
+    expect(tracker.getSnapshot().slideId).toBe(document.slides[2]!.slideId)
+
+    // Manual anchor wins even over high-confidence conflicting evidence until expiry
+    tracker.apply({ type: 'manual_anchor', tMs: 2500, slideId: document.slides[1]!.slideId })
+    const blockedByManual = tracker.apply({ type: 'evidence', tMs: 3000, evidence: bridgeEv })
+    expect(blockedByManual.snapshot.slideId).toBe(document.slides[1]!.slideId)
+
+    // Pending cross-section count must reset across manual_anchor + anchor hold
+    tracker.apply({ type: 'evidence', tMs: 3200, evidence: lowVerseEv })
+    tracker.apply({ type: 'manual_anchor', tMs: 3300, slideId: document.slides[1]!.slideId })
+    // After anchor expiry (anchorExpiryMs = 8000 -> tMs 11400), a single low Verse window must still hold
+    const afterExpiry = tracker.apply({ type: 'evidence', tMs: 11400, evidence: lowVerseEv })
+    expect(afterExpiry.snapshot.transitionReason).toBe('dwell_hold')
+    expect(afterExpiry.snapshot.slideId).toBe(document.slides[1]!.slideId)
+    // Second consecutive low Verse window commits the non-sequential jump
+    const secondWindow = tracker.apply({ type: 'evidence', tMs: 11800, evidence: lowVerseEv })
+    expect(secondWindow.snapshot.slideId).toBe(document.slides[0]!.slideId)
+  })
 })

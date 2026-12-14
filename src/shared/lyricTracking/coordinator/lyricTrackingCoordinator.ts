@@ -4,7 +4,7 @@ import {
 } from '../buildLyricTrackingDocument'
 import { createLexicalEvidenceMatcher } from '../evidence/lexicalEvidenceMatcher'
 import { normalizeMatchText } from '../evidence/normalizeMatchText'
-import type { LyricEvidenceMatcher } from '../evidence/types'
+import type { LyricEvidenceMatcher, TranscriptWindow } from '../evidence/types'
 import { createAdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
 import type { AdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
 import type { LyricTrackerPolicy } from '../tracker/policy'
@@ -44,9 +44,15 @@ export interface LyricTrackingCoordinatorOptions {
   nowMs?: () => number
   /** Minimum sustained VAD silence before entering INSTRUMENTAL (ms). Defaults to 2000 ms. */
   instrumentalSilenceDelayMs?: number
+  /** Minimum tracker confidence before local-only scope is tried first. Default 0. */
+  localScopeMinConfidence?: number
+  /** Minimum local top contentScore before falling back to global scope. Default 0.25. */
+  localFallbackMinScore?: number
   /** Async persistence; failures must not throw into Live path. */
   persistInterpreted?: (event: InterpretedLyricTrackerEvent) => void | Promise<void>
   onSnapshot?: (snapshot: LyricTrackingSessionSnapshot) => void
+  onSongBound?: (context: LyricTrackingLiveSongContext, document: LyricTrackingDocument) => void
+  onSongUnbound?: (reason: string) => void
 }
 
 type FactualWork =
@@ -71,9 +77,17 @@ export class LyricTrackingCoordinator {
   private readonly persistInterpreted?: LyricTrackingCoordinatorOptions['persistInterpreted']
   private readonly onSnapshot?: LyricTrackingCoordinatorOptions['onSnapshot']
   private readonly instrumentalSilenceDelayMs: number
+  private readonly localScopeMinConfidence: number
+  private readonly localFallbackMinScore: number
+  private readonly onSongBound?: (
+    context: LyricTrackingLiveSongContext,
+    document: LyricTrackingDocument
+  ) => void
+  private readonly onSongUnbound?: (reason: string) => void
   private readonly factualQueue: BoundedQueue<FactualWork>
   private readonly vadQueue: BoundedQueue<VadEvent>
   private readonly provisionalSlot = new CoalesceSlot<StabilizedTranscriptSnapshot>()
+  private readonly windowSlot = new CoalesceSlot<TranscriptWindow>()
   private readonly committedQueue: BoundedQueue<StabilizedTranscriptSnapshot>
 
   private health: LyricTrackingHealth = 'OFF'
@@ -107,6 +121,10 @@ export class LyricTrackingCoordinator {
     this.instrumentalSilenceDelayMs = options?.instrumentalSilenceDelayMs ?? 2000
     this.persistInterpreted = options?.persistInterpreted
     this.onSnapshot = options?.onSnapshot
+    this.localScopeMinConfidence = options?.localScopeMinConfidence ?? 0
+    this.localFallbackMinScore = options?.localFallbackMinScore ?? 0.25
+    this.onSongBound = options?.onSongBound
+    this.onSongUnbound = options?.onSongUnbound
     this.factualQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
     this.vadQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
     this.committedQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
@@ -157,6 +175,7 @@ export class LyricTrackingCoordinator {
    * Bind Live song context from a command boundary (not Preview).
    */
   bindLiveSong(context: LyricTrackingLiveSongContext): LyricTrackingSessionSnapshot {
+    const hadPreviousSong = Boolean(this.context)
     this.clearQueuedWork()
     this.diagnostics.clear()
     this.stageLatenciesMs.length = 0
@@ -258,12 +277,21 @@ export class LyricTrackingCoordinator {
       this.health = 'ERROR'
       this.lastError = error instanceof Error ? error.message : String(error)
       this.document = null
+      this.context = null
+      if (hadPreviousSong) {
+        this.onSongUnbound?.('bind_error')
+      }
+    }
+
+    if (this.document && this.context && (this.health === 'ACTIVE' || this.health === 'DEGRADED')) {
+      this.onSongBound?.(this.context, this.document)
     }
 
     return this.publish()
   }
 
   unbindLiveSong(reason = 'unbind'): LyricTrackingSessionSnapshot {
+    const hadContext = Boolean(this.context)
     if (this.context) {
       this.tracker.apply({ type: 'end_song', tMs: this.advanceMs(this.logicalMs + 1) })
     }
@@ -278,6 +306,9 @@ export class LyricTrackingCoordinator {
     this.lastError = reason === 'unbind' ? null : reason
     this.lastPersistedKey = null
     this.lastEmittedDocument = undefined
+    if (hadContext) {
+      this.onSongUnbound?.(reason)
+    }
     return this.publish()
   }
 
@@ -334,6 +365,15 @@ export class LyricTrackingCoordinator {
     } else {
       this.provisionalSlot.set(snapshot)
     }
+    this.drain()
+  }
+
+  ingestTranscriptWindow(window: TranscriptWindow): void {
+    if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+    if (!this.document || !this.context) return
+    if (!window.committedText.trim() && !window.provisionalTail?.trim()) return
+
+    this.windowSlot.set(window)
     this.drain()
   }
 
@@ -460,6 +500,11 @@ export class LyricTrackingCoordinator {
       const provisional = this.provisionalSlot.take()
       if (provisional) {
         this.applyTranscript(provisional)
+      }
+
+      const rollingWindow = this.windowSlot.take()
+      if (rollingWindow) {
+        this.applyTranscriptWindow(rollingWindow)
       }
     } finally {
       this.draining = false
@@ -623,14 +668,6 @@ export class LyricTrackingCoordinator {
     if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
     // A final may arrive after speechEnd. Only a new speechStart cancels the silence timer.
 
-    const started = this.nowMs()
-    const wallDelta = Math.max(0, this.nowMs() - this.logicalClockOriginMs)
-    const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
-    const trackerSnap = this.tracker.getSnapshot()
-    const anchorLineId = trackerSnap.lineId ?? trackerSnap.lastConfidentAnchor?.lineId
-
-    // Once anchored, a complete sung line is more specific than the service
-    // history. Short fragments still need the recognizer's surrounding words.
     if (!snapshot.retrieval.committedText) {
       this.recentCommits = []
       this.matchedCommit = null
@@ -648,59 +685,84 @@ export class LyricTrackingCoordinator {
       this.matchedCommit =
         phrase.tokens.length >= 3 && this.lyricLines.has(phrase.text) ? delta : null
     }
+    const trackerSnap = this.tracker.getSnapshot()
     const committedText =
       (trackerSnap.lastConfidentAnchor && this.matchedCommit) ||
       this.recentCommits.join(' ') ||
       snapshot.retrieval.committedText
-    let scope: 'local' | 'global' = 'local'
-    let evidence = this.matcher.match(
+
+    this.evaluateTranscriptWindow(
       {
         committedText,
-        provisionalTail: snapshot.display.provisionalTail,
-        tMs
+        provisionalTail: snapshot.display.provisionalTail
       },
-      this.document,
-      {
-        mode: 'local',
-        anchorLineId: anchorLineId ?? undefined,
-        neighbourhoodRadius: 8,
-        maxCandidates: 32
-      }
+      Boolean(snapshot.revision),
+      snapshot.retrieval.committedText
     )
+  }
+
+  private applyTranscriptWindow(window: TranscriptWindow): void {
+    if (!this.document || !this.context) return
+    if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+    this.evaluateTranscriptWindow(window, true, window.committedText)
+  }
+
+  private evaluateTranscriptWindow(
+    window: TranscriptWindow,
+    hasRevision: boolean,
+    rawCommittedPreview: string
+  ): void {
+    if (!this.document || !this.context) return
+    const started = this.nowMs()
+    const wallDelta = Math.max(0, this.nowMs() - this.logicalClockOriginMs)
+    const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
+    const trackerSnap = this.tracker.getSnapshot()
+    const anchorLineId = trackerSnap.lineId ?? trackerSnap.lastConfidentAnchor?.lineId
+
+    const tryLocalFirst =
+      trackerSnap.mode === 'TRACKING' &&
+      Boolean(anchorLineId) &&
+      trackerSnap.confidence >= this.localScopeMinConfidence
+
+    let scope: 'local' | 'global' = tryLocalFirst ? 'local' : 'global'
+    let evidence = tryLocalFirst
+      ? this.matcher.match({ ...window, tMs }, this.document, {
+          mode: 'local',
+          anchorLineId: anchorLineId ?? undefined,
+          neighbourhoodRadius: 8,
+          maxCandidates: 32
+        })
+      : this.matcher.match({ ...window, tMs }, this.document, { mode: 'global', maxCandidates: 64 })
 
     const top = evidence[0]
     if (
-      !top ||
-      top.contentScore < 0.25 ||
-      trackerSnap.mode === 'REACQUIRING' ||
-      trackerSnap.mode === 'IDLE' ||
-      trackerSnap.mode === 'UNCERTAIN'
+      tryLocalFirst &&
+      (!top ||
+        top.contentScore < this.localFallbackMinScore ||
+        trackerSnap.mode === 'REACQUIRING' ||
+        trackerSnap.mode === 'IDLE' ||
+        trackerSnap.mode === 'UNCERTAIN')
     ) {
       scope = 'global'
-      evidence = this.matcher.match(
-        {
-          committedText,
-          provisionalTail: snapshot.display.provisionalTail,
-          tMs
-        },
-        this.document,
-        { mode: 'global', maxCandidates: 64 }
-      )
+      evidence = this.matcher.match({ ...window, tMs }, this.document, {
+        mode: 'global',
+        maxCandidates: 64
+      })
     }
 
     const matchMs = Math.max(0, this.nowMs() - started)
     const trackerStarted = this.nowMs()
     const result = this.tracker.apply({ type: 'evidence', tMs, evidence })
-    this.earlyCueSlideId = this.findEarlyCue(snapshot.display.provisionalTail, result.snapshot)
+    this.earlyCueSlideId = this.findEarlyCue(window.provisionalTail ?? '', result.snapshot)
     const trackerMs = Math.max(0, this.nowMs() - trackerStarted)
     const totalMs = Math.max(0, this.nowMs() - started)
     this.recordStageLatency(totalMs)
     this.recordTrace({
       parentTraceId: null,
       tMs,
-      transcriptCommittedPreview: snapshot.retrieval.committedText,
-      transcriptProvisionalPreview: snapshot.display.provisionalTail,
-      transcriptHasRevision: Boolean(snapshot.revision),
+      transcriptCommittedPreview: rawCommittedPreview,
+      transcriptProvisionalPreview: window.provisionalTail ?? '',
+      transcriptHasRevision: hasRevision,
       evidence: {
         scope,
         topContentScore: evidence[0]?.contentScore ?? 0,
@@ -741,6 +803,7 @@ export class LyricTrackingCoordinator {
     this.vadQueue.drain()
     this.committedQueue.drain()
     this.provisionalSlot.take()
+    this.windowSlot.take()
   }
 
   private recordStageLatency(totalMs: number): void {

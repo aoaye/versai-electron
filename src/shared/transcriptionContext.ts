@@ -18,6 +18,7 @@ export interface TranscriptionContextLayers {
 
 /** Merged payload backends may consume (prompt / vocabulary / previous text). */
 export interface TranscriptionContext {
+  readonly mode?: TranscriptionModeId
   readonly language?: string
   readonly prompt?: string
   readonly vocabulary?: readonly string[]
@@ -94,6 +95,7 @@ export function buildTranscriptionContext(
   const prompt = promptParts.join('. ').slice(0, 800) || undefined
 
   return {
+    mode,
     language: layers.language ?? 'en',
     prompt,
     vocabulary: vocabulary.length > 0 ? vocabulary : undefined,
