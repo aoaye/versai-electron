@@ -1,4 +1,5 @@
 import { PackedAsrEngine } from './packedAsrEngine'
+import { getTranscriptStabilizer } from './transcriptStabilizer'
 import { isAsrPackId } from '../../shared/transcription/modelPacks'
 import {
   getElectronUtilityFork,
@@ -86,6 +87,7 @@ export class TranscriptionHost {
   private config = defaultTranscriptionConfig()
   private error: string | null = null
   private child: UtilityChild | null = null
+  private secondPassChild: UtilityChild | null = null
   private audioPort: { postMessage: (msg: HostToUtility) => void; close?: () => void } | null = null
   private engine: TranscriptionEngine | null = null
   private unEngineHypothesis: (() => void) | null = null
@@ -135,6 +137,7 @@ export class TranscriptionHost {
     this.capturePaused = paused
     if (paused) {
       this.resetSession()
+      getTranscriptStabilizer().reset()
     }
   }
 
@@ -327,6 +330,7 @@ export class TranscriptionHost {
           void this.detach()
         }
       })
+      this.setupSecondPassUtility(child)
       child.postMessage({
         type: 'start',
         config: this.config,
@@ -436,6 +440,35 @@ export class TranscriptionHost {
     })
   }
 
+  private setupSecondPassUtility(child: UtilityChild): void {
+    const fork = this.options.fork
+    if (!fork || this.config.backendId !== 'nemotron-en' || !this.config.secondPassPackDirectory) {
+      return
+    }
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const electron = require('electron') as {
+        MessageChannelMain?: new () => { port1: unknown; port2: unknown }
+      }
+      if (typeof electron?.MessageChannelMain !== 'function') return
+      const channel = new electron.MessageChannelMain()
+      const secondChild = fork(resolveSecondPassUtilityPath(__dirname))
+      this.secondPassChild = secondChild
+      secondChild.on('message', () => {
+        // Ensures utilityProcessHost forwards inference-observation / metrics telemetry to main.
+      })
+      secondChild.on('exit', () => {
+        if (this.secondPassChild === secondChild) {
+          this.secondPassChild = null
+        }
+      })
+      secondChild.postMessage({ type: 'second-pass-port' }, [channel.port1])
+      child.postMessage({ type: 'second-pass-port' }, [channel.port2])
+    } catch {
+      // Non-Electron test environment falls back to in-utility ParakeetOfflineDecoder
+    }
+  }
+
   private setupAudioPort(): void {
     this.audioPort?.close?.()
     this.audioPort = null
@@ -480,9 +513,22 @@ export class TranscriptionHost {
     this.engine = null
     if (engine) await engine.stop()
     if (this.child) {
-      this.child.postMessage({ type: 'stop' })
+      try {
+        this.child.postMessage({ type: 'stop' })
+      } catch {
+        // Child may already be closed
+      }
       this.child.kill()
       this.child = null
+    }
+    if (this.secondPassChild) {
+      try {
+        this.secondPassChild.postMessage({ type: 'stop' })
+      } catch {
+        // Second-pass child may already be closed
+      }
+      this.secondPassChild.kill()
+      this.secondPassChild = null
     }
   }
 }
@@ -502,6 +548,10 @@ function ensureTransformersAsrBackendsRegistered(): void {
 
 export function resolveTranscriptionUtilityPath(fromDir: string): string {
   return resolveUtilityModulePath(fromDir, 'transcriptionUtility.js')
+}
+
+export function resolveSecondPassUtilityPath(fromDir: string): string {
+  return resolveUtilityModulePath(fromDir, 'secondPassUtility.js')
 }
 
 let host: TranscriptionHost | null = null

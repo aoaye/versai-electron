@@ -384,8 +384,29 @@ describe('transcription backend registry', () => {
     await host.start()
     const vad = getVadPipeline()
     try {
+      const { getTranscriptStabilizer } =
+        await import('../../../src/main/transcription/transcriptStabilizer')
+      getTranscriptStabilizer().ingest({
+        text: 'pending partial',
+        kind: 'partial',
+        utteranceId: 'u-pause',
+        revision: 1,
+        audioTimeMs: 0,
+        wallTimeMs: 0,
+        backendId: 'inject',
+        profileId: 'inject',
+        hypothesisContract: 'streaming-incremental',
+        windowStartMs: 0,
+        windowEndMs: 500,
+        hopMs: 500
+      })
+      expect(getTranscriptStabilizer().getSnapshot().display.provisionalTail).toBe(
+        'pending partial'
+      )
+
       host.setCapturePaused(true)
       expect(resetBuffer).toHaveBeenCalledTimes(1)
+      expect(getTranscriptStabilizer().getSnapshot().display.provisionalTail).toBe('')
       vad.consumeFrame(pcmTone(500, 0), 100)
       expect(pushAudio).not.toHaveBeenCalled()
 
@@ -405,5 +426,65 @@ describe('resolveTranscriptionUtilityPath', () => {
     const packed = '/tmp/app.asar/out/main'
     expect(resolveTranscriptionUtilityPath(packed)).toBe(join(packed, 'transcriptionUtility.js'))
     expect(resolveTranscriptionUtilityPath('/tmp/out/main')).toMatch(/transcriptionUtility\.js$/)
+
+    const { resolveSecondPassUtilityPath } =
+      await import('../../../src/main/transcription/transcriptionHost')
+    expect(resolveSecondPassUtilityPath(packed)).toBe(join(packed, 'secondPassUtility.js'))
+    expect(resolveSecondPassUtilityPath('/tmp/out/main')).toMatch(/secondPassUtility\.js$/)
+  })
+
+  it('spawns and cleans up secondPassUtility with MessageChannelMain for nemotron-en dual-pass (VRS-355)', async () => {
+    jest.resetModules()
+    const port1 = { start: jest.fn(), close: jest.fn() }
+    const port2 = { start: jest.fn(), close: jest.fn() }
+    jest.doMock('electron', () => ({
+      MessageChannelMain: jest.fn(() => ({ port1, port2 }))
+    }))
+
+    const { TranscriptionHost: IsolatedHost } =
+      await import('../../../src/main/transcription/transcriptionHost')
+    const mainListeners: Record<string, Array<(arg: unknown) => void>> = { message: [], exit: [] }
+    const secondListeners: Record<string, Array<(arg: unknown) => void>> = { message: [], exit: [] }
+    const mainChild: UtilityChild = {
+      postMessage: jest.fn((message) => {
+        if (message.type === 'start') {
+          queueMicrotask(() => {
+            for (const cb of mainListeners.message) cb({ type: 'ready' })
+          })
+        }
+      }),
+      on: (ev, fn) => mainListeners[ev]?.push(fn),
+      kill: jest.fn()
+    }
+    const secondChild: UtilityChild = {
+      postMessage: jest.fn(),
+      on: (ev, fn) => secondListeners[ev]?.push(fn),
+      kill: jest.fn()
+    }
+    const fork = jest.fn((modulePath: string) =>
+      modulePath.includes('secondPassUtility') ? secondChild : mainChild
+    )
+
+    const host = new IsolatedHost({
+      inProcess: false,
+      fork,
+      utilityModulePath: '/tmp/out/main/transcriptionUtility.js'
+    })
+    await host.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        packDirectory: '/nemotron',
+        secondPassPackDirectory: '/parakeet'
+      })
+    )
+    expect(fork).toHaveBeenCalledTimes(2)
+    expect(secondChild.postMessage).toHaveBeenCalledWith({ type: 'second-pass-port' }, [port1])
+    expect(mainChild.postMessage).toHaveBeenCalledWith({ type: 'second-pass-port' }, [port2])
+    expect(secondListeners.message.length).toBeGreaterThan(0)
+
+    await host.stop()
+    expect(secondChild.postMessage).toHaveBeenCalledWith({ type: 'stop' })
+    expect(secondChild.kill).toHaveBeenCalled()
+    jest.dontMock('electron')
   })
 })

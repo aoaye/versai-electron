@@ -336,5 +336,152 @@ describe('ParakeetOfflineDecoder & audio prep helpers', () => {
       expect(check?.detail).toContain('RTF 0.21×')
       expect(check?.detail).toContain('directml fallback')
     })
+
+    it('right-sizes dualPassParakeetThreads by core count and bridges RemoteSecondPassFinalizer', async () => {
+      const { dualPassParakeetThreads } =
+        await import('../../../src/main/transcription/parakeetOfflineDecoder')
+      const { RemoteSecondPassFinalizer } =
+        await import('../../../src/main/transcription/remoteSecondPassFinalizer')
+
+      expect(dualPassParakeetThreads(4)).toBe(1)
+      expect(dualPassParakeetThreads(8)).toBe(2)
+      expect(dualPassParakeetThreads(16)).toBe(4)
+
+      let onMsg: ((ev: unknown) => void) | undefined
+      let onClose: (() => void) | undefined
+      const posted: unknown[] = []
+      const port = {
+        postMessage: jest.fn((msg: { type: string; id?: string }, transfer?: unknown[]) => {
+          if (Array.isArray(transfer) && transfer.some((t) => t instanceof ArrayBuffer)) {
+            throw new TypeError('MessagePortMain transfer cannot contain ArrayBuffer')
+          }
+          posted.push(msg)
+          if (msg.type === 'init') {
+            queueMicrotask(() => onMsg?.({ type: 'ready', available: true }))
+          } else if (msg.type === 'transcribe' && msg.id) {
+            const id = msg.id
+            queueMicrotask(() => onMsg?.({ type: 'result', id, text: 'Remote result' }))
+          }
+        }),
+        on: (ev: string, fn: (e: unknown) => void) => {
+          if (ev === 'message') onMsg = fn
+          if (ev === 'close') onClose = fn as () => void
+        },
+        start: jest.fn(),
+        close: jest.fn()
+      }
+
+      const remote = new RemoteSecondPassFinalizer(port)
+      await expect(remote.init('/parakeet-dir', 2)).resolves.toBe(true)
+      expect(remote.isAvailable()).toBe(true)
+      await expect(
+        remote.transcribe(new Float32Array(1600).fill(0.1), AUDIO_SAMPLE_RATE)
+      ).resolves.toBe('Remote result')
+
+      const abortController = new AbortController()
+      abortController.abort()
+      await expect(
+        remote.transcribe(
+          new Float32Array(1600).fill(0.1),
+          AUDIO_SAMPLE_RATE,
+          abortController.signal
+        )
+      ).resolves.toBe('')
+
+      // resetDecoder stops the remote decoder without closing the transferred port
+      remote.resetDecoder()
+      expect(remote.isAvailable()).toBe(false)
+      expect(port.close).not.toHaveBeenCalled()
+
+      // Port close degrades gracefully
+      await expect(remote.init('/parakeet-dir', 2)).resolves.toBe(true)
+      onClose?.()
+      expect(remote.isAvailable()).toBe(false)
+
+      remote.dispose()
+      expect(remote.isAvailable()).toBe(false)
+      expect(port.close).toHaveBeenCalled()
+
+      // init() resolves false after 30s timeout when ready never arrives
+      jest.useFakeTimers()
+      try {
+        const hungPort = { postMessage: jest.fn(), on: jest.fn(), start: jest.fn() }
+        const hungRemote = new RemoteSecondPassFinalizer(hungPort)
+        const initPromise = hungRemote.init('/parakeet-dir', 2)
+        await jest.advanceTimersByTimeAsync(30_000)
+        await expect(initPromise).resolves.toBe(false)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    it('handles secondPassUtility port wiring, validation, abort, and stop cleanly', async () => {
+      jest.resetModules()
+      const listeners: Record<string, Array<(e: unknown) => void>> = { message: [] }
+      const parentReplies: unknown[] = []
+      jest.doMock('node:worker_threads', () => ({
+        parentPort: {
+          postMessage: (msg: unknown) => parentReplies.push(msg),
+          on: (ev: string, fn: (e: unknown) => void) => {
+            listeners[ev]?.push(fn)
+          }
+        }
+      }))
+
+      await import('../../../src/main/transcription/secondPassUtility')
+
+      const portMessages: unknown[] = []
+      const portListeners: Record<string, Array<(e: unknown) => void>> = { message: [], close: [] }
+      const transferredPort = {
+        postMessage: (msg: unknown) => portMessages.push(msg),
+        on: (ev: string, fn: (e: unknown) => void) => {
+          portListeners[ev]?.push(fn)
+        },
+        start: jest.fn(),
+        close: jest.fn()
+      }
+
+      for (const cb of listeners.message) {
+        cb({ data: { type: 'second-pass-port' }, ports: [transferredPort] })
+      }
+      expect(transferredPort.start).toHaveBeenCalled()
+
+      // Invalid/missing modelDir returns available: false
+      for (const cb of portListeners.message) {
+        cb({ type: 'init', modelDir: '', numThreads: 2 })
+      }
+      await new Promise((r) => setTimeout(r, 10))
+      expect(portMessages).toContainEqual({ type: 'ready', available: false })
+
+      // Malformed transcribe payload returns empty result without crashing
+      for (const cb of portListeners.message) {
+        cb({ type: 'transcribe', id: 'bad-1', sampleRate: -1, samples: 'not-a-buffer' })
+      }
+      await new Promise((r) => setTimeout(r, 10))
+      expect(portMessages).toContainEqual({ type: 'result', id: 'bad-1', text: '' })
+
+      // Pre-aborted valid ArrayBuffer transcribe returns empty result cleanly
+      for (const cb of portListeners.message) {
+        cb({ type: 'abort', id: 'aborted-1' })
+        cb({
+          type: 'transcribe',
+          id: 'aborted-1',
+          sampleRate: AUDIO_SAMPLE_RATE,
+          samples: new Float32Array(1600).buffer
+        })
+      }
+      await new Promise((r) => setTimeout(r, 10))
+      expect(portMessages).toContainEqual({ type: 'result', id: 'aborted-1', text: '' })
+
+      for (const cb of portListeners.message) {
+        cb({ type: 'stop' })
+      }
+      await new Promise((r) => setTimeout(r, 10))
+      expect(portMessages).toContainEqual({ type: 'stopped' })
+
+      // Port close disposes cleanly and reverts activePort
+      for (const cb of portListeners.close) cb()
+      jest.dontMock('node:worker_threads')
+    })
   })
 })

@@ -151,3 +151,115 @@ describe('AlignAtt stub', () => {
     expect(finals.provisionalTail).toBe('')
   })
 })
+
+describe('VRS-355 ordered dual-pass utterance reconciliation', () => {
+  it('keeps U1 and U2 visible in provisionalTail and commits out-of-order finals strictly in arrival order', () => {
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+
+    const p1 = stabilizer.ingest({
+      ...hypothesis('in the beginning', 'partial'),
+      utteranceId: 'u1',
+      revision: 1
+    })
+    expect(p1?.display.provisionalTail).toBe('in the beginning')
+
+    // U2 starts before U1 finalizes
+    const p2 = stabilizer.ingest({
+      ...hypothesis('god created the heavens', 'partial'),
+      utteranceId: 'u2',
+      revision: 1
+    })
+    expect(p2?.display.committedText).toBe('')
+    expect(p2?.display.provisionalTail).toBe('in the beginning god created the heavens')
+
+    // U2 finalizes before U1 (out-of-order finality) -> U2 waits behind U1
+    const f2Early = stabilizer.ingest({
+      ...hypothesis('God created the heavens.', 'final'),
+      utteranceId: 'u2',
+      revision: 2
+    })
+    expect(f2Early?.display.committedText).toBe('')
+    expect(f2Early?.display.provisionalTail).toBe('in the beginning God created the heavens.')
+    expect(f2Early?.revision).toBeNull()
+
+    // Late partial for already-finalized queued U2 is ignored
+    expect(
+      stabilizer.ingest({
+        ...hypothesis('stale overwrite attempt', 'partial'),
+        utteranceId: 'u2',
+        revision: 3
+      })
+    ).toBeNull()
+
+    // U1 finalizes -> drains both U1 and waiting U2 in strict order
+    const f1Late = stabilizer.ingest({
+      ...hypothesis('In the beginning', 'final'),
+      utteranceId: 'u1',
+      revision: 2
+    })
+    expect(f1Late?.display.committedText).toBe('In the beginning God created the heavens.')
+    expect(f1Late?.display.provisionalTail).toBe('')
+    expect(f1Late?.revision).toEqual({
+      previousCommitted: '',
+      committedText: 'In the beginning God created the heavens.'
+    })
+  })
+
+  it('retires an empty U1 final cleanly and promotes waiting U2', () => {
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    stabilizer.ingest({
+      ...hypothesis('uh', 'partial', { hypothesisContract: 'streaming-incremental' }),
+      utteranceId: 'u1',
+      revision: 1
+    })
+    stabilizer.ingest({
+      ...hypothesis('john three sixteen', 'partial', {
+        hypothesisContract: 'streaming-incremental'
+      }),
+      utteranceId: 'u2',
+      revision: 1
+    })
+    const retired = stabilizer.ingest({
+      ...hypothesis('', 'final', { hypothesisContract: 'streaming-incremental' }),
+      utteranceId: 'u1',
+      revision: 2
+    })
+    expect(retired?.display.committedText).toBe('')
+    expect(retired?.display.provisionalTail).toBe('john three sixteen')
+
+    const committed = stabilizer.ingest({
+      ...hypothesis('John 3:16.', 'final', { hypothesisContract: 'cumulative-utterance' }),
+      utteranceId: 'u2',
+      revision: 2
+    })
+    expect(committed?.display.committedText).toBe('John 3:16.')
+    expect(committed?.display.provisionalTail).toBe('')
+
+    // Empty retirement when queue empties clears streamingDirect lastPartial so an identical U2 partial is not skipped
+    stabilizer.ingest({
+      ...hypothesis('uh', 'partial', { hypothesisContract: 'streaming-incremental' }),
+      utteranceId: 'u3',
+      revision: 1
+    })
+    stabilizer.ingest({
+      ...hypothesis('', 'final', { hypothesisContract: 'streaming-incremental' }),
+      utteranceId: 'u3',
+      revision: 2
+    })
+    const u4SameText = stabilizer.ingest({
+      ...hypothesis('uh', 'partial', { hypothesisContract: 'streaming-incremental' }),
+      utteranceId: 'u4',
+      revision: 1
+    })
+    expect(u4SameText?.display.provisionalTail).toBe('uh')
+
+    // Unseen empty final returns null cleanly
+    expect(
+      stabilizer.ingest({
+        ...hypothesis('', 'final', { hypothesisContract: 'streaming-incremental' }),
+        utteranceId: 'u-unseen',
+        revision: 1
+      })
+    ).toBeNull()
+  })
+})
