@@ -1,6 +1,14 @@
 import { join } from 'node:path'
-import { ASR_PACKS, isAsrPackId } from '../../../shared/transcription/modelPacks'
-import { ZIPFORMER_EN_BACKEND_ID, liveTranscriptionProfile } from '../../../shared/transcription'
+import { ASR_PACKS, isAsrPackId, type AsrPackId } from '../../../shared/transcription/modelPacks'
+import {
+  DEFAULT_SPOKEN_LANGUAGE,
+  ZIPFORMER_EN_BACKEND_ID,
+  liveTranscriptionProfile,
+  normalizePerformanceMode,
+  normalizeSpokenLanguage,
+  resolveTranscriptionStart,
+  type SystemPerformanceMode
+} from '../../../shared/transcription'
 import { asrPackDirectory, listAsrPacks, installAsrPack } from '../../transcription/packInstaller'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
@@ -47,7 +55,9 @@ const configSchema = z
     stabilizationPolicyId: z.enum(['streaming-direct', 'local-agreement-2', 'alignatt']).optional(),
     consumerTier: z.enum(['unified', 'display', 'retrieval']).optional(),
     retrievalDelayMs: z.number().optional(),
-    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional(),
+    performanceMode: z
+      .enum(['basic', 'standard', 'high', 'ultra', 'quality', 'balanced', 'low-power'])
+      .optional(),
     spokenLanguage: z
       .discriminatedUnion('mode', [
         z.object({ mode: z.literal('fixed'), language: z.string().max(80) }),
@@ -58,7 +68,11 @@ const configSchema = z
   })
   .optional()
 
-function parseConfig(raw: unknown): Partial<TranscriptionConfig> | undefined {
+function parseConfig(raw: unknown):
+  | (Partial<Omit<TranscriptionConfig, 'performanceMode'>> & {
+      performanceMode?: SystemPerformanceMode | 'quality' | 'balanced' | 'low-power'
+    })
+  | undefined {
   if (raw === undefined) return undefined
   const parsed = configSchema.safeParse(raw)
   if (!parsed.success) {
@@ -147,66 +161,100 @@ export function registerTranscriptionHandlers(): void {
     return wrapHandler(async () => {
       const parsed = parseConfig(raw)
       const generation = ++startGeneration
-      const performanceMode =
-        parsed?.performanceMode ?? getAppSettings().performanceMode ?? 'balanced'
-      const requested = parsed?.backendId
-      const automaticQuality =
-        performanceMode === 'quality' && (!requested || requested === ZIPFORMER_EN_BACKEND_ID)
-      const installedPacks =
-        automaticQuality || isAsrPackId(requested) ? await listAsrPacks(packRoot()) : []
-      if (generation !== startGeneration) return host.getStatus()
-      const packId = isAsrPackId(requested)
-        ? requested
-        : automaticQuality &&
-            installedPacks.some((entry) => entry.id === 'nemotron-en' && entry.installed)
-          ? 'nemotron-en'
+      const appSettings =
+        parsed?.performanceMode === undefined || parsed?.spokenLanguage === undefined
+          ? getAppSettings()
           : undefined
-      if (packId && !installedPacks.some((entry) => entry.id === packId && entry.installed)) {
-        throw new Error(
-          'Download this transcription pack in Settings → Audio before starting capture.'
-        )
-      }
-      const pack = packId && ASR_PACKS[packId]
-      const selection = selectTranscriptionLanguageProfile(
-        parsed?.spokenLanguage ?? pack?.language ?? { mode: 'fixed', language: 'en' },
-        [
-          pack?.capability ?? {
-            id: parsed?.profileId ?? 'local-english',
-            languages: ['en'],
-            autoDetect: false,
-            mixedLanguageSets: []
-          }
-        ]
+      const performanceMode = normalizePerformanceMode(
+        parsed?.performanceMode ?? appSettings?.performanceMode,
+        'basic'
       )
-      if (!selection.ok) {
-        throw new Error(
-          selection.reason === 'invalid-language'
-            ? 'Invalid spoken language for transcription'
-            : 'No installed transcription profile supports the selected spoken language'
+      const spokenLanguage = normalizeSpokenLanguage(
+        parsed?.spokenLanguage ?? appSettings?.spokenLanguage ?? DEFAULT_SPOKEN_LANGUAGE
+      )
+      const requested = parsed?.backendId
+      const isExplicitBackend = Boolean(requested && requested !== ZIPFORMER_EN_BACKEND_ID)
+      const needsPackCheck =
+        isExplicitBackend || performanceMode !== 'basic' || spokenLanguage.mode !== 'fixed'
+      const installedPacks = needsPackCheck ? await listAsrPacks(packRoot()) : []
+      if (generation !== startGeneration) return host.getStatus()
+      const installedSet = new Set<AsrPackId>(
+        installedPacks.filter((entry) => entry.installed).map((entry) => entry.id)
+      )
+
+      if (isExplicitBackend) {
+        const packId = isAsrPackId(requested) ? requested : undefined
+        if (packId && !installedSet.has(packId)) {
+          throw new Error(
+            'Download this transcription pack in Settings → Audio before starting capture.'
+          )
+        }
+        const pack = packId && ASR_PACKS[packId]
+        const selection = selectTranscriptionLanguageProfile(
+          parsed?.spokenLanguage ?? pack?.language ?? DEFAULT_SPOKEN_LANGUAGE,
+          [
+            pack?.capability ?? {
+              id: parsed?.profileId ?? 'local-english',
+              languages: ['en'],
+              autoDetect: false,
+              mixedLanguageSets: []
+            }
+          ]
         )
+        if (!selection.ok) {
+          throw new Error(
+            selection.reason === 'invalid-language'
+              ? 'Invalid spoken language for transcription'
+              : 'No installed transcription profile supports the selected spoken language'
+          )
+        }
+        const secondPassPackDirectory =
+          packId === 'nemotron-en' && installedSet.has('parakeet-tdt-en')
+            ? asrPackDirectory(packRoot(), 'parakeet-tdt-en')
+            : undefined
+        await host.start({
+          ...parsed,
+          ...(packId
+            ? {
+                ...liveTranscriptionProfile(packId),
+                packDirectory: asrPackDirectory(packRoot(), packId),
+                ...(secondPassPackDirectory ? { secondPassPackDirectory } : {})
+              }
+            : {}),
+          performanceMode,
+          spokenLanguage: selection.spokenLanguage
+        })
+        const status = host.getStatus()
+        if (generation !== startGeneration) return status
+        const policyId =
+          (pack ? 'streaming-direct' : parsed?.stabilizationPolicyId) ??
+          (status.backendId === ZIPFORMER_EN_BACKEND_ID ? 'streaming-direct' : 'local-agreement-2')
+        broadcastStabilized(getTranscriptStabilizer().setPolicy(policyId))
+        return status
       }
-      const secondPassPackDirectory =
-        packId === 'nemotron-en' &&
-        installedPacks.some((entry) => entry.id === 'parakeet-tdt-en' && entry.installed)
-          ? asrPackDirectory(packRoot(), 'parakeet-tdt-en')
-          : undefined
+
+      const route = resolveTranscriptionStart(performanceMode, spokenLanguage, installedSet)
+      if (!route.ok) {
+        throw new Error(route.errorMessage)
+      }
+      const { effectiveBackend, packId, secondPassPackId } = route.value
       await host.start({
         ...parsed,
-        ...(packId
-          ? {
-              ...liveTranscriptionProfile(packId),
-              packDirectory: asrPackDirectory(packRoot(), packId),
-              ...(secondPassPackDirectory ? { secondPassPackDirectory } : {})
-            }
+        ...liveTranscriptionProfile(effectiveBackend),
+        ...(parsed?.windowMs !== undefined ? { windowMs: parsed.windowMs } : {}),
+        ...(packId ? { packDirectory: asrPackDirectory(packRoot(), packId) } : {}),
+        ...(secondPassPackId
+          ? { secondPassPackDirectory: asrPackDirectory(packRoot(), secondPassPackId) }
           : {}),
         performanceMode,
-        spokenLanguage: selection.spokenLanguage
+        spokenLanguage: route.value.spokenLanguage
       })
       const status = host.getStatus()
       if (generation !== startGeneration) return status
       const policyId =
-        (pack ? 'streaming-direct' : parsed?.stabilizationPolicyId) ??
-        (status.backendId === ZIPFORMER_EN_BACKEND_ID ? 'streaming-direct' : 'local-agreement-2')
+        packId || status.backendId === ZIPFORMER_EN_BACKEND_ID
+          ? 'streaming-direct'
+          : (parsed?.stabilizationPolicyId ?? 'local-agreement-2')
       broadcastStabilized(getTranscriptStabilizer().setPolicy(policyId))
       return status
     })(event)

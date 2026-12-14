@@ -470,4 +470,35 @@ describe('Store Logic', () => {
     const restored = mockStoreInstance.set.mock.calls[1][1] as { outputAspectRatio?: string }
     expect(restored.outputAspectRatio).toBe('16:9')
   })
+
+  it('migrates legacy performanceMode and liveTranscriptionBackend in getAppSettings and restoreAppSettings', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      performanceMode: 'balanced',
+      liveTranscriptionBackend: 'parakeet-tdt-en'
+    })
+    const migrated = getAppSettings()
+    expect(migrated.performanceMode).toBe('high')
+    expect(migrated.spokenLanguage).toEqual({ mode: 'fixed', language: 'en' })
+    expect(migrated.asrTierMigrated).toBe(true)
+
+    mockStoreInstance.set.mockClear()
+    restoreAppSettings({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false,
+      performanceMode: 'low-power' as never,
+      liveTranscriptionBackend: 'nemotron-multi'
+    })
+    const restored = mockStoreInstance.set.mock.calls[0][1] as {
+      performanceMode?: string
+      spokenLanguage?: unknown
+      asrTierMigrated?: boolean
+    }
+    expect(restored.performanceMode).toBe('standard')
+    expect(restored.spokenLanguage).toEqual({ mode: 'auto' })
+    expect(restored.asrTierMigrated).toBe(true)
+  })
 })

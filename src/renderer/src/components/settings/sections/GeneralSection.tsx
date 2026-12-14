@@ -37,8 +37,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     customTemplates,
     advancedMode,
     presentationMode,
-    promptBeforeAutoStartService,
-    performanceMode
+    promptBeforeAutoStartService
   } = useSettingsStore()
 
   const [resolvedDefaultDir, setResolvedDefaultDir] = useState<string>('')
@@ -155,7 +154,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup visible={show('presentation-mode') || show('system-performance-mode')}>
+      <SettingsGroup visible={show('presentation-mode')}>
         <SettingsRow id="presentation-mode" visible={show('presentation-mode')}>
           <SettingsFieldLabel
             label="Presentation Mode"
@@ -173,26 +172,6 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             items={[
               { id: 'preview-live', label: 'Preview & Live' },
               { id: 'direct-live', label: 'Direct Live' }
-            ]}
-          />
-        </SettingsRow>
-
-        <SettingsRow id="system-performance-mode" visible={show('system-performance-mode')}>
-          <SettingsFieldLabel
-            label="System Performance Mode"
-            tooltip="Quality prioritizes speech accuracy. Balanced fits most services. Low Power reduces CPU and battery use."
-          />
-          <SegmentedControl
-            aria-label="System performance mode"
-            className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
-            value={performanceMode}
-            onChange={(value) =>
-              updateSettings({ performanceMode: value as 'quality' | 'balanced' | 'low-power' })
-            }
-            items={[
-              { id: 'quality', label: 'Quality' },
-              { id: 'balanced', label: 'Balanced' },
-              { id: 'low-power', label: 'Low Power' }
             ]}
           />
         </SettingsRow>

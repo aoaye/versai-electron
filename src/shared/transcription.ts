@@ -10,6 +10,29 @@ import {
   type LiveAsrHypothesisContract
 } from './transcription/liveAsrProfiles'
 
+import {
+  normalizePerformanceMode,
+  type SystemPerformanceMode
+} from './transcription/qualityRouting'
+
+export {
+  classifySpokenLanguage,
+  DEFAULT_SPOKEN_LANGUAGE,
+  isHighOrUltraPerformanceMode,
+  migrateLegacyAsrSettings,
+  normalizePerformanceMode,
+  normalizeSpokenLanguage,
+  resolveTranscriptionStart,
+  resolveTranscriptionTierPlan,
+  SYSTEM_PERFORMANCE_MODES,
+  type LegacyPerformanceMode,
+  type MigratedAsrSettings,
+  type ResolvedTranscriptionStart,
+  type SpokenLanguageCategory,
+  type SystemPerformanceMode,
+  type TranscriptionTierPlan
+} from './transcription/qualityRouting'
+
 export {
   DEFAULT_LIVE_ASR_PROFILE_ID,
   listLiveAsrProfiles,
@@ -55,13 +78,14 @@ export type LiveTranscriptionBackendId = (typeof LIVE_TRANSCRIPTION_BACKENDS)[nu
 export type TranscriptionPolicy = 'windowed' | 'vad-gated-decode-once'
 export type HypothesisKind = 'partial' | 'final'
 export type TranscriptionPhase = 'idle' | 'loading' | 'ready' | 'running' | 'error'
-export type SystemPerformanceMode = 'quality' | 'balanced' | 'low-power'
 
 export interface TranscriptionConfig {
   /** Main-process-resolved verified model pack, never accepted from renderer IPC. */
   packDirectory?: string
   /** Main-process-resolved verified Pass-2 offline finalizer pack, never accepted from renderer IPC. */
   secondPassPackDirectory?: string
+  /** Internal/benchmark-only flag to disable Whisper Pass 2 on Zipformer without affecting Basic tier. */
+  disableSecondPass?: boolean
   sampleRate: number
   windowMs: number
   hopMs: number
@@ -205,6 +229,6 @@ export function defaultTranscriptionConfig(
     stabilizationPolicyId: partial?.stabilizationPolicyId ?? base.stabilizationPolicyId,
     consumerTier: partial?.consumerTier ?? base.consumerTier,
     retrievalDelayMs: partial?.retrievalDelayMs ?? base.retrievalDelayMs,
-    performanceMode: partial?.performanceMode ?? 'balanced'
+    performanceMode: normalizePerformanceMode(partial?.performanceMode, 'basic')
   }
 }

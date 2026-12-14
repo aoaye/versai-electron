@@ -9,7 +9,11 @@ import type {
   StructuredGenerationResult,
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
-import type { SystemPerformanceMode } from '../../shared/transcription'
+import {
+  isHighOrUltraPerformanceMode,
+  normalizePerformanceMode,
+  type SystemPerformanceMode
+} from '../../shared/transcription'
 import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabilization'
 import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
 import { getAppSettings } from '../store'
@@ -60,7 +64,8 @@ export class TranscriptDisplayPolisher {
 
   constructor(options: TranscriptDisplayPolisherOptions = {}) {
     this.getPerformanceMode =
-      options.getPerformanceMode ?? (() => getAppSettings().performanceMode ?? 'balanced')
+      options.getPerformanceMode ??
+      (() => normalizePerformanceMode(getAppSettings().performanceMode, 'basic'))
     this.listModels = options.listModels ?? listStructuredGenerationModels
     this.runTask = options.runTask ?? runStructuredGenerationTask
     this.getStabilizer = () => options.stabilizer ?? getTranscriptStabilizer()
@@ -75,7 +80,9 @@ export class TranscriptDisplayPolisher {
     snapshot: StabilizedTranscriptSnapshot
   ): Promise<StabilizedTranscriptSnapshot | null> {
     if (!snapshot.revision) return null
-    if (this.getPerformanceMode() !== 'quality') return null
+    if (!isHighOrUltraPerformanceMode(normalizePerformanceMode(this.getPerformanceMode()))) {
+      return null
+    }
 
     const delta = extractCommittedDelta(
       snapshot.revision.previousCommitted,

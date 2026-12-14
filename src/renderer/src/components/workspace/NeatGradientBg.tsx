@@ -31,12 +31,12 @@ export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'pr
 
     const resolutionScale = (() => {
       if (type === 'preview') {
-        if (performanceMode === 'quality') return 0.5
-        if (performanceMode === 'low-power') return 0.2
+        if (performanceMode === 'high' || performanceMode === 'ultra') return 0.5
+        if (performanceMode === 'basic') return 0.2
         return 0.3
       }
-      if (performanceMode === 'quality') return 0.8
-      if (performanceMode === 'low-power') return 0.3
+      if (performanceMode === 'high' || performanceMode === 'ultra') return 0.8
+      if (performanceMode === 'basic') return 0.3
       return 0.5
     })()
 

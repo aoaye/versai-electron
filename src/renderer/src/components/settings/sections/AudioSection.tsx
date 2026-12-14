@@ -81,7 +81,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioChannelMode,
     audioVadEnabled,
     audioVadSensitivity,
-    liveTranscriptionBackend,
+    performanceMode,
+    spokenLanguage,
     recordingEnabledDefault,
     recordingRetentionDays,
     recordingMaxGb,
@@ -312,9 +313,9 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       >
         <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
           <AsrModelControl
-            key={liveTranscriptionBackend}
-            backend={liveTranscriptionBackend}
-            onChange={(backend) => void updateSettings({ liveTranscriptionBackend: backend })}
+            tier={performanceMode}
+            spokenLanguage={spokenLanguage}
+            onChange={(patch) => void updateSettings(patch)}
           />
         </SettingsRow>
 

@@ -43,7 +43,7 @@ interface ReplayResult {
 }
 
 async function replay(
-  mode: 'low-power' | 'balanced',
+  mode: 'basic' | 'standard',
   firstClip = fixturePcm(),
   secondClip = firstClip
 ): Promise<ReplayResult> {
@@ -78,7 +78,12 @@ async function replay(
   total.set(secondClip, 2 * gap.length + firstClip.length)
   const originMs = 1_000_000
   try {
-    await engine.start(defaultTranscriptionConfig({ performanceMode: mode }))
+    await engine.start(
+      defaultTranscriptionConfig({
+        performanceMode: mode,
+        ...(mode === 'basic' ? { disableSecondPass: true } : {})
+      })
+    )
     await engine.updateContext({ vocabulary: ['Americans'] })
     const start = performance.now()
     // Virtual capture clock. Native model work is timed independently of the audio clock.
@@ -107,7 +112,7 @@ async function replay(
   }
 }
 
-it.each(['low-power', 'balanced'] as const)(
+it.each(['basic', 'standard'] as const)(
   'enforces the bundled English replay rubric in %s mode',
   async (mode) => {
     const run = await replay(mode)
@@ -155,7 +160,7 @@ it.each(['low-power', 'balanced'] as const)(
   30_000
 )
 
-it.each(['low-power', 'balanced'] as const)(
+it.each(['basic', 'standard'] as const)(
   'keeps the same words with either clip order in %s mode',
   async (mode) => {
     const concord = fixturePcm('clip-order/concord.wav')

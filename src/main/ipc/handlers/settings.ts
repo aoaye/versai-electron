@@ -25,11 +25,12 @@ import {
 } from '../../../shared/timecodeCues'
 import { CapabilityDeniedError } from '../../../shared/capabilities/enforce'
 import { requireCapabilityForLiveSession } from '../../entitlements/capabilityGate'
+import { normalizePerformanceMode } from '../../../shared/transcription'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 
 function maybeApplyPerformanceMode(settings: Partial<AppSettings>): void {
   if (settings.performanceMode === undefined) return
-  getTranscriptionHost().setPerformanceMode(settings.performanceMode)
+  getTranscriptionHost().setPerformanceMode(normalizePerformanceMode(settings.performanceMode))
 }
 
 function maybeApplyVadSettings(settings: Partial<AppSettings>): void {

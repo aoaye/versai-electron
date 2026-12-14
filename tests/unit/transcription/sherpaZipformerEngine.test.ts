@@ -65,7 +65,9 @@ describe('SherpaZipformerEngine', () => {
       if (h.kind === 'final') finals.push(h.utteranceId!)
     })
     try {
-      await engine.start(defaultTranscriptionConfig({ performanceMode: 'low-power' }))
+      await engine.start(
+        defaultTranscriptionConfig({ performanceMode: 'basic', disableSecondPass: true })
+      )
       engine.pushAudio(new Float32Array(320).fill(1))
       engine.notifySpeechEnd()
       engine.pushAudio(new Float32Array(320).fill(2))

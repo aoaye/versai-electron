@@ -273,14 +273,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
     expect(presentationGroup).not.toBeNull()
     expect(startupGroup).not.toBe(presentationGroup)
 
-    const perfTooltipBtn = screen.getByRole('button', {
-      name: 'System Performance Mode information'
-    })
-    await user.hover(perfTooltipBtn)
-    const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).toHaveTextContent(/prioritizes speech accuracy/i)
-    expect(tooltip).not.toHaveTextContent(/polish/i)
-    expect(tooltip.textContent).not.toMatch(/Dual-Pass ASR/i)
+    expect(screen.queryByRole('button', { name: 'System Performance Mode information' })).toBeNull()
 
     // When filtered to a single row, SettingsGroup hides unrelated groups
     firstRender.rerender(

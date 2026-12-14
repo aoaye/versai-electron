@@ -47,7 +47,9 @@ export class HybridReplayEngine implements TranscriptionEngine {
   }
 
   async start(): Promise<void> {
-    await this.zipformer.start(defaultTranscriptionConfig({ performanceMode: 'low-power' }))
+    await this.zipformer.start(
+      defaultTranscriptionConfig({ performanceMode: 'basic', disableSecondPass: true })
+    )
   }
 
   pushAudio(pcm: Float32Array, timing?: TranscriptionAudioFrameTiming): void {
