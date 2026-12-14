@@ -725,6 +725,65 @@ O lord of my heart`
       jest.useRealTimers()
     }
   })
+
+  it('recovers non-sequential jumps via global scope and ingests TranscriptWindow directly', () => {
+    const songLyrics = [
+      '[Verse 1]',
+      'My heart sings praise to you',
+      '',
+      '[Verse 2]',
+      'Line two filler words',
+      '',
+      '[Verse 3]',
+      'Line three filler words',
+      '',
+      '[Verse 4]',
+      'Line four filler words',
+      '',
+      '[Verse 5]',
+      'Line five filler words',
+      '',
+      '[Verse 6]',
+      'Line six filler words',
+      '',
+      '[Verse 7]',
+      'Line seven filler words',
+      '',
+      '[Verse 8]',
+      'Line eight filler words',
+      '',
+      '[Verse 9]',
+      'Line nine filler words',
+      '',
+      '[Bridge]',
+      'Eternal gloria forevermore amen'
+    ].join('\n')
+
+    let clock = 1000
+    const coordinator = createLyricTrackingCoordinator({
+      nowMs: () => clock,
+      localScopeMinConfidence: 0.55,
+      localFallbackMinScore: 0.4
+    })
+    const bound = coordinator.bindLiveSong({
+      serviceRunId: 'run-jump',
+      itemId: 'song-jump-1',
+      songId: 'jump-1',
+      lyrics: songLyrics,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const docSlides = bound.document!.slides
+
+    coordinator.ingestTranscriptWindow({ committedText: 'My heart sings praise to you' })
+    expect(coordinator.getSnapshot().tracker?.slideId).toBe(docSlides[0]!.slideId)
+
+    clock = 2000
+    coordinator.ingestTranscriptWindow({ committedText: 'Eternal gloria forevermore amen' })
+    expect(coordinator.getSnapshot().tracker?.slideId).toBe(
+      docSlides[docSlides.length - 1]!.slideId
+    )
+    expect(coordinator.getDiagnostics().traces.at(-1)?.evidence.scope).toBe('global')
+  })
 })
 
 describe('parseLibrarySongIdFromAgendaItemId', () => {

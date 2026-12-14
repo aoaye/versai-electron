@@ -33,6 +33,7 @@ interface InternalState {
   manualAnchorUntilMs: number | null
   transitionReason: LyricTrackerTransitionReason | null
   evidenceSummary: LyricTrackerSnapshot['evidenceSummary']
+  pendingCrossSection: { slideId: string; occurrenceId: string; count: number } | null
   history: LyricTrackerTransition[]
 }
 
@@ -54,6 +55,7 @@ function idleState(tMs = 0): InternalState {
     manualAnchorUntilMs: null,
     transitionReason: null,
     evidenceSummary: emptySummary(),
+    pendingCrossSection: null,
     history: []
   }
 }
@@ -245,6 +247,7 @@ export class AdaptiveLyricTracker {
       lastEventMs: command.tMs,
       lastConfidentAnchor: anchor,
       manualAnchorUntilMs: command.tMs + this.policy.anchorExpiryMs,
+      pendingCrossSection: null,
       transitionReason: 'manual_anchor',
       evidenceSummary: emptySummary()
     }
@@ -393,6 +396,7 @@ export class AdaptiveLyricTracker {
           lastEventMs: tMs,
           evidenceSummary: summary,
           confidence: Math.max(this.state.confidence, score),
+          pendingCrossSection: null,
           transitionReason: 'dwell_hold'
         },
         null,
@@ -409,6 +413,7 @@ export class AdaptiveLyricTracker {
           lastEventMs: tMs,
           evidenceSummary: summary,
           confidence: Math.max(this.state.confidence, score),
+          pendingCrossSection: null,
           transitionReason: 'dwell_hold'
         },
         null,
@@ -425,6 +430,7 @@ export class AdaptiveLyricTracker {
           lastEventMs: tMs,
           evidenceSummary: summary,
           confidence: score,
+          pendingCrossSection: null,
           transitionReason: 'dwell_hold'
         },
         null,
@@ -432,6 +438,40 @@ export class AdaptiveLyricTracker {
         tMs,
         true
       )
+    }
+
+    if (this.policy.crossSectionConfirmWindows > 1 && this.document) {
+      const currentSlideIdx = this.state.slideId
+        ? this.document.slides.findIndex((s) => s.slideId === this.state.slideId)
+        : -1
+      const topSlideIdx = this.document.slides.findIndex((s) => s.slideId === top.evidence.slideId)
+      const isSameSlide = top.evidence.slideId === this.state.slideId
+      const isSequentialNext =
+        isSameSlide || (currentSlideIdx >= 0 && topSlideIdx === currentSlideIdx + 1)
+      if (!isSequentialNext && rawScore < this.policy.crossSectionFastConfidence) {
+        const prev = this.state.pendingCrossSection
+        const count = prev && prev.slideId === top.evidence.slideId ? prev.count + 1 : 1
+        if (count < this.policy.crossSectionConfirmWindows) {
+          return this.emit(
+            {
+              ...this.state,
+              lastEventMs: tMs,
+              evidenceSummary: summary,
+              confidence: this.state.confidence,
+              pendingCrossSection: {
+                slideId: top.evidence.slideId,
+                occurrenceId: top.evidence.occurrenceId,
+                count
+              },
+              transitionReason: 'dwell_hold'
+            },
+            null,
+            'dwell_hold',
+            tMs,
+            true
+          )
+        }
+      }
     }
 
     return this.enterTracking(tMs, top, summary, 'enter_tracking')
@@ -461,6 +501,7 @@ export class AdaptiveLyricTracker {
       trackingSinceMs: tMs,
       lastEventMs: tMs,
       lastConfidentAnchor: anchor,
+      pendingCrossSection: null,
       transitionReason: reason,
       evidenceSummary: summary
     }
@@ -485,6 +526,7 @@ export class AdaptiveLyricTracker {
       lastEventMs: tMs,
       lastConfidentAnchor: anchor,
       trackingSinceMs: mode === 'TRACKING' ? tMs : null,
+      pendingCrossSection: null,
       transitionReason: reason,
       evidenceSummary: opts?.evidenceSummary ?? this.state.evidenceSummary,
       occurrenceId: opts?.clearPosition ? null : this.state.occurrenceId,

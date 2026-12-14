@@ -91,6 +91,7 @@ export class TranscriptionHost {
   private unEngineHypothesis: (() => void) | null = null
   private unpcm: (() => void) | null = null
   private unevents: (() => void) | null = null
+  private capturePaused = false
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
   private readonly statusListeners = new Set<(status: TranscriptionStatus) => void>()
   private readonly options: TranscriptionHostOptions
@@ -112,6 +113,33 @@ export class TranscriptionHost {
     const context = this.contextStack.applyLayers(patch)
     await this.forwardContext(context)
     return context
+  }
+
+  async enterSongContext(
+    lyricLines: readonly string[],
+    songTitle?: string
+  ): Promise<TranscriptionContext> {
+    const context = this.contextStack.enterSongContext(lyricLines, songTitle)
+    await this.forwardContext(context)
+    return context
+  }
+
+  async exitSongContext(): Promise<TranscriptionContext> {
+    const context = this.contextStack.exitSongContext()
+    await this.forwardContext(context)
+    return context
+  }
+
+  setCapturePaused(paused: boolean): void {
+    if (this.capturePaused === paused) return
+    this.capturePaused = paused
+    if (paused) {
+      this.resetSession()
+    }
+  }
+
+  isCapturePaused(): boolean {
+    return this.capturePaused
   }
 
   setPerformanceMode(mode: SystemPerformanceMode): void {
@@ -385,6 +413,7 @@ export class TranscriptionHost {
     this.setupAudioPort()
     const continuous = this.engine?.audioInput === 'continuous'
     const onPcm: Parameters<typeof vad.subscribePcm>[0] = (pcm16, timing) => {
+      if (this.capturePaused) return
       const float = pcm16ToFloat32(pcm16)
       this.engine?.pushAudio(float, timing)
       const msg: HostToUtility = { type: 'pcm', samples: float.slice().buffer, timing }
@@ -397,7 +426,7 @@ export class TranscriptionHost {
     this.unpcm = continuous ? vad.subscribeRawPcm(onPcm) : vad.subscribePcm(onPcm)
     if (continuous) return
     this.unevents = vad.subscribeEvents((event) => {
-      if (event.type !== 'speechEnd') return
+      if (this.capturePaused || event.type !== 'speechEnd') return
       this.engine?.notifySpeechEnd?.()
       if (this.audioPort) {
         this.audioPort.postMessage({ type: 'speech-end' })

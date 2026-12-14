@@ -37,6 +37,8 @@ export interface LyricMatchScoreComponents {
   orderedToken: number
   /** Always present; 0 when semantic is disabled. */
   semantic: number
+  /** Present when slideBagEnabled is true. */
+  slideBag?: number
 }
 
 export interface LyricMatchEvidence {
@@ -77,6 +79,12 @@ export interface LyricEvidenceMatcherConfig {
   semanticEnabled?: boolean
   /** Max cached line feature entries per source revision. */
   maxCachedLines?: number
+  /** Enable order-insensitive slide-level bag-of-distinctive-words + phoneticKey scoring. Default false. */
+  slideBagEnabled?: boolean
+  /** Minimum overlapping distinctive phonetic keys required to score a slide bag. Default 2. */
+  slideBagMinMatchedTokens?: number
+  /** Optional custom stop-word list for slide-bag scoring. */
+  slideBagStopWords?: readonly string[]
 }
 
 export interface LyricLineFeatures {
@@ -102,8 +110,8 @@ export interface LyricEvidenceMatcher {
 }
 
 export const DEFAULT_EVIDENCE_MATCHER_CONFIG: Required<
-  Omit<LyricEvidenceMatcherConfig, 'languageTag'>
-> & { languageTag: string | null } = {
+  Omit<LyricEvidenceMatcherConfig, 'languageTag' | 'slideBagStopWords'>
+> & { languageTag: string | null; slideBagStopWords: readonly string[] | undefined } = {
   languageTag: null,
   maxWindowTokens: 48,
   maxResults: 16,
@@ -114,5 +122,8 @@ export const DEFAULT_EVIDENCE_MATCHER_CONFIG: Required<
   lexicalWeight: 0.45,
   semanticWeight: 0.15,
   semanticEnabled: false,
-  maxCachedLines: 512
+  maxCachedLines: 512,
+  slideBagEnabled: false,
+  slideBagMinMatchedTokens: 2,
+  slideBagStopWords: undefined
 }

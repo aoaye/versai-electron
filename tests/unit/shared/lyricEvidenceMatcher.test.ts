@@ -253,5 +253,69 @@ How sweet the sound`
       { mode: 'global' }
     )
     expect(results[0]?.scores.semantic).toBe(0)
+    expect(results[0]?.scores.slideBag).toBeUndefined()
+  })
+
+  it('slideBag matches word-swapped lines, phonetic variants, and rejects stop-word-only queries', () => {
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: [
+        '[Verse 1]',
+        'All the honour and praises belong to you God',
+        '',
+        '[Chorus]',
+        'Loving Saviour King of glory',
+        '',
+        '[Bridge]',
+        'With my voice I sing with my heart I praise'
+      ].join('\n'),
+      idPrefix: 'song-bag',
+      songId: 'bag-1'
+    })
+    const matcher = createLexicalEvidenceMatcher({ config: { slideBagEnabled: true } })
+
+    const swapped = matcher.match(
+      { committedText: 'with my heart i sing with my voice i praise' },
+      document,
+      { mode: 'global' }
+    )
+    expect(swapped[0]?.slideId).toBe(document.slides[2]!.slideId)
+    expect(swapped[0]?.scores.slideBag).toBeGreaterThanOrEqual(0.75)
+
+    const phonetic = matcher.match(
+      { committedText: 'all the honor and praise belong to you' },
+      document,
+      { mode: 'global' }
+    )
+    expect(phonetic[0]?.slideId).toBe(document.slides[0]!.slideId)
+    expect(phonetic[0]?.scores.slideBag).toBeGreaterThanOrEqual(0.6)
+
+    const stopWordsOnly = matcher.match(
+      { committedText: 'all the to of and a in is you my' },
+      document,
+      { mode: 'global' }
+    )
+    for (const row of stopWordsOnly) {
+      expect(row.scores.slideBag).toBe(0)
+    }
+  })
+
+  it('recovers phonetic slideBag matches in songs exceeding 64 lines', () => {
+    const lines: string[] = []
+    for (let i = 0; i < 70; i += 1) {
+      lines.push(`[Verse ${i + 1}]`, `Filler line number ${i + 1} with ordinary words`)
+    }
+    lines.push('[Bridge]', 'Adoration honour saviour singing praise')
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: lines.join('\n'),
+      idPrefix: 'song-long',
+      songId: 'long-1'
+    })
+    const matcher = createLexicalEvidenceMatcher({ config: { slideBagEnabled: true } })
+    const results = matcher.match({ committedText: 'honor savior sing praises' }, document, {
+      mode: 'global',
+      maxCandidates: 16
+    })
+    expect(results[0]?.slideId).toBe(document.slides[document.slides.length - 1]!.slideId)
+    expect(results[0]?.scores.slideBag).toBeGreaterThanOrEqual(0.75)
   })
 })

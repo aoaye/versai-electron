@@ -25,6 +25,10 @@ export interface LyricTrackerPolicy {
   maxHistoryEvents: number
   maxPendingCandidates: number
   maxPredictedNext: number
+  /** Consecutive matching windows required for low-confidence cross-section jumps. Default 1. */
+  crossSectionConfirmWindows: number
+  /** Raw contentScore at or above which cross-section jumps commit in 1 window. Default 0.72. */
+  crossSectionFastConfidence: number
 }
 
 export const DEFAULT_LYRIC_TRACKER_POLICY: LyricTrackerPolicy = {
@@ -41,7 +45,9 @@ export const DEFAULT_LYRIC_TRACKER_POLICY: LyricTrackerPolicy = {
   adLibMaxScore: 0.25,
   maxHistoryEvents: 256,
   maxPendingCandidates: 16,
-  maxPredictedNext: 3
+  maxPredictedNext: 3,
+  crossSectionConfirmWindows: 1,
+  crossSectionFastConfidence: 0.72
 }
 
 export function mergeLyricTrackerPolicy(

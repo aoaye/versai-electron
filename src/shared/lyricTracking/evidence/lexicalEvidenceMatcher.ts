@@ -3,6 +3,12 @@ import { resolveCandidateLines, type CandidateLineRef } from './candidateScope'
 import { LyricFeatureCache } from './featureCache'
 import { normalizeMatchText } from './normalizeMatchText'
 import { disabledSemanticAdapter, type SemanticScoreAdapter } from './semanticAdapter'
+import {
+  DEFAULT_WORSHIP_STOP_WORDS,
+  extractDistinctivePhoneticTokens,
+  phoneticKey,
+  scoreSlideBagOverlap
+} from './slideBagEvidence'
 import { scoreEditSimilarity, scoreOrderedTokenOverlap } from './tokenEvidence'
 import type {
   LyricEvidenceMatcher,
@@ -22,13 +28,18 @@ export interface LexicalEvidenceMatcherOptions {
   semanticAdapter?: SemanticScoreAdapter
 }
 
-function mergeConfig(
-  config?: LyricEvidenceMatcherConfig
-): Required<Omit<LyricEvidenceMatcherConfig, 'languageTag'>> & { languageTag: string | null } {
+function mergeConfig(config?: LyricEvidenceMatcherConfig): Required<
+  Omit<LyricEvidenceMatcherConfig, 'languageTag' | 'slideBagStopWords'>
+> & {
+  languageTag: string | null
+  slideBagStopWords: readonly string[] | undefined
+} {
   return {
     ...DEFAULT_EVIDENCE_MATCHER_CONFIG,
     ...config,
-    languageTag: config?.languageTag ?? DEFAULT_EVIDENCE_MATCHER_CONFIG.languageTag
+    languageTag: config?.languageTag ?? DEFAULT_EVIDENCE_MATCHER_CONFIG.languageTag,
+    slideBagStopWords:
+      config?.slideBagStopWords ?? DEFAULT_EVIDENCE_MATCHER_CONFIG.slideBagStopWords
   }
 }
 
@@ -36,6 +47,12 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
   private readonly config: ReturnType<typeof mergeConfig>
   private readonly cache: LyricFeatureCache
   private readonly semanticAdapter: SemanticScoreAdapter
+  private readonly slideBagStopWords: ReadonlySet<string>
+  private slideBagIndex: {
+    document: LyricTrackingDocument
+    sourceRevision: string
+    bagsBySlideId: Map<string, Set<string>>
+  } | null = null
   private recoveryIndex: {
     document: LyricTrackingDocument
     candidates: CandidateLineRef[]
@@ -49,12 +66,18 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
       this.config.semanticEnabled && options?.semanticAdapter
         ? options.semanticAdapter
         : disabledSemanticAdapter
+    this.slideBagStopWords = this.config.slideBagStopWords
+      ? new Set(this.config.slideBagStopWords.map((w) => w.toLowerCase().trim()).filter(Boolean))
+      : DEFAULT_WORSHIP_STOP_WORDS
   }
 
   invalidateCache(sourceRevision?: string): void {
     this.cache.clear(sourceRevision)
     if (!sourceRevision || this.recoveryIndex?.document.sourceRevision === sourceRevision) {
       this.recoveryIndex = null
+    }
+    if (!sourceRevision || this.slideBagIndex?.sourceRevision === sourceRevision) {
+      this.slideBagIndex = null
     }
   }
 
@@ -86,12 +109,17 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
       return []
     }
 
+    const queryBag = this.config.slideBagEnabled
+      ? extractDistinctivePhoneticTokens(query.tokens, this.slideBagStopWords)
+      : null
+
     const candidates =
       scope.mode === 'global'
         ? this.recoveryCandidates(
             document,
             query.tokens,
-            scope.maxCandidates ?? this.config.defaultMaxCandidates
+            scope.maxCandidates ?? this.config.defaultMaxCandidates,
+            queryBag
           )
         : resolveCandidateLines(document, scope)
     const evidence: LyricMatchEvidence[] = []
@@ -107,7 +135,16 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
         semantic = this.semanticAdapter.score(query.text, features.matchingText) ?? 0
       }
 
-      const contentScore = this.combineScores(lexical, ordered.score, semantic)
+      const baseScore = this.combineScores(lexical, ordered.score, semantic)
+      const slideBag =
+        queryBag !== null
+          ? scoreSlideBagOverlap(
+              queryBag,
+              this.getOrBuildSlideBag(document, candidate.slideId),
+              this.config.slideBagMinMatchedTokens
+            )
+          : undefined
+      const contentScore = slideBag !== undefined ? Math.max(baseScore, slideBag) : baseScore
 
       evidence.push({
         definitionId: candidate.definitionId,
@@ -118,7 +155,8 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
         scores: {
           lexical,
           orderedToken: ordered.score,
-          semantic
+          semantic,
+          ...(slideBag !== undefined ? { slideBag } : {})
         },
         contentScore,
         matchedSpans: ordered.matchedSpans,
@@ -146,7 +184,8 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
   private recoveryCandidates(
     document: LyricTrackingDocument,
     tokens: readonly string[],
-    limit: number
+    limit: number,
+    queryBag: ReadonlySet<string> | null = null
   ): CandidateLineRef[] {
     if (this.recoveryIndex?.document !== document) {
       const candidates = resolveCandidateLines(document, {
@@ -163,7 +202,14 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
       const postings = new Map<string, CandidateLineRef[]>()
       for (const candidate of candidates) {
         const features = this.getOrBuildFeatures(document, candidate.lineId)
-        for (const token of new Set(features?.tokens)) {
+        const keys = new Set<string>(features?.tokens)
+        if (this.config.slideBagEnabled && features) {
+          for (const token of features.tokens) {
+            const pk = phoneticKey(token)
+            if (pk) keys.add(pk)
+          }
+        }
+        for (const token of keys) {
           const entries = postings.get(token) ?? []
           entries.push(candidate)
           postings.set(token, entries)
@@ -173,7 +219,11 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
     }
     const { postings } = index
     const votes = new Map<CandidateLineRef, number>()
-    for (const token of new Set(tokens.slice(-12))) {
+    const lookupKeys = new Set<string>(tokens.slice(-12))
+    if (queryBag) {
+      for (const pk of queryBag) lookupKeys.add(pk)
+    }
+    for (const token of lookupKeys) {
       const entries = postings.get(token)
       if (!entries) continue
       const weight = 1 / entries.length
@@ -230,6 +280,32 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
     }
     this.cache.set(features)
     return features
+  }
+
+  private getOrBuildSlideBag(document: LyricTrackingDocument, slideId: string): Set<string> {
+    if (
+      this.slideBagIndex?.document !== document ||
+      this.slideBagIndex?.sourceRevision !== document.sourceRevision
+    ) {
+      this.slideBagIndex = {
+        document,
+        sourceRevision: document.sourceRevision,
+        bagsBySlideId: new Map()
+      }
+    }
+    const existing = this.slideBagIndex.bagsBySlideId.get(slideId)
+    if (existing) return existing
+    const slide = document.slidesById[slideId]
+    const tokens: string[] = []
+    if (slide) {
+      for (const lineId of slide.lineIds) {
+        const features = this.getOrBuildFeatures(document, lineId)
+        if (features) tokens.push(...features.tokens)
+      }
+    }
+    const bag = extractDistinctivePhoneticTokens(tokens, this.slideBagStopWords)
+    this.slideBagIndex.bagsBySlideId.set(slideId, bag)
+    return bag
   }
 
   /** Test helper — current cache occupancy. */

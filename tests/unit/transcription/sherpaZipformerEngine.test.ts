@@ -295,4 +295,58 @@ describe('SherpaZipformerEngine', () => {
 
     await engine.stop()
   })
+
+  it('suppresses Bible hotwords in song mode and restores them when returning to scripture mode', async () => {
+    const recognizerConfigs: Array<Record<string, unknown>> = []
+    const engine = new SherpaZipformerEngine({
+      modelDir: resolveZipformerModelDir()!,
+      hotwordsDir,
+      bookNames: ['Genesis', 'Habakkuk'],
+      disableSecondPass: true,
+      sherpaModule: {
+        OnlineRecognizer: class {
+          constructor(config: Record<string, unknown>) {
+            recognizerConfigs.push(config)
+          }
+          createStream(): { acceptWaveform(): void; inputFinished(): void } {
+            return { acceptWaveform: jest.fn(), inputFinished: jest.fn() }
+          }
+          isReady(): boolean {
+            return false
+          }
+          decode = jest.fn()
+          isEndpoint(): boolean {
+            return false
+          }
+          reset = jest.fn()
+          getResult(): { text: string } {
+            return { text: '' }
+          }
+        }
+      }
+    })
+
+    await engine.start({ backendId: 'zipformer-en-sherpa', performanceMode: 'basic' })
+    const initialHotwordsPath = recognizerConfigs.at(-1)?.hotwordsFile as string
+    expect(readFileSync(initialHotwordsPath, 'utf8')).toContain('GENESIS')
+
+    await engine.updateContext({
+      mode: 'song',
+      vocabulary: ['praises from my heart to you']
+    })
+    const songHotwordsPath = recognizerConfigs.at(-1)?.hotwordsFile as string
+    const songHotwords = readFileSync(songHotwordsPath, 'utf8')
+    expect(songHotwords).not.toContain('GENESIS')
+    expect(songHotwords).not.toContain('HABAKKUK')
+    expect(songHotwords).toContain('PRAISES FROM MY HEART TO YOU')
+
+    await engine.updateContext({
+      mode: 'scripture',
+      vocabulary: ['Genesis', 'Habakkuk']
+    })
+    const restoredPath = recognizerConfigs.at(-1)?.hotwordsFile as string
+    expect(readFileSync(restoredPath, 'utf8')).toContain('GENESIS')
+
+    await engine.stop()
+  })
 })

@@ -363,6 +363,39 @@ describe('transcription backend registry', () => {
     )
     expect(createTranscriptionBackend('whisper-cpp-sidecar').id).toBe('whisper-cpp-sidecar')
   })
+
+  it('pauses and resumes VAD PCM forwarding via setCapturePaused', async () => {
+    const pushAudio = jest.fn()
+    const resetBuffer = jest.fn()
+    const host = new TranscriptionHost({
+      inProcess: true,
+      contextStack: new TranscriptionContextStack({ listBookDisplayNames: () => ['John'] }),
+      createEngine: () => ({
+        id: 'inject',
+        audioInput: 'continuous',
+        capabilities: { languages: ['en'], contextPrompt: false },
+        start: async () => undefined,
+        pushAudio,
+        resetBuffer,
+        onHypothesis: () => () => undefined,
+        stop: async () => undefined
+      })
+    })
+    await host.start()
+    const vad = getVadPipeline()
+    try {
+      host.setCapturePaused(true)
+      expect(resetBuffer).toHaveBeenCalledTimes(1)
+      vad.consumeFrame(pcmTone(500, 0), 100)
+      expect(pushAudio).not.toHaveBeenCalled()
+
+      host.setCapturePaused(false)
+      vad.consumeFrame(pcmTone(500, 0), 120)
+      expect(pushAudio).toHaveBeenCalledTimes(1)
+    } finally {
+      await host.stop()
+    }
+  })
 })
 
 describe('resolveTranscriptionUtilityPath', () => {

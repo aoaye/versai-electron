@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { app } from 'electron'
 import {
   createLyricTrackingCoordinator,
   type InterpretedLyricTrackerEvent,
@@ -11,13 +14,68 @@ import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabil
 import type { VadEvent } from '../../shared/audioVad'
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
 import { getVadPipeline, type VadPipeline } from '../audio/vadPipeline'
+import { asrPackDirectory, resolveAsrPackRoot } from '../transcription/packInstaller'
+import { ParakeetOfflineDecoder } from '../transcription/parakeetOfflineDecoder'
+import { getTranscriptionHost } from '../transcription/transcriptionHost'
+import {
+  WorshipFollowFeed,
+  type WorshipFollowDecoder,
+  type WorshipFollowFeedStats
+} from '../transcription/worshipFollowFeed'
 import { getMainWindow } from '../windowManager'
 import { SemanticLyricAdapter } from './semanticLyricAdapter'
 
 let coordinator: LyricTrackingCoordinator | null = null
 let semanticAdapter: SemanticLyricAdapter | null = null
+let worshipFeed: WorshipFollowFeed | null = null
+let testWorshipDecoder: WorshipFollowDecoder | null | undefined
 let boundVad: VadPipeline | null = null
 let unsubVad: (() => void) | null = null
+let unsubRawPcm: (() => void) | null = null
+
+function resolveParakeetPackDir(): string | null {
+  try {
+    const userData = app.getPath('userData')
+    return asrPackDirectory(resolveAsrPackRoot(userData), 'parakeet-tdt-en')
+  } catch {
+    return null
+  }
+}
+
+function hasParakeetPackFiles(): boolean {
+  const dir = resolveParakeetPackDir()
+  if (!dir) return false
+  return (
+    existsSync(join(dir, 'encoder.int8.onnx')) &&
+    existsSync(join(dir, 'decoder.int8.onnx')) &&
+    existsSync(join(dir, 'joiner.int8.onnx')) &&
+    existsSync(join(dir, 'tokens.txt'))
+  )
+}
+
+function getOrCreateWorshipFeed(target: LyricTrackingCoordinator): WorshipFollowFeed {
+  if (!worshipFeed) {
+    worshipFeed = new WorshipFollowFeed({
+      decoder: testWorshipDecoder,
+      isAvailable:
+        testWorshipDecoder !== undefined
+          ? () => Boolean(testWorshipDecoder?.isAvailable())
+          : () => hasParakeetPackFiles(),
+      createDecoder: () => {
+        if (testWorshipDecoder !== undefined) return testWorshipDecoder
+        const dir = resolveParakeetPackDir()
+        return dir ? new ParakeetOfflineDecoder(dir) : null
+      },
+      onWindow: (window) => {
+        target.ingestTranscriptWindow(window)
+      },
+      onUnavailable: () => {
+        getTranscriptionHost().setCapturePaused(false)
+      }
+    })
+  }
+  return worshipFeed
+}
 
 function broadcastSnapshot(snapshot: LyricTrackingSessionSnapshot): void {
   const main = getMainWindow()
@@ -55,10 +113,33 @@ export function getLyricTrackingCoordinator(): LyricTrackingCoordinator {
     semanticAdapter = SemanticLyricAdapter.forActiveModel()
     coordinator = createLyricTrackingCoordinator({
       matcher: createLexicalEvidenceMatcher({
-        config: { semanticEnabled: true },
+        config: { semanticEnabled: true, slideBagEnabled: true },
         semanticAdapter
       }),
+      policy: {
+        crossSectionConfirmWindows: 2,
+        crossSectionFastConfidence: 0.72
+      },
+      localScopeMinConfidence: 0.55,
+      localFallbackMinScore: 0.4,
       persistInterpreted: persistInterpretedSafe,
+      onSongBound: (context, document) => {
+        const lines = Object.values(document.linesById)
+          .map((line) => normalizeMatchText(line.displayText, { maxTokens: 48 }).text)
+          .filter(Boolean)
+        const txHost = getTranscriptionHost()
+        void txHost.enterSongContext(lines, context.title)
+        const feed = getOrCreateWorshipFeed(coordinator!)
+        if (feed.start()) {
+          txHost.setCapturePaused(true)
+        }
+      },
+      onSongUnbound: () => {
+        worshipFeed?.stop()
+        const txHost = getTranscriptionHost()
+        txHost.setCapturePaused(false)
+        void txHost.exitSongContext()
+      },
       onSnapshot: (snapshot) => {
         if (snapshot.document) {
           const lines = Object.values(snapshot.document.linesById).map(
@@ -79,9 +160,15 @@ export function getLyricTrackingCoordinator(): LyricTrackingCoordinator {
 export function installVadLyricTrackingBridge(vad: VadPipeline = getVadPipeline()): void {
   if (boundVad === vad) return
   unsubVad?.()
+  unsubRawPcm?.()
   boundVad = vad
   unsubVad = vad.subscribeEvents((event) => {
     feedLyricTrackingVadEvent(event)
+  })
+  unsubRawPcm = vad.subscribeRawPcm((pcm16, timing) => {
+    if (worshipFeed?.isActive()) {
+      worshipFeed.pushPcm16(pcm16, timing)
+    }
   })
 }
 
@@ -93,7 +180,20 @@ export function feedLyricTrackingFactual(events: readonly ServiceEvent[]): void 
 }
 
 export function feedLyricTrackingTranscript(snapshot: StabilizedTranscriptSnapshot): void {
+  if (worshipFeed?.isActive()) return
   getLyricTrackingCoordinator().ingestTranscript(snapshot)
+}
+
+export function getWorshipFollowFeedStats(): WorshipFollowFeedStats | null {
+  return worshipFeed?.getStats() ?? null
+}
+
+export function setWorshipFollowDecoderForTests(
+  decoder: WorshipFollowDecoder | null | undefined
+): void {
+  testWorshipDecoder = decoder
+  worshipFeed?.dispose()
+  worshipFeed = null
 }
 
 export function feedLyricTrackingVadEvent(event: VadEvent): void {
@@ -116,8 +216,12 @@ export function setLyricTrackingCoordinatorForTests(next: LyricTrackingCoordinat
   if (next === null) {
     unsubVad?.()
     unsubVad = null
+    unsubRawPcm?.()
+    unsubRawPcm = null
     boundVad = null
     semanticAdapter = null
+    worshipFeed?.dispose()
+    worshipFeed = null
   }
   coordinator = next
 }

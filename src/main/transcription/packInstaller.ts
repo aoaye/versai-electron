@@ -18,6 +18,10 @@ function manifest(id: AsrPackId): (typeof manifests)[number] {
   return descriptor
 }
 
+export function resolveAsrPackRoot(userDataPath: string): string {
+  return join(userDataPath, 'models', 'asr')
+}
+
 export function asrPackDirectory(root: string, id: AsrPackId): string {
   return join(root, id, manifest(id).revision)
 }
