@@ -1,6 +1,8 @@
 import { create } from 'zustand'
+import { computePromotionScore } from '../../../shared/liveSuggestions/promotionScore'
 import { SuggestionTracker } from '../../../shared/liveSuggestions/suggestionTracker'
 import { UtteranceAssembler } from '../../../shared/liveSuggestions/utteranceAssembler'
+import type { RetrievalCandidate, RetrievalFusionDebug } from '../../../shared/retrieval/fusion'
 import type {
   HydratedSuggestion,
   LiveAudioDiagnostics,
@@ -12,6 +14,8 @@ import type {
 } from '../../../shared/liveSuggestions/types'
 import {
   mapInstallPhaseToReadiness,
+  outcomeOmitsSemantic,
+  type SemanticOutcome,
   type SemanticReadiness
 } from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
@@ -71,18 +75,38 @@ async function loadVersesForHydrated(
   return verses
 }
 
+function mergeSubQueryCandidates(
+  existing: RetrievalCandidate,
+  incoming: RetrievalCandidate,
+  rrfK?: number
+): RetrievalCandidate {
+  const existingScore = computePromotionScore(existing, { rrfK }).value
+  const incomingScore = computePromotionScore(incoming, { rrfK }).value
+  if (incomingScore !== existingScore) {
+    return incomingScore > existingScore ? incoming : existing
+  }
+  const existingHasRef = existing.sources.includes('reference')
+  const incomingHasRef = incoming.sources.includes('reference')
+  if (incomingHasRef !== existingHasRef) {
+    return incomingHasRef ? incoming : existing
+  }
+  return incoming.score > existing.score ? incoming : existing
+}
+
 async function runLiveSearch(
   trigger: SearchTrigger,
   generation: number
 ): Promise<{
   hydratedCards: HydratedSuggestion[]
   error: string | null
+  referenceResolvedIds: ReadonlySet<string>
   diagnosticsPatch: Partial<LiveSuggestionDiagnosticsSnapshot>
 }> {
   const settings = useSettingsStore.getState()
   const translationId = settings.primaryTranslationId
+  const referenceResolvedIds = new Set<string>()
   if (!translationId) {
-    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+    return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
   }
 
   const installedIds = useBibleStore.getState().installedBibles.map((t) => t.id)
@@ -93,33 +117,98 @@ async function runLiveSearch(
     installedIds: installedIds.length > 0 ? installedIds : null
   })
 
-  const res = await window.api.retrieval.search(trigger.queryText, {
-    searchTranslationIds,
-    translationIds: searchTranslationIds,
-    displayTranslationId: translationId,
-    surface: 'live',
-    ...(precedingPassage &&
-    trigger.atMs - precedingPassage.atMs < 8_000 &&
-    (trigger.window.precedingSpeechGapMs ?? 0) < 1_000 &&
-    trigger.window.truncationReason !== 'revision_reset'
-      ? { nearbyVerse: precedingPassage.id }
-      : {}),
-    includeFusionDebug: settings.liveSuggestionDiagnosticsEnabled === true
-  })
-  if (generation !== searchGeneration) {
-    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+  const queries = trigger.subQueries?.length ? trigger.subQueries : [trigger.queryText]
+  const mergedById = new Map<string, RetrievalCandidate>()
+  const mergedOrder: string[] = []
+  let succeededCount = 0
+  let lastErrorMessage: string | null = null
+  let lastFusion: RetrievalFusionDebug | null = null
+  let combinedPartialSemantic = false
+  let combinedOutcome: SemanticOutcome | undefined
+
+  for (const queryText of queries) {
+    if (generation !== searchGeneration) {
+      return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
+    }
+    const res = await window.api.retrieval.search(queryText, {
+      searchTranslationIds,
+      translationIds: searchTranslationIds,
+      displayTranslationId: translationId,
+      surface: 'live',
+      ...(precedingPassage &&
+      trigger.atMs - precedingPassage.atMs < 8_000 &&
+      (trigger.window.precedingSpeechGapMs ?? 0) < 1_000 &&
+      trigger.window.truncationReason !== 'revision_reset'
+        ? { nearbyVerse: precedingPassage.id }
+        : {}),
+      includeFusionDebug: settings.liveSuggestionDiagnosticsEnabled === true
+    })
+    if (generation !== searchGeneration) {
+      return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
+    }
+    if (!res || !res.success || !res.data) {
+      lastErrorMessage = res?.error?.message ?? 'Live search failed.'
+      continue
+    }
+
+    succeededCount += 1
+    if (res.data.fusionDebug) lastFusion = res.data.fusionDebug
+    if (res.data.partial.semantic) combinedPartialSemantic = true
+
+    const subOutcome = res.data.partial.semanticOutcome
+    if (subOutcome) {
+      const isDegraded = outcomeOmitsSemantic(subOutcome)
+      const combinedIsDegraded = combinedOutcome ? outcomeOmitsSemantic(combinedOutcome) : false
+      if (subOutcome === 'included') {
+        combinedOutcome = 'included'
+      } else if (isDegraded && combinedOutcome !== 'included') {
+        combinedOutcome = subOutcome
+      } else if (
+        subOutcome === 'reference_resolved' &&
+        combinedOutcome !== 'included' &&
+        !combinedIsDegraded
+      ) {
+        combinedOutcome = 'reference_resolved'
+      } else if (
+        combinedOutcome !== 'included' &&
+        combinedOutcome !== 'reference_resolved' &&
+        !combinedIsDegraded
+      ) {
+        combinedOutcome = subOutcome
+      }
+    }
+
+    for (const candidate of res.data.candidates) {
+      if (subOutcome === 'reference_resolved' || candidate.sources.includes('reference')) {
+        referenceResolvedIds.add(candidate.canonicalVerseId)
+      }
+      const prev = mergedById.get(candidate.canonicalVerseId)
+      if (!prev) {
+        mergedOrder.push(candidate.canonicalVerseId)
+        mergedById.set(candidate.canonicalVerseId, candidate)
+      } else {
+        mergedById.set(
+          candidate.canonicalVerseId,
+          mergeSubQueryCandidates(prev, candidate, res.data.fusionDebug?.rrfK)
+        )
+      }
+    }
   }
-  if (!res.success || !res.data) {
+
+  if (succeededCount === 0) {
     return {
       hydratedCards: [],
-      error: res.error?.message ?? 'Live search failed.',
+      error: lastErrorMessage ?? 'Live search failed.',
+      referenceResolvedIds,
       diagnosticsPatch: {}
     }
   }
 
+  const mergedCandidates = mergedOrder.map((id) => mergedById.get(id)!).slice(0, 50)
+
   const hydrate = await window.api.bible.hydrateCanonicalRefs(
     translationId,
-    res.data.candidates.map((candidate) => ({
+    mergedCandidates.map((candidate) => ({
       canonicalVerseId: candidate.canonicalVerseId,
       spanEndVerseId: candidate.spanEndVerseId,
       score: candidate.score,
@@ -127,12 +216,13 @@ async function runLiveSearch(
     }))
   )
   if (generation !== searchGeneration) {
-    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+    return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
   }
   if (!hydrate.success || !hydrate.data) {
     return {
       hydratedCards: [],
       error: 'Could not hydrate live suggestion verses.',
+      referenceResolvedIds,
       diagnosticsPatch: {}
     }
   }
@@ -145,13 +235,13 @@ async function runLiveSearch(
   }
 
   const ranked = tracker.ingest({
-    candidates: res.data.candidates,
+    candidates: mergedCandidates,
     referenceLabels: labels,
     snippets,
-    rrfK: res.data.fusionDebug?.rrfK
+    rrfK: lastFusion?.rrfK
   })
 
-  const currentCandidateIds = new Set(res.data.candidates.map((c) => c.canonicalVerseId))
+  const currentCandidateIds = new Set(mergedCandidates.map((c) => c.canonicalVerseId))
   const hydratedCards: HydratedSuggestion[] = ranked
     .filter((card) => currentCandidateIds.has(card.canonicalVerseId))
     .map((card) => {
@@ -167,14 +257,15 @@ async function runLiveSearch(
   return {
     hydratedCards,
     error: null,
+    referenceResolvedIds,
     diagnosticsPatch: {
       atMs: Date.now(),
       lastSearchMs: Date.now(),
-      lastCandidateCount: res.data.candidates.length,
-      retrievalPartialSemantic: res.data.partial.semantic,
-      semanticOutcome: res.data.partial.semanticOutcome,
-      lastFusion: res.data.fusionDebug ?? null,
-      lastCandidates: res.data.candidates,
+      lastCandidateCount: mergedCandidates.length,
+      retrievalPartialSemantic: combinedPartialSemantic,
+      semanticOutcome: combinedOutcome,
+      lastFusion,
+      lastCandidates: mergedCandidates,
       tracker: tracker.snapshot()
     }
   }
@@ -664,11 +755,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       set((state) => {
         const nowMs = Date.now()
         pruneDismissedCooldowns(nowMs)
-        const isExplicitReference = result.diagnosticsPatch.semanticOutcome === 'reference_resolved'
         const filteredHydrated = result.hydratedCards.filter((card) => {
           const until = dismissedCooldownUntilByRef.get(card.canonicalVerseId)
           if (!until || until <= nowMs) return true
-          return isExplicitReference
+          return result.referenceResolvedIds.has(card.canonicalVerseId)
         })
         // Direct spoken scripture results immediately supersede proactive memory cards (AI-20).
         const hasDirectHits = filteredHydrated.length > 0

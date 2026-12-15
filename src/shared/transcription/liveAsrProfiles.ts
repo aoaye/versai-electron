@@ -147,7 +147,7 @@ for (const id of ASR_PACK_IDS) {
     id,
     backendId: id,
     modelId: ASR_PACKS[id].modelId,
-    windowMs: id === 'parakeet-tdt-en' ? 18000 : 560,
+    windowMs: id === 'parakeet-tdt-en' ? 12000 : 560,
     hopMs: 560,
     minWindowMs: 20,
     hypothesisContract: isOffline ? 'cumulative-utterance' : 'streaming-incremental',
@@ -156,7 +156,7 @@ for (const id of ASR_PACK_IDS) {
       id === 'qwen-mixed'
         ? 'English–Mandarin utterance-end decoding'
         : id === 'parakeet-tdt-en'
-          ? 'English high-accuracy offline transducer (silence-split <= 18 s)'
+          ? 'English high-accuracy offline transducer (clause/valley cadence <= 12 s)'
           : 'Streaming transducer with 560 ms chunks'
   })
 }

@@ -15,6 +15,7 @@ import type {
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import {
   dualPassParakeetThreads,
+  findLowestEnergyCut,
   ParakeetOfflineDecoder,
   type ParakeetOfflineDecoderOptions
 } from './parakeetOfflineDecoder'
@@ -52,6 +53,13 @@ interface Recognizer {
 }
 
 const MAX_SEGMENT_SAMPLES = 30 * AUDIO_SAMPLE_RATE
+const PARAKEET_STREAM_MIN_ROLLOVER_SAMPLES = 8 * AUDIO_SAMPLE_RATE
+const PARAKEET_STREAM_MAX_ROLLOVER_SAMPLES = 12 * AUDIO_SAMPLE_RATE
+const PARAKEET_CLAUSE_MIN_SAMPLES = 2 * AUDIO_SAMPLE_RATE
+const PARAKEET_CLAUSE_MIN_SPEECH_SAMPLES = Math.round(0.5 * AUDIO_SAMPLE_RATE)
+const PARAKEET_CLAUSE_PAUSE_SAMPLES = Math.round(0.28 * AUDIO_SAMPLE_RATE)
+const PARAKEET_ANALYSIS_FRAME_SAMPLES = Math.round(0.02 * AUDIO_SAMPLE_RATE)
+const PARAKEET_MIN_SPEECH_RMS = 0.003
 
 function concatFloat32Arrays(chunks: readonly Float32Array[], totalSamples: number): Float32Array {
   if (chunks.length === 1 && chunks[0].length === totalSamples) return chunks[0]
@@ -319,6 +327,10 @@ export class PackedAsrEngine implements TranscriptionEngine {
   private pendingFinal: Promise<void> = Promise.resolve()
   private pendingSecondPassJobs = 0
   private pendingSecondPassSamples = 0
+  private parakeetSpeechRmsRef = 0
+  private parakeetActiveSpeechSamples = 0
+  private parakeetSilenceRunSamples = 0
+  private parakeetAnalysisCarry: Float32Array | null = null
   private readonly listeners = new Set<(event: TranscriptionHypothesis) => void>()
 
   constructor(
@@ -418,16 +430,21 @@ export class PackedAsrEngine implements TranscriptionEngine {
     if ((!this.model && !this.parakeet) || !pcm.length) return
     let offset = 0
     const baseTime = timing?.audioStartMs ?? this.endMs
+    const isParakeetStandalone = this.chunkSamples === 0 && this.id === 'parakeet-tdt-en'
+    const segmentCap = isParakeetStandalone
+      ? PARAKEET_STREAM_MAX_ROLLOVER_SAMPLES
+      : MAX_SEGMENT_SAMPLES
     const capSamples = this.chunkSamples > 0 ? this.streamSamples : this.samples
     let activeCap = capSamples
 
     while (offset < pcm.length) {
-      const remainingCap = MAX_SEGMENT_SAMPLES - activeCap
+      const remainingCap = segmentCap - activeCap
       const count = Math.min(pcm.length - offset, remainingCap)
       if (count <= 0) {
         if (this.chunkSamples > 0) this.finalizeOnline(true)
+        else if (isParakeetStandalone) this.rolloverParakeetSegment()
         else this.notifySpeechEnd()
-        activeCap = 0
+        activeCap = this.chunkSamples > 0 ? this.streamSamples : this.samples
         continue
       }
       const frame = pcm.slice(offset, offset + count)
@@ -466,7 +483,21 @@ export class PackedAsrEngine implements TranscriptionEngine {
         }
       } else {
         this.frames.push(frame)
-        if (this.samples >= MAX_SEGMENT_SAMPLES) {
+        if (isParakeetStandalone && this.parakeet) {
+          this.trackParakeetCadence(frame)
+          if (
+            this.samples >= PARAKEET_CLAUSE_MIN_SAMPLES &&
+            this.parakeetActiveSpeechSamples >= PARAKEET_CLAUSE_MIN_SPEECH_SAMPLES &&
+            this.parakeetSilenceRunSamples >= PARAKEET_CLAUSE_PAUSE_SAMPLES
+          ) {
+            const cut = Math.max(1, this.samples - Math.floor(this.parakeetSilenceRunSamples / 2))
+            this.flushParakeetSegment(cut)
+            activeCap = this.samples
+          } else if (this.samples >= PARAKEET_STREAM_MAX_ROLLOVER_SAMPLES) {
+            this.rolloverParakeetSegment()
+            activeCap = this.samples
+          }
+        } else if (this.samples >= MAX_SEGMENT_SAMPLES) {
           this.notifySpeechEnd()
           activeCap = 0
         }
@@ -692,11 +723,11 @@ export class PackedAsrEngine implements TranscriptionEngine {
   notifySpeechEnd(): void {
     if ((!this.model && !this.parakeet) || !this.samples) return
     if (this.id === 'parakeet-tdt-en' && this.parakeet) {
-      const samples = concatFloat32Arrays(this.frames, this.samples)
-      const snapshot = this.captureUtteranceSnapshot()
-      const parakeet = this.parakeet
-      this.clearStreamState()
-      this.enqueueParakeetFinal(parakeet, samples, '', snapshot, false)
+      if (this.parakeetActiveSpeechSamples === 0) {
+        this.clearStreamState()
+        return
+      }
+      this.flushParakeetSegment(this.samples)
       return
     }
     if (!this.model) return
@@ -752,6 +783,96 @@ export class PackedAsrEngine implements TranscriptionEngine {
     for (const listener of this.listeners) listener(event)
   }
 
+  private trackParakeetCadence(frame: Float32Array): void {
+    let input = frame
+    if (this.parakeetAnalysisCarry && this.parakeetAnalysisCarry.length > 0) {
+      const combined = new Float32Array(this.parakeetAnalysisCarry.length + frame.length)
+      combined.set(this.parakeetAnalysisCarry, 0)
+      combined.set(frame, this.parakeetAnalysisCarry.length)
+      input = combined
+      this.parakeetAnalysisCarry = null
+    }
+    let pos = 0
+    while (pos + PARAKEET_ANALYSIS_FRAME_SAMPLES <= input.length) {
+      let sumSq = 0
+      for (let i = 0; i < PARAKEET_ANALYSIS_FRAME_SAMPLES; i++) {
+        const s = input[pos + i]
+        if (Number.isFinite(s)) sumSq += s * s
+      }
+      const rms = Math.sqrt(sumSq / PARAKEET_ANALYSIS_FRAME_SAMPLES)
+      if (rms >= PARAKEET_MIN_SPEECH_RMS) {
+        if (this.parakeetSpeechRmsRef === 0) {
+          this.parakeetSpeechRmsRef = rms
+        } else {
+          const alpha = rms > this.parakeetSpeechRmsRef ? 0.08 : 0.04
+          this.parakeetSpeechRmsRef += alpha * (rms - this.parakeetSpeechRmsRef)
+        }
+      }
+      const pauseThreshold = Math.max(0.002, this.parakeetSpeechRmsRef * 0.18)
+      const speechThreshold = Math.max(PARAKEET_MIN_SPEECH_RMS, pauseThreshold)
+      if (rms >= speechThreshold) {
+        this.parakeetActiveSpeechSamples += PARAKEET_ANALYSIS_FRAME_SAMPLES
+        this.parakeetSilenceRunSamples = 0
+      } else {
+        this.parakeetSilenceRunSamples += PARAKEET_ANALYSIS_FRAME_SAMPLES
+      }
+      pos += PARAKEET_ANALYSIS_FRAME_SAMPLES
+    }
+    if (pos < input.length) {
+      this.parakeetAnalysisCarry = input.slice(pos)
+    }
+  }
+
+  private rolloverParakeetSegment(): void {
+    if (!this.parakeet || !this.samples) return
+    if (this.parakeetActiveSpeechSamples === 0) {
+      this.clearStreamState()
+      return
+    }
+    const allSamples = concatFloat32Arrays(this.frames, this.samples)
+    const cut = findLowestEnergyCut(allSamples, AUDIO_SAMPLE_RATE, {
+      minSamples: PARAKEET_STREAM_MIN_ROLLOVER_SAMPLES,
+      maxSamples: PARAKEET_STREAM_MAX_ROLLOVER_SAMPLES
+    })
+    this.flushParakeetSegment(cut, allSamples)
+  }
+
+  private flushParakeetSegment(cutSamples: number, preConcatenated?: Float32Array): void {
+    const parakeet = this.parakeet
+    if (!parakeet || !this.samples) return
+    const allSamples = preConcatenated ?? concatFloat32Arrays(this.frames, this.samples)
+    const clampedCut = Math.max(1, Math.min(cutSamples, allSamples.length))
+    const segmentSamples =
+      clampedCut === allSamples.length ? allSamples : allSamples.subarray(0, clampedCut)
+    const remainderSamples = clampedCut < allSamples.length ? allSamples.slice(clampedCut) : null
+    const segmentDurationMs = (clampedCut * 1000) / AUDIO_SAMPLE_RATE
+    const segmentSnapshot: UtteranceSnapshot = {
+      utteranceId: this.utteranceId,
+      revision: ++this.revision,
+      startMs: this.startMs,
+      endMs: this.startMs + segmentDurationMs,
+      capturedStartMs: this.capturedStartMs,
+      capturedEndMs:
+        this.capturedStartMs === undefined ? undefined : this.capturedStartMs + segmentDurationMs
+    }
+    const endMsAfter = this.endMs
+    const capturedEndAfter = this.capturedEndMs
+    const prevRmsRef = this.parakeetSpeechRmsRef
+    this.clearStreamState()
+    if (remainderSamples && remainderSamples.length > 0) {
+      this.utteranceId = randomUUID()
+      this.startMs = segmentSnapshot.endMs
+      this.endMs = endMsAfter
+      this.capturedStartMs = segmentSnapshot.capturedEndMs
+      this.capturedEndMs = capturedEndAfter
+      this.frames = [remainderSamples]
+      this.samples = remainderSamples.length
+      this.parakeetSpeechRmsRef = prevRmsRef
+      this.trackParakeetCadence(remainderSamples)
+    }
+    this.enqueueParakeetFinal(parakeet, segmentSamples, '', segmentSnapshot, false)
+  }
+
   private clearStreamState(): void {
     this.stream = undefined
     this.owner = undefined
@@ -765,6 +886,10 @@ export class PackedAsrEngine implements TranscriptionEngine {
     this.emittedPass1ForUtterance = false
     this.committedStreamText = ''
     this.revision = 0
+    this.parakeetSpeechRmsRef = 0
+    this.parakeetActiveSpeechSamples = 0
+    this.parakeetSilenceRunSamples = 0
+    this.parakeetAnalysisCarry = null
   }
 
   resetBuffer(): void {

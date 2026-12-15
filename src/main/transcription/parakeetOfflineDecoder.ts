@@ -70,6 +70,81 @@ function resolveParakeetFiles(modelDir: string): ParakeetModelFiles | null {
   return { encoder, decoder, joiner, tokens }
 }
 
+export interface SilenceValleyCutOptions {
+  minSamples: number
+  maxSamples: number
+  frameMs?: number
+  searchOffset?: number
+  prefixSq?: Float64Array
+}
+
+function buildPrefixSquares(samples: Float32Array): Float64Array {
+  const prefixSq = new Float64Array(samples.length + 1)
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i]
+    prefixSq[i + 1] = prefixSq[i] + (Number.isFinite(v) ? v * v : 0)
+  }
+  return prefixSq
+}
+
+/**
+ * Finds the midpoint sample index of the lowest-energy `frameMs` (default 40 ms)
+ * window within `[searchOffset + minSamples, searchOffset + maxSamples]`.
+ */
+export function findLowestEnergyCut(
+  samples: Float32Array,
+  sampleRate = AUDIO_SAMPLE_RATE,
+  options: SilenceValleyCutOptions
+): number {
+  const rawOffset = options.searchOffset ?? 0
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0 || !Number.isFinite(rawOffset)) {
+    return samples.length
+  }
+  const offset = Math.max(0, Math.floor(rawOffset))
+  if (samples.length <= offset + 1) {
+    return samples.length
+  }
+  const frameMs =
+    options.frameMs !== undefined && Number.isFinite(options.frameMs) && options.frameMs > 0
+      ? options.frameMs
+      : PARAKEET_ENERGY_FRAME_MS
+  const frameSamples = Math.max(1, Math.round((frameMs / 1000) * sampleRate))
+  const minSamples = Number.isFinite(options.minSamples)
+    ? Math.max(1, Math.floor(options.minSamples))
+    : 1
+  const maxSamples = Number.isFinite(options.maxSamples)
+    ? Math.max(minSamples, Math.floor(options.maxSamples))
+    : minSamples
+  const remaining = samples.length - offset
+  if (remaining <= Math.max(minSamples, frameSamples)) {
+    return samples.length
+  }
+
+  const step = Math.max(1, Math.floor(frameSamples / 2))
+  const prefixSq = options.prefixSq ?? buildPrefixSquares(samples)
+
+  const searchStart = Math.max(offset, Math.min(offset + minSamples, samples.length - frameSamples))
+  const searchEnd = Math.min(offset + maxSamples, samples.length) - frameSamples
+  if (searchEnd < searchStart) {
+    return samples.length
+  }
+  let bestFrameStart = searchStart
+  let bestEnergy = Infinity
+
+  for (let pos = searchStart; pos <= searchEnd; pos += step) {
+    const energy = prefixSq[pos + frameSamples] - prefixSq[pos]
+    if (energy < bestEnergy) {
+      bestEnergy = energy
+      bestFrameStart = pos
+    }
+  }
+
+  return Math.min(
+    offset + maxSamples,
+    Math.max(offset + 1, bestFrameStart + Math.floor(frameSamples / 2))
+  )
+}
+
 /**
  * Splits audio longer than 18 s at the midpoint of the lowest-energy 40 ms frame
  * within each [11 s, 18 s] search window. Guarantees every returned chunk is <= 18 s
@@ -88,16 +163,8 @@ export function splitAudioAtSilenceValleys(
     return [samples]
   }
 
-  const frameSamples = Math.max(1, Math.round((PARAKEET_ENERGY_FRAME_MS / 1000) * sampleRate))
-  const step = Math.max(1, Math.floor(frameSamples / 2))
-
   // Prefix sum of squared sample values for O(1) frame energy queries.
-  const prefixSq = new Float64Array(samples.length + 1)
-  for (let i = 0; i < samples.length; i++) {
-    const v = samples[i]
-    prefixSq[i + 1] = prefixSq[i] + (Number.isFinite(v) ? v * v : 0)
-  }
-
+  const prefixSq = buildPrefixSquares(samples)
   const chunks: Float32Array[] = []
   let cursor = 0
   while (cursor < samples.length) {
@@ -107,23 +174,12 @@ export function splitAudioAtSilenceValleys(
       break
     }
 
-    const searchStart = cursor + minSamples
-    const searchEnd = Math.min(cursor + maxSamples, samples.length) - frameSamples
-    let bestFrameStart = searchStart
-    let bestEnergy = Infinity
-
-    for (let pos = searchStart; pos <= searchEnd; pos += step) {
-      const energy = prefixSq[pos + frameSamples] - prefixSq[pos]
-      if (energy < bestEnergy) {
-        bestEnergy = energy
-        bestFrameStart = pos
-      }
-    }
-
-    const cut = Math.min(
-      cursor + maxSamples,
-      Math.max(cursor + 1, bestFrameStart + Math.floor(frameSamples / 2))
-    )
+    const cut = findLowestEnergyCut(samples, sampleRate, {
+      minSamples,
+      maxSamples,
+      searchOffset: cursor,
+      prefixSq
+    })
     chunks.push(samples.subarray(cursor, cut))
     cursor = cut
   }
