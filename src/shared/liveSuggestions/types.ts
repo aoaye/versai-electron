@@ -57,6 +57,9 @@ export interface SpeakerMemorySuggestionEvent {
   readonly similarity: number
 }
 
+export type SuggestionCardState = 'current' | 'past'
+export type SuggestionGroupRole = 'leader' | 'alternative'
+
 export interface SuggestionCardModel {
   canonicalVerseId: string
   spanEndVerseId: string
@@ -66,6 +69,12 @@ export interface SuggestionCardModel {
   score: number
   /** Epoch ms until which an abstaining trigger keeps this card visible (VRS-354). */
   heldUntilMs?: number | null
+  /** Lifecycle slot in the strip: active utterance vs demoted past card (VRS-358). */
+  cardState?: SuggestionCardState
+  /** Shared identifier for candidates produced by the same search trigger (VRS-359). */
+  groupId?: string | null
+  /** Role within a multi-candidate group (VRS-359). */
+  groupRole?: SuggestionGroupRole
   promotionPolicyVersion?: string
   /** Raw RRF retained for diagnostics — not confidence. */
   rawRrfScore?: number

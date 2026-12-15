@@ -471,11 +471,10 @@ describe('VRS-354 hold window, freeze, dismiss cooldown, and semantic status', (
         await jest.advanceTimersByTimeAsync(0)
       })
       expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
-        'ROM.8.28'
+        'ROM.8.28',
+        'JHN.3.16'
       ])
-      expect(
-        useLiveSuggestionStore.getState().recentCards.some((c) => c.canonicalVerseId === 'JHN.3.16')
-      ).toBe(true)
+      expect(useLiveSuggestionStore.getState().cards[1]?.cardState).toBe('past')
     } finally {
       jest.useRealTimers()
     }
@@ -969,6 +968,217 @@ describe('VRS-356 sequential sub-query execution & multi-reference merge', () =>
     await new Promise((r) => setTimeout(r, 20))
     expect(useLiveSuggestionStore.getState().diagnostics.semanticOutcome).toBe('unavailable')
     expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
+    store.reset()
+  })
+})
+
+describe('VRS-358 & VRS-359 past card stack and scored multi-card groups', () => {
+  beforeEach(() => {
+    jest.resetAllMocks()
+    act(() => {
+      useLiveSuggestionStore.getState().setEnabled(false)
+      useLiveSuggestionStore.getState().reset()
+      useBibleStore.setState({
+        installedBibles: [
+          {
+            id: 'KJV',
+            name: 'King James Version',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ]
+      })
+      useSettingsStore.setState({
+        scriptureVerseLayout: 'per-verse',
+        translationLabelFormat: 'id',
+        primaryTranslationId: 'KJV',
+        presentationMode: 'preview-first'
+      })
+      usePresentationStore.setState({
+        liveSlideId: 'live-1',
+        transientPreviewSlides: []
+      })
+    })
+  })
+
+  it('demotes held current card to past with remaining timer, expires independently, enforces cap=3, and promotes on re-detect', async () => {
+    jest.useFakeTimers()
+    const store = useLiveSuggestionStore.getState()
+    const mkRef = (id: string): ReturnType<typeof searchResult> => ({
+      success: true as const,
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: id,
+            spanEndVerseId: id,
+            score: 0.08,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    })
+
+    mockRetrievalSearch
+      .mockResolvedValueOnce(mkRef('JHN.3.16'))
+      .mockResolvedValueOnce(mkRef('MRK.16.15'))
+      .mockResolvedValueOnce(mkRef('ROM.8.28'))
+      .mockResolvedValueOnce(mkRef('PSA.23.1'))
+      .mockResolvedValueOnce(mkRef('MRK.16.15'))
+
+    mockHydrateCanonicalRefs
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('JHN.3.16', 'For God so loved')] })
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('MRK.16.15', 'Go ye into all')] })
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('ROM.8.28', 'All things work')] })
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('PSA.23.1', 'The Lord is my')] })
+      .mockResolvedValueOnce({ success: true, data: [hydratedRef('MRK.16.15', 'Go ye into all')] })
+
+    try {
+      store.setEnabled(true)
+      store.ingestSnapshot(snapshotWithCommitted('John 3:16'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      const johnHeldUntil = useLiveSuggestionStore.getState().cards[0]!.heldUntilMs!
+
+      // 5 s later, Mark 16:15 arrives -> John demotes to past with original heldUntilMs
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('Mark 16:15'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+
+      let cards = useLiveSuggestionStore.getState().cards
+      expect(cards.map((c) => [c.canonicalVerseId, c.cardState])).toEqual([
+        ['MRK.16.15', 'current'],
+        ['JHN.3.16', 'past']
+      ])
+      expect(cards[1]!.heldUntilMs).toBe(johnHeldUntil)
+
+      // Hover Mark; John still expires at +5s
+      store.setFrozenRefId('MRK.16.15')
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5_000)
+      })
+      expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
+        'MRK.16.15'
+      ])
+      store.setFrozenRefId(null)
+
+      // Push 3 more cards within window -> cap = 3, oldest retires to recentCards
+      store.ingestSnapshot(snapshotWithCommitted('Romans 8:28'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000)
+      })
+      store.ingestSnapshot(snapshotWithCommitted('Psalm 23:1'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      cards = useLiveSuggestionStore.getState().cards
+      expect(cards).toHaveLength(3)
+
+      // Re-detecting MRK.16.15 promotes cleanly without duplicate
+      store.ingestSnapshot(snapshotWithCommitted('Mark 16:15'))
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      cards = useLiveSuggestionStore.getState().cards
+      expect(cards).toHaveLength(3)
+      expect(cards[0]!.canonicalVerseId).toBe('MRK.16.15')
+      expect(cards[0]!.cardState).toBe('current')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('creates scored groups, collapses to leader on demotion, and dismisses siblings on accept', async () => {
+    const store = useLiveSuggestionStore.getState()
+    const twoCandidates = {
+      success: true as const,
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: 'MAT.7.7',
+            spanEndVerseId: 'MAT.7.7',
+            score: 0.09,
+            sources: ['reference'],
+            chunkIds: []
+          },
+          {
+            canonicalVerseId: 'LUK.11.9',
+            spanEndVerseId: 'LUK.11.9',
+            score: 0.085,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    }
+    const nextSingle = {
+      success: true as const,
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 0.09,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    }
+    mockRetrievalSearch.mockResolvedValueOnce(twoCandidates).mockResolvedValueOnce(nextSingle)
+    mockHydrateCanonicalRefs
+      .mockResolvedValueOnce({
+        success: true,
+        data: [
+          hydratedRef('MAT.7.7', 'Ask and it shall be given'),
+          hydratedRef('LUK.11.9', 'And I say unto you Ask')
+        ]
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: [hydratedRef('JHN.3.16', 'For God so loved')]
+      })
+
+    store.setEnabled(true)
+    store.ingestSnapshot(snapshotWithCommitted('Matthew 7:7'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    let cards = useLiveSuggestionStore.getState().cards
+    expect(cards).toHaveLength(2)
+    expect(cards[0]!.groupId).toBeTruthy()
+    expect(cards[0]!.groupId).toBe(cards[1]!.groupId)
+    expect(cards[0]!.heldUntilMs).toBe(cards[1]!.heldUntilMs)
+    expect(cards.map((c) => c.groupRole)).toEqual(['leader', 'alternative'])
+
+    // New utterance collapses group to leader-only past card; LUK.11.9 moves to recentCards
+    store.ingestSnapshot(snapshotWithCommitted('John 3:16'))
+    await new Promise((r) => setTimeout(r, 20))
+    cards = useLiveSuggestionStore.getState().cards
+    expect(cards.map((c) => [c.canonicalVerseId, c.cardState])).toEqual([
+      ['JHN.3.16', 'current'],
+      ['MAT.7.7', 'past']
+    ])
+    expect(
+      useLiveSuggestionStore.getState().recentCards.some((c) => c.canonicalVerseId === 'LUK.11.9')
+    ).toBe(true)
+
+    // Accept past card MAT.7.7 re-promotes it to current
+    mockGetVersesByRange.mockResolvedValue({
+      success: true,
+      data: [hydratedRef('MAT.7.7', 'Ask and it shall be given')]
+    })
+    await store.acceptCard(cards[1]!, jest.fn())
+    expect(useLiveSuggestionStore.getState().cards[0]!.canonicalVerseId).toBe('MAT.7.7')
+    expect(useLiveSuggestionStore.getState().cards[0]!.cardState).toBe('current')
     store.reset()
   })
 })

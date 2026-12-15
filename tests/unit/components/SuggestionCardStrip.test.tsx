@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
@@ -154,5 +154,108 @@ describe('SuggestionCardStrip (AI-04)', () => {
     const snippet = screen.getByText('For God so loved the world...')
     expect(snippet.className).toContain('text-text-secondary')
     expect(snippet.className).not.toMatch(/\btext-muted\b/)
+  })
+
+  it('renders 4px hold bar, past card styling, Also possible group divider, and diagnostics-gated score (VRS-357/358/359)', () => {
+    const onAccept = jest.fn()
+    act(() => {
+      useSettingsStore.setState({ liveSuggestionDiagnosticsEnabled: false })
+      useLiveSuggestionStore.setState({
+        cards: [
+          {
+            canonicalVerseId: 'MAT.7.7',
+            spanEndVerseId: 'MAT.7.7',
+            referenceLabel: 'Matthew 7:7',
+            snippet: 'Ask, and it shall be given you',
+            score: 0.85,
+            heldUntilMs: Date.now() + 10_000,
+            cardState: 'current',
+            groupId: 'g1',
+            groupRole: 'leader',
+            visible: true,
+            promotedAtMs: Date.now(),
+            dwellRemainingMs: 10_000,
+            hydrated: {
+              bookId: 'MAT',
+              bookName: 'Matthew',
+              chapter: 7,
+              verse: 7,
+              canonicalVerseId: 'MAT.7.7',
+              text: 'Ask, and it shall be given you'
+            }
+          },
+          {
+            canonicalVerseId: 'LUK.11.9',
+            spanEndVerseId: 'LUK.11.9',
+            referenceLabel: 'Luke 11:9',
+            snippet: 'And I say unto you, Ask',
+            score: 0.78,
+            heldUntilMs: Date.now() + 10_000,
+            cardState: 'current',
+            groupId: 'g1',
+            groupRole: 'alternative',
+            visible: true,
+            promotedAtMs: Date.now(),
+            dwellRemainingMs: 10_000,
+            hydrated: {
+              bookId: 'LUK',
+              bookName: 'Luke',
+              chapter: 11,
+              verse: 9,
+              canonicalVerseId: 'LUK.11.9',
+              text: 'And I say unto you, Ask'
+            }
+          },
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            referenceLabel: 'John 3:16',
+            snippet: 'For God so loved the world',
+            score: 0.9,
+            heldUntilMs: Date.now() + 4_000,
+            cardState: 'past',
+            groupId: 'g0',
+            groupRole: 'leader',
+            visible: true,
+            promotedAtMs: Date.now() - 6_000,
+            dwellRemainingMs: 4_000,
+            hydrated: {
+              bookId: 'JHN',
+              bookName: 'John',
+              chapter: 3,
+              verse: 16,
+              canonicalVerseId: 'JHN.3.16',
+              text: 'For God so loved the world'
+            }
+          }
+        ]
+      })
+    })
+
+    const { getByTestId, queryByTestId } = render(<SuggestionCardStrip onAccept={onAccept} />)
+
+    const bar = getByTestId('suggestion-hold-bar-MAT.7.7')
+    expect(bar.className).toContain('h-1')
+    expect(bar.style.animation).toContain('versai-hold-drain')
+    expect(bar.style.animation).toContain('versai-hold-urgent')
+
+    expect(getByTestId('suggestion-group-divider')).toHaveTextContent('Also possible')
+    expect(getByTestId('suggestion-card-LUK.11.9')).toHaveAttribute(
+      'data-group-role',
+      'alternative'
+    )
+    expect(queryByTestId('suggestion-score-MAT.7.7')).toBeNull()
+
+    const pastCard = getByTestId('suggestion-card-JHN.3.16')
+    expect(pastCard).toHaveAttribute('data-card-state', 'past')
+    expect(pastCard.className).toContain('border-dashed')
+    expect(pastCard.className).toContain('opacity-75')
+    fireEvent.click(pastCard)
+    expect(onAccept).toHaveBeenCalled()
+
+    act(() => {
+      useSettingsStore.setState({ liveSuggestionDiagnosticsEnabled: true })
+    })
+    expect(getByTestId('suggestion-score-MAT.7.7')).toHaveTextContent('score 0.850')
   })
 })

@@ -1,5 +1,8 @@
 import { create } from 'zustand'
-import { computePromotionScore } from '../../../shared/liveSuggestions/promotionScore'
+import {
+  computePromotionScore,
+  selectSuggestionGroup
+} from '../../../shared/liveSuggestions/promotionScore'
 import { SuggestionTracker } from '../../../shared/liveSuggestions/suggestionTracker'
 import { UtteranceAssembler } from '../../../shared/liveSuggestions/utteranceAssembler'
 import type { RetrievalCandidate, RetrievalFusionDebug } from '../../../shared/retrieval/fusion'
@@ -251,11 +254,22 @@ async function runLiveSearch(
     })
     .filter((card): card is HydratedSuggestion => card != null)
 
-  const first = hydratedCards[0]
+  const selectedCards =
+    trigger.subQueries && trigger.subQueries.length > 1
+      ? hydratedCards
+      : selectSuggestionGroup(hydratedCards)
+  const groupedCards: HydratedSuggestion[] = selectedCards.map((card, index) => ({
+    ...card,
+    cardState: 'current',
+    groupId: trigger.id,
+    groupRole: index === 0 ? 'leader' : 'alternative'
+  }))
+
+  const first = groupedCards[0]
   precedingPassage =
-    first && hydratedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
+    first && groupedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
   return {
-    hydratedCards,
+    hydratedCards: groupedCards,
     error: null,
     referenceResolvedIds,
     diagnosticsPatch: {
@@ -271,6 +285,7 @@ async function runLiveSearch(
   }
 }
 
+export const MAX_VISIBLE_CARDS = 3
 const MAX_RECENT_CARDS = 12
 export const DEFAULT_SUGGESTION_HOLD_MS = 10_000
 const DISMISS_COOLDOWN_MS = 15_000
@@ -313,6 +328,20 @@ function scheduleHoldExpiry(
   }, delayMs)
 }
 
+function prependRecentCards(
+  incoming: readonly HydratedSuggestion[],
+  existing: readonly HydratedSuggestion[],
+  activeIds: ReadonlySet<string>
+): HydratedSuggestion[] {
+  const incomingIds = new Set(incoming.map((c) => c.canonicalVerseId))
+  return [
+    ...incoming,
+    ...existing.filter(
+      (r) => !activeIds.has(r.canonicalVerseId) && !incomingIds.has(r.canonicalVerseId)
+    )
+  ].slice(0, MAX_RECENT_CARDS)
+}
+
 function mergeCardsForSearchResult(
   hydratedCards: HydratedSuggestion[],
   frozenRefId: string | null,
@@ -323,38 +352,71 @@ function mergeCardsForSearchResult(
 ): { cards: HydratedSuggestion[]; recentCards: HydratedSuggestion[] } {
   if (hydratedCards.length === 0) {
     // Keep pointer-frozen cards, proactive memory hints, and cards still within their hold window.
-    hydratedCards = currentCards.filter(
+    const retained = currentCards.filter(
       (card) =>
         Boolean(card.memoryHint) ||
         card.canonicalVerseId === frozenRefId ||
         (card.heldUntilMs != null && card.heldUntilMs > nowMs)
     )
-  } else {
-    hydratedCards = hydratedCards.map((card) => ({
-      ...card,
-      heldUntilMs: card.memoryHint ? null : nowMs + holdWindowMs
-    }))
-  }
-  const nextIds = new Set(hydratedCards.map((c) => c.canonicalVerseId))
-  let nextCards = hydratedCards
-  if (frozenRefId != null && !nextIds.has(frozenRefId)) {
-    const frozenCard = currentCards.find((c) => c.canonicalVerseId === frozenRefId)
-    if (frozenCard) {
-      nextCards = [frozenCard, ...hydratedCards]
-      nextIds.add(frozenRefId)
+    const retainedIds = new Set(retained.map((c) => c.canonicalVerseId))
+    const displaced = currentCards.filter((c) => !retainedIds.has(c.canonicalVerseId))
+    return {
+      cards: retained,
+      recentCards: prependRecentCards(displaced, currentRecent, retainedIds)
     }
   }
-  const displaced = currentCards.filter((c) => !nextIds.has(c.canonicalVerseId))
-  const nextRecent = [
-    ...displaced,
-    ...currentRecent.filter(
-      (r) =>
-        !nextIds.has(r.canonicalVerseId) &&
-        !displaced.some((d) => d.canonicalVerseId === r.canonicalVerseId)
-    )
-  ].slice(0, MAX_RECENT_CARDS)
 
-  return { cards: nextCards, recentCards: nextRecent }
+  const incomingCards: HydratedSuggestion[] = hydratedCards.map((card) => ({
+    ...card,
+    cardState: 'current',
+    heldUntilMs: card.memoryHint ? null : nowMs + holdWindowMs
+  }))
+  const incomingIds = new Set(incomingCards.map((c) => c.canonicalVerseId))
+
+  const demotedLeaders: HydratedSuggestion[] = []
+  const existingPast: HydratedSuggestion[] = []
+  const displaced: HydratedSuggestion[] = []
+
+  for (const card of currentCards) {
+    if (incomingIds.has(card.canonicalVerseId)) continue
+    const isFrozen = card.canonicalVerseId === frozenRefId
+    const isHeld = card.heldUntilMs != null && card.heldUntilMs > nowMs
+    if (card.cardState === 'past') {
+      if (isFrozen || isHeld) {
+        existingPast.push(card)
+      } else {
+        displaced.push(card)
+      }
+      continue
+    }
+    if (!card.memoryHint && card.groupRole !== 'alternative' && (isFrozen || isHeld)) {
+      demotedLeaders.push({ ...card, cardState: 'past' })
+    } else if (isFrozen) {
+      demotedLeaders.push({ ...card, cardState: 'past' })
+    } else {
+      displaced.push(card)
+    }
+  }
+
+  const combined = [...incomingCards, ...demotedLeaders, ...existingPast]
+  while (combined.length > MAX_VISIBLE_CARDS) {
+    let evictIdx = -1
+    for (let i = combined.length - 1; i >= 0; i -= 1) {
+      if (combined[i]!.canonicalVerseId !== frozenRefId) {
+        evictIdx = i
+        break
+      }
+    }
+    if (evictIdx === -1) break
+    const [evicted] = combined.splice(evictIdx, 1)
+    if (evicted) displaced.push(evicted)
+  }
+
+  const nextIds = new Set(combined.map((c) => c.canonicalVerseId))
+  return {
+    cards: combined,
+    recentCards: prependRecentCards(displaced, currentRecent, nextIds)
+  }
 }
 
 async function resolveCardSlides(
@@ -544,15 +606,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       }
       if (expired.length === 0) return state
       const retainedIds = new Set(retained.map((c) => c.canonicalVerseId))
-      const nextRecent = [
-        ...expired,
-        ...state.recentCards.filter(
-          (r) =>
-            !retainedIds.has(r.canonicalVerseId) &&
-            !expired.some((e) => e.canonicalVerseId === r.canonicalVerseId)
-        )
-      ].slice(0, MAX_RECENT_CARDS)
-      return { cards: retained, recentCards: nextRecent }
+      return {
+        cards: retained,
+        recentCards: prependRecentCards(expired, state.recentCards, retainedIds)
+      }
     })
     const { cards, frozenRefId, expireHeldCards } = get()
     scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
@@ -613,17 +670,23 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   recallRecent: (card) => {
     const nowMs = Date.now()
-    const refreshedCard = {
+    const refreshedCard: HydratedSuggestion = {
       ...card,
+      cardState: 'current',
+      groupRole: 'leader',
       heldUntilMs: card.memoryHint ? null : nowMs + get().holdWindowMs
     }
-    set((state) => ({
-      cards: [
-        refreshedCard,
-        ...state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
-      ],
-      recentCards: state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
-    }))
+    set((state) => {
+      const merged = mergeCardsForSearchResult(
+        [refreshedCard],
+        state.frozenRefId,
+        state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
+        state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
+        nowMs,
+        state.holdWindowMs
+      )
+      return { cards: merged.cards, recentCards: merged.recentCards }
+    })
     const { cards, frozenRefId, expireHeldCards } = get()
     scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
   },
@@ -828,14 +891,47 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
     searchGeneration += 1
     get().reanchor()
-    set((state) => ({
-      recentCards: [
-        card,
-        ...state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
-      ].slice(0, MAX_RECENT_CARDS),
-      cards: state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
-      ...(state.frozenRefId === card.canonicalVerseId ? { frozenRefId: null } : {})
-    }))
+    set((state) => {
+      if (card.cardState === 'past') {
+        const nowMs = Date.now()
+        const promoted: HydratedSuggestion = {
+          ...card,
+          cardState: 'current',
+          groupRole: 'leader',
+          heldUntilMs: card.memoryHint ? null : nowMs + state.holdWindowMs
+        }
+        const merged = mergeCardsForSearchResult(
+          [promoted],
+          state.frozenRefId === card.canonicalVerseId ? null : state.frozenRefId,
+          state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
+          state.recentCards,
+          nowMs,
+          state.holdWindowMs
+        )
+        return {
+          cards: merged.cards,
+          recentCards: merged.recentCards,
+          ...(state.frozenRefId === card.canonicalVerseId ? { frozenRefId: null } : {})
+        }
+      }
+      const siblings =
+        card.groupId != null
+          ? state.cards.filter(
+              (c) => c.groupId === card.groupId && c.canonicalVerseId !== card.canonicalVerseId
+            )
+          : []
+      const removedIds = new Set([
+        card.canonicalVerseId,
+        ...siblings.map((s) => s.canonicalVerseId)
+      ])
+      const remaining = state.cards.filter((c) => !removedIds.has(c.canonicalVerseId))
+      const remainingIds = new Set(remaining.map((c) => c.canonicalVerseId))
+      return {
+        recentCards: prependRecentCards([card, ...siblings], state.recentCards, remainingIds),
+        cards: remaining,
+        ...(state.frozenRefId && removedIds.has(state.frozenRefId) ? { frozenRefId: null } : {})
+      }
+    })
     const { cards, frozenRefId, expireHeldCards } = get()
     scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
     return true

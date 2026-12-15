@@ -1,3 +1,9 @@
+import {
+  GROUP_ALTERNATIVE_MAX_MARGIN,
+  GROUP_ALTERNATIVE_MIN_SCORE,
+  MAX_GROUP_CARDS,
+  selectSuggestionGroup
+} from '../../../src/shared/liveSuggestions/promotionScore'
 import { SuggestionTracker } from '../../../src/shared/liveSuggestions/suggestionTracker'
 import type { RetrievalCandidate } from '../../../src/shared/retrieval/fusion'
 
@@ -117,5 +123,31 @@ describe('SuggestionTracker', () => {
       promotionByRef: { 'JHN.3.16': 0.78, 'ROM.8.28': 0.76 }
     })
     expect(cards[0]?.canonicalVerseId).toBe('JHN.3.16')
+  })
+})
+
+describe('selectSuggestionGroup (VRS-359)', () => {
+  it('selects up to MAX_GROUP_CARDS when alternatives clear floor and margin, and rejects near-misses', () => {
+    expect(selectSuggestionGroup([])).toEqual([])
+    expect(MAX_GROUP_CARDS).toBe(2)
+
+    const parallel = [
+      { id: 'MAT.7.7', score: 0.82 },
+      { id: 'LUK.11.9', score: 0.75 },
+      { id: 'JHN.14.13', score: 0.72 }
+    ]
+    expect(selectSuggestionGroup(parallel).map((c) => c.id)).toEqual(['MAT.7.7', 'LUK.11.9'])
+
+    const belowFloor = [
+      { id: 'A', score: 0.72 },
+      { id: 'B', score: GROUP_ALTERNATIVE_MIN_SCORE - 0.01 }
+    ]
+    expect(selectSuggestionGroup(belowFloor).map((c) => c.id)).toEqual(['A'])
+
+    const outsideMargin = [
+      { id: 'A', score: 0.9 },
+      { id: 'B', score: 0.9 - GROUP_ALTERNATIVE_MAX_MARGIN - 0.01 }
+    ]
+    expect(selectSuggestionGroup(outsideMargin).map((c) => c.id)).toEqual(['A'])
   })
 })
