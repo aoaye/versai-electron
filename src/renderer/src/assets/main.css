@@ -223,3 +223,41 @@ textarea {
     transform: scaleX(0);
   }
 }
+
+@keyframes versai-hold-urgent {
+  0%,
+  69.9% {
+    background-color: var(--primary);
+    opacity: 1;
+  }
+  70%,
+  80%,
+  90%,
+  100% {
+    background-color: var(--hold-bar-warning);
+    opacity: 1;
+  }
+  75%,
+  85%,
+  95% {
+    background-color: var(--hold-bar-warning);
+    opacity: 0.55;
+  }
+}
+
+@keyframes versai-hold-urgent-reduced {
+  0%,
+  69.9% {
+    background-color: var(--primary);
+  }
+  70%,
+  100% {
+    background-color: var(--hold-bar-warning);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^='suggestion-hold-bar-'] {
+    animation-name: versai-hold-drain, versai-hold-urgent-reduced !important;
+  }
+}

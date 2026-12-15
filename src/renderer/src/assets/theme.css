@@ -52,6 +52,7 @@
   /* Save / autosave chip — adaptive green & amber aligned with #2e7d32 / #f57f17. */
   --save-success: #66bb6a;
   --save-warning: #ffb300;
+  --hold-bar-warning: #ffb300;
 
   /* shadcn/ui semantic tokens — mapped to VersAI palette */
   --foreground: var(--text-primary);
@@ -149,6 +150,7 @@
   --banner-success-bg: #e8f5e9;
   --banner-success-border: rgba(46, 125, 50, 0.35);
   --banner-success-fg: #2e7d32;
+  --hold-bar-warning: #b45309;
 }
 .bg-contextual-tabs {
   background-color: color-mix(in srgb, var(--action-accent) 12%, transparent);

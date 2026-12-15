@@ -163,3 +163,40 @@ export function computePromotionScore(
     reasons
   }
 }
+
+export const MAX_GROUP_CARDS = 2
+export const GROUP_ALTERNATIVE_MIN_SCORE = 0.65
+export const GROUP_ALTERNATIVE_MAX_MARGIN = 0.12
+
+export interface SelectSuggestionGroupOptions {
+  maxGroupCards?: number
+  minAlternativeScore?: number
+  maxMarginFromLeader?: number
+}
+
+/**
+ * Selects up to `MAX_GROUP_CARDS` candidates for one utterance: the leader is always kept,
+ * and secondary alternatives are included only when they clear the confidence floor and margin.
+ */
+export function selectSuggestionGroup<T extends { score: number }>(
+  ranked: readonly T[],
+  options: SelectSuggestionGroupOptions = {}
+): T[] {
+  if (ranked.length === 0) return []
+  const maxGroupCards = Math.max(1, options.maxGroupCards ?? MAX_GROUP_CARDS)
+  const minAlternativeScore = options.minAlternativeScore ?? GROUP_ALTERNATIVE_MIN_SCORE
+  const maxMarginFromLeader = options.maxMarginFromLeader ?? GROUP_ALTERNATIVE_MAX_MARGIN
+
+  const leader = ranked[0]!
+  const selected: T[] = [leader]
+  for (let i = 1; i < ranked.length && selected.length < maxGroupCards; i += 1) {
+    const candidate = ranked[i]!
+    if (
+      candidate.score >= minAlternativeScore &&
+      leader.score - candidate.score <= maxMarginFromLeader
+    ) {
+      selected.push(candidate)
+    }
+  }
+  return selected
+}

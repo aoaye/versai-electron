@@ -49,7 +49,7 @@ export const V1_LIVE_RETRIEVAL_PROFILE: RetrievalProfile = {
   ...SHARED,
   surface: 'live',
   limit: 8,
-  semanticTimeoutMs: 250
+  semanticTimeoutMs: 1000
 }
 
 export function profileForSurface(surface: RetrievalSurface = 'manual'): RetrievalProfile {

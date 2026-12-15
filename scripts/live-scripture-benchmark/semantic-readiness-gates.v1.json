@@ -8,7 +8,7 @@
     "allowAutoDisplayScripture": false
   },
   "live": {
-    "semanticTimeoutMs": 250,
+    "semanticTimeoutMs": 1000,
     "skipWaitWhenNotReady": true,
     "preserveLexicalOnSemanticFailure": true
   },

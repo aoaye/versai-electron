@@ -166,8 +166,7 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     useLiveSuggestionStore.getState().ingestSnapshot(snap1)
     await new Promise((r) => setTimeout(r, 20))
     expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
-      'GEN.5.1',
-      'ISA.4.1'
+      'GEN.5.1'
     ])
 
     const snap2 = {
@@ -180,12 +179,10 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     await new Promise((r) => setTimeout(r, 20))
 
     expect(useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)).toEqual([
-      'GEN.50.1'
+      'GEN.50.1',
+      'GEN.5.1'
     ])
-    expect(useLiveSuggestionStore.getState().recentCards.map((c) => c.canonicalVerseId)).toEqual([
-      'GEN.5.1',
-      'ISA.4.1'
-    ])
+    expect(useLiveSuggestionStore.getState().cards[1]?.cardState).toBe('past')
   })
 
   it('adds suggestion to agenda via addCardToAgenda and auto-adds on acceptCard when enabled', async () => {

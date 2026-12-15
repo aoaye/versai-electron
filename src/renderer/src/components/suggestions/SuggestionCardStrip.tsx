@@ -36,6 +36,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const installedBibles = useBibleStore((s) => s.installedBibles)
   const primaryTranslationId = useSettingsStore((s) => s.primaryTranslationId)
   const secondaryTranslationId = useSettingsStore((s) => s.secondaryTranslationId)
+  const diagnosticsEnabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled === true)
   const transcriptSnapshot = useStabilizedTranscript()
   const [focusedIndex, setFocusedIndex] = useState(0)
   const [recentOpen, setRecentOpen] = useState(false)
@@ -283,117 +284,80 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       ) : null}
 
       {cards.length > 0 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex items-end gap-2 overflow-x-auto pb-1">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
               previewsByRef[card.canonicalVerseId]?.translationId ?? primaryTranslationId
+            const isPast = card.cardState === 'past'
+            const isAlternative = !isPast && card.groupRole === 'alternative'
+            const showGroupEyebrow =
+              isAlternative &&
+              (index === 0 ||
+                cards[index - 1]?.groupRole !== 'alternative' ||
+                cards[index - 1]?.cardState === 'past')
+            const cardSizeAndToneClass = isPast
+              ? 'h-[7rem] w-[12.25rem] border-2 border-dashed border-border-strong opacity-55 hover:opacity-95'
+              : isAlternative
+                ? 'h-[7rem] w-[12.25rem] border border-border-subtle'
+                : 'h-[8.5rem] w-[15rem] border border-border-subtle'
             return (
-              <div
-                key={card.canonicalVerseId}
-                role="button"
-                tabIndex={0}
-                data-testid={`suggestion-card-${card.canonicalVerseId}`}
-                data-held={card.heldUntilMs != null ? 'true' : undefined}
-                className={`border-border-subtle hover:border-primary/60 relative min-w-[12rem] max-w-[16rem] shrink-0 cursor-pointer overflow-hidden rounded-lg border p-2 text-left transition-colors ${
-                  index === clampedIndex ? 'ring-primary/50 ring-2' : ''
-                }`}
-                onPointerEnter={() => handlePointerEnter(card.canonicalVerseId)}
-                onPointerDown={() => handlePointerDown(card.canonicalVerseId)}
-                onPointerUp={() => handlePointerUp(card.canonicalVerseId)}
-                onPointerLeave={() => handlePointerLeave(card.canonicalVerseId)}
-                onPointerCancel={() => handlePointerLeave(card.canonicalVerseId)}
-                onClick={() => onAccept(effectiveCard)}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    onAccept(effectiveCard)
-                  }
-                }}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <div className="text-text-primary truncate text-sm font-semibold">
-                      {card.referenceLabel}
-                    </div>
-                    {card.memoryHint ? (
-                      <span
-                        data-testid="suggestion-memory-badge"
-                        className="border-primary/40 bg-primary/10 text-primary shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium"
-                      >
-                        Memory Suggestion
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    {onAddToAgenda ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        data-testid={`suggestion-add-agenda-${card.canonicalVerseId}`}
-                        className="h-5 px-1.5 text-[10px] font-medium"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.stopPropagation()
-                          }
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onAddToAgenda(effectiveCard)
-                        }}
-                      >
-                        + Agenda
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Dismiss ${card.referenceLabel}`}
-                      data-testid={`suggestion-dismiss-${card.canonicalVerseId}`}
-                      className="text-text-muted hover:text-text-primary h-5 px-1 text-xs leading-none"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.stopPropagation()
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        dismissCard(card.canonicalVerseId)
-                      }}
-                    >
-                      ×
-                    </Button>
-                  </div>
-                </div>
-                {card.memoryHint ? (
-                  <p
-                    className="text-text-muted mt-0.5 truncate text-[10px]"
-                    data-testid="suggestion-memory-speaker"
+              <div key={card.canonicalVerseId} className="flex shrink-0 flex-col items-start gap-1">
+                {showGroupEyebrow ? (
+                  <span
+                    data-testid="suggestion-group-divider"
+                    className="text-text-muted px-0.5 text-[10px] font-medium whitespace-nowrap"
                   >
-                    Often used by {card.memoryHint.speakerLabel}
-                    {card.memoryHint.phaseLabel ? ` · ${card.memoryHint.phaseLabel}` : ''}
-                  </p>
+                    Also possible
+                  </span>
                 ) : null}
-                <p className="text-text-secondary mt-1 line-clamp-3 text-xs">
-                  {effectiveCard.snippet}
-                </p>
-                {translationPills.length > 0 ? (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {translationPills.map((pill) => {
-                      const isActive = pill.id === activeTranslationId
-                      return (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  data-testid={`suggestion-card-${card.canonicalVerseId}`}
+                  data-held={card.heldUntilMs != null ? 'true' : undefined}
+                  data-card-state={isPast ? 'past' : 'current'}
+                  data-group-role={card.groupRole ?? 'leader'}
+                  data-group-id={card.groupId ?? undefined}
+                  className={`hover:border-primary/60 relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-lg p-2 text-left transition-colors ${cardSizeAndToneClass} ${
+                    index === clampedIndex ? 'ring-primary/50 ring-2' : ''
+                  }`}
+                  onPointerEnter={() => handlePointerEnter(card.canonicalVerseId)}
+                  onPointerDown={() => handlePointerDown(card.canonicalVerseId)}
+                  onPointerUp={() => handlePointerUp(card.canonicalVerseId)}
+                  onPointerLeave={() => handlePointerLeave(card.canonicalVerseId)}
+                  onPointerCancel={() => handlePointerLeave(card.canonicalVerseId)}
+                  onClick={() => onAccept(effectiveCard)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onAccept(effectiveCard)
+                    }
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="text-text-primary truncate text-sm font-semibold">
+                        {card.referenceLabel}
+                      </div>
+                      {card.memoryHint ? (
+                        <span
+                          data-testid="suggestion-memory-badge"
+                          className="border-primary/40 bg-primary/10 text-primary shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                        >
+                          Memory Suggestion
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {onAddToAgenda ? (
                         <Button
-                          key={`${card.canonicalVerseId}-${pill.id}`}
                           type="button"
-                          variant={isActive ? 'secondary' : 'ghost'}
+                          variant="ghost"
                           size="sm"
-                          data-testid={`suggestion-pill-${card.canonicalVerseId}-${pill.label}`}
-                          className={`h-5 px-1.5 text-[10px] font-medium ${
-                            pill.isMentioned && !isActive ? 'border-primary/50 border' : ''
-                          }`}
+                          data-testid={`suggestion-add-agenda-${card.canonicalVerseId}`}
+                          className="h-5 px-1.5 text-[10px] font-medium"
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.stopPropagation()
@@ -401,31 +365,101 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                           }}
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleSelectTranslation(card, pill.id)
+                            onAddToAgenda(effectiveCard)
                           }}
                         >
-                          {pill.label}
+                          + Agenda
                         </Button>
-                      )
-                    })}
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Dismiss ${card.referenceLabel}`}
+                        data-testid={`suggestion-dismiss-${card.canonicalVerseId}`}
+                        className="text-text-muted hover:text-text-primary h-5 px-1 text-xs leading-none"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.stopPropagation()
+                          }
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          dismissCard(card.canonicalVerseId)
+                        }}
+                      >
+                        ×
+                      </Button>
+                    </div>
                   </div>
-                ) : null}
-                <div className="text-text-muted mt-1.5 text-[10px]">
-                  score {card.score.toFixed(3)}
+                  {card.memoryHint ? (
+                    <p
+                      className="text-text-muted mt-0.5 truncate text-[10px]"
+                      data-testid="suggestion-memory-speaker"
+                    >
+                      Often used by {card.memoryHint.speakerLabel}
+                      {card.memoryHint.phaseLabel ? ` · ${card.memoryHint.phaseLabel}` : ''}
+                    </p>
+                  ) : null}
+                  <p
+                    className={`text-text-secondary mt-1 line-clamp-3 ${
+                      isPast || isAlternative ? 'text-[11px]' : 'text-xs'
+                    }`}
+                  >
+                    {effectiveCard.snippet}
+                  </p>
+                  {translationPills.length > 0 ? (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {translationPills.map((pill) => {
+                        const isActive = pill.id === activeTranslationId
+                        return (
+                          <Button
+                            key={`${card.canonicalVerseId}-${pill.id}`}
+                            type="button"
+                            variant={isActive ? 'secondary' : 'ghost'}
+                            size="sm"
+                            data-testid={`suggestion-pill-${card.canonicalVerseId}-${pill.label}`}
+                            className={`h-5 px-1.5 text-[10px] font-medium ${
+                              pill.isMentioned && !isActive ? 'border-primary/50 border' : ''
+                            }`}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.stopPropagation()
+                              }
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleSelectTranslation(card, pill.id)
+                            }}
+                          >
+                            {pill.label}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  ) : null}
+                  {diagnosticsEnabled ? (
+                    <div
+                      data-testid={`suggestion-score-${card.canonicalVerseId}`}
+                      className="text-text-muted mt-1.5 text-[10px]"
+                    >
+                      score {card.score.toFixed(3)}
+                    </div>
+                  ) : null}
+                  {card.heldUntilMs != null ? (
+                    <div
+                      key={`${card.canonicalVerseId}-${card.heldUntilMs}`}
+                      aria-hidden="true"
+                      data-testid={`suggestion-hold-bar-${card.canonicalVerseId}`}
+                      className="bg-primary pointer-events-none absolute inset-x-0 bottom-0 h-1 origin-left"
+                      style={{
+                        animation: `versai-hold-drain ${holdWindowMs}ms linear forwards, versai-hold-urgent ${holdWindowMs}ms linear forwards`,
+                        animationPlayState:
+                          frozenRefId === card.canonicalVerseId ? 'paused' : 'running'
+                      }}
+                    />
+                  ) : null}
                 </div>
-                {card.heldUntilMs != null ? (
-                  <div
-                    key={`${card.canonicalVerseId}-${card.heldUntilMs}`}
-                    aria-hidden="true"
-                    data-testid={`suggestion-hold-bar-${card.canonicalVerseId}`}
-                    className="bg-primary pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left"
-                    style={{
-                      animation: `versai-hold-drain ${holdWindowMs}ms linear forwards`,
-                      animationPlayState:
-                        frozenRefId === card.canonicalVerseId ? 'paused' : 'running'
-                    }}
-                  />
-                ) : null}
               </div>
             )
           })}
