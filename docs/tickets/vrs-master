@@ -894,7 +894,19 @@ Live Scripture Passage History Stack with same-chapter collapsing and a 1-click 
 
 ### VRS-348 — Add context-gated voice navigation cues and fast Pass-1 live action path
 
-Opt-in, scripture-live-gated voice navigation cues ("next verse", "previous verse", "go back", pause/reading-gated "next"/"move on") over VRS-347's passage stack, plus a `< 500 ms` Pass-1 live action path decoupled from Pass-2 Whisper / Qwen SLM polish and right-sized `PackedAsrEngine` `numThreads`.
+Opt-in, scripture-live-gated voice navigation cues ("next verse", "previous verse", "go back", pause/reading-gated "next"/"move on") over VRS-347's passage stack, plus a `< 500 ms` Pass-1 live action path decoupled from Pass-2 Whisper / Qwen SLM polish and right-sized `PackedAsrEngine` `numThreads`. Blocks VRS-361.
+
+### VRS-360 — Show honest loading state on Ultra startup and add continuous-speech cadence for Ultra (`Nemotron → Parakeet`)
+
+Surface `transcriptionPhase === 'loading'` as `"Getting ready (loading speech model)…"` in `LiveTranscriptPanel` instead of `"Waiting for speech…"`, and add non-blocking Pass-2 init + shorter continuous-speech rollover (~10–14 s) for Ultra's `chunkSamples > 0` path. Blocked by VRS-355.
+
+### VRS-361 — Add context-gated voice cues to switch Bible versions and return to previous translation
+
+Extend VRS-348's context-gated cue detector and fast Pass-1 action lane with `switch_translation` (*"let's see that in the NIV"*) and `prev_translation` (*"go back to the previous version"*) against installed Bibles. Blocked by VRS-348.
+
+### VRS-362 — Support universal Bible import formats (Beblia XML, OSIS/USX milestones, USFX, ThML, CSV/TSV, JSON/FreeShow, VPL TXT/Markdown, and ZIP bundles)
+
+Expand `bibleIO.ts` and `bible:install` to support Beblia `<bible><book><chapter><verse>` XML (fixing NLT/TLB), OSIS/USX milestones, USFX, ThML, CSV/TSV, JSON/FreeShow `.fsb`, VPL `.txt`/Markdown `.md`, and `.zip` multi-file bundles while preserving Zefania, OpenSong, and USFM.
 
 ---
 
