@@ -249,7 +249,10 @@ describe('SuggestionCardStrip (AI-04)', () => {
     const pastCard = getByTestId('suggestion-card-JHN.3.16')
     expect(pastCard).toHaveAttribute('data-card-state', 'past')
     expect(pastCard.className).toContain('border-dashed')
-    expect(pastCard.className).toContain('opacity-75')
+    expect(pastCard.className).toContain('border-2')
+    expect(pastCard.className).toContain('opacity-55')
+    expect(pastCard.className).toContain('h-[7rem]')
+    expect(getByTestId('suggestion-card-MAT.7.7').className).toContain('h-[8.5rem]')
     fireEvent.click(pastCard)
     expect(onAccept).toHaveBeenCalled()
 

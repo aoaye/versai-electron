@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
@@ -284,35 +284,32 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       ) : null}
 
       {cards.length > 0 ? (
-        <div className="flex items-start gap-2 overflow-x-auto pb-1">
+        <div className="flex items-end gap-2 overflow-x-auto pb-1">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
               previewsByRef[card.canonicalVerseId]?.translationId ?? primaryTranslationId
             const isPast = card.cardState === 'past'
             const isAlternative = !isPast && card.groupRole === 'alternative'
-            const showGroupDivider =
+            const showGroupEyebrow =
               isAlternative &&
               (index === 0 ||
                 cards[index - 1]?.groupRole !== 'alternative' ||
                 cards[index - 1]?.cardState === 'past')
             const cardSizeAndToneClass = isPast
-              ? 'min-w-[10rem] max-w-[13.5rem] border-dashed opacity-75 hover:opacity-100'
+              ? 'h-[7rem] w-[12.25rem] border-2 border-dashed border-border-strong opacity-55 hover:opacity-95'
               : isAlternative
-                ? 'min-w-[10rem] max-w-[13.5rem]'
-                : 'min-w-[12rem] max-w-[16rem]'
+                ? 'h-[7rem] w-[12.25rem] border border-border-subtle'
+                : 'h-[8.5rem] w-[15rem] border border-border-subtle'
             return (
-              <Fragment key={card.canonicalVerseId}>
-                {showGroupDivider ? (
-                  <div
+              <div key={card.canonicalVerseId} className="flex shrink-0 flex-col items-start gap-1">
+                {showGroupEyebrow ? (
+                  <span
                     data-testid="suggestion-group-divider"
-                    className="flex shrink-0 items-center gap-1.5 self-stretch py-1"
+                    className="text-text-muted px-0.5 text-[10px] font-medium whitespace-nowrap"
                   >
-                    <div className="bg-border-subtle h-full w-px" />
-                    <span className="text-text-muted text-[10px] font-medium whitespace-nowrap">
-                      Also possible
-                    </span>
-                  </div>
+                    Also possible
+                  </span>
                 ) : null}
                 <div
                   role="button"
@@ -322,7 +319,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   data-card-state={isPast ? 'past' : 'current'}
                   data-group-role={card.groupRole ?? 'leader'}
                   data-group-id={card.groupId ?? undefined}
-                  className={`border-border-subtle hover:border-primary/60 relative shrink-0 cursor-pointer overflow-hidden rounded-lg border p-2 text-left transition-colors ${cardSizeAndToneClass} ${
+                  className={`hover:border-primary/60 relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-lg p-2 text-left transition-colors ${cardSizeAndToneClass} ${
                     index === clampedIndex ? 'ring-primary/50 ring-2' : ''
                   }`}
                   onPointerEnter={() => handlePointerEnter(card.canonicalVerseId)}
@@ -463,7 +460,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                     />
                   ) : null}
                 </div>
-              </Fragment>
+              </div>
             )
           })}
         </div>
