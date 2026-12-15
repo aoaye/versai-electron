@@ -557,10 +557,10 @@ describe('downloadable speech packs', () => {
     await nemotronFallback.stop()
   })
 
-  it('rolls over standalone parakeet-tdt-en at 30 s and preserves ordering on overlapping Nemotron->Parakeet utterances', async () => {
+  it('rolls over standalone parakeet-tdt-en at 12 s and preserves ordering on overlapping Nemotron->Parakeet utterances', async () => {
     const transcribeRollover = jest
       .fn()
-      .mockResolvedValueOnce('first thirty seconds')
+      .mockResolvedValueOnce('first twelve seconds')
       .mockResolvedValueOnce('trailing remainder')
     const rolloverEngine = new PackedAsrEngine('parakeet-tdt-en', '/parakeet-fixture', () => ({
       isAvailable: () => true,
@@ -570,11 +570,11 @@ describe('downloadable speech packs', () => {
     const rolloverEvents: TranscriptionHypothesis[] = []
     rolloverEngine.onHypothesis((e) => rolloverEvents.push(e))
     await rolloverEngine.start(defaultTranscriptionConfig({ backendId: 'parakeet-tdt-en' }))
-    rolloverEngine.pushAudio(new Float32Array(30 * 16000 + 320).fill(0.2), { audioStartMs: 50 })
+    rolloverEngine.pushAudio(new Float32Array(12 * 16000 + 320).fill(0.2), { audioStartMs: 50 })
     rolloverEngine.notifySpeechEnd()
     await rolloverEngine.flushPending()
     expect(rolloverEvents.map((e) => e.text)).toEqual([
-      'first thirty seconds',
+      'first twelve seconds',
       'trailing remainder'
     ])
     expect(rolloverEvents[0].utteranceId).not.toEqual(rolloverEvents[1].utteranceId)
@@ -921,12 +921,96 @@ describe('downloadable speech packs', () => {
       if (e.kind === 'final') standaloneFinals.push(e.text)
     })
     await standaloneEngine.start(defaultTranscriptionConfig({ backendId: 'parakeet-tdt-en' }))
-    standaloneEngine.pushAudio(new Float32Array(25 * 16000).fill(0.1), { audioStartMs: 0 })
+    standaloneEngine.pushAudio(new Float32Array(10 * 16000).fill(0.1), { audioStartMs: 0 })
     standaloneEngine.notifySpeechEnd()
-    standaloneEngine.pushAudio(new Float32Array(25 * 16000).fill(0.1), { audioStartMs: 26000 })
+    standaloneEngine.pushAudio(new Float32Array(10 * 16000).fill(0.1), { audioStartMs: 11000 })
     standaloneEngine.notifySpeechEnd()
     await standaloneEngine.flushPending()
     expect(standaloneFinals).toEqual(['Segment one.', 'Segment two.'])
     await standaloneEngine.stop()
+  })
+
+  it('flushes parakeet-tdt-en on 350 ms clause pauses, ignores 120 ms dips, and rolls over at [8 s, 12 s] valley (VRS-356)', async () => {
+    // 1. Clause pause flush after 3 s active speech + 350 ms pause (no notifySpeechEnd needed)
+    const clauseTranscribe = jest
+      .fn()
+      .mockResolvedValueOnce('First clause from John 3:16.')
+      .mockResolvedValueOnce('Second clause from Romans 8:28.')
+    const clauseEngine = new PackedAsrEngine('parakeet-tdt-en', '/parakeet-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: clauseTranscribe,
+      dispose: jest.fn()
+    }))
+    const clauseFinals: TranscriptionHypothesis[] = []
+    clauseEngine.onHypothesis((e) => {
+      if (e.kind === 'final') clauseFinals.push(e)
+    })
+    await clauseEngine.start(defaultTranscriptionConfig({ backendId: 'parakeet-tdt-en' }))
+
+    // 3 s speech with a brief 120 ms consonant/breath dip at 1.5 s (must NOT flush early)
+    const seg1SpeechA = new Float32Array(Math.round(1.5 * 16000)).fill(0.2)
+    const briefDip = new Float32Array(Math.round(0.12 * 16000)).fill(0)
+    const seg1SpeechB = new Float32Array(Math.round(1.5 * 16000)).fill(0.2)
+    const clausePause = new Float32Array(Math.round(0.35 * 16000)).fill(0.0005)
+    clauseEngine.pushAudio(seg1SpeechA, { audioStartMs: 0 })
+    clauseEngine.pushAudio(briefDip, { audioStartMs: 1500 })
+    clauseEngine.pushAudio(seg1SpeechB, { audioStartMs: 1620 })
+    await clauseEngine.flushPending()
+    expect(clauseFinals).toHaveLength(0)
+
+    clauseEngine.pushAudio(clausePause, { audioStartMs: 3120 })
+    await clauseEngine.flushPending()
+    expect(clauseFinals.map((e) => e.text)).toEqual(['First clause from John 3:16.'])
+
+    // Trailing pure-silence notifySpeechEnd right after micro-pause flush must NOT emit extra decode
+    clauseEngine.notifySpeechEnd()
+    await clauseEngine.flushPending()
+    expect(clauseTranscribe).toHaveBeenCalledTimes(1)
+
+    // Quiet speaker (peak 0.03) + 350 ms pause also flushes cleanly
+    clauseEngine.pushAudio(new Float32Array(2 * 16000).fill(0.03), { audioStartMs: 4000 })
+    clauseEngine.pushAudio(new Float32Array(Math.round(0.35 * 16000)).fill(0.0005), {
+      audioStartMs: 6000
+    })
+    await clauseEngine.flushPending()
+    expect(clauseFinals.map((e) => e.text)).toEqual([
+      'First clause from John 3:16.',
+      'Second clause from Romans 8:28.'
+    ])
+    await clauseEngine.stop()
+
+    // 2. Continuous 15 s speech with an 80 ms dip at 9.5 s -> [8 s, 12 s] valley rollover with exact timing
+    const valleyTranscribe = jest
+      .fn()
+      .mockResolvedValueOnce('First continuous valley segment.')
+      .mockResolvedValueOnce('Remainder valley segment.')
+    const valleyEngine = new PackedAsrEngine('parakeet-tdt-en', '/parakeet-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: valleyTranscribe,
+      dispose: jest.fn()
+    }))
+    const valleyEvents: TranscriptionHypothesis[] = []
+    valleyEngine.onHypothesis((e) => valleyEvents.push(e))
+    await valleyEngine.start(defaultTranscriptionConfig({ backendId: 'parakeet-tdt-en' }))
+
+    const continuous = new Float32Array(15 * 16000).fill(0.25)
+    continuous.fill(0, Math.round(9.5 * 16000), Math.round(9.58 * 16000))
+    valleyEngine.pushAudio(continuous, { audioStartMs: 100, capturedStartMs: 1000 })
+    valleyEngine.notifySpeechEnd()
+    await valleyEngine.flushPending()
+
+    expect(valleyEvents.map((e) => e.text)).toEqual([
+      'First continuous valley segment.',
+      'Remainder valley segment.'
+    ])
+    expect(valleyEvents[0].windowStartMs).toBe(100)
+    expect(valleyEvents[0].windowEndMs).toBeGreaterThanOrEqual(9550)
+    expect(valleyEvents[0].windowEndMs).toBeLessThanOrEqual(9750)
+    expect(valleyEvents[1].windowStartMs).toBe(valleyEvents[0].windowEndMs)
+    expect(valleyEvents[1].windowEndMs).toBe(15100)
+    expect(valleyEvents[0].capturedStartMs).toBe(1000)
+    expect(valleyEvents[1].capturedStartMs).toBe(valleyEvents[0].capturedEndMs)
+    expect(valleyEvents[1].capturedEndMs).toBe(16000)
+    await valleyEngine.stop()
   })
 })

@@ -705,3 +705,270 @@ describe('VRS-354 hold window, freeze, dismiss cooldown, and semantic status', (
     expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
   })
 })
+
+describe('VRS-356 sequential sub-query execution & multi-reference merge', () => {
+  beforeEach(() => {
+    jest.resetAllMocks()
+    act(() => {
+      useLiveSuggestionStore.getState().setEnabled(false)
+      useLiveSuggestionStore.getState().reset()
+      useBibleStore.setState({
+        installedBibles: [
+          {
+            id: 'KJV',
+            name: 'King James Version',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ]
+      })
+      useSettingsStore.setState({
+        scriptureVerseLayout: 'per-verse',
+        translationLabelFormat: 'id',
+        primaryTranslationId: 'KJV'
+      })
+      usePresentationStore.setState({
+        liveSlideId: 'live-1',
+        transientPreviewSlides: []
+      })
+    })
+  })
+
+  it('executes subQueries sequentially, surfaces all scriptures in order, and preserves reference cooldown bypass', async () => {
+    const store = useLiveSuggestionStore.getState()
+    const johnResult = {
+      ...searchResult('JHN.3.16', 0.08),
+      data: {
+        ...searchResult('JHN.3.16', 0.08).data,
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    }
+    const semanticResult = {
+      ...searchResult('GEN.1.1', 0.05),
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: 'GEN.1.1',
+            spanEndVerseId: 'GEN.1.1',
+            score: 0.05,
+            sources: ['semantic'],
+            chunkIds: ['c1']
+          }
+        ],
+        partial: { semantic: true, semanticOutcome: 'included' as const }
+      }
+    }
+    const romansResult = {
+      ...searchResult('ROM.8.28', 0.08),
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: 'ROM.8.28',
+            spanEndVerseId: 'ROM.8.28',
+            score: 0.08,
+            sources: ['reference'],
+            chunkIds: []
+          },
+          // Duplicate JHN.3.16 with lower score should not duplicate cards
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 0.03,
+            sources: ['reference'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    }
+
+    // Dismiss JHN.3.16 first to verify referenceResolvedIds bypasses cooldown even when another clause returned semanticOutcome='included'
+    mockRetrievalSearch.mockResolvedValueOnce(johnResult)
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [hydratedRef('JHN.3.16', 'For God so loved the world')]
+    })
+    store.setEnabled(true)
+    store.ingestSnapshot(snapshotWithCommitted('John 3:16'))
+    await new Promise((r) => setTimeout(r, 15))
+    store.dismissCard('JHN.3.16')
+    expect(useLiveSuggestionStore.getState().cards).toHaveLength(0)
+
+    mockRetrievalSearch.mockReset()
+    mockHydrateCanonicalRefs.mockReset()
+    const fillerResult = {
+      ...searchResult('GEN.1.1', 0.01),
+      data: { candidates: [], partial: { semantic: true, semanticOutcome: 'included' as const } }
+    }
+    mockRetrievalSearch
+      .mockResolvedValueOnce(johnResult)
+      .mockResolvedValueOnce(fillerResult)
+      .mockResolvedValueOnce(semanticResult)
+      .mockResolvedValueOnce(romansResult)
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        hydratedRef('JHN.3.16', 'For God so loved the world'),
+        hydratedRef('GEN.1.1', 'In the beginning God created'),
+        hydratedRef('ROM.8.28', 'All things work together for good')
+      ]
+    })
+
+    const filler = Array.from({ length: 26 }, (_, i) => `Word${i}`).join(' ')
+    const longParagraph = `Turn to John 3:16. ${filler}. In the beginning God created the heavens and the earth. Also read Romans 8:28.`
+    const base = snapshotWithCommitted(longParagraph, true)
+    store.ingestSnapshot({
+      ...base,
+      revision: {
+        previousCommitted: 'John 3:16',
+        committedText: longParagraph
+      },
+      policyId: 'streaming-direct'
+    })
+
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(mockRetrievalSearch).toHaveBeenCalledTimes(4)
+    expect(mockHydrateCanonicalRefs).toHaveBeenCalledTimes(1)
+    const cardIds = useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)
+    expect(cardIds).toContain('JHN.3.16')
+    expect(cardIds).toContain('GEN.1.1')
+    expect(cardIds).toContain('ROM.8.28')
+    expect(new Set(cardIds).size).toBe(3)
+    store.reset()
+  })
+
+  it('handles partial sub-query failures, total sub-query failure, generation cancellation, and non-ref cooldown isolation', async () => {
+    const store = useLiveSuggestionStore.getState()
+    const johnResult = {
+      ...searchResult('JHN.3.16', 0.08),
+      data: {
+        ...searchResult('JHN.3.16', 0.08).data,
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' as const }
+      }
+    }
+    const genSemantic = {
+      ...searchResult('GEN.1.1', 0.07),
+      data: {
+        candidates: [
+          {
+            canonicalVerseId: 'GEN.1.1',
+            spanEndVerseId: 'GEN.1.1',
+            score: 0.07,
+            sources: ['semantic'],
+            chunkIds: ['c1']
+          }
+        ],
+        partial: { semantic: true, semanticOutcome: 'included' as const }
+      }
+    }
+
+    // 1. Dismiss non-reference GEN.1.1 -> subQuery 2 reference_resolved MUST NOT let GEN.1.1 bypass cooldown
+    store.setEnabled(true)
+    mockRetrievalSearch.mockResolvedValueOnce(genSemantic)
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [hydratedRef('GEN.1.1', 'In the beginning')]
+    })
+    store.ingestSnapshot(
+      snapshotWithCommitted('In the beginning God created the heavens and the earth')
+    )
+    await new Promise((r) => setTimeout(r, 15))
+    store.dismissCard('GEN.1.1')
+
+    mockRetrievalSearch.mockReset()
+    mockHydrateCanonicalRefs.mockReset()
+    // 2. Partial failure: subQuery 1 returns GEN.1.1 (semantic), subQuery 2 fails, subQuery 3 returns JHN.3.16 (reference_resolved)
+    mockRetrievalSearch
+      .mockResolvedValueOnce(genSemantic)
+      .mockResolvedValueOnce({ success: false, error: { code: 'ERR', message: 'timeout' } })
+      .mockResolvedValueOnce(johnResult)
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        hydratedRef('GEN.1.1', 'In the beginning'),
+        hydratedRef('JHN.3.16', 'For God so loved')
+      ]
+    })
+
+    const filler = Array.from({ length: 26 }, (_, i) => `Word${i}`).join(' ')
+    const para = `In the beginning God created the heavens and the earth. ${filler}. Also read John 3:16.`
+    store.ingestSnapshot({
+      ...snapshotWithCommitted(para, true),
+      revision: {
+        previousCommitted: 'Genesis one one',
+        committedText: para
+      },
+      policyId: 'streaming-direct'
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    const idsAfterPartial = useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)
+    expect(idsAfterPartial).toEqual(['JHN.3.16'])
+    expect(useLiveSuggestionStore.getState().lastError).toBeNull()
+
+    // 3. Total sub-query failure sets lastError
+    mockRetrievalSearch.mockReset()
+    mockRetrievalSearch.mockResolvedValue({
+      success: false,
+      error: { code: 'ERR', message: 'all failed' }
+    })
+    const paraFail = `${para} Turn to Romans 8:28. ${filler}. Also Psalm 23:1.`
+    store.ingestSnapshot({
+      ...snapshotWithCommitted(paraFail, true),
+      revision: { previousCommitted: para, committedText: paraFail },
+      policyId: 'streaming-direct'
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(useLiveSuggestionStore.getState().lastError).toBe('all failed')
+
+    // 4. Mid-loop generation cancellation aborts stale sub-query loop cleanly
+    mockRetrievalSearch.mockReset()
+    mockHydrateCanonicalRefs.mockReset()
+    let releaseFirst!: (v: unknown) => void
+    mockRetrievalSearch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve
+        })
+    )
+    const paraCancel = `${paraFail} Turn to Mark 16:15. ${filler}. Also Luke 1:37.`
+    store.ingestSnapshot({
+      ...snapshotWithCommitted(paraCancel, true),
+      revision: { previousCommitted: paraFail, committedText: paraCancel },
+      policyId: 'streaming-direct'
+    })
+    store.reset()
+    releaseFirst(johnResult)
+    await new Promise((r) => setTimeout(r, 15))
+    expect(mockRetrievalSearch).toHaveBeenCalledTimes(1)
+    expect(useLiveSuggestionStore.getState().cards).toHaveLength(0)
+
+    // 5. Degraded semanticOutcome ('unavailable') is preserved when another subQuery is 'reference_resolved'
+    mockRetrievalSearch.mockReset()
+    mockHydrateCanonicalRefs.mockReset()
+    const unavailableSemantic = {
+      ...searchResult('GEN.1.1', 0.01),
+      data: {
+        candidates: [],
+        partial: { semantic: true, semanticOutcome: 'unavailable' as const }
+      }
+    }
+    store.setEnabled(true)
+    mockRetrievalSearch.mockResolvedValueOnce(johnResult).mockResolvedValueOnce(unavailableSemantic)
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [hydratedRef('JHN.3.16', 'For God so loved')]
+    })
+    const mixedPara = `Turn to John 3:16. In the beginning God created the heavens and the earth.`
+    store.ingestSnapshot({
+      ...snapshotWithCommitted(mixedPara, true),
+      revision: { previousCommitted: '', committedText: mixedPara },
+      policyId: 'streaming-direct'
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(useLiveSuggestionStore.getState().diagnostics.semanticOutcome).toBe('unavailable')
+    expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
+    store.reset()
+  })
+})

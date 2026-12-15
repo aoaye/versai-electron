@@ -10,6 +10,7 @@ import {
 } from '../../../src/main/ml/inferenceDiagnostics'
 import * as inferenceProvider from '../../../src/main/ml/inferenceProvider'
 import {
+  findLowestEnergyCut,
   normalizePeakGain,
   PARAKEET_DEFAULT_NUM_THREADS,
   PARAKEET_GAIN_CAP,
@@ -67,6 +68,45 @@ describe('ParakeetOfflineDecoder & audio prep helpers', () => {
         totalLen += chunk.length
       }
       expect(totalLen).toBe(silence75s.length)
+    })
+  })
+
+  describe('findLowestEnergyCut (VRS-356)', () => {
+    it('picks the midpoint of the lowest-energy 40 ms frame within custom [8 s, 12 s] bounds', () => {
+      const samples = new Float32Array(13 * AUDIO_SAMPLE_RATE).fill(0.3)
+      const dipStart = Math.round(9.5 * AUDIO_SAMPLE_RATE)
+      const dipEnd = Math.round(9.6 * AUDIO_SAMPLE_RATE)
+      samples.fill(0, dipStart, dipEnd)
+
+      const cut = findLowestEnergyCut(samples, AUDIO_SAMPLE_RATE, {
+        minSamples: 8 * AUDIO_SAMPLE_RATE,
+        maxSamples: 12 * AUDIO_SAMPLE_RATE
+      })
+      expect(cut).toBeGreaterThanOrEqual(dipStart)
+      expect(cut).toBeLessThanOrEqual(dipEnd)
+    })
+
+    it('handles flat amplitude and invalid sampleRate safely', () => {
+      const flat = new Float32Array(13 * AUDIO_SAMPLE_RATE).fill(0.2)
+      const cut = findLowestEnergyCut(flat, AUDIO_SAMPLE_RATE, {
+        minSamples: 8 * AUDIO_SAMPLE_RATE,
+        maxSamples: 12 * AUDIO_SAMPLE_RATE
+      })
+      expect(cut).toBeGreaterThanOrEqual(8 * AUDIO_SAMPLE_RATE)
+      expect(cut).toBeLessThanOrEqual(12 * AUDIO_SAMPLE_RATE)
+      expect(
+        findLowestEnergyCut(flat, 0, {
+          minSamples: 8 * AUDIO_SAMPLE_RATE,
+          maxSamples: 12 * AUDIO_SAMPLE_RATE
+        })
+      ).toBe(flat.length)
+      expect(
+        findLowestEnergyCut(new Float32Array(400).fill(0.2), AUDIO_SAMPLE_RATE, {
+          minSamples: 100,
+          maxSamples: 500,
+          frameMs: 40
+        })
+      ).toBe(400)
     })
   })
 

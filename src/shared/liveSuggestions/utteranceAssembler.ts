@@ -1,5 +1,10 @@
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
-import { buildBoundedQueryWindow } from './boundedQueryWindow'
+import { segmentSentences } from '../textSegmenter'
+import {
+  buildBoundedQueryWindow,
+  buildSegmentSubQueries,
+  mergeAbbreviatedSentences
+} from './boundedQueryWindow'
 import type { SearchTrigger, SearchTriggerReason, SearchTriggerTruncationReason } from './types'
 
 export interface UtteranceAssemblerConfig {
@@ -55,8 +60,43 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length
 }
 
-const PROVISIONAL_REFERENCE_CUE_RE =
-  /\b(?:chapter|chapters|ch|verse|verses|vs?)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)|\b(?:[1-3]\s+|first\s+|second\s+|third\s+)?[a-z]{3,}\s+(?:\d+\s*(?::|\s)\s*\d+|\d{2,4}\b)/i
+const SPOKEN_NUMBER_WORDS =
+  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty'
+
+const PROVISIONAL_REFERENCE_CUE_RE = new RegExp(
+  `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
+    `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{2,}\\.?\\s+(?:\\d+\\s*:\\s*\\d+|\\d+\\s+\\d+|\\d{2,4}\\b)|` +
+    `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{3,}\\s+(?:${SPOKEN_NUMBER_WORDS})\\s+(?:${SPOKEN_NUMBER_WORDS})\\b`,
+  'i'
+)
+
+const ORPHAN_VERSE_CONTINUATION_RE = new RegExp(
+  `^(?:and\\s+)?(?:verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})\\b`,
+  'i'
+)
+
+function extractTrailingBookChapterPrefix(priorCommitted: string): string | null {
+  const trimmed = priorCommitted.trim()
+  if (!trimmed) return null
+  const sentences = mergeAbbreviatedSentences(
+    segmentSentences(trimmed)
+      .map((s) => s.segment.trim())
+      .filter(Boolean)
+  )
+  const lastSentence = (sentences[sentences.length - 1] ?? trimmed)
+    .trim()
+    .replace(/[.!?;,]+$/, '')
+    .trim()
+  if (!PROVISIONAL_REFERENCE_CUE_RE.test(lastSentence)) return null
+  let stripped = lastSentence
+    .replace(/\s*(?:,?\s*(?:and\s+)?(?:verse|verses|vs?\.?)\s+.*)$/i, '')
+    .trim()
+  const lastColonIdx = stripped.search(/:\s*\d+(?!.*:\s*\d+)/)
+  if (lastColonIdx !== -1) {
+    stripped = stripped.slice(0, lastColonIdx).trim()
+  }
+  return stripped || null
+}
 
 /**
  * Adaptive utterance assembly for live retrieval (VRS-142).
@@ -75,6 +115,7 @@ export class UtteranceAssembler {
   private estimatedPauseMs: number
   private triggerCounter = 0
   private queryOriginCommittedLength = 0
+  private lastEmittedCommittedLength = 0
   private utteranceStartedMs = 0
   private pendingTruncationReason: SearchTriggerTruncationReason | null = null
 
@@ -94,6 +135,7 @@ export class UtteranceAssembler {
     this.lastCommitted = ''
     this.lastProvisional = ''
     this.queryOriginCommittedLength = 0
+    this.lastEmittedCommittedLength = 0
     const now = this.clock.nowMs()
     this.lastIngestMs = now
     this.lastSpeechActivityMs = now
@@ -121,6 +163,7 @@ export class UtteranceAssembler {
 
     if (this.shouldResetQueryOrigin(snapshot, committed, hadRevision)) {
       this.queryOriginCommittedLength = 0
+      this.lastEmittedCommittedLength = 0
       this.utteranceStartedMs = now
       this.pendingTruncationReason = 'revision_reset'
     } else if (now - this.utteranceStartedMs > this.config.maxQueryAgeMs) {
@@ -193,7 +236,7 @@ export class UtteranceAssembler {
       if (provisional && !committedChanged) {
         this.queryOriginCommittedLength = committed.length
       } else if (previous != null && committed.startsWith(previous)) {
-        this.queryOriginCommittedLength = previous.length
+        this.queryOriginCommittedLength = Math.min(previous.length, this.lastEmittedCommittedLength)
       }
     }
 
@@ -208,6 +251,59 @@ export class UtteranceAssembler {
       return null
     }
 
+    let subQueries: string[] | undefined
+    const shouldExtractSubQueries =
+      (hadRevision && committedChanged) ||
+      bounded.truncationReason === 'max_words' ||
+      bounded.truncationReason === 'max_chars'
+    if (shouldExtractSubQueries) {
+      let scanOrigin =
+        snapshot.policyId === 'streaming-direct'
+          ? this.queryOriginCommittedLength
+          : Math.max(
+              this.queryOriginCommittedLength,
+              Math.max(0, this.lastEmittedCommittedLength - 120)
+            )
+      if (
+        snapshot.policyId !== 'streaming-direct' &&
+        scanOrigin > this.queryOriginCommittedLength &&
+        scanOrigin < committed.length &&
+        !/\s/.test(committed[scanOrigin - 1] ?? '')
+      ) {
+        const nextSpace = committed.indexOf(' ', scanOrigin)
+        scanOrigin = nextSpace === -1 ? committed.length : nextSpace + 1
+      }
+      const unsearchedSpan = [committed.slice(scanOrigin), provisional]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+      if (unsearchedSpan) {
+        const extracted = buildSegmentSubQueries(unsearchedSpan, {
+          maxQueryWords: this.config.maxQueryWords,
+          maxQueryChars: this.config.maxQueryChars,
+          hasReferenceCue: (segment) => PROVISIONAL_REFERENCE_CUE_RE.test(segment)
+        })
+        if (
+          snapshot.policyId === 'streaming-direct' &&
+          committedChanged &&
+          ORPHAN_VERSE_CONTINUATION_RE.test(unsearchedSpan) &&
+          scanOrigin > 0 &&
+          extracted.length > 0
+        ) {
+          const prefix = extractTrailingBookChapterPrefix(committed.slice(0, scanOrigin))
+          if (prefix) {
+            extracted[0] = `${prefix} ${extracted[0].replace(/^and\s+/i, '')}`
+          }
+        }
+        if (
+          extracted.length > 1 ||
+          (extracted.length === 1 && extracted[0] !== bounded.queryText)
+        ) {
+          subQueries = extracted
+        }
+      }
+    }
+
     let truncationReason: SearchTriggerTruncationReason =
       this.pendingTruncationReason ?? bounded.truncationReason
     if (
@@ -220,6 +316,7 @@ export class UtteranceAssembler {
     this.pendingTruncationReason = null
 
     this.lastTriggerMs = now
+    this.lastEmittedCommittedLength = committed.length
     if (reason === 'pause') {
       this.queryOriginCommittedLength = committed.length
       this.utteranceStartedMs = now
@@ -228,6 +325,7 @@ export class UtteranceAssembler {
     return {
       id: this.createId(),
       queryText: bounded.queryText,
+      ...(subQueries ? { subQueries } : {}),
       atMs: now,
       reason,
       window: {

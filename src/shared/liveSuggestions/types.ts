@@ -34,6 +34,7 @@ export interface SearchTriggerWindowMeta {
 export interface SearchTrigger {
   id: string
   queryText: string
+  subQueries?: readonly string[]
   atMs: number
   reason: SearchTriggerReason
   window: SearchTriggerWindowMeta
