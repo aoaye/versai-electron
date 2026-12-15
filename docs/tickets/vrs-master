@@ -908,6 +908,10 @@ Extend VRS-348's context-gated cue detector and fast Pass-1 action lane with `sw
 
 Expand `bibleIO.ts` and `bible:install` to support Beblia `<bible><book><chapter><verse>` XML (fixing NLT/TLB), OSIS/USX milestones, USFX, ThML, CSV/TSV, JSON/FreeShow `.fsb`, VPL `.txt`/Markdown `.md`, and `.zip` multi-file bundles while preserving Zefania, OpenSong, and USFM.
 
+### VRS-363 — Calibrate semantic-only promotion thresholds, fragment gating, and tied-group selection
+
+Raise the semantic-only promotion bar and fragment gating to suppress casual-speech and 3-word false positives, and calibrate `selectSuggestionGroup` for tied `0.0164` pairs.
+
 ---
 
 ## EPIC 30: MULTILINGUAL & REMOTE INTELLIGENCE (DEFERRED)
