@@ -17,7 +17,15 @@ Discussion draft · 18 December 2026 · VRS-364. Ticket numbers refer to docs/ti
 
 **Current dependencies.** Transcription and service recording share an input and service timeline. Each has its own start and stop controls and retention preference. Hiding Transcript leaves capture running. Recording can keep the microphone open when transcription stops. Suggestions, lyric cues and audio timecode still need a separate review of pause behaviour. Refine transcript text is independent of speech mode. It can keep a local text model loaded during a service. Qwen editor tools depend on per-task approval in the structured-generation manifest. Keep the original transcript available for retrieval and cue evidence.
 
-**Experiments for rehearsal and review**
+## Follow-up tickets
+
+- [VRS-365](tickets/vrs-365.md) — Separate microphone consumers and make recording state explicit.
+- [VRS-366](tickets/vrs-366.md) — Evaluate a small optional text model per task.
+- [VRS-367](tickets/vrs-367.md) — Evaluate spoken directions across scripture and songs.
+- [VRS-368](tickets/vrs-368.md) — Measure lyric alignment beyond speech recognition.
+- [VRS-301](tickets/vrs-301.md) — Evaluate key moments for reviewed media clips.
+
+## Experiments for rehearsal and review
 
 - For VRS-347, VRS-348 and VRS-361, interpret speech against the active passage or song. Resolve direct references first. For varied instructions, test a small model choosing among legal next actions, including abstention. Compare “from the top” with a quoted instruction and “go on” with several plausible targets. Show an expiring suggestion and require operator confirmation.
 - For VRS-352, compare transcript matching with phonetic alignment against known lyrics. Add operator position, section order, recurring audio patterns, tempo and chord changes one signal at a time. Measure correct cue time, false jumps and time to recover after a skip or repeat. A tracker can stay locked on the wrong slide.

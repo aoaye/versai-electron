@@ -896,6 +896,10 @@ Live Scripture Passage History Stack with same-chapter collapsing and a 1-click 
 
 Opt-in, scripture-live-gated voice navigation cues ("next verse", "previous verse", "go back", pause/reading-gated "next"/"move on") over VRS-347's passage stack, plus a `< 500 ms` Pass-1 live action path decoupled from Pass-2 Whisper / Qwen SLM polish and right-sized `PackedAsrEngine` `numThreads`. Blocks VRS-361.
 
+### VRS-367 — Evaluate spoken directions across scripture and songs
+
+Extend the passage navigation experiments in VRS-347, VRS-348 and VRS-361 to the active song. Suggest an action only when the target is clear. [Acceptance criteria](vrs-367.md)
+
 ### VRS-360 — Show honest loading state on Ultra startup and add continuous-speech cadence for Ultra (`Nemotron → Parakeet`)
 
 Surface `transcriptionPhase === 'loading'` as `"Getting ready (loading speech model)…"` in `LiveTranscriptPanel` instead of `"Waiting for speech…"`, and add non-blocking Pass-2 init + shorter continuous-speech rollover (~10–14 s) for Ultra's `chunkSamples > 0` path. Blocked by VRS-355.
@@ -968,7 +972,7 @@ winning provider behind the VersAI gateway once transport and consent gates pass
 
 ---
 
-## EPIC 31: ADAPTIVE LYRIC FOLLOWING — Complete (2026-08-31)
+## EPIC 31: ADAPTIVE LYRIC FOLLOWING — Original scope complete (2026-08-31), follow-up planned
 
 > Added 2026-08-18. Core delivery path VRS-163 → VRS-169 shipped with Suggestions Only lyric following.
 > VRS-161 supplies the event foundation. VRS-170 conservatively rejected shipping an unmeasured musical
@@ -1042,6 +1046,10 @@ field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live muta
 ### VRS-352 — Add worship auto-follow: rolling Parakeet lyric evidence, global recovery scope and cross-section hysteresis (Complete)
 
 Rolling 5 s / 2.5 s Parakeet decode while a Song is live, global recovery scope, order-insensitive phonetic slide-bag evidence and 1-vs-2 window cross-section hysteresis (measured 74.8% lock, 4/4 slides vs Zipformer 1.7%). Blocked by VRS-351.
+
+### VRS-368 — Measure lyric alignment beyond speech recognition
+
+Use the VRS-352 tracker as a baseline. Find which signals help acquire, maintain and recover the right slide on labelled full performances. [Acceptance criteria](vrs-368.md)
 
 ## EPIC 32: CANONICAL SONG & MUSIC MODEL
 
@@ -1278,6 +1286,10 @@ including schema/task validity, quality, licence, package, latency, memory, canc
 
 Add registered typed tasks, schemas, deterministic validators, manifests, atomic installs, an isolated inference
 host, cancellation/timeouts, provenance, narrow IPC, and a resource governor that gives live workloads priority.
+
+### VRS-366 — Evaluate a small optional text model per task
+
+Compare a first-use download and an offline installer option for a small language model. Separate task eligibility from speech profile, parameter count and GPU availability. [Acceptance criteria](vrs-366.md)
 
 ### VRS-211 — Ship Reviewed Lyric Formatting and Structure Proposals
 
@@ -1968,6 +1980,10 @@ Keep native decoder state from crossing utterance boundaries and gate the behavi
 
 Use consented, held-out rehearsal recordings and packaged-app measurements to tune local speech
 detection, endpointing and second-pass recognition.
+
+### VRS-365 — Separate microphone consumers and make recording state explicit
+
+Allow transcription, recording and audio timecode to start and stop independently on one input and service clock. Make it clear when the microphone is still in use. [Acceptance criteria](vrs-365.md)
 
 ### VRS-314 — Align English ASR Scheduling and Stabilization (Complete)
 
