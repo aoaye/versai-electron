@@ -154,6 +154,12 @@ export function runDeferredDatabaseMaintenanceSync(): void {
   }
 }
 
+export function databaseMigrationsFolder(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'migrations')
+    : path.join(__dirname, '../../src/db/migrations')
+}
+
 export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Database<typeof schema> {
   if (dbInstance) return dbInstance
 
@@ -168,11 +174,7 @@ export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Databa
     const db = drizzle(sqlite, { schema })
 
     // Run programmatic migrations before publishing dbInstance
-    const migrationsFolder = app.isPackaged
-      ? path.join(process.resourcesPath, 'migrations')
-      : path.join(__dirname, '../../src/db/migrations')
-
-    migrate(db, { migrationsFolder })
+    migrate(db, { migrationsFolder: databaseMigrationsFolder() })
 
     sqliteInstance = sqlite
     dbInstance = db
