@@ -67,3 +67,37 @@ test('reviewing a mixed songbook batch can be cancelled and retried without touc
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('imports an actual PDF as a slide deck through Media', async () => {
+  test.setTimeout(60000)
+  const dir = await mkdtemp(join(tmpdir(), 'versai-e2e-pdf-'))
+  const app = await launchVersai({ userDataDir: dir })
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    const file = join(dir, 'Fixture bulletin.pdf')
+    const bytes = await app.evaluate(async ({ BrowserWindow }) => {
+      const fixture = new BrowserWindow({ show: false })
+      try {
+        await fixture.loadURL('data:text/html,<h1>Sunday bulletin</h1>')
+        const pdf = await fixture.webContents.printToPDF({})
+        return Array.from(pdf)
+      } finally {
+        fixture.destroy()
+      }
+    })
+    await writeFile(file, Uint8Array.from(bytes))
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] })
+    }, file)
+    await page.getByRole('button', { name: 'Show Media', exact: true }).click()
+    await page.getByRole('button', { name: 'Slides' }).click()
+    await page.getByRole('button', { name: 'Import PDF' }).click()
+    await expect(page.getByText('Fixture bulletin', { exact: true })).toBeVisible({
+      timeout: 15000
+    })
+  } finally {
+    await closeRehearsal(app)
+    await rm(dir, { recursive: true, force: true })
+  }
+})

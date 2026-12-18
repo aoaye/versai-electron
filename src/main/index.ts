@@ -1,4 +1,3 @@
-import { legacyProfile } from './packagedProfile'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -47,10 +46,10 @@ import { normalizeMidiControlSettings } from '../shared/midiControl'
 import { normalizeLightingControlSettings } from '../shared/lightingControl'
 import { normalizeTimecodeCuesSettings } from '../shared/timecodeCues'
 
-if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
-  const legacy = legacyProfile(app.getPath('appData'), app.getPath('userData'))
-  if (legacy) app.setPath('userData', legacy)
-}
+// Keep Electron's existing versai-electron profile directory when branding the app.
+const profilePath = app.getPath('userData')
+app.setName('VersAI')
+app.setPath('userData', profilePath)
 
 // Must be registered before app ready
 registerLocalFileScheme()
