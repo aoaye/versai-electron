@@ -7,7 +7,7 @@ export interface ToolbarGroupProps extends React.HTMLAttributes<HTMLDivElement> 
 }
 
 /**
- * Compact pill container for contextual toolbar actions with optional hairline vertical dividers.
+ * Compact group for contextual toolbar actions with optional hairline vertical dividers.
  */
 export const ToolbarGroup: React.FC<ToolbarGroupProps> = ({
   children,
@@ -23,7 +23,7 @@ export const ToolbarGroup: React.FC<ToolbarGroupProps> = ({
     <div
       role="group"
       className={cn(
-        'inline-flex items-center rounded-pill border border-border-subtle bg-background-secondary/80 p-3xs gap-4xs select-none shrink-0 [&>button]:rounded-pill',
+        'inline-flex items-center p-3xs gap-4xs select-none shrink-0 [&>button]:rounded-md',
         className
       )}
       {...props}

@@ -27,7 +27,7 @@ const SONG_ROW_HEIGHT = 40
 
 interface SongLibraryBrowserProps {
   onSongAction: (action: SongAction) => void
-  focusSongAction?: SongAction | null
+  focusSongAction?: SongAction | 'search' | null
   onActionFocused?: () => void
   onSelectSong: (song: SongWithTags) => void
   onDoubleClickSong: (song: SongWithTags) => void
@@ -270,11 +270,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     [ensureSongsLoaded, setSearchQuery]
   )
 
+  const songSearchRef = useRef<HTMLInputElement>(null)
   const songActionRefs = useRef<Partial<Record<SongAction, HTMLButtonElement | null>>>({})
   useEffect(() => {
     if (!focusSongAction || activeTab !== 'songs' || collapsed) return
     const frame = requestAnimationFrame(() => {
-      songActionRefs.current[focusSongAction]?.focus()
+      if (focusSongAction === 'search') songSearchRef.current?.focus()
+      else songActionRefs.current[focusSongAction]?.focus()
       onActionFocused?.()
     })
     return () => cancelAnimationFrame(frame)
@@ -427,6 +429,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               className="px-xs py-[5px] border-b border-border-subtle bg-background-elevated flex items-center gap-2xs shrink-0 min-w-0"
             >
               <SearchInput
+                ref={songSearchRef}
                 value={searchQuery}
                 onChange={handleSearchChange}
                 aria-label="Search songs"

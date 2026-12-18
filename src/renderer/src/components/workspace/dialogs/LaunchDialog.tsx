@@ -31,7 +31,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
       onClose={onClose}
       title="Welcome to VersAI"
       size="lg"
-      overlayClassName="bg-background/95"
+      overlayClassName="welcome-overlay"
       contentProps={{ className: 'max-w-[38rem]' }}
       footer={
         <>

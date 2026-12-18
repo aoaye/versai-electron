@@ -38,11 +38,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-background select-none">
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-          Slide Viewer: {serviceTitle}
+      <div className="px-md py-xs border-b border-border-subtle bg-background-elevated flex flex-wrap gap-2 items-center justify-between">
+        <span className="min-w-0 truncate text-sm font-semibold text-text-primary">
+          {serviceTitle}
         </span>
-        <div className="flex items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm">
           <SlidePageCarousel
             slides={slides}
             activeSlideId={activeSlideId}
@@ -94,12 +94,10 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
       </div>
 
       {/* Grid of slides — auto-rows-max so many slides scroll instead of stacking */}
-      <div className="flex-1 min-h-0 p-lg overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-md content-start auto-rows-max">
+      <div className="flex-1 min-h-0 p-lg overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(min(100%,185px),1fr))] gap-md content-start auto-rows-max">
         {slides.map((slide, index) => {
           const isActive = slide.id === activeSlideId
           const isLive = slide.id === liveSlideId
-
-          const hasCustomBg = slide.backgroundType && slide.backgroundType !== 'none'
 
           const getThumbnailStyle = (): React.CSSProperties => {
             if (slide.backgroundType === 'color') {
@@ -124,7 +122,10 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
           }
 
           return (
-            <div
+            // eslint-disable-next-line no-restricted-syntax -- vrs-103: slide tiles preserve the stage aspect ratio and embedded SVG sizes.
+            <button
+              type="button"
+              aria-pressed={isActive}
               key={slide.id}
               onClick={() => {
                 onSelectSlide(slide.id)
@@ -137,18 +138,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                 }
               }}
               onDoubleClick={() => onDoubleClickSlide?.(slide.id)}
-              style={getThumbnailStyle()}
-              className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md overflow-hidden ${
-                isLive
-                  ? isActive
-                    ? 'border-action-primary ring-2 ring-action-primary/30 bg-status-live/15'
-                    : 'border-status-live ring-2 ring-status-live/30 bg-status-live/5'
-                  : isActive
-                    ? 'border-action-primary ring-2 ring-action-primary/30 bg-background-secondary'
-                    : 'border-border-subtle bg-background-elevated hover:border-border-strong'
-              }`}
+              className="min-w-0 text-left rounded-lg focus-visible:outline-action-primary"
             >
-              <div className="absolute inset-0 z-0 w-full h-full overflow-hidden pointer-events-none">
+              <div
+                style={getThumbnailStyle()}
+                className={`relative overflow-hidden aspect-video rounded-lg ring-offset-2 ring-offset-background ${isActive ? 'ring-2 ring-action-primary' : isLive ? 'ring-2 ring-status-live' : 'ring-1 ring-border hover:ring-action-primary'}`}
+              >
                 <SlideStageContent
                   slide={slide}
                   fontClass={getPresentationFontClass('sans')}
@@ -156,31 +151,16 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                 />
               </div>
 
-              {/* Slide label */}
-              <div className="relative z-10 flex justify-between items-center mt-auto">
-                <span
-                  className={`text-[8px] font-mono ${
-                    hasCustomBg || slide.elements?.length || slide.imagePath
-                      ? 'text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
-                      : 'text-white/70'
-                  }`}
-                >
-                  Slide {index + 1}
-                </span>
-                <div className="flex gap-3xs">
-                  {isActive && (
-                    <span className="text-[7px] bg-action-primary text-white font-bold rounded-pill px-xs py-[1px]">
-                      PREVIEW
-                    </span>
-                  )}
-                  {isLive && (
-                    <span className="text-[7px] bg-status-live text-white font-bold rounded-pill px-xs py-[1px]">
-                      LIVE
-                    </span>
-                  )}
-                </div>
+              <div className="mt-2 flex flex-wrap gap-1 items-center text-xs font-medium text-text-secondary">
+                <span className="mr-auto">Slide {index + 1}</span>
+                {isActive && <span className="text-text-link">Preview</span>}
+                {isLive && (
+                  <span className="rounded bg-red-700 text-white text-[10px] font-bold px-1.5">
+                    LIVE
+                  </span>
+                )}
               </div>
-            </div>
+            </button>
           )
         })}
       </div>

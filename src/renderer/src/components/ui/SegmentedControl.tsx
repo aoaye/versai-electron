@@ -46,7 +46,7 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
         if (next) onChange(next)
       }}
       className={cn(
-        'inline-flex items-center rounded-pill border border-border-subtle bg-background-secondary p-3xs gap-4xs',
+        'inline-flex items-center rounded-lg border border-transparent bg-background-secondary p-3xs gap-4xs',
         fullWidth && 'w-full',
         className
       )}
@@ -61,7 +61,7 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
           aria-label={item.label}
           data-testid={item['data-testid']}
           className={cn(
-            'h-auto min-w-0 font-semibold rounded-pill gap-2xs data-[state=on]:bg-action-primary data-[state=on]:text-white',
+            'h-auto min-w-0 font-semibold rounded-md gap-2xs text-text-secondary data-[state=on]:bg-background-elevated data-[state=on]:text-text-primary data-[state=on]:shadow-xs',
             fullWidth && 'flex-1',
             iconOnly ? 'px-xs py-2xs' : ITEM_SIZE_CLASSES[size]
           )}

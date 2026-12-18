@@ -1,0 +1,15 @@
+# VRS-364 implementation notes
+
+The branch starts from main at 2cf03d24. It keeps existing plan files, dock identities and output behaviour. The workspace uses the same navigation handlers for the rail, empty editor and help destinations. The compact rail uses icons with titles and accessible names. The rail costs 68 pixels on wider screens and 48 on compact screens.
+
+## Design references
+
+- [Vimeo](https://mobbin.com/screens/c9b0dc44-329b-498a-92b5-b38b53c65c6c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) places material shortcuts beside the central canvas. The VersAI rail also restores panels hidden by layout changes.
+- [Riverside](https://mobbin.com/screens/b3a4e88d-7906-40d4-b9f2-e95b95b33747?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) keeps production controls in predictable locations. VersAI keeps the output actions in the footer even when a monitor closes.
+- [Hilos](https://mobbin.com/screens/8e63ee85-e9f0-4802-8261-a7ad36ba449b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) and [WhatsApp](https://mobbin.com/screens/1256548f-05fd-4cf6-ba73-d69b8329ba31?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the settings categories and search.
+
+## Reviewing the result
+
+Run the Electron build and Playwright suite with a single worker. Inspect the screenshots and task records from operator-workflows and operator-help at 1024 and 1440 pixels. Check the loaded plan immediately after opening it. A stack of old plan confirmations used to cover the media browser. Plan success notices now share one replacement key.
+
+The automated tasks exercise known routes. They cannot establish whether a first-time operator will discover them. For a rehearsal, ask someone unfamiliar with the app to create a song, find a verse, recover a closed library and blank the audience output. Record their first clicks and any unintended output changes. Use a disconnected test display.

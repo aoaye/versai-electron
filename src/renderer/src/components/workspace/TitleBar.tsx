@@ -203,7 +203,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   return (
     <header
-      className="h-8 bg-background-secondary border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full min-w-0 animate-fade-in"
+      className="h-9 bg-background-elevated border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full min-w-0 animate-fade-in"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
       {/* Left: Logo & Dropdown Menu & Quick Action Buttons */}
@@ -222,7 +222,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <img
             src={isDark ? versaiTextWhite : versaiTextBlack}
             alt="VersAI"
-            className="h-[10px] w-auto max-w-[72px] object-contain object-left opacity-70 hover:opacity-100 transition-opacity overflow-hidden"
+            className="h-[13px] w-auto max-w-[72px] object-contain object-left opacity-70 hover:opacity-100 transition-opacity overflow-hidden"
             draggable={false}
           />
         </div>
