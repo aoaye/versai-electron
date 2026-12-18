@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { mediaPathsMatch } from '../../../shared/mediaPath'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
 import { ToastType, ToastItem } from '../components/ui/Toast'
 
@@ -92,9 +93,18 @@ export interface MediaState {
 function isPreviewSyncedWithLive(
   state: Pick<MediaState, 'previewBackgroundMedia' | 'liveBackgroundMedia'>
 ): boolean {
-  const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-  const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-  return !!previewNorm && !!liveNorm && previewNorm === liveNorm
+  return mediaPathsMatch(state.previewBackgroundMedia, state.liveBackgroundMedia)
+}
+
+function initialPlayback(state: MediaState, path: string, preview: boolean): MediaPlaybackState {
+  const match = (item: MediaInfo): boolean => mediaPathsMatch(item.filePath, path)
+  const item = state.mediaList.find(match) ?? state.recentUploads.find(match)
+  const background = item?.mediaType === 'background'
+  return {
+    ...createDefaultPlayback(),
+    isLooping: item?.loop != null ? Boolean(item.loop) : background,
+    isMuted: preview || background
+  }
 }
 
 export const useMediaStore = create<MediaState>((set, get) => ({
@@ -369,20 +379,13 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       return
     }
 
-    // Resolve default loop from library metadata when available
-    const norm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const item = [...get().mediaList, ...get().recentUploads].find(
-      (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-    )
-    const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
-
+    const state = get()
+    // Reopening the on-air clip should adopt its current transport, never restart it.
     set({
       previewBackgroundMedia,
-      playback: {
-        ...createDefaultPlayback(),
-        isLooping: defaultLoop ?? true,
-        isMuted: true
-      }
+      playback: mediaPathsMatch(previewBackgroundMedia, state.liveBackgroundMedia)
+        ? { ...state.livePlayback }
+        : initialPlayback(state, previewBackgroundMedia, true)
     })
   },
   setLiveBackgroundMedia: (liveBackgroundMedia) =>
@@ -390,24 +393,17 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       if (!liveBackgroundMedia) {
         return {
           liveBackgroundMedia: '',
-          livePlayback: {
-            ...state.livePlayback,
-            isPlaying: false
-          }
+          livePlayback: { ...state.livePlayback, isPlaying: false }
         }
       }
-      const norm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const item = [...state.mediaList, ...state.recentUploads].find(
-        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
+      if (mediaPathsMatch(state.liveBackgroundMedia, liveBackgroundMedia)) return state
+      const livePlayback = initialPlayback(state, liveBackgroundMedia, false)
       return {
         liveBackgroundMedia,
-        livePlayback: {
-          ...createDefaultPlayback(),
-          isLooping: defaultLoop ?? true,
-          isMuted: item?.mediaType === 'background'
-        }
+        livePlayback,
+        ...(mediaPathsMatch(state.previewBackgroundMedia, liveBackgroundMedia)
+          ? { playback: { ...livePlayback, seekEpoch: state.playback.seekEpoch + 1 } }
+          : {})
       }
     }),
   goLiveBackgroundMedia: () =>
@@ -452,32 +448,9 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         : { playback: nextPlayback }
     }),
 
-  togglePlaybackPlaying: () =>
-    set((state) => {
-      const isPlaying = !state.playback.isPlaying
-      const nextPlayback = { ...state.playback, isPlaying }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isPlaying } }
-        : { playback: nextPlayback }
-    }),
-
-  togglePlaybackMuted: () =>
-    set((state) => {
-      const isMuted = !state.playback.isMuted
-      const nextPlayback = { ...state.playback, isMuted }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isMuted } }
-        : { playback: nextPlayback }
-    }),
-
-  togglePlaybackLooping: () =>
-    set((state) => {
-      const isLooping = !state.playback.isLooping
-      const nextPlayback = { ...state.playback, isLooping }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isLooping } }
-        : { playback: nextPlayback }
-    }),
+  togglePlaybackPlaying: () => get().setPlayback({ isPlaying: !get().playback.isPlaying }),
+  togglePlaybackMuted: () => get().setPlayback({ isMuted: !get().playback.isMuted }),
+  togglePlaybackLooping: () => get().setPlayback({ isLooping: !get().playback.isLooping }),
 
   setLivePlayback: (partial) =>
     set((state) => {
@@ -508,31 +481,10 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }),
 
   toggleLivePlaybackPlaying: () =>
-    set((state) => {
-      const isPlaying = !state.livePlayback.isPlaying
-      const nextLive = { ...state.livePlayback, isPlaying }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isPlaying } }
-        : { livePlayback: nextLive }
-    }),
-
-  toggleLivePlaybackMuted: () =>
-    set((state) => {
-      const isMuted = !state.livePlayback.isMuted
-      const nextLive = { ...state.livePlayback, isMuted }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isMuted } }
-        : { livePlayback: nextLive }
-    }),
-
+    get().setLivePlayback({ isPlaying: !get().livePlayback.isPlaying }),
+  toggleLivePlaybackMuted: () => get().setLivePlayback({ isMuted: !get().livePlayback.isMuted }),
   toggleLivePlaybackLooping: () =>
-    set((state) => {
-      const isLooping = !state.livePlayback.isLooping
-      const nextLive = { ...state.livePlayback, isLooping }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isLooping } }
-        : { livePlayback: nextLive }
-    })
+    get().setLivePlayback({ isLooping: !get().livePlayback.isLooping })
 }))
 
 // Progress events are shared. Wait for the invocation result to count saved files,
