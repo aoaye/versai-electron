@@ -162,9 +162,9 @@ export function PrepareLyricsDialog({
       return
     setBusy(true)
     setError('')
+    const id = newSongModelId()
+    activeRequest.current = id
     try {
-      const id = newSongModelId()
-      activeRequest.current = id
       const result = await window.api.recordingLyrics(
         remote
           ? { id, method, url, language, brightText, region }
@@ -179,6 +179,10 @@ export function PrepareLyricsDialog({
       )
       if (activeRequest.current !== id) return
       if (!result) return
+      if (!result.cues.some((cue) => cue.lines.some((line) => line.trim()))) {
+        setError('No lyrics found. Try a different caption track, on-screen lyrics or audio.')
+        return
+      }
       setOnlineSource('')
       setReference('')
       setRecording(result)
@@ -187,10 +191,13 @@ export function PrepareLyricsDialog({
       const separator = keepPages ? '\n\n' : '\n'
       setText(result.cues.map((cue) => cue.lines.join('\n')).join(separator))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Recording import failed.')
+      if (activeRequest.current === id)
+        setError(err instanceof Error ? err.message : 'Recording import failed.')
     } finally {
-      activeRequest.current = null
-      setBusy(false)
+      if (activeRequest.current === id) {
+        activeRequest.current = null
+        setBusy(false)
+      }
     }
   }
   function changeBreakMode(next: boolean): void {
@@ -229,6 +236,24 @@ export function PrepareLyricsDialog({
       size="lg"
       footer={
         <>
+          {error && (
+            <p role="alert" className="text-xs text-status-danger flex-1">
+              {error}
+            </p>
+          )}
+          {activeRequest.current && (
+            <Button
+              onClick={() => {
+                const id = activeRequest.current
+                if (!id) return
+                activeRequest.current = null
+                setBusy(false)
+                window.api.cancelRecordingLyrics(id)
+              }}
+            >
+              Stop reading
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -239,6 +264,10 @@ export function PrepareLyricsDialog({
       }
     >
       <div className="flex flex-col gap-sm">
+        <p className="text-xs text-text-secondary">
+          Find lyrics by title or read a recording. Review the draft and slide breaks before
+          applying them to the editor.
+        </p>
         <label>
           Song name{' '}
           <Input
@@ -296,94 +325,99 @@ export function PrepareLyricsDialog({
           </ul>
         </details>
         {onlineSource && <p>{onlineSource}</p>}
-        <label>
-          Recording source{' '}
-          <Select
-            value={method}
-            onValueChange={(value) => setMethod(value as typeof method)}
-            disabled={busy}
-          >
-            <SelectTrigger aria-label="Recording source">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="captions">Caption file or video with subtitles</SelectItem>
-              <SelectItem value="audio">Audio or video without lyrics (English Whisper)</SelectItem>
-              <SelectItem value="ocr">Video with on-screen lyrics (English)</SelectItem>
-              <SelectItem value="youtube">YouTube captions</SelectItem>
-              <SelectItem value="youtube-audio">
-                YouTube audio transcript (English Whisper)
-              </SelectItem>
-              <SelectItem value="youtube-screen">YouTube on-screen lyrics (English)</SelectItem>
-            </SelectContent>
-          </Select>
-        </label>
-        {(method === 'ocr' || method === 'youtube-screen') && (
+        <fieldset disabled={busy} className="flex flex-col gap-xs min-w-0">
+          <legend className="text-sm font-semibold">Import from audio or video</legend>
           <label>
-            <Checkbox checked={brightText} onCheckedChange={(v) => setBrightText(v === true)} />{' '}
-            Isolate bright lettering
+            Recording source{' '}
+            <Select
+              value={method}
+              onValueChange={(value) => setMethod(value as typeof method)}
+              disabled={busy}
+            >
+              <SelectTrigger aria-label="Recording source">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="captions">Caption file or video with subtitles</SelectItem>
+                <SelectItem value="audio">
+                  Audio or video without lyrics (English Whisper)
+                </SelectItem>
+                <SelectItem value="ocr">Video with on-screen lyrics (English)</SelectItem>
+                <SelectItem value="youtube">YouTube captions</SelectItem>
+                <SelectItem value="youtube-audio">
+                  YouTube audio transcript (English Whisper)
+                </SelectItem>
+                <SelectItem value="youtube-screen">YouTube on-screen lyrics (English)</SelectItem>
+              </SelectContent>
+            </Select>
           </label>
-        )}
-        {(method === 'ocr' || method === 'youtube-screen') && (
-          <Select value={region} onValueChange={(v) => setRegion(v as typeof region)}>
-            <SelectTrigger aria-label="Lyric screen area">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="full">Full frame</SelectItem>
-              <SelectItem value="center">Center lyrics</SelectItem>
-              <SelectItem value="lower">Lower-third lyrics</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-        {method === 'captions' && (
-          <label>
-            Embedded caption track (video){' '}
-            <Input
-              type="number"
-              min="1"
-              step="1"
-              value={captionTrack}
-              onChange={(e) => setCaptionTrack(e.target.value)}
-            />
-          </label>
-        )}
-        {!remote && (
-          <label>
-            Direct HTTPS file link (optional){' '}
-            <Input
-              type="url"
-              value={mediaUrl}
-              onChange={(event) => setMediaUrl(event.target.value)}
-            />
-          </label>
-        )}
-        {remote && (
-          <>
+          {(method === 'ocr' || method === 'youtube-screen') && (
             <label>
-              Video link <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <Checkbox checked={brightText} onCheckedChange={(v) => setBrightText(v === true)} />{' '}
+              Isolate bright lettering
             </label>
-            {method === 'youtube' && (
+          )}
+          {(method === 'ocr' || method === 'youtube-screen') && (
+            <Select value={region} onValueChange={(v) => setRegion(v as typeof region)}>
+              <SelectTrigger aria-label="Lyric screen area">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="full">Full frame</SelectItem>
+                <SelectItem value="center">Center lyrics</SelectItem>
+                <SelectItem value="lower">Lower-third lyrics</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {method === 'captions' && (
+            <label>
+              Embedded caption track (video){' '}
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={captionTrack}
+                onChange={(e) => setCaptionTrack(e.target.value)}
+              />
+            </label>
+          )}
+          {!remote && (
+            <label>
+              Direct HTTPS file link (optional){' '}
+              <Input
+                type="url"
+                value={mediaUrl}
+                onChange={(event) => setMediaUrl(event.target.value)}
+              />
+            </label>
+          )}
+          {remote && (
+            <>
               <label>
-                Caption language{' '}
-                <Input value={language} onChange={(e) => setLanguage(e.target.value)} />
+                Video link <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
               </label>
-            )}
-          </>
-        )}
-        <Button
-          variant="secondary"
-          onClick={() => void load()}
-          disabled={busy || (remote && !url.trim())}
-        >
-          {busy
-            ? 'Reading recording…'
-            : remote
-              ? 'Read video'
-              : mediaUrl.trim()
-                ? 'Read linked file'
-                : 'Choose file'}
-        </Button>
+              {method === 'youtube' && (
+                <label>
+                  Caption language{' '}
+                  <Input value={language} onChange={(e) => setLanguage(e.target.value)} />
+                </label>
+              )}
+            </>
+          )}
+          <Button
+            variant="secondary"
+            onClick={() => void load()}
+            disabled={busy || (remote && !url.trim())}
+          >
+            {busy
+              ? 'Reading recording…'
+              : remote
+                ? 'Read video'
+                : mediaUrl.trim()
+                  ? 'Read linked file'
+                  : 'Choose file'}
+          </Button>
+        </fieldset>
         <label>
           Slide breaks{' '}
           <Select
@@ -541,7 +575,6 @@ export function PrepareLyricsDialog({
             </li>
           ))}
         </ol>
-        {error && <p role="alert">{error}</p>}
       </div>
     </Dialog>
   )

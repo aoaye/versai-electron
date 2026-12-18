@@ -653,7 +653,21 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     <div className="flex flex-col flex-1 min-h-0 bg-background-elevated select-none overflow-hidden text-xs">
       {/* Translation Selector Bar */}
       <div className="px-xs py-[4px] border-b border-border-subtle bg-background-elevated shrink-0">
-        <TranslationPicker />
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <TranslationPicker />
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Install Translation"
+            aria-label="Install Translation"
+            className="size-6 p-0 shrink-0"
+            onClick={() => void installTranslation({ toast, updateToast })}
+          >
+            <Plus size={14} />
+          </Button>
+        </div>
       </div>
 
       {/* Sub tabs */}

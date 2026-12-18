@@ -307,133 +307,8 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }
   },
 
-  importFiles: async (toastApi) => {
-    const { activeCategory, currentFolderId } = get()
-    let mediaType: 'image' | 'video' | 'audio' | 'background' | null = null
-    if (activeCategory === 'loops') mediaType = 'background'
-    else if (activeCategory === 'videos') mediaType = 'video'
-    else if (activeCategory === 'images') mediaType = 'image'
-    else if (activeCategory === 'audio') mediaType = 'audio'
-
-    if (!mediaType) return
-
-    // Spawn a persistent progress toast (duration=0 means it stays until updated)
-    const toastId = toastApi.toast('Preparing import...', 'info', 0)
-
-    // Listen for per-file progress events from the main process
-    const removeListener = window.api.media.onImportProgress((data) => {
-      if (data.phase === 'complete') {
-        toastApi.updateToast(toastId, {
-          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
-          type: 'success',
-          progress: 100,
-          duration: 3000
-        })
-        removeListener()
-        get().fetchCategoryContents()
-      } else if (data.phase === 'copying') {
-        toastApi.updateToast(toastId, {
-          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      } else if (data.phase === 'processing') {
-        toastApi.updateToast(toastId, {
-          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      }
-    })
-
-    try {
-      const res = await window.api.media.importFiles(mediaType, currentFolderId)
-      if (!res.success) {
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: `${res.error?.message || 'Import failed'}. Retry Import File or check the path.`,
-          type: 'danger',
-          progress: undefined,
-          duration: 4500
-        })
-      } else if (res.data && res.data.length === 0) {
-        // User cancelled the dialog
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: 'Import cancelled',
-          type: 'warning',
-          progress: undefined,
-          duration: 2000
-        })
-      }
-    } catch (e) {
-      removeListener()
-      const message = e instanceof Error ? e.message : String(e)
-      toastApi.updateToast(toastId, {
-        message: `Import error: ${message}. Retry Import File or check the path.`,
-        type: 'danger',
-        progress: undefined,
-        duration: 4500
-      })
-      console.error('Failed to import files:', e)
-    }
-  },
-
-  importFromPaths: async (filePaths, toastApi) => {
-    if (!filePaths || filePaths.length === 0) return
-    const { activeCategory, currentFolderId } = get()
-    let mediaType: 'image' | 'video' | 'audio' | 'background' | undefined = undefined
-    if (activeCategory === 'loops') mediaType = 'background'
-    else if (activeCategory === 'videos') mediaType = 'video'
-    else if (activeCategory === 'images') mediaType = 'image'
-    else if (activeCategory === 'audio') mediaType = 'audio'
-
-    const toastId = toastApi.toast('Preparing file import...', 'info', 0)
-
-    const removeListener = window.api.media.onImportProgress((data) => {
-      if (data.phase === 'complete') {
-        toastApi.updateToast(toastId, {
-          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
-          type: 'success',
-          progress: 100,
-          duration: 3000
-        })
-        removeListener()
-        get().fetchCategoryContents()
-      } else if (data.phase === 'copying') {
-        toastApi.updateToast(toastId, {
-          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      } else if (data.phase === 'processing') {
-        toastApi.updateToast(toastId, {
-          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      }
-    })
-
-    try {
-      const res = await window.api.media.importFromPaths(filePaths, mediaType, currentFolderId)
-      if (!res.success) {
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: `${res.error?.message || 'Import failed'}. Retry drop/import or check the path.`,
-          type: 'danger',
-          progress: undefined,
-          duration: 4500
-        })
-      }
-    } catch (e) {
-      removeListener()
-      const message = e instanceof Error ? e.message : String(e)
-      toastApi.updateToast(toastId, {
-        message: `Import error: ${message}. Retry drop/import or check the path.`,
-        type: 'danger',
-        progress: undefined,
-        duration: 4500
-      })
-      console.error('Failed to import dropped files:', e)
-    }
-  },
+  importFiles: async (toasts) => importMedia(get(), toasts),
+  importFromPaths: async (paths, toasts) => importMedia(get(), toasts, paths),
 
   deleteItem: async (id) => {
     try {
@@ -659,3 +534,70 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         : { livePlayback: nextLive }
     })
 }))
+
+// Progress events are shared. Wait for the invocation result to count saved files,
+// since a dropped path may have been skipped or the picker may have been cancelled.
+let importingMedia = false
+async function importMedia(
+  state: MediaState,
+  { toast, updateToast }: Parameters<MediaState['importFiles']>[0],
+  paths?: string[]
+): Promise<void> {
+  const { activeCategory, currentFolderId } = state
+  const types = {
+    loops: 'background',
+    videos: 'video',
+    images: 'image',
+    audio: 'audio',
+    recent: undefined,
+    themes: undefined,
+    slides: undefined
+  } as const
+  const type = types[activeCategory]
+  if (paths ? !paths.length : !type) return
+  if (importingMedia) {
+    toast('Wait for the current media import to finish.', 'info')
+    return
+  }
+  importingMedia = true
+  const id = toast('Preparing media import…', 'info', 0)
+  let unsubscribe: (() => void) | undefined
+  try {
+    unsubscribe = window.api.media.onImportProgress((data) => {
+      if (data.phase === 'copying' || data.phase === 'processing')
+        updateToast(id, {
+          message: `${data.phase === 'copying' ? 'Copying' : 'Processing'} ${data.fileName} (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+    })
+    const response = paths
+      ? await window.api.media.importFromPaths(paths, type, currentFolderId)
+      : await window.api.media.importFiles(type!, currentFolderId)
+    if (!response.success || !response.data)
+      throw new Error(response.error?.message || 'Could not import media.')
+    const saved = response.data.length
+    const skipped = (paths?.length ?? saved) - saved
+    const summary = `Imported ${saved} file${saved === 1 ? '' : 's'}.`
+    updateToast(id, {
+      message: skipped
+        ? summary + ` Skipped ${skipped}. Check the file type and selected category.`
+        : saved
+          ? summary
+          : 'Import cancelled.',
+      type: skipped ? 'warning' : saved ? 'success' : 'info',
+      duration: skipped ? 6000 : saved ? 3000 : 1500,
+      progress: undefined
+    })
+  } catch (error) {
+    updateToast(id, {
+      message: `Import stopped. ${error instanceof Error ? error.message : String(error)} Check the library before retrying.`,
+      type: 'danger',
+      duration: 6000,
+      progress: undefined
+    })
+  } finally {
+    importingMedia = false
+    unsubscribe?.()
+    void state.fetchCategoryContents()
+  }
+}

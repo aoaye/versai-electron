@@ -1,53 +1,44 @@
 import React from 'react'
 import { Button, Dialog } from '../../ui'
-import type { ImportCapabilityReport, ImportReportItem } from '../../../../../shared/songModel'
+import type {
+  ImportCapabilityReport,
+  ImportedSong,
+  ImportReportItem
+} from '../../../../../shared/songModel'
 
 export interface SongImportReviewDialogProps {
   isOpen: boolean
   onClose: () => void
   onConfirm: () => void
   reports: ImportCapabilityReport[]
-  songCount: number
-}
-
-const STATUS_STYLES: Record<ImportReportItem['status'], { label: string; className: string }> = {
-  retained: { label: 'Retained', className: 'text-emerald-500' },
-  normalized: { label: 'Normalized', className: 'text-sky-500' },
-  unsupported: { label: 'Unsupported', className: 'text-amber-500' },
-  discarded: { label: 'Discarded', className: 'text-rose-500' }
+  songs: ImportedSong[]
+  problems: string[]
+  progress: number | null
 }
 
 function ReportSection({
   label,
-  items,
-  variant
+  items
 }: {
   label: string
   items: ImportReportItem[]
-  variant: ImportReportItem['status']
 }): React.ReactElement | null {
-  if (items.length === 0) return null
-  const style = STATUS_STYLES[variant]
+  if (!items.length) return null
   return (
-    <div className="flex flex-col gap-2xs">
-      <span className={`text-[10px] font-bold uppercase tracking-wider ${style.className}`}>
+    <details>
+      <summary className="cursor-pointer font-medium">
         {label} ({items.length})
-      </span>
-      <ul className="flex flex-col gap-3xs">
-        {items.slice(0, 20).map((item, idx) => (
-          <li key={idx} className="text-[11px] text-text-secondary leading-snug">
-            <span className="font-mono text-text-primary">{item.field}</span>
-            {item.reason ? <span className="text-text-muted"> — {item.reason}</span> : null}
-            {typeof item.line === 'number' ? (
-              <span className="text-text-muted/60"> (line {item.line})</span>
-            ) : null}
+      </summary>
+      <ul className="pl-4 text-text-secondary">
+        {items.map((item, index) => (
+          <li key={index}>
+            {item.field}
+            {item.reason && ' — ' + item.reason}
+            {item.line != null && ' (line ' + item.line + ')'}
           </li>
         ))}
-        {items.length > 20 ? (
-          <li className="text-[11px] text-text-muted italic">…and {items.length - 20} more</li>
-        ) : null}
       </ul>
-    </div>
+    </details>
   )
 }
 
@@ -56,60 +47,80 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
   onClose,
   onConfirm,
   reports,
-  songCount
+  songs,
+  problems,
+  progress
 }) => {
+  const saving = progress !== null
+  const count = songs.length
+  const label = count === 1 ? '1 song' : count + ' songs'
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Review import"
+      title={count ? 'Review import' : 'Import issues'}
       size="lg"
       footer={
-        <>
-          <div className="text-[10px] text-text-muted">
-            {songCount} song{songCount === 1 ? '' : 's'} · {reports.length} file
-            {reports.length === 1 ? '' : 's'}
-          </div>
-          <div className="flex gap-sm ml-auto">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
+        <div className="flex items-center gap-sm w-full">
+          {saving && (
+            <span role="status" className="text-xs">
+              Saving {progress} of {count}
+            </span>
+          )}
+          <Button className="ml-auto" variant="secondary" onClick={onClose}>
+            {saving ? 'Stop after this song' : count ? 'Cancel' : 'Close'}
+          </Button>
+          {!!count && !saving && (
             <Button variant="primary" onClick={onConfirm}>
-              Import
+              Import {label}
             </Button>
-          </div>
-        </>
+          )}
+        </div>
       }
     >
-      <div className="flex flex-col gap-md py-xs">
-        <p className="text-xs text-text-secondary leading-relaxed">
-          Review how each source file maps onto the canonical song model. Items marked{' '}
-          <span className="text-emerald-500 font-semibold">Retained</span> round-trip cleanly.{' '}
-          <span className="text-amber-500 font-semibold">Unsupported</span> and{' '}
-          <span className="text-rose-500 font-semibold">Discarded</span> items are lost on import.
-        </p>
-        {reports.map((report, ri) => (
-          <div
-            key={ri}
-            className="rounded-md border border-border-subtle bg-background-field/40 p-sm flex flex-col gap-sm"
-          >
-            <div className="flex items-baseline gap-xs">
-              <span className="text-xs font-bold text-text-primary">{report.sourceFileName}</span>
-              <span className="text-[10px] uppercase tracking-wider text-text-muted">
-                {report.format}
-              </span>
-            </div>
-            <ReportSection label="Retained" items={report.retained} variant="retained" />
-            <ReportSection label="Normalized" items={report.normalized} variant="normalized" />
-            <ReportSection label="Unsupported" items={report.unsupported} variant="unsupported" />
-            <ReportSection label="Discarded" items={report.discarded} variant="discarded" />
-            {report.items.length === 0 ? (
-              <p className="text-[11px] text-text-muted italic">
-                No mappings recorded — content imported as-is.
-              </p>
-            ) : null}
+      <div className="flex flex-col gap-md text-xs leading-relaxed break-words">
+        {!!count && (
+          <p>
+            {label} will be added to your library as new entries. Existing songs with the same title
+            will stay in place.
+          </p>
+        )}
+        {!!problems.length && (
+          <div role="alert" className="rounded-md border border-border-subtle p-sm">
+            <h3 className="font-semibold">Could not import</h3>
+            <ul className="text-text-secondary">
+              {problems.map((problem, index) => (
+                <li key={index}>{problem}</li>
+              ))}
+            </ul>
           </div>
+        )}
+        {reports.map((report, index) => (
+          <section key={index} className="border-b border-border-subtle pb-xs">
+            <h3 className="font-medium">{report.sourceFileName}</h3>
+            <ReportSection
+              label="Will be left out"
+              items={[...report.unsupported, ...report.discarded]}
+            />
+            <ReportSection label="Converted" items={report.normalized} />
+            <ReportSection label="Kept" items={report.retained} />
+          </section>
         ))}
+        <ul className="divide-y divide-border-subtle">
+          {songs.map((song, index) => (
+            <li key={index} className="py-xs">
+              <details open={count === 1}>
+                <summary className="cursor-pointer font-semibold">
+                  {song.title}
+                  {song.artist && ' · ' + song.artist}
+                </summary>
+                <p className="whitespace-pre-line text-text-secondary mt-xs">
+                  {song.projectedLyrics || 'No lyrics'}
+                </p>
+              </details>
+            </li>
+          ))}
+        </ul>
       </div>
     </Dialog>
   )

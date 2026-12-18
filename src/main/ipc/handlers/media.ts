@@ -37,7 +37,6 @@ import {
   asAudioTopology,
   type AudioChannelRole
 } from '../../../shared/audioTopology'
-import { log } from '../../diagnostics/logger'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema, pathSchema } from '../schemas'
@@ -59,6 +58,124 @@ async function deleteFolderRecursive(folderId: string): Promise<void> {
   }
 
   await deleteFolder(folderId)
+}
+
+const mediaTypes = ['image', 'video', 'audio', 'background'] as const
+type FileType = (typeof mediaTypes)[number]
+const fileTypes: Record<FileType, Electron.FileFilter> = {
+  image: { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] },
+  video: { name: 'Videos', extensions: ['mp4', 'webm', 'mkv', 'avi', 'mov'] },
+  audio: { name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] },
+  background: {
+    name: 'Motion backgrounds',
+    extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg']
+  }
+}
+async function importMediaPaths(
+  filePaths: string[],
+  targetMediaType?: FileType,
+  folderId: string | null = null
+): Promise<MediaInfo[]> {
+  const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
+  const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+  await fs.mkdir(outputDir, { recursive: true })
+  await fs.mkdir(thumbnailDir, { recursive: true })
+
+  const total = filePaths.length
+  const importedItems: MediaInfo[] = []
+  const mainWin = getMainWindow()
+
+  for (let i = 0; i < total; i++) {
+    const filePath = filePaths[i]
+    try {
+      const stat = await fs.stat(filePath)
+      if (!stat.isFile()) continue
+    } catch {
+      continue
+    }
+
+    const ext = path.extname(filePath).toLowerCase()
+    const baseName = path.basename(filePath, ext)
+
+    const extension = ext.slice(1)
+    const mediaType =
+      targetMediaType ??
+      mediaTypes.find(
+        (type) => type !== 'background' && fileTypes[type].extensions.includes(extension)
+      )
+    if (!mediaType || !fileTypes[mediaType].extensions.includes(extension)) continue
+
+    const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    const localFileName = `${id}${ext}`
+    const localFilePath = path.join(outputDir, localFileName)
+
+    mainWin?.webContents.send('media:importProgress', {
+      current: i + 1,
+      total,
+      fileName: baseName,
+      phase: 'copying',
+      progress: Math.round(((i + 0.3) / total) * 100)
+    })
+
+    await fs.copyFile(filePath, localFilePath)
+
+    mainWin?.webContents.send('media:importProgress', {
+      current: i + 1,
+      total,
+      fileName: baseName,
+      phase: 'processing',
+      progress: Math.round(((i + 0.7) / total) * 100)
+    })
+
+    const { metadata, thumbnailPath } = await processMediaFile(
+      localFilePath,
+      mediaType,
+      thumbnailDir,
+      id
+    )
+
+    const topologyFields = topologyFieldsFromProbe(metadata, null, null)
+
+    const mediaData: MediaInfo = {
+      id,
+      title: baseName,
+      filePath: localFilePath,
+      mediaType,
+      folderId: folderId ?? null,
+      thumbnailPath: thumbnailPath ?? null,
+      duration: metadata.duration,
+      width: metadata.width,
+      height: metadata.height,
+      loop: mediaType === 'background' ? 1 : 0,
+      preload: 'auto',
+      audioTopologyJson: topologyFields.audioTopologyJson,
+      contentFingerprint: topologyFields.contentFingerprint,
+      audioProbeError: topologyFields.audioProbeError,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+
+    await createMedia(mediaData)
+    importedItems.push(mediaData)
+
+    mainWin?.webContents.send('media:importProgress', {
+      current: i + 1,
+      total,
+      fileName: baseName,
+      phase: 'done',
+      progress: Math.round(((i + 1) / total) * 100)
+    })
+  }
+
+  mainWin?.webContents.send('media:importProgress', {
+    current: total,
+    total,
+    fileName: '',
+    phase: 'complete',
+    progress: 100
+  })
+
+  return importedItems
 }
 
 export function registerMediaHandlers(): void {
@@ -109,251 +226,22 @@ export function registerMediaHandlers(): void {
   ipcMain.handle(
     'media:importFiles',
     wrapHandler(
-      async (mediaType: 'image' | 'video' | 'audio' | 'background', folderId: string | null) => {
-        try {
-          const filters: { name: string; extensions: string[] }[] = []
-          if (mediaType === 'image') {
-            filters.push({
-              name: 'Images',
-              extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
-            })
-          } else if (mediaType === 'video') {
-            filters.push({ name: 'Videos', extensions: ['mp4', 'webm', 'mkv', 'avi', 'mov'] })
-          } else if (mediaType === 'audio') {
-            filters.push({ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] })
-          } else if (mediaType === 'background') {
-            filters.push({
-              name: 'Motion Backgrounds',
-              extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg']
-            })
-          }
-
-          const mainWin = getMainWindow()
-          const result = await dialog.showOpenDialog(mainWin!, {
-            properties: ['openFile', 'multiSelections'],
-            filters
-          })
-
-          if (result.canceled || result.filePaths.length === 0) {
-            return [] as MediaInfo[]
-          }
-
-          const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
-          const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
-          await fs.mkdir(outputDir, { recursive: true })
-          await fs.mkdir(thumbnailDir, { recursive: true })
-
-          const total = result.filePaths.length
-          const importedItems: MediaInfo[] = []
-
-          for (let i = 0; i < total; i++) {
-            const filePath = result.filePaths[i]
-            const ext = path.extname(filePath)
-            const baseName = path.basename(filePath, ext)
-            const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-            const localFileName = `${id}${ext}`
-            const localFilePath = path.join(outputDir, localFileName)
-
-            const progressPct = Math.round(((i + 0.3) / total) * 100)
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'copying',
-              progress: progressPct
-            })
-
-            await fs.copyFile(filePath, localFilePath)
-
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'processing',
-              progress: Math.round(((i + 0.7) / total) * 100)
-            })
-
-            const { metadata, thumbnailPath } = await processMediaFile(
-              localFilePath,
-              mediaType,
-              thumbnailDir,
-              id
-            )
-
-            const topologyFields = topologyFieldsFromProbe(metadata, null, null)
-
-            const mediaData: MediaInfo = {
-              id,
-              title: baseName,
-              filePath: localFilePath,
-              mediaType,
-              folderId,
-              thumbnailPath: thumbnailPath ?? null,
-              duration: metadata.duration,
-              width: metadata.width,
-              height: metadata.height,
-              loop: mediaType === 'background' ? 1 : 0,
-              preload: 'auto',
-              audioTopologyJson: topologyFields.audioTopologyJson,
-              contentFingerprint: topologyFields.contentFingerprint,
-              audioProbeError: topologyFields.audioProbeError,
-              createdAt: new Date(),
-              updatedAt: new Date()
-            }
-
-            await createMedia(mediaData)
-            importedItems.push(mediaData)
-
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'done',
-              progress: Math.round(((i + 1) / total) * 100)
-            })
-          }
-
-          mainWin?.webContents.send('media:importProgress', {
-            current: total,
-            total,
-            fileName: '',
-            phase: 'complete',
-            progress: 100
-          })
-
-          return importedItems
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : String(error)
-          void log.error('media', 'Media importFiles failed', { message, mediaType })
-          throw error
-        }
-      }
+      async (mediaType: FileType, folderId: string | null) => {
+        const result = await dialog.showOpenDialog(getMainWindow()!, {
+          properties: ['openFile', 'multiSelections'],
+          filters: [fileTypes[mediaType]]
+        })
+        if (result.canceled || !result.filePaths.length) return []
+        return importMediaPaths(result.filePaths, mediaType, folderId)
+      },
+      z.tuple([z.enum(mediaTypes), idSchema.nullable()])
     )
   )
-
   ipcMain.handle(
     'media:importFromPaths',
     wrapHandler(
-      async (
-        filePaths: string[],
-        targetMediaType?: 'image' | 'video' | 'audio' | 'background',
-        folderId: string | null = null
-      ) => {
-        try {
-          if (!filePaths || filePaths.length === 0) {
-            return [] as MediaInfo[]
-          }
-
-          const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
-          const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
-          await fs.mkdir(outputDir, { recursive: true })
-          await fs.mkdir(thumbnailDir, { recursive: true })
-
-          const total = filePaths.length
-          const importedItems: MediaInfo[] = []
-          const mainWin = getMainWindow()
-
-          for (let i = 0; i < total; i++) {
-            const filePath = filePaths[i]
-            try {
-              const stat = await fs.stat(filePath)
-              if (!stat.isFile()) continue
-            } catch {
-              continue
-            }
-
-            const ext = path.extname(filePath).toLowerCase()
-            const baseName = path.basename(filePath, ext)
-
-            let mediaType: 'image' | 'video' | 'audio' | 'background'
-            if (targetMediaType) {
-              mediaType = targetMediaType
-            } else if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'].includes(ext)) {
-              mediaType = 'image'
-            } else if (['.mp3', '.wav', '.ogg', '.m4a'].includes(ext)) {
-              mediaType = 'audio'
-            } else {
-              mediaType = 'video'
-            }
-
-            const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-            const localFileName = `${id}${ext}`
-            const localFilePath = path.join(outputDir, localFileName)
-
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'copying',
-              progress: Math.round(((i + 0.3) / total) * 100)
-            })
-
-            await fs.copyFile(filePath, localFilePath)
-
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'processing',
-              progress: Math.round(((i + 0.7) / total) * 100)
-            })
-
-            const { metadata, thumbnailPath } = await processMediaFile(
-              localFilePath,
-              mediaType,
-              thumbnailDir,
-              id
-            )
-
-            const topologyFields = topologyFieldsFromProbe(metadata, null, null)
-
-            const mediaData: MediaInfo = {
-              id,
-              title: baseName,
-              filePath: localFilePath,
-              mediaType,
-              folderId: folderId ?? null,
-              thumbnailPath: thumbnailPath ?? null,
-              duration: metadata.duration,
-              width: metadata.width,
-              height: metadata.height,
-              loop: mediaType === 'background' ? 1 : 0,
-              preload: 'auto',
-              audioTopologyJson: topologyFields.audioTopologyJson,
-              contentFingerprint: topologyFields.contentFingerprint,
-              audioProbeError: topologyFields.audioProbeError,
-              createdAt: new Date(),
-              updatedAt: new Date()
-            }
-
-            await createMedia(mediaData)
-            importedItems.push(mediaData)
-
-            mainWin?.webContents.send('media:importProgress', {
-              current: i + 1,
-              total,
-              fileName: baseName,
-              phase: 'done',
-              progress: Math.round(((i + 1) / total) * 100)
-            })
-          }
-
-          mainWin?.webContents.send('media:importProgress', {
-            current: total,
-            total,
-            fileName: '',
-            phase: 'complete',
-            progress: 100
-          })
-
-          return importedItems
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : String(error)
-          void log.error('media', 'Media importFromPaths failed', { message })
-          throw error
-        }
-      },
-      z.tuple([z.array(pathSchema)])
+      importMediaPaths,
+      z.tuple([z.array(pathSchema), z.enum(mediaTypes).optional(), idSchema.nullable().optional()])
     )
   )
 

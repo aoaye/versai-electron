@@ -72,7 +72,32 @@ export function registerBibleHandlers(): void {
             .toUpperCase()
         }
       }
+      if (!translationId || !parsed.verses.length)
+        throw new Error('No usable translation ID or verses. Check the file format and name.')
       const name = parsed.translationName
+      const previous = (await getInstalledBibles()).find((bible) => bible.id === translationId)
+      const review = await dialog.showMessageBox({
+        type: previous ? 'warning' : 'question',
+        message: previous
+          ? 'Replace ' + previous.name + ' (' + translationId + ')?'
+          : 'Install ' + name + ' (' + translationId + ')?',
+        detail: [
+          fileName,
+          name +
+            ' · ' +
+            parsed.language +
+            ' · ' +
+            parsed.verses.length.toLocaleString() +
+            ' verses',
+          previous
+            ? 'This replaces the entire installed translation, even if the new file only contains one book.'
+            : 'The translation will be available in Scriptures.'
+        ].join('\n'),
+        buttons: ['Cancel', previous ? 'Replace translation' : 'Install translation'],
+        defaultId: previous ? 0 : 1,
+        cancelId: 0
+      })
+      if (review.response !== 1) return { success: false, error: { message: 'Canceled' } }
       const finalTaskId =
         taskId || `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
 
