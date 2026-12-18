@@ -24,7 +24,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
   { id: 'account', label: 'Account' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'outputs', label: 'Outputs & Displays' },
-  { id: 'media', label: 'Media / Library / Import' },
+  { id: 'media', label: 'Library & import' },
   { id: 'audio', label: 'Live Audio' },
   { id: 'localControl', label: 'Local Control' },
   { id: 'shortcuts', label: 'Shortcuts' },
@@ -39,7 +39,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'startup',
     section: 'general',
     label: 'Preferred Startup Behavior',
-    keywords: ['startup', 'dashboard', 'last project', 'new project']
+    keywords: ['startup', 'dashboard', 'last project', 'new project', 'last plan', 'new plan']
   },
   {
     id: 'presentation-mode',
@@ -50,8 +50,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'default-location',
     section: 'general',
-    label: 'Default Project Location',
-    keywords: ['folder', 'directory', 'path', 'default location']
+    label: 'Default plan folder',
+    keywords: ['folder', 'directory', 'path', 'default location', 'default project location']
   },
   {
     id: 'auto-update',
@@ -74,8 +74,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'recent-projects',
     section: 'general',
-    label: 'Recent Services',
-    keywords: ['recent', 'projects', 'history', 'services']
+    label: 'Recent plans',
+    keywords: ['recent', 'projects', 'history', 'services', 'recent services']
   },
   {
     id: 'custom-templates',
@@ -214,13 +214,37 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'song-library',
     section: 'media',
     label: 'Song Library Data',
-    keywords: ['songs', 'import', 'export', 'library', 'chordpro', 'openlyrics']
+    keywords: [
+      'songs',
+      'import',
+      'export',
+      'library',
+      'chordpro',
+      'openlyrics',
+      'media',
+      'import song',
+      'bulk import',
+      'export song library'
+    ]
   },
   {
     id: 'bible-translations',
     section: 'media',
     label: 'Bible Translations',
-    keywords: ['bible', 'translation', 'scripture', 'osis', 'usfm', 'zefania']
+    keywords: [
+      'bible',
+      'translation',
+      'scripture',
+      'osis',
+      'usfm',
+      'zefania',
+      'opensong',
+      'usx',
+      'install translation',
+      'install bible',
+      'import bible',
+      'bible versions'
+    ]
   },
   {
     id: 'scripture-version-display',

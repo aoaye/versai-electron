@@ -130,7 +130,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   return (
     <SettingsSectionChrome
       title="General"
-      description="Startup behavior, presentation mode, updates, and project defaults."
+      description="Startup behavior, presentation mode, updates, and plan defaults."
     >
       <SettingsGroup visible={show('startup')}>
         <SettingsRow id="startup" visible={show('startup')}>
@@ -146,8 +146,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             }
             items={[
               { id: 'dashboard', label: 'Dashboard' },
-              { id: 'last-project', label: 'Last Project' },
-              { id: 'new-project', label: 'New Project' }
+              { id: 'last-project', label: 'Last plan' },
+              { id: 'new-project', label: 'New plan' }
             ]}
           />
         </SettingsRow>
@@ -215,7 +215,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         visible={show('default-location') || show('recent-projects') || show('custom-templates')}
       >
         <SettingsRow id="default-location" visible={show('default-location')}>
-          <SettingsFieldLabel label="Default Project Location" />
+          <SettingsFieldLabel label="Default plan folder" />
           <div className="flex gap-xs mt-2xs">
             <Input
               readOnly

@@ -1,3 +1,4 @@
+import { DownloadSimple, UploadSimple, BookOpen } from '@phosphor-icons/react'
 import React, { useCallback, useState } from 'react'
 import { Button, SegmentedControl, useToast } from '../../ui'
 import { useBibleStore, useScriptureStore, useSettingsStore, useSongStore } from '../../../stores'
@@ -257,21 +258,26 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         }}
       />
       <SettingsSectionChrome
-        title="Media / Library / Import"
+        title="Library & import"
         description="Song library import/export, Bible translations, and scripture version display."
       >
-        <SettingsGroup visible={show('song-library') || show('bible-translations')}>
+        <SettingsGroup visible={show('song-library')}>
           <SettingsRow id="song-library" visible={show('song-library')}>
             <SettingsFieldLabel
-              label="Song Library Data"
+              label="Song library"
               tooltip="Bulk import songs from JSON, TXT, ChordPro, or OpenSong/OpenLyrics XML files, or export your library."
             />
-            <div className="flex flex-col gap-2xs">
+            <div className="flex items-center flex-wrap gap-sm">
+              <Button size="sm" onClick={handleBulkImportSongs} leftIcon={<UploadSimple />}>
+                Import Songs (Bulk)
+              </Button>
+              <Button size="sm" onClick={handleExportLibrary} leftIcon={<DownloadSimple />}>
+                Export Song Library
+              </Button>
               <Button
-                type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 px-xs text-[10px] text-action-primary hover:underline self-start"
+                className="text-action-primary"
                 aria-expanded={showJsonSchema}
                 aria-controls="song-json-format-schema"
                 data-testid="toggle-json-format"
@@ -279,117 +285,90 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
               >
                 {showJsonSchema ? 'Hide JSON format' : 'View JSON format'}
               </Button>
-              {showJsonSchema ? (
-                <p
-                  id="song-json-format-schema"
-                  className="text-[10px] text-text-muted/90 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text"
-                >
-                  <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
-                  <br />
-                  Single song or array of objects with fields:
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    title
-                  </code>{' '}
-                  (required, string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    lyrics
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    text
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    content
-                  </code>{' '}
-                  (lyrics body, string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    artist
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    author
-                  </code>{' '}
-                  (string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    composer
-                  </code>{' '}
-                  (string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    tagNames
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    tags
-                  </code>{' '}
-                  (string array)
-                </p>
-              ) : null}
             </div>
-            <div className="flex gap-sm mt-2xs">
-              <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
-                📥 Import Songs (Bulk)
-              </Button>
-              <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
-                📤 Export Song Library
-              </Button>
-            </div>
+            {showJsonSchema && (
+              <div
+                id="song-json-format-schema"
+                className="rounded-md bg-background-field p-md text-xs leading-relaxed select-text"
+              >
+                <strong>JSON Format Schema:</strong>
+                <p>Use a single song object or an array of songs.</p>
+                <dl className="mt-sm grid grid-cols-[auto_1fr] gap-x-lg gap-y-xs">
+                  <dt>
+                    <code>title</code>
+                  </dt>
+                  <dd>Required text</dd>
+                  <dt>
+                    <code>lyrics</code>, <code>text</code> or <code>content</code>
+                  </dt>
+                  <dd>Lyric text</dd>
+                  <dt>
+                    <code>artist</code> or <code>author</code>
+                  </dt>
+                  <dd>Artist name</dd>
+                  <dt>
+                    <code>composer</code>
+                  </dt>
+                  <dd>Composer name</dd>
+                  <dt>
+                    <code>tagNames</code> or <code>tags</code>
+                  </dt>
+                  <dd>Array of strings</dd>
+                </dl>
+              </div>
+            )}
           </SettingsRow>
+        </SettingsGroup>
 
+        <SettingsGroup visible={show('bible-translations')}>
           <SettingsRow id="bible-translations" visible={show('bible-translations')}>
-            <SettingsFieldLabel
-              label="Bible Translations"
-              tooltip="Install local Bible files (OpenSong, Zefania, OSIS, USX, USFM)."
-            />
-
-            {installedBibles && installedBibles.length > 0 ? (
-              <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs mt-2xs">
+            <div className="flex items-center gap-md justify-between">
+              <div>
+                <SettingsFieldLabel label="Bible Translations" />
+                <p className="text-xs text-text-secondary">OpenSong, Zefania, OSIS, USX or USFM</p>
+              </div>
+              <Button
+                size="sm"
+                leftIcon={<BookOpen />}
+                onClick={() => installTranslation({ toast, updateToast })}
+              >
+                Install Translation
+              </Button>
+            </div>
+            {installedBibles?.length ? (
+              <ul className="divide-y divide-border-subtle max-h-52 overflow-y-auto">
                 {installedBibles.map((bible) => (
-                  <div
-                    key={bible.id}
-                    className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
-                  >
-                    <div className="flex flex-col truncate flex-1 pr-sm">
-                      <span className="font-semibold text-text-primary truncate">{bible.name}</span>
-                      <span className="text-[10px] text-text-muted truncate font-sans">
-                        Language: {bible.language} | ID: {bible.id}
-                      </span>
+                  <li key={bible.id} className="flex items-center gap-md py-xs">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="truncate text-sm font-medium text-text-primary"
+                        title={bible.name}
+                      >
+                        {bible.name}
+                      </p>
+                      <p className="text-xs text-text-secondary truncate">
+                        {bible.language} · {bible.id}
+                      </p>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Uninstall ${bible.name}`}
                       onClick={() => {
                         if (window.confirm(`Are you sure you want to uninstall ${bible.name}?`)) {
                           uninstallTranslation(bible.id, { toast })
                         }
                       }}
-                      className="text-status-danger hover:text-red-400 font-semibold text-[10px] h-7"
+                      className="text-text-secondary hover:text-action-danger"
                     >
                       Uninstall
                     </Button>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-field/60 mt-2xs">
-                No Bible translations installed. Click below to install.
-              </div>
+              <p className="text-xs text-text-muted mt-xs">No Bible translations installed.</p>
             )}
-
-            <div className="flex gap-sm mt-2xs">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => installTranslation({ toast, updateToast })}
-              >
-                📥 Install Translation
-              </Button>
-            </div>
           </SettingsRow>
         </SettingsGroup>
 
