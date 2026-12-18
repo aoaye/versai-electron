@@ -27,6 +27,7 @@ export interface ModalProps {
   headerExtra?: React.ReactNode
   /** Override body container classes (default includes padding + scroll). */
   bodyClassName?: string
+  overlayClassName?: string
   /**
    * Props merged onto the dialog content root (header + body + footer).
    * Use for keyboard scopes so chrome (title / close) stays inside the same scope.
@@ -51,6 +52,7 @@ export const Modal: React.FC<ModalProps> = ({
   align = 'center',
   headerExtra,
   bodyClassName,
+  overlayClassName,
   contentProps
 }) => {
   const {
@@ -63,7 +65,7 @@ export const Modal: React.FC<ModalProps> = ({
   return (
     <DialogRoot open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogPortal>
-        <DialogOverlay className="bg-black/60 backdrop-blur-xs" />
+        <DialogOverlay className={overlayClassName ?? 'bg-black/60 backdrop-blur-xs'} />
         <DialogPrimitive.Content
           ref={contentRef}
           className={cn(
