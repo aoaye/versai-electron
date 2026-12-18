@@ -74,7 +74,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     expect(transcribeSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('gates SLM display polish to Quality mode with active GGUF SLM and preserves raw retrieval text', async () => {
+  it('gates SLM display polish to explicit preference with active GGUF SLM and preserves raw retrieval text', async () => {
     const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
     const snap1 = stabilizer.ingest({
       text: 'turn to matthew chapter 5 verse 3',
@@ -103,9 +103,9 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
       ]
     })
 
-    // 1. Standard mode must not invoke SLM polish
+    // 1. Disabled polish must not invoke SLM polish
     const standardPolisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'standard',
+      isEnabled: () => false,
       listModels,
       runTask,
       stabilizer
@@ -113,7 +113,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     expect(await standardPolisher.polishRevision(snap1)).toBeNull()
     expect(runTask).not.toHaveBeenCalled()
 
-    // 2. Quality mode polishes display.committedText ONLY, preserving retrieval.committedText
+    // 2. Enabled polish changes display.committedText ONLY, preserving retrieval.committedText
     const expectedInput = createTranscriptDisplayPolishInput('Turn to matthew chapter 5 verse 3')
     runTask.mockResolvedValueOnce({
       ok: true,
@@ -129,7 +129,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
 
     const broadcasted: string[] = []
     const qualityPolisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'high',
+      isEnabled: () => true,
       listModels,
       runTask,
       stabilizer,
@@ -166,7 +166,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     expect(snap2.revision).toBeNull()
   })
 
-  it('rejects hallucinated or number-altering SLM rewrites in Quality mode', async () => {
+  it('rejects hallucinated or number-altering SLM rewrites when enabled', async () => {
     const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
     const snap = stabilizer.ingest({
       text: 'open to john chapter 3 verse 16',
@@ -182,7 +182,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     })!
 
     const polisher = new TranscriptDisplayPolisher({
-      getPerformanceMode: () => 'high',
+      isEnabled: () => true,
       listModels: jest.fn().mockResolvedValue({
         activeModelId: 'qwen3-0.6b',
         models: [

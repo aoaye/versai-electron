@@ -202,6 +202,8 @@ test('starts and stops the shared input from Transcript without opening Settings
     await page.getByRole('button', { name: 'Show Transcript', exact: true }).click()
     const panel = page.getByTestId('live-transcript-panel')
     const start = panel.getByRole('button', { name: 'Start transcription' })
+    await panel.getByRole('button', { name: 'Suggestions', exact: true }).click()
+    await expect(page.getByTestId('scripture-suggestions-panel')).toBeVisible()
     await start.click()
     await expect(panel.getByText('Mic on', { exact: true })).toBeVisible({ timeout: 20000 })
     await panel.getByRole('button', { name: 'Stop transcription' }).click({ timeout: 10000 })

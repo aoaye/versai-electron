@@ -37,6 +37,13 @@ export async function runLiveAudioCaptureCycle(
   }
 
   audioCaptureService.setLiveCaptureEnabled?.(true)
+  // Reuse an already recording stream. Reopening it would create an audio gap.
+  if (audioCaptureService.isRecordingTeeEnabled && audioCaptureService.isRunning) {
+    store.setIsCapturing(true)
+    store.setPermission('granted')
+    store.setError(null)
+    return { appliedDeviceId: settings.audioInputDeviceId || '', processing }
+  }
   store.setError(null)
   store.setIsCapturing(false)
   store.setLevelRms(0)

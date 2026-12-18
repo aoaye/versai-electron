@@ -404,9 +404,15 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['microphone', 'mic', 'capture', 'live audio', 'transcription']
   },
   {
+    id: 'transcript-display-polish',
+    section: 'ai',
+    label: 'Refine transcript text',
+    keywords: ['polish', 'punctuation', 'language model', 'corrections']
+  },
+  {
     id: 'live-transcription-backend',
     section: 'ai',
-    label: 'Transcription quality and spoken language',
+    label: 'Transcription mode and spoken language',
     keywords: [
       'asr',
       'speech recognition',

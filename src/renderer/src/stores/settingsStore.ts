@@ -145,6 +145,7 @@ export interface SettingsState {
   audioInputDeviceId: string
   audioProcessingEnabled: boolean
   audioChannelMode: import('../../../shared/audioCapture').InputChannelMode
+  transcriptDisplayPolish: boolean
   audioVadEnabled: boolean
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
@@ -299,6 +300,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioInputDeviceId: '',
   audioProcessingEnabled: true,
   audioChannelMode: 'mono-mix',
+  transcriptDisplayPolish: false,
   audioVadEnabled: true,
   audioVadSensitivity: 0.35,
   liveTranscriptVisible: true,
@@ -559,6 +561,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.audioChannelMode === 'left-only' || res.data.audioChannelMode === 'right-only'
             ? res.data.audioChannelMode
             : 'mono-mix',
+        transcriptDisplayPolish: res.data.transcriptDisplayPolish === true,
         audioVadEnabled: res.data.audioVadEnabled !== false,
         audioVadSensitivity:
           typeof res.data.audioVadSensitivity === 'number'

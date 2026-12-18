@@ -26,29 +26,39 @@ import {
 import { SettingsFieldLabel } from './SettingsSectionChrome'
 
 const TIER_LABELS: Record<SystemPerformanceMode, string> = {
-  basic: 'Basic · Built-in',
-  standard: 'Standard · Live captions',
-  high: 'High · After each pause',
-  ultra: 'Ultra · Live with corrections'
+  basic: 'Built-in streaming',
+  standard: 'Streaming',
+  high: 'Phrase by phrase',
+  ultra: 'Streaming + second pass'
+}
+
+function displayTier(plan: ReturnType<typeof resolveTranscriptionTierPlan>): SystemPerformanceMode {
+  if (plan.secondPassPackId) return 'ultra'
+  if (plan.primaryBackend === 'zipformer-en') return 'basic'
+  if (plan.primaryBackend === 'qwen-mixed' || plan.primaryBackend === 'parakeet-tdt-en')
+    return 'high'
+  return 'standard'
 }
 
 function describeMode(plan: ReturnType<typeof resolveTranscriptionTierPlan>): string {
   if (plan.secondPassPackId)
-    return 'See words as you speak, then refine each phrase after a pause. Uses the most memory.'
+    return 'See words as you speak. A second speech model revisits completed phrases and may revise them.'
   switch (plan.primaryBackend) {
     case 'zipformer-en':
-      return 'English transcription with the built-in offline model. Uses the least memory.'
+      return 'See English words as you speak without downloading a speech pack.'
     case 'parakeet-tdt-en':
-      return 'Text appears after a pause. Choose this when a delayed transcript is acceptable.'
+      return 'Text appears in segments at speech breaks or during longer stretches of speech.'
     case 'qwen-mixed':
-      return 'Transcribe English and Mandarin together after each pause.'
+      return 'Transcribe mixed English and Mandarin in segments.'
     default:
-      return 'See words as you speak. Recommended for live scripture suggestions.'
+      return 'See words as you speak with the downloaded streaming model.'
   }
 }
 
 function modelName(id: 'zipformer-en' | AsrPackId): string {
-  return id === 'zipformer-en' ? 'Zipformer English' : ASR_PACKS[id].label
+  return id === 'zipformer-en'
+    ? 'Zipformer English (Whisper Tiny finalisation when available)'
+    : ASR_PACKS[id].label
 }
 
 function encodeLanguageOption(lang: SpokenLanguage): string {
@@ -329,28 +339,35 @@ export function AsrModelControl({
     if (!resolution.ok) {
       return 'Download required before starting live transcription in this language.'
     }
-    if (resolution.value.effectiveBackend === 'parakeet-tdt-en') {
-      return 'Using High after each pause until the live captions download completes.'
-    }
-    if (resolution.value.degradedReason === 'missing-second-pass-fallback-standard') {
-      return 'Using Standard live captions until second model download completes.'
-    }
-    if (resolution.value.effectiveBackend === 'nemotron-multi') {
-      return 'Using Standard multilingual streaming until mixed-language download completes.'
-    }
-    return 'Using Basic built-in mode until download completes.'
+    const backend = resolution.value.effectiveBackend
+    const label =
+      backend === 'parakeet-tdt-en'
+        ? TIER_LABELS.high
+        : backend === 'zipformer-en'
+          ? TIER_LABELS.basic
+          : TIER_LABELS.standard
+    return `Fallback — ${label} (${modelName(backend)}).`
   }, [packsLoaded, activeMissing.missingIds.length, packs, activeTier, activeLanguage])
+
+  // The saved preference survives a language change. Show the effective route only once.
+  const availableModes: readonly SystemPerformanceMode[] =
+    activePlan.languageCategory === 'english'
+      ? SYSTEM_PERFORMANCE_MODES
+      : activePlan.languageCategory === 'en-zh-mixed'
+        ? ['standard', 'high']
+        : ['standard']
+  const visibleMode = displayTier(activePlan)
 
   return (
     <div className="space-y-sm">
       <div>
         <SettingsFieldLabel
-          label="Transcription quality"
-          tooltip="Choose when words appear. Basic works offline immediately in English. Other modes require a one-time download."
+          label="Transcription mode"
+          tooltip="Choose when words appear. Built-in streaming is available immediately in English. Other modes need speech packs."
         />
         <Select
-          value={activeTier}
-          disabled={installing}
+          value={visibleMode}
+          disabled={installing || availableModes.length === 1}
           onValueChange={(value) => {
             const nextTier = normalizePerformanceMode(value, activeTier)
             if (nextTier !== activeTier) void stageChange(nextTier, activeLanguage)
@@ -359,18 +376,14 @@ export function AsrModelControl({
           <SelectTrigger
             size="sm"
             className="mt-2xs max-w-sm"
-            aria-label="Transcription quality"
+            aria-label="Transcription mode"
             data-testid="live-transcription-backend-select"
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {SYSTEM_PERFORMANCE_MODES.map((mode) => (
-              <SelectItem
-                key={mode}
-                value={mode}
-                disabled={mode === 'basic' && !activePlan.supportedByBundledBasic}
-              >
+            {availableModes.map((mode) => (
+              <SelectItem key={mode} value={mode}>
                 {TIER_LABELS[mode]}
               </SelectItem>
             ))}
@@ -380,8 +393,8 @@ export function AsrModelControl({
         {activePlan.languageDegradedFromTier && (
           <p className="mt-3xs text-xs text-text-secondary">
             {activePlan.languageCategory === 'en-zh-mixed'
-              ? 'Dual-pass streaming + pause boost is currently English-only; mixed-language pause transcription will be used.'
-              : 'Pause-level high-accuracy boost is currently English-only; live multilingual streaming will be used for this language.'}
+              ? 'Mixed English and Mandarin uses phrase-by-phrase recognition for this preference.'
+              : 'Streaming is the only mode for this language.'}
           </p>
         )}
       </div>
@@ -389,7 +402,7 @@ export function AsrModelControl({
       <div>
         <SettingsFieldLabel
           label="Spoken language"
-          tooltip="Match the primary language spoken from the platform. Non-English languages require Standard or higher."
+          tooltip="Match the primary language spoken from the platform. Available modes depend on the language."
         />
         <Select
           value={selectedLanguageOptionValue(activeLanguage, languageOptions)}
@@ -470,7 +483,7 @@ export function AsrModelControl({
             setError('')
           }
         }}
-        title={`Enable ${consent ? TIER_LABELS[consent.tier].split(' · ')[0] : ''} Transcription`}
+        title={`Enable ${consent ? TIER_LABELS[displayTier(resolveTranscriptionTierPlan(consent.tier, consent.spokenLanguage))] : ''}`}
         size="sm"
         footer={
           consent ? (
@@ -498,7 +511,7 @@ export function AsrModelControl({
         {consent && (
           <div className="space-y-xs text-sm text-text-secondary">
             <p>
-              This quality tier requires downloading{' '}
+              This mode requires downloading{' '}
               <strong className="text-text-primary">{Math.ceil(modalBytes / 1048576)} MiB</strong>{' '}
               of offline speech recognition data to your computer.
             </p>

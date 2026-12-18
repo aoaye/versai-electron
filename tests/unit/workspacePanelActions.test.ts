@@ -50,6 +50,7 @@ describe('workspace panel actions (VRS-192)', () => {
       'Agenda',
       'Library',
       'Live transcript',
+      'Scripture suggestions',
       'Editor / Viewer',
       'Output Preview',
       'Media Browser',

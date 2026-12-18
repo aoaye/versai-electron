@@ -199,7 +199,7 @@ export function LiveRenderer({
       }
 
       if (isNeatConfigName(neatBg)) {
-        return <NeatGradientBg name={neatBg} type="live" />
+        return <NeatGradientBg name={neatBg} type={compact ? 'preview' : 'live'} />
       }
 
       const normalizedPath = neatBg.replace(/\\/g, '/')

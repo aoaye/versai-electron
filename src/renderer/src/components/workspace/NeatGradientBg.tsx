@@ -1,138 +1,71 @@
 import React, { useEffect, useRef } from 'react'
 import { NeatGradient } from '@firecms/neat'
-import { NEAT_CONFIGS, NeatConfigName } from './neatConfigs'
+import { gradientBackground, NEAT_CONFIGS, NeatConfigName } from './neatConfigs'
 
 interface NeatGradientBgProps {
   name: NeatConfigName
   type?: 'preview' | 'live'
 }
 
-interface OptimizedNeatGradient {
-  _isVisible: boolean
-  _visibilityHandler?: () => void
-}
-
-/**
- * One WebGL Neat instance per mount. Depend on `name` (stable string) rather than
- * a config object identity so React Strict Mode / parent re-renders do not thrash contexts.
- */
 export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'preview' }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gradientRef = useRef<NeatGradient | null>(null)
+  const fallbackRef = useRef<HTMLDivElement>(null)
+  const config = NEAT_CONFIGS[name]
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    const fallback = fallbackRef.current
+    if (!canvas || !fallback) return
 
-    const config = NEAT_CONFIGS[name]
-    let cancelled = false
+    // A projector normally has no keyboard focus. Only actual visibility matters.
+    let gradient: NeatGradient | undefined
+    let motion: Animation | undefined
+    const showFallback = (): void => {
+      canvas.hidden = true
+      if (config.speed > 0 && !motion) {
+        motion = fallback.animate(
+          [{ transform: 'translate(-12%, -10%)' }, { transform: 'translate(12%, 10%)' }],
+          {
+            duration: 18000 / config.speed,
+            direction: 'alternate',
+            iterations: Infinity,
+            easing: 'ease-in-out'
+          }
+        )
+      }
+    }
 
-    // Keep visual output stable when the operator changes speech recognition.
-    const resolutionScale = type === 'preview' ? 0.3 : 0.5
-
-    let gradient: NeatGradient
+    canvas.addEventListener('webglcontextlost', showFallback)
+    canvas.hidden = false
     try {
-      // Spread into a mutable plain object — Neat mutates color entries at runtime
       gradient = new NeatGradient({
         ref: canvas,
         ...config,
         colors: config.colors.map((c) => ({ ...c })),
-        resolution: resolutionScale
+        resolution: type === 'preview' ? 0.3 : 0.5
       })
-    } catch (e) {
-      console.error('Failed to create NeatGradient context:', e)
-      return
+    } catch (error) {
+      console.warn('Using CSS motion background because WebGL is unavailable', error)
+      showFallback()
     }
-
-    if (cancelled) {
-      try {
-        gradient.destroy()
-      } catch {
-        /* ignore */
-      }
-      return
-    }
-
-    gradientRef.current = gradient
-
-    const getOptGradient = (): OptimizedNeatGradient | null => {
-      return gradientRef.current as unknown as OptimizedNeatGradient | null
-    }
-
-    const handleWindowBlur = (): void => {
-      const opt = getOptGradient()
-      if (opt) opt._isVisible = false
-    }
-
-    const handleWindowFocus = (): void => {
-      const opt = getOptGradient()
-      if (opt) {
-        opt._isVisible = true
-        opt._visibilityHandler?.()
-      }
-    }
-
-    window.addEventListener('blur', handleWindowBlur)
-    window.addEventListener('focus', handleWindowFocus)
-
-    const speed = Number(config.speed ?? 4)
-    let staticPauseTimeout: ReturnType<typeof setTimeout> | null = null
-
-    const pauseStaticLoop = (): void => {
-      const opt = getOptGradient()
-      if (speed === 0 && opt) {
-        staticPauseTimeout = setTimeout(() => {
-          const innerOpt = getOptGradient()
-          if (innerOpt) innerOpt._isVisible = false
-        }, 200)
-      }
-    }
-
-    pauseStaticLoop()
-
-    const handleResize = (): void => {
-      const opt = getOptGradient()
-      if (speed === 0 && opt) {
-        if (staticPauseTimeout) clearTimeout(staticPauseTimeout)
-        opt._isVisible = true
-        opt._visibilityHandler?.()
-        pauseStaticLoop()
-      }
-    }
-
-    window.addEventListener('resize', handleResize)
 
     return () => {
-      cancelled = true
-      window.removeEventListener('blur', handleWindowBlur)
-      window.removeEventListener('focus', handleWindowFocus)
-      window.removeEventListener('resize', handleResize)
-      if (staticPauseTimeout) clearTimeout(staticPauseTimeout)
-
-      const instance = gradientRef.current
-      gradientRef.current = null
-      if (instance) {
-        try {
-          instance.destroy()
-        } catch (e) {
-          console.error('Failed to destroy NeatGradient context:', e)
-        }
-      }
+      canvas.removeEventListener('webglcontextlost', showFallback)
+      motion?.cancel()
+      gradient?.destroy()
     }
-  }, [name, type])
+  }, [config, type])
 
   return (
-    <canvas
-      key={`${name}-${type}`}
-      ref={canvasRef}
-      style={{
-        width: '100%',
-        height: '100%',
-        position: 'absolute',
-        inset: 0,
-        zIndex: 0,
-        pointerEvents: 'none'
-      }}
-    />
+    <div
+      data-motion-background={name}
+      className="absolute inset-0 z-0 overflow-hidden pointer-events-none"
+    >
+      <div
+        ref={fallbackRef}
+        style={{ position: 'absolute', inset: '-20%', backgroundImage: gradientBackground(config) }}
+      />
+      <canvas key={`${name}-${type}`} ref={canvasRef} className="absolute inset-0 w-full h-full" />
+    </div>
   )
 }

@@ -193,8 +193,14 @@ export function getAppSettings(): AppSettings {
         asrTierMigrated: asrMigrated.asrTierMigrated
       }
     : next
+  // Preserve the previous implicit preference once, then let speech mode change independently.
+  const migratePolish = asrMigrated && settings.transcriptDisplayPolish === undefined
+  if (migratePolish) {
+    finalSettings.transcriptDisplayPolish =
+      finalSettings.performanceMode === 'high' || finalSettings.performanceMode === 'ultra'
+  }
   // Persist one-shot migrate / corrupt repair so disk matches what callers receive.
-  if ((resolved.persist && resolved.layout) || asrMigrated?.didMigrate) {
+  if ((resolved.persist && resolved.layout) || asrMigrated?.didMigrate || migratePolish) {
     getStore().set('appSettings', finalSettings)
   }
   return finalSettings

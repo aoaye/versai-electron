@@ -7,6 +7,7 @@ export const WORKSPACE_PANEL_IDS = [
   'service-flow',
   'library-browser',
   'live-transcript',
+  'scripture-suggestions',
   'editor-viewer',
   'output-preview',
   'media-browser',
@@ -105,6 +106,21 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     popOutEligible: false,
     defaultRegion: 'left',
     defaultCollapsed: true,
+    errorArea: 'transcription'
+  },
+  {
+    id: 'scripture-suggestions',
+    title: 'Scripture suggestions',
+    componentKey: 'workspace.scripture-suggestions',
+    minWidthPx: 240,
+    minHeightPx: 160,
+    singleton: true,
+    closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
+    defaultRegion: 'bottom',
+    defaultCollapsed: false,
     errorArea: 'transcription'
   },
   {

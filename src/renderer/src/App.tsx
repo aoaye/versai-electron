@@ -71,6 +71,7 @@ import { SlideEditor } from './components/workspace/SlideEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
 import {
   isForegroundMediaPath,
+  isBuiltInBackground,
   isNeatConfigName,
   isPlayableMediaPath
 } from './components/workspace/neatConfigs'
@@ -83,7 +84,10 @@ import {
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar, TITLE_BAR_MENU_TRIGGER_CLASS } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
-import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
+import {
+  LiveTranscriptPanel,
+  ScriptureSuggestionsPanel
+} from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
 import { ArchiveWorkspace } from './components/archive'
 import { DiagnosticsWorkspacePanel } from './components/workspace/DiagnosticsWorkspacePanel'
@@ -819,7 +823,8 @@ function App(): React.JSX.Element {
     presentClickedSlide,
     presentAgendaItem,
     presentAgendaMedia,
-    presentMediaHotTake
+    presentMediaHotTake,
+    presentMediaBackgroundOnly
   } = usePresentLive()
 
   const isSongActive = useMemo(() => {
@@ -1217,6 +1222,14 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickMedia = useCallback(
     (filePath: string): void => {
+      if (
+        isBuiltInBackground(filePath) ||
+        resolveMediaTypeForBackgroundPath(filePath) === 'background'
+      ) {
+        presentMediaBackgroundOnly(filePath)
+        toast('Live background updated', 'success')
+        return
+      }
       // Align preview + live so one shared clock drives program (no dual playback)
       setActiveLibraryTab('songs')
       setPreviewSong(null)
@@ -1224,7 +1237,7 @@ function App(): React.JSX.Element {
       presentMediaHotTake(filePath)
       toast(`Presenting media live`, 'success')
     },
-    [setActiveLibraryTab, toast, presentMediaHotTake]
+    [setActiveLibraryTab, toast, presentMediaHotTake, presentMediaBackgroundOnly]
   )
 
   const handleDeleteSong = useCallback(
@@ -1824,25 +1837,9 @@ function App(): React.JSX.Element {
     [items]
   )
 
-  const resolveMediaTypeForPath = useCallback(
-    (filePath: string): string | null => {
-      const norm = filePath.replace(/\\/g, '/').toLowerCase()
-      const { mediaList, recentUploads } = useMediaStore.getState()
-      const fromLibrary = [...mediaList, ...recentUploads].find(
-        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      if (fromLibrary) return fromLibrary.mediaType
-      const fromService = items.find(
-        (it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      return fromService?.mediaType || null
-    },
-    [items]
-  )
-
   const openMediaFromSearch = useCallback(
     (filePath: string) => {
-      const mediaType = resolveMediaTypeForPath(filePath)
+      const mediaType = resolveMediaTypeForBackgroundPath(filePath)
       const asBackground =
         mediaType === 'background' || isNeatConfigName(filePath) || !isPlayableMediaPath(filePath)
 
@@ -1872,7 +1869,6 @@ function App(): React.JSX.Element {
       setCenterPaneTab('slides')
     },
     [
-      resolveMediaTypeForPath,
       setActiveLibraryTab,
       setPreviewBackgroundMedia,
       clearTransientPreviewSlides,
@@ -2504,6 +2500,21 @@ function App(): React.JSX.Element {
                   'live-transcript': (
                     <PanelErrorBoundary area="transcription" onError={logPanelError}>
                       <LiveTranscriptPanel
+                        separateSuggestions={workspacePresentPanelIds.includes(
+                          'scripture-suggestions'
+                        )}
+                        onShowSuggestions={() =>
+                          handleSelectWorkspacePanel('scripture-suggestions')
+                        }
+                        onAcceptSuggestion={handleAcceptSuggestion}
+                        onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  'scripture-suggestions': (
+                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                      <ScriptureSuggestionsPanel
+                        onShowTranscript={() => handleSelectWorkspacePanel('live-transcript')}
                         onAcceptSuggestion={handleAcceptSuggestion}
                         onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
                       />
@@ -2548,7 +2559,7 @@ function App(): React.JSX.Element {
                       ) : isPlayableMediaPath(previewBackgroundMedia) &&
                         isForegroundMediaPath(
                           previewBackgroundMedia,
-                          resolveMediaTypeForPath(previewBackgroundMedia)
+                          resolveMediaTypeForBackgroundPath(previewBackgroundMedia)
                         ) &&
                         !previewSong &&
                         !previewSlideDeck ? (
@@ -2681,11 +2692,7 @@ function App(): React.JSX.Element {
                           // Motion loops + Background Media tab — Output Preview BG only
                           if (asBackground) {
                             setPreviewBackgroundMedia(selection)
-                            const label =
-                              options?.title ||
-                              selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                              selection
-                            toast(`Background set to "${label}"`, 'success')
+                            // The preview and selection ring confirm the change. A toast here can intercept the second click.
                             return
                           }
 

@@ -49,6 +49,7 @@ import { MediaRecoveryModal } from './MediaRecoveryModal'
 import { QuickAccessStrip } from './QuickAccessStrip'
 import {
   NEAT_CONFIGS,
+  gradientBackground,
   makeSolidColorBackground,
   parseSolidColorBackground,
   SOLID_BLACK_BACKGROUND
@@ -63,12 +64,11 @@ const systemLoops = [
   { id: 'builtin-black', name: SOLID_BLACK_BACKGROUND, kind: 'black' as const },
   { id: 'builtin-color', name: 'Custom Color', kind: 'color' as const },
   ...Object.entries(NEAT_CONFIGS).map(([name, preset], index) => {
-    const colors = preset.colors.filter(({ enabled }) => enabled).map(({ color }) => color)
     return {
       id: `loop${index + 1}`,
       name,
       kind: 'neat' as const,
-      thumbnail: `radial-gradient(ellipse at 12% 18%, ${colors[0]}, transparent 75%), radial-gradient(ellipse at 86% 90%, ${colors.at(-1)}, transparent 75%), linear-gradient(120deg, ${colors.join(',')})`
+      thumbnail: gradientBackground(preset)
     }
   })
 ]

@@ -1,3 +1,4 @@
+import { useServiceRecordingStore } from '../../stores/serviceRecordingStore'
 import { Button } from '../ui/Button'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Microphone, MicrophoneSlash, Waveform } from '@phosphor-icons/react'
@@ -15,6 +16,8 @@ const TranscriptSuggestions = React.memo(SuggestionCardStrip)
 export interface LiveTranscriptPanelProps {
   /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
   collapsed?: boolean
+  separateSuggestions?: boolean
+  onShowSuggestions?: () => void
   onAcceptSuggestion?: (card: HydratedSuggestion) => void
   onAddSuggestionToAgenda?: (card: HydratedSuggestion) => void
 }
@@ -28,10 +31,13 @@ function lineFadeClass(index: number, total: number): string {
 
 export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   collapsed = false,
+  separateSuggestions = false,
+  onShowSuggestions,
   onAcceptSuggestion,
   onAddSuggestionToAgenda
 }) => {
   const snapshot = useStabilizedTranscript()
+  const recording = useServiceRecordingStore((s) => s.active)
   const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const updateSettings = useSettingsStore((s) => s.updateSettings)
   const capturing = useAudioCaptureStore((s) => s.isCapturing)
@@ -115,13 +121,26 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
             </Button>
             <span role="status" className="text-xs text-text-secondary">
               {!enabled
-                ? 'Off'
+                ? recording
+                  ? 'Transcription off · Recording continues'
+                  : 'Off'
                 : transcriptionError
                   ? 'Check input'
                   : capturing
                     ? 'Mic on'
                     : 'Starting…'}
             </span>
+            {onShowSuggestions && (
+              <Button
+                variant="ghost"
+                size="xs"
+                type="button"
+                onClick={onShowSuggestions}
+                title="Open scripture suggestions in a separate panel"
+              >
+                Suggestions
+              </Button>
+            )}
           </div>
           {toggleError && (
             <p role="alert" className="px-3 text-xs text-status-danger">
@@ -186,13 +205,47 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             ) : null}
           </div>
-          <TranscriptSuggestions
-            onAccept={handleAccept}
-            mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisional}`)}
-            onAddToAgenda={onAddSuggestionToAgenda}
-          />
+          {!separateSuggestions && (
+            <TranscriptSuggestions
+              onAccept={handleAccept}
+              mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisional}`)}
+              onAddToAgenda={onAddSuggestionToAgenda}
+            />
+          )}
         </div>
       )}
     </section>
+  )
+}
+
+export function ScriptureSuggestionsPanel({
+  onAcceptSuggestion,
+  onAddSuggestionToAgenda,
+  onShowTranscript
+}: {
+  onAcceptSuggestion: (card: HydratedSuggestion) => void
+  onAddSuggestionToAgenda: (card: HydratedSuggestion) => void
+  onShowTranscript: () => void
+}): React.JSX.Element {
+  const snapshot = useStabilizedTranscript()
+  const enabled = useLiveSuggestionStore((s) => s.enabled)
+  const { committedText, provisionalTail } = snapshot.display
+  return (
+    <div
+      data-testid="scripture-suggestions-panel"
+      className="flex h-full min-h-0 flex-col overflow-auto"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1 text-xs text-text-secondary">
+        <span>{enabled ? 'Following transcript' : 'Suggestions paused'}</span>
+        <Button variant="ghost" size="xs" type="button" onClick={onShowTranscript}>
+          Show transcript
+        </Button>
+      </div>
+      <TranscriptSuggestions
+        onAccept={onAcceptSuggestion}
+        onAddToAgenda={onAddSuggestionToAgenda}
+        mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisionalTail}`)}
+      />
+    </div>
   )
 }

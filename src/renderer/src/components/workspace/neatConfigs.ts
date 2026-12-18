@@ -204,3 +204,8 @@ export function isForegroundMediaPath(
   if (norm.includes('loop') || norm.includes('background')) return false
   return classifyMediaPath(norm) !== null
 }
+
+export function gradientBackground(preset: (typeof NEAT_CONFIGS)[NeatConfigName]): string {
+  const colors = preset.colors.filter(({ enabled }) => enabled).map(({ color }) => color)
+  return `radial-gradient(ellipse at 12% 18%, ${colors[0]}, transparent 75%), radial-gradient(ellipse at 86% 90%, ${colors.at(-1)}, transparent 75%), linear-gradient(120deg, ${colors.join(',')})`
+}

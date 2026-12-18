@@ -446,6 +446,7 @@ export interface AppSettings {
   /** Channel selection for stereo/multichannel interpreter setups. Default 'mono-mix'. */
   audioChannelMode?: import('./audioCapture').InputChannelMode
   /** Voice activity detection on the live PCM path. Timing evidence only. */
+  transcriptDisplayPolish?: boolean
   audioVadEnabled?: boolean
   /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */
   audioVadSensitivity?: number

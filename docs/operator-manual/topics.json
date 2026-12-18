@@ -144,7 +144,8 @@
       "path": "Workspace › Live transcript",
       "steps": [
         "Choose Workspace › Live transcript to reveal the transcript panel.",
-        "Choose Start transcription to enable microphone capture. Stop transcription switches off the shared input for live suggestions and audio timecode too. Hiding the panel leaves capture unchanged.",
+        "Choose Start transcription to follow speech. Stop transcription pauses live suggestions and audio timecode. Service recording continues independently. Hiding the panel leaves transcription unchanged.",
+        "Choose Suggestions to dock scripture matches separately. Hide the Suggestions panel to return matches to Transcript.",
         "Open Settings and choose Audio & recording to check the input device. Choose AI & intelligence for transcription quality and spoken language."
       ],
       "action": "live-transcript",

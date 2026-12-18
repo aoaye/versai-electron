@@ -60,6 +60,22 @@ describe('useLiveAudioCapture', () => {
     })
   })
 
+  it('joins and leaves an active recording without restarting or stopping its input', async () => {
+    Object.assign(service, { isRecordingTeeEnabled: true, isRunning: true })
+    try {
+      const { unmount } = renderHook(() => useLiveAudioCapture())
+      act(() => useSettingsStore.setState({ audioCaptureEnabled: true }))
+      await waitFor(() => expect(useAudioCaptureStore.getState().isCapturing).toBe(true))
+      act(() => useSettingsStore.setState({ audioCaptureEnabled: false }))
+      await waitFor(() => expect(useAudioCaptureStore.getState().isCapturing).toBe(false))
+      expect(service.start).not.toHaveBeenCalled()
+      expect(service.stop).not.toHaveBeenCalled()
+      unmount()
+    } finally {
+      Object.assign(service, { isRecordingTeeEnabled: false, isRunning: false })
+    }
+  })
+
   it('starts capture when enabled and stops it when disabled', async () => {
     service.start.mockImplementation(async () => {
       service.currentGeneration = 1

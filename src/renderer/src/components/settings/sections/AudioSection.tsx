@@ -86,6 +86,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     audioInputDeviceId,
     audioProcessingEnabled,
     audioChannelMode,
+    transcriptDisplayPolish,
     audioVadEnabled,
     audioVadSensitivity,
     performanceMode,
@@ -145,6 +146,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
   const accurateRetrievalModel = retrievalSnapshot?.models.find(
     (m) => m.manifest.tier === 'accurate'
   )
+  const recordingActive = useServiceRecordingStore((s) => s.active)
   const recordingError = useServiceRecordingStore((s) => s.lastError)
   const {
     deviceTopology,
@@ -230,12 +232,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           </p>
         )}
 
+        {recordingActive && show('live-audio-device') && (
+          <p className="text-xs text-text-secondary">
+            Recording continues independently. Stop recording before changing input or microphone
+            processing.
+          </p>
+        )}
         <SettingsRow id="live-audio-device" visible={show('live-audio-device')}>
           <SettingsFieldLabel
             label="Input device"
             tooltip="Choose the pulpit mic or mixer feed. Device names appear after microphone permission is granted."
           />
           <Select
+            disabled={recordingActive}
             value={selectedDevice}
             onValueChange={(value) => {
               void updateSettings({
@@ -310,6 +319,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
 
       <SettingsGroup
         visible={
+          show('transcript-display-polish') ||
           show('live-transcription-backend') ||
           show('live-retrieval-quality') ||
           show('live-suggestion-auto-agenda')
@@ -323,6 +333,16 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           />
         </SettingsRow>
 
+        <SettingsToggleRow
+          id="transcript-display-polish"
+          visible={show('transcript-display-polish')}
+          htmlFor="transcript-display-polish-toggle"
+          label="Refine transcript text"
+          tooltip="Uses an active Local AI Assistant to improve readability after speech recognition. Scripture matching still uses the original words. Without a local assistant, text stays unchanged."
+          checked={transcriptDisplayPolish === true}
+          onCheckedChange={(checked) => void updateSettings({ transcriptDisplayPolish: checked })}
+          testId="transcript-display-polish-toggle"
+        />
         <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>
           <SettingsFieldLabel
             label="Scripture search quality"
@@ -585,6 +605,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           htmlFor="live-audio-processing-toggle"
           label="Microphone processing"
           tooltip="Echo cancellation, noise suppression, and automatic gain. Turn off for a clean mixer or USB interface feed."
+          disabled={recordingActive}
           checked={processing}
           onCheckedChange={(checked) => {
             void updateSettings({ audioProcessingEnabled: checked })
