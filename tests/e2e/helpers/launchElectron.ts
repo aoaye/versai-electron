@@ -1,5 +1,4 @@
-import { mkdtempSync } from 'fs'
-import { rm } from 'node:fs/promises'
+import { mkdtempSync, rmSync } from 'fs'
 import { join } from 'path'
 import {
   _electron as electron,
@@ -15,11 +14,12 @@ export function electronExecutable(): string {
 }
 
 // A test may restart Electron with the same profile. Retire only directories
-// created here, after the entire test, including any relaunch, has finished.
+// created here, once the worker has finished all relaunches. Playwright scopes afterEach
+// to the first file importing this shared module, so it misses later files.
 const profiles = new Set<string>()
-test.afterEach(async () => {
+process.once('exit', () => {
   for (const dir of profiles) {
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
     profiles.delete(dir)
   }
 })
