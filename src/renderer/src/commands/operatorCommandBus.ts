@@ -14,6 +14,7 @@ export type AppUiCommandId =
   | 'app.new_project'
   | 'app.open_project'
   | 'app.save_project'
+  | 'app.check_updates'
   | 'app.open_help'
   | 'app.open_settings'
   | 'app.undo'

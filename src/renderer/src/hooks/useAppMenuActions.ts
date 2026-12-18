@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { operatorCommandBus, type AppUiCommandId } from '../commands/operatorCommandBus'
 
 const MENU_ACTION_TO_COMMAND: Record<string, AppUiCommandId> = {
+  'check-updates': 'app.check_updates',
   'open-help': 'app.open_help',
   'open-settings': 'app.open_settings',
   'new-project': 'app.new_project',
@@ -10,6 +11,7 @@ const MENU_ACTION_TO_COMMAND: Record<string, AppUiCommandId> = {
 }
 
 export function useAppMenuActions(handlers: {
+  onCheckUpdates: () => void
   onOpenHelp: () => void
   onOpenSettings: () => void
   onNewProject: () => void
@@ -24,6 +26,7 @@ export function useAppMenuActions(handlers: {
 
   useEffect(() => {
     const unregisterBus = operatorCommandBus.registerHandlers({
+      'app.check_updates': () => handlersRef.current.onCheckUpdates(),
       'app.open_help': () => handlersRef.current.onOpenHelp(),
       'app.open_settings': () => handlersRef.current.onOpenSettings(),
       'app.new_project': () => handlersRef.current.onNewProject(),

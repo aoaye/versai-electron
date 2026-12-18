@@ -91,7 +91,7 @@ describe('media:autoRelinkFolder IPC', () => {
     await fs.writeFile(filePath, 'copy')
     getMediaMock.mockResolvedValue({ id: 'm1', filePath })
     deleteMediaMock.mockRejectedValueOnce(new Error('busy'))
-    const remove = () => handleHandlers.get('media:deleteItem')!({}, 'm1')
+    const remove = (): Promise<unknown> => handleHandlers.get('media:deleteItem')!({}, 'm1')
     await expect(remove()).resolves.toMatchObject({ success: false })
     expect(await fs.readFile(filePath, 'utf8')).toBe('copy')
     await expect(remove()).resolves.toMatchObject({ success: true })

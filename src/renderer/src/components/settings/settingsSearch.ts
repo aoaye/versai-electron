@@ -166,7 +166,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'auto-update',
     section: 'general',
-    label: 'Auto Updates',
+    label: 'Check for updates at startup',
     keywords: ['update', 'auto update', 'releases']
   },
   {

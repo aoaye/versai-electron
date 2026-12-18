@@ -22,8 +22,9 @@ beforeEach(async () => {
   registerProjectHandlers()
 })
 afterEach(async () => fs.rm(dir, { recursive: true, force: true }))
-const create = () => handlers.get('project:create')!({}, 'Sunday', dir, undefined, undefined)
-const open = (target: string) => handlers.get('project:open')!({}, target)
+const create = (): ReturnType<Handler> =>
+  handlers.get('project:create')!({}, 'Sunday', dir, undefined, undefined)
+const open = (target: string): ReturnType<Handler> => handlers.get('project:open')!({}, target)
 it('does not silently replace an existing plan when creating one with the same name', async () => {
   expect((await create()).success).toBe(true)
   const file = path.join(dir, 'Sunday.json')

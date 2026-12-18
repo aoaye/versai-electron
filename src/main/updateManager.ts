@@ -9,6 +9,7 @@ export interface UpdateStatus {
 
 export function initAutoUpdater(): void {
   autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = false
 
   if (!app.isPackaged) {

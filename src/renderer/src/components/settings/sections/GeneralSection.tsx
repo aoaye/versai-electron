@@ -186,7 +186,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           id="auto-update"
           visible={show('auto-update')}
           htmlFor="auto-update-toggle"
-          label="Auto Updates"
+          label="Check for updates at startup"
           checked={autoUpdate}
           onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
         />

@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { test, expect } from '@playwright/test'
 import { launchVersai, waitForMainWindow, dismissLaunchOverlay } from './helpers/launchElectron'
 
@@ -85,5 +88,32 @@ test('dedicated output windows expose only their own read-only feed', async () =
     }
   } finally {
     await app.close()
+  }
+})
+
+test('exports require a one-use Save dialog selection', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'versai-save-'))
+  const app = await launchVersai({ userDataDir: dir })
+  try {
+    const page = await waitForMainWindow(app)
+    const file = join(dir, 'song.txt')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+    }, file)
+    const outcomes = await page.evaluate(async (path) => {
+      const fs = window.api.fs
+      const choice = await fs.selectSavePath({ title: 'Export Song' })
+      return [
+        choice.success,
+        (await fs.writeFile(path + '.other', 'wrong')).success,
+        (await fs.writeFile(path, 'chosen')).success,
+        (await fs.writeFile(path, 'again')).success
+      ]
+    }, file)
+    expect(outcomes).toEqual([true, false, true, false])
+    expect(await readFile(file, 'utf8')).toBe('chosen')
+  } finally {
+    await app.close()
+    await rm(dir, { recursive: true, force: true })
   }
 })

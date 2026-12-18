@@ -616,7 +616,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             onClick={triggerAddToFlow}
             disabled={isAligning || currentSlides.length === 0}
           >
-            <Plus size={14} weight="bold" /> Add to Flow
+            <Plus size={14} weight="bold" /> Add to Agenda
           </Button>
         </div>
       </div>

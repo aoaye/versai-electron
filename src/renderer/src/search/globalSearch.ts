@@ -26,6 +26,8 @@ export interface GlobalSearchResult {
   songId?: string
   mediaId?: string
   mediaPath?: string
+  media?: MediaInfo
+  song?: SongWithTags
   slideDeckId?: string
   itemId?: string
   slideId?: string
@@ -218,6 +220,7 @@ export async function runGlobalSearch(
             title: song.title,
             subtitle: song.artist ? `Song · ${song.artist}` : 'Song',
             score,
+            song: song,
             songId: song.id
           })
         }
@@ -234,6 +237,7 @@ export async function runGlobalSearch(
         title: song.title,
         subtitle: song.artist ? `Song · ${song.artist}` : 'Song',
         score,
+        song: song,
         songId: song.id
       })
     }
@@ -299,6 +303,7 @@ export async function runGlobalSearch(
       subtitle: 'Recent · Song',
       score: applyUsageBoost(base - 2, `song:${song.id}`, usage),
       recentKind: 'song',
+      song: song,
       songId: song.id
     })
   }
@@ -313,6 +318,7 @@ export async function runGlobalSearch(
       subtitle: `Recent · ${mediaItem.mediaType}`,
       score: applyUsageBoost(base - 2, `media:${mediaItem.id}`, usage),
       recentKind: 'media',
+      media: mediaItem,
       mediaId: mediaItem.id,
       mediaPath: mediaItem.filePath
     })
@@ -333,6 +339,7 @@ export async function runGlobalSearch(
             title: m.title,
             subtitle: `Media · ${m.mediaType}`,
             score,
+            media: m,
             mediaId: m.id,
             mediaPath: m.filePath
           })

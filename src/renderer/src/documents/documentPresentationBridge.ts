@@ -41,7 +41,10 @@ function applyTransientPreview(
   useServiceFlowStore.getState().setActiveId('')
 }
 
-export async function previewLibrarySong(song: SongWithTags): Promise<ProjectSlide[]> {
+export async function previewLibrarySong(
+  song: SongWithTags,
+  stillCurrent: () => boolean = () => true
+): Promise<ProjectSlide[]> {
   const settings = useSettingsStore.getState()
   const parsedSlides = await lyricsToSlidesWithDisplayFit(song.lyrics, `${song.id}-preview`, {
     templates: settings.displayTemplates,
@@ -52,6 +55,7 @@ export async function previewLibrarySong(song: SongWithTags): Promise<ProjectSli
     versionId: song.latestVersionId,
     songUpdatedAt: song.updatedAt
   })
+  if (!stillCurrent() || !parsedSlides.length) return []
   applyTransientPreview(
     parsedSlides,
     createTransientPreviewSource(song.id, song.title, songRevision(song)),

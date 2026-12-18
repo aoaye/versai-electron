@@ -70,3 +70,27 @@ describe('GlobalSearchBar', () => {
     expect(screen.getByRole('button', { name: 'media:' })).toBeInTheDocument()
   })
 })
+
+it('cannot take the previous result live while a new query is pending', async () => {
+  const user = userEvent.setup()
+  const onResultAction = jest.fn()
+  const props = {
+    onSelectResult: jest.fn(),
+    onQueryChange: jest.fn(),
+    onResultAction,
+    debounceMs: 0,
+    onSearch: jest
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 'first', type: 'song', title: 'Previous result', subtitle: 'Song', score: 90 }
+      ])
+      .mockImplementation(() => new Promise(() => {}))
+  }
+  const { rerender } = render(<GlobalSearchBar query="previous" {...props} />)
+  await user.click(screen.getByLabelText('Search workspace'))
+  expect(await screen.findByText('Previous result')).toBeVisible()
+  rerender(<GlobalSearchBar query="replacement" {...props} />)
+  expect(screen.queryByText('Previous result')).not.toBeInTheDocument()
+  await user.keyboard('{Shift>}{Enter}{/Shift}')
+  expect(onResultAction).not.toHaveBeenCalled()
+})

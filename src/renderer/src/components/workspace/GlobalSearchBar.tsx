@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { MagnifyingGlass, Spinner } from '@phosphor-icons/react'
 import { Button, FLOATING_SURFACE_CLASSES, SearchInput } from '../ui'
 import {
@@ -51,41 +51,40 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   const inputRef = externalRef || internalRef
 
   const [focused, setFocused] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [asyncResults, setAsyncResults] = useState<GlobalSearchResult[]>([])
+  const [response, setResponse] = useState<{
+    query: string
+    items: GlobalSearchResult[]
+    error?: string
+  } | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const requestIdRef = useRef(0)
-
   const trimmed = query.trim()
-  const results = useMemo(() => (trimmed ? asyncResults : []), [trimmed, asyncResults])
+  const current = trimmed && response?.query === query ? response : null
+  const loading = Boolean(trimmed && !current)
+  const error = current?.error
+  const results = current?.items ?? []
 
   useEffect(() => {
-    if (!trimmed) {
-      return
-    }
-
-    const reqId = ++requestIdRef.current
+    if (!trimmed) return
+    let cancelled = false
     const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
       void (async () => {
         try {
-          const next = await onSearch(query)
-          if (requestIdRef.current !== reqId) return
-          setAsyncResults(next)
+          const items = await onSearch(query)
+          if (cancelled) return
+          setResponse({ query, items })
           setActiveIndex(0)
         } catch (e) {
-          if (requestIdRef.current !== reqId) return
-          setAsyncResults([])
-          setError(e instanceof Error ? e.message : 'Search failed')
-        } finally {
-          if (requestIdRef.current === reqId) setLoading(false)
+          if (!cancelled)
+            setResponse({
+              query,
+              items: [],
+              error: e instanceof Error ? e.message : 'Search failed'
+            })
         }
       })()
     }, debounceMs)
-
     return () => {
+      cancelled = true
       clearTimeout(timer)
     }
   }, [query, trimmed, onSearch, debounceMs])
@@ -97,7 +96,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
 
   const dismissAndBlur = useCallback((): void => {
     onQueryChange('')
-    setAsyncResults([])
+    setResponse(null)
     setFocusedState(false)
     inputRef.current?.blur()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- blur/focus side effects
@@ -126,6 +125,10 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
       return
     }
 
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+    }
     if (!results.length) return
 
     if (e.key === 'ArrowDown') {
@@ -171,8 +174,11 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
           placeholder={placeholder}
           aria-label="Search workspace"
           value={query}
-          onChange={onQueryChange}
-          onClear={() => setAsyncResults([])}
+          onChange={(value) => {
+            setResponse(null)
+            onQueryChange(value)
+          }}
+          onClear={() => setResponse(null)}
           onFocus={() => setFocusedState(true)}
           onBlur={() => {
             setTimeout(() => setFocusedState(false), 180)
@@ -223,7 +229,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
               key={result.id}
               onMouseDown={(e) => {
                 e.preventDefault()
-                openResult(result)
+                if (e.button === 0) openResult(result)
               }}
               onMouseEnter={() => setActiveIndex(index)}
               className={`flex flex-col p-2xs rounded-sm cursor-pointer transition-all text-[9px] select-none text-left ${

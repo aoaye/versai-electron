@@ -74,7 +74,12 @@ import {
   isNeatConfigName,
   isPlayableMediaPath
 } from './components/workspace/neatConfigs'
-import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
+import {
+  GlobalSearchResult,
+  parseSearchQuery,
+  runGlobalSearch,
+  buildUsageSignals
+} from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar, TITLE_BAR_MENU_TRIGGER_CLASS } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
@@ -1026,22 +1031,65 @@ function App(): React.JSX.Element {
     return song
   }, [])
 
+  const songPreviewRequest = useRef(0)
   const handlePreviewLibrarySong = useCallback(
-    (song: SongWithTags): void => {
-      void (async () => {
+    async (song: SongWithTags, takeLive = false): Promise<void> => {
+      const request = ++songPreviewRequest.current
+      const original = usePresentationStore.getState()
+      const agenda = useServiceFlowStore.getState().activeId
+      const background = useMediaStore.getState().previewBackgroundMedia
+      const current = (): boolean => {
+        const state = usePresentationStore.getState()
+        return (
+          request === songPreviewRequest.current &&
+          state.activeSlideId === original.activeSlideId &&
+          state.transientPreviewSlides === original.transientPreviewSlides &&
+          state.liveTakenFrom === original.liveTakenFrom &&
+          state.liveSlides === original.liveSlides &&
+          state.liveSlideId === original.liveSlideId &&
+          useServiceFlowStore.getState().activeId === agenda &&
+          useMediaStore.getState().previewBackgroundMedia === background
+        )
+      }
+      try {
         const full = await loadFullSong(song)
+        if (!current()) return
+        if (!full.lyrics?.trim()) {
+          toast('No lyrics available for this song.', 'warning')
+          return
+        }
+        const prepared = await previewLibrarySong(full, current)
+        if (!prepared.length) {
+          if (current()) toast('No slides available for this song.', 'warning')
+          return
+        }
+        const state = usePresentationStore.getState()
+        if (
+          request !== songPreviewRequest.current ||
+          state.transientPreviewSlides !== prepared ||
+          state.activeSlideId !== prepared[0].id
+        )
+          return
         setActiveLibraryTab('songs')
         setCenterPaneTab('slides')
-
         clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
         setPreviewSong(full)
         setPreviewSlideDeck(null)
         setPreviewTitle('')
+        if (takeLive) presentPreview()
         void window.api.songs.logRecentUsage(full.id)
-        await previewLibrarySong(full)
-      })()
+      } catch {
+        if (current()) toast('Could not prepare this song. Try again.', 'danger')
+      }
     },
-    [loadFullSong, setCenterPaneTab, setPreviewBackgroundMedia, setActiveLibraryTab]
+    [
+      loadFullSong,
+      setCenterPaneTab,
+      setPreviewBackgroundMedia,
+      setActiveLibraryTab,
+      toast,
+      presentPreview
+    ]
   )
 
   const handlePreviewScripture = useCallback(
@@ -1720,14 +1768,15 @@ function App(): React.JSX.Element {
   // Global search — songs, media, decks, agenda, recents (scripture has its own bar)
   const runWorkspaceSearch = useCallback(
     async (query: string): Promise<GlobalSearchResult[]> => {
+      // Indexed song/media hits carry the matched record, including files
+      // outside the current folder. Only deck searches need a warm library.
+      const { filter } = parseSearchQuery(query)
+      const decks = useSlideStore.getState()
+      if ((filter === 'all' || filter === 'slide') && !decks.slidesList.length)
+        await decks.fetchSlides()
       const songState = useSongStore.getState()
       const slideState = useSlideStore.getState()
       const mediaState = useMediaStore.getState()
-
-      // Warm caches if empty (non-blocking best-effort)
-      if (songState.songs.length === 0) void songState.fetchSongs()
-      if (slideState.slidesList.length === 0) void slideState.fetchSlides()
-      if (mediaState.recentUploads.length === 0) void mediaState.fetchRecentUploads(20)
 
       const timer = startPerfTimer()
       const results = await runGlobalSearch(
@@ -1769,18 +1818,6 @@ function App(): React.JSX.Element {
       return results
     },
     [items]
-  )
-
-  const openSongFromSearch = useCallback(
-    (songId: string) => {
-      const song = useSongStore.getState().songs.find((s) => s.id === songId)
-      if (!song) {
-        toast('Song not found in library', 'warning')
-        return
-      }
-      handlePreviewLibrarySong(song)
-    },
-    [handlePreviewLibrarySong, toast]
   )
 
   const resolveMediaTypeForPath = useCallback(
@@ -1847,13 +1884,17 @@ function App(): React.JSX.Element {
       const resolveSong = (): SongWithTags | null => {
         const id = result.songId
         if (!id) return null
-        return useSongStore.getState().songs.find((s) => s.id === id) || null
+        return useSongStore.getState().songs.find((s) => s.id === id) ?? result.song ?? null
       }
 
       const resolveMedia = (): MediaInfo | null => {
         if (result.mediaId) {
           const { mediaList, recentUploads } = useMediaStore.getState()
-          return [...mediaList, ...recentUploads].find((m) => m.id === result.mediaId) || null
+          return (
+            [...mediaList, ...recentUploads].find((m) => m.id === result.mediaId) ??
+            result.media ??
+            null
+          )
         }
         if (result.mediaPath) {
           const { mediaList, recentUploads } = useMediaStore.getState()
@@ -1872,23 +1913,39 @@ function App(): React.JSX.Element {
         return useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId) || null
       }
 
-      const previewContent = (): void => {
-        if (result.type === 'song' && result.songId) openSongFromSearch(result.songId)
-        else if (result.type === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
-        else if (result.type === 'slideDeck') {
-          const deck = resolveDeck()
-          if (deck) handlePreviewSlideDeck(deck)
-          else toast('Slide deck not found', 'warning')
-        } else if (result.type === 'agenda' || result.type === 'agendaSlide') {
-          if (result.itemId) {
-            handleSelectService(result.itemId)
-            if (result.slideId) setActiveSlideId(result.slideId)
-          }
-        } else if (result.type === 'recent') {
-          if (result.recentKind === 'song' && result.songId) openSongFromSearch(result.songId)
-          else if (result.recentKind === 'media' && result.mediaPath)
-            openMediaFromSearch(result.mediaPath)
+      const previewContent = (takeLive = false): void => {
+        if (result.songId && (result.type === 'song' || result.recentKind === 'song')) {
+          const song = resolveSong()
+          if (song) void handlePreviewLibrarySong(song, takeLive)
+          else toast('Song not found in library', 'warning')
+          return
         }
+        ++songPreviewRequest.current
+        if ((result.type === 'media' || result.recentKind === 'media') && result.mediaPath) {
+          openMediaFromSearch(result.mediaPath)
+        } else if (result.type === 'slideDeck') {
+          const deck = resolveDeck()
+          if (!deck) {
+            toast('Slide deck not found', 'warning')
+            return
+          }
+          handlePreviewSlideDeck(deck)
+        } else if ((result.type === 'agenda' || result.type === 'agendaSlide') && result.itemId) {
+          const item = items.find((item) => item.id === result.itemId)
+          const slides = getSlidesForItem(result.itemId)
+          if (
+            !item ||
+            (item.type === 'media' && !item.filePath) ||
+            (result.slideId && !slides.some((s) => s.id === result.slideId)) ||
+            (takeLive && item.type !== 'media' && !slides.length)
+          ) {
+            toast('This agenda selection is no longer available.', 'warning')
+            return
+          }
+          handleSelectService(result.itemId)
+          if (result.slideId) setActiveSlideId(result.slideId)
+        } else return
+        if (takeLive) presentPreview()
       }
 
       const addContent = (): void => {
@@ -1938,36 +1995,20 @@ function App(): React.JSX.Element {
           return
         }
         if (result.type === 'slideDeck') {
-          toast('Presentation decks are import-only — edit outside VersAI, then re-import.', 'info')
+          const deck = resolveDeck()
+          if (deck) handleEditSlideDeck(deck)
+          else toast('Slide deck not found', 'warning')
           return
         }
         toast('Nothing to edit for this result', 'info')
       }
 
-      const goLiveNow = (): void => {
-        presentPreview()
-        toast('Went live with current preview!', 'success')
-      }
-
-      // Standalone action: rows from `action:` prefix
+      // A command row has no content target. Only an explicit live chord can take the preview.
       if (result.type === 'action') {
-        const id = result.actionId
-        if (id === 'preview' || action === 'preview') {
-          toast('Select a content result to preview', 'info')
-          return
-        }
-        if (id === 'go-live' || action === 'goLive') {
-          goLiveNow()
-          return
-        }
-        if (id === 'add-to-flow' || action === 'add') {
-          toast('Select a song, media, or slide result to add', 'info')
-          return
-        }
-        if (id === 'edit' || action === 'edit') {
-          toast('Select a song result to edit', 'info')
-          return
-        }
+        if (result.actionId === 'go-live' && action === 'goLive') presentPreview()
+        else if (result.actionId === 'go-live')
+          toast('Press Shift+Enter on Go Live to present the current preview.', 'info')
+        else toast('Choose a content result and use the shortcut shown.', 'info')
         return
       }
 
@@ -1976,9 +2017,7 @@ function App(): React.JSX.Element {
           previewContent()
           break
         case 'goLive':
-          previewContent()
-          // Zustand preview updates are sync — go live immediately after
-          goLiveNow()
+          previewContent(true)
           break
         case 'add':
           addContent()
@@ -1991,7 +2030,9 @@ function App(): React.JSX.Element {
       }
     },
     [
-      openSongFromSearch,
+      items,
+      handleEditSlideDeck,
+      handlePreviewLibrarySong,
       openMediaFromSearch,
       handlePreviewSlideDeck,
       handleSelectService,
@@ -2062,7 +2103,40 @@ function App(): React.JSX.Element {
     toast
   })
 
+  const checkingUpdate = useRef(false)
+  const checkUpdates = async (): Promise<void> => {
+    if (checkingUpdate.current) return
+    checkingUpdate.current = true
+    try {
+      toast('Checking for updates…', 'info')
+      const result = await window.api.app.checkForUpdates()
+      if (!result.success || !result.data)
+        throw new Error('Could not check for updates. Check your connection and try again.')
+      if (result.data.status !== 'available') {
+        toast(result.data.releaseNotes ?? 'VersAI is up to date.', 'info')
+        return
+      }
+      if (!window.confirm('Download VersAI ' + result.data.version + '?')) return
+      const download = await window.api.app.downloadUpdate()
+      if (!download.success) throw new Error('Download failed. Try again later.')
+      if (
+        !window.confirm(
+          'Save your work before restarting. Install the update and restart VersAI now?'
+        )
+      )
+        return
+      const install = await window.api.app.installUpdate()
+      if (!install.success)
+        throw new Error(install.error?.message || 'Could not install this update.')
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not check for updates.', 'danger')
+    } finally {
+      checkingUpdate.current = false
+    }
+  }
+
   useAppMenuActions({
+    onCheckUpdates: checkUpdates,
     onOpenHelp: () => setHelpOpen(true),
     onOpenSettings: () => setIsSettingsModalOpen(true),
     onNewProject: () => setIsNewProjectModalOpen(true),
@@ -2218,7 +2292,11 @@ function App(): React.JSX.Element {
             setSettingsSection('audio')
             setIsSettingsModalOpen(true)
           }}
-          onCheckUpdates={() => toast('Checking for updates...', 'info')}
+          onOpenAbout={() => {
+            setSettingsSection('about')
+            setIsSettingsModalOpen(true)
+          }}
+          onCheckUpdates={checkUpdates}
         />
         <WorkspaceHeader
           hasActiveProject={!!activeProject}

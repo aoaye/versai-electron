@@ -1,6 +1,5 @@
-import { app, Menu, MenuItemConstructorOptions, dialog } from 'electron'
+import { app, Menu, MenuItemConstructorOptions } from 'electron'
 import { getMainWindowRef } from './mainWindowRef'
-import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 
 function sendOperatorAction(action: string): void {
   const operator = getMainWindowRef()
@@ -49,7 +48,7 @@ export function setupAppMenu(): void {
         },
         {
           label: 'Save Plan',
-          accelerator: 'CmdOrCtrl+S',
+          // The renderer routes the configured Save shortcut to the active editor.
           click: () => sendOperatorAction('save-project')
         },
         { type: 'separator' },
@@ -117,63 +116,7 @@ export function setupAppMenu(): void {
       submenu: [
         {
           label: 'Check for Updates...',
-          click: async () => {
-            const result = await checkForUpdates().catch(async () => {
-              await dialog.showMessageBox({
-                type: 'error',
-                title: 'Updates',
-                message: 'Could not check for updates. Check your connection and try again.'
-              })
-              return null
-            })
-            if (!result) return
-            if (!result.status || result.status === 'not-available') {
-              await dialog.showMessageBox({
-                type: 'info',
-                title: 'Updates',
-                message: result.releaseNotes ?? 'VersAI is up to date.'
-              })
-              return
-            }
-
-            const download = await dialog.showMessageBox({
-              type: 'question',
-              buttons: ['Download', 'Later'],
-              defaultId: 0,
-              cancelId: 1,
-              title: 'Update Available',
-              message: `Version ${result.version} is available. Would you like to download it now?`,
-              detail: result.releaseNotes ?? 'A new version is ready to download.'
-            })
-
-            if (download.response === 0) {
-              try {
-                await downloadUpdate()
-                const install = await dialog.showMessageBox({
-                  type: 'question',
-                  buttons: ['Install and Restart', 'Later'],
-                  defaultId: 0,
-                  cancelId: 1,
-                  title: 'Install Update',
-                  message: 'The update has been downloaded.',
-                  detail: 'Restart the app now to install the update.'
-                })
-
-                if (install.response === 0) {
-                  await installUpdate()
-                }
-              } catch (error: unknown) {
-                await dialog.showMessageBox({
-                  type: 'error',
-                  title: 'Update Error',
-                  message:
-                    error instanceof Error
-                      ? error.message
-                      : 'An error occurred while downloading the update.'
-                })
-              }
-            }
-          }
+          click: () => sendOperatorAction('check-updates')
         },
         {
           label: 'VersAI Help',

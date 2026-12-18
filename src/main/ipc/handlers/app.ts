@@ -34,6 +34,15 @@ export function registerAppHandlers(): void {
   ipcMain.handle(
     'app:installUpdate',
     wrapHandler(async () => {
+      if (
+        getArchiveLiveWorkloadSnapshot().serviceRunActive ||
+        getRecordingStatus().active ||
+        Object.values(getOpenOutputWindows()).some(Boolean)
+      ) {
+        throw new Error(
+          'End the service, stop recording and close output windows before restarting.'
+        )
+      }
       await installUpdate()
     })
   )
