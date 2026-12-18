@@ -1,3 +1,4 @@
+import { waitMessage } from './waitMessage'
 import { createServer } from 'http'
 import WebSocket from 'ws'
 import { LOCAL_CONTROL_FULL_CONTROL_SCOPES } from '../../../src/shared/localControl'
@@ -27,20 +28,6 @@ async function freePort(): Promise<number> {
     server.close((err) => (err ? reject(err) : resolve()))
   )
   return port
-}
-
-function waitMessage(ws: WebSocket): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout waiting for ws message')), 4000)
-    ws.once('message', (data) => {
-      clearTimeout(timer)
-      resolve(JSON.parse(String(data)) as Record<string, unknown>)
-    })
-    ws.once('error', (err) => {
-      clearTimeout(timer)
-      reject(err)
-    })
-  })
 }
 
 async function openClient(port: number): Promise<WebSocket> {

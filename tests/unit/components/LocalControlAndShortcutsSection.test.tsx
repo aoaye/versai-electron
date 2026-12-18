@@ -114,6 +114,7 @@ describe('LocalControlSection, AutomationWorkspacePanel & ShortcutsSection (UI-2
     render(<LocalControlSection matchingIds={null} />)
 
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled())
+    expect(screen.queryByTestId('local-control-enable-lan')).toBeNull()
 
     expect(
       screen.getByText(
@@ -137,6 +138,7 @@ describe('LocalControlSection, AutomationWorkspacePanel & ShortcutsSection (UI-2
       })
     )
 
+    fireEvent.click(screen.getByTestId('local-control-lan-details-toggle'))
     fireEvent.click(screen.getByTestId('local-control-enable-lan'))
     await waitFor(() => {
       expect(acknowledgeLanMock).toHaveBeenCalledTimes(1)
@@ -162,6 +164,59 @@ describe('LocalControlSection, AutomationWorkspacePanel & ShortcutsSection (UI-2
 
     fireEvent.click(screen.getByRole('button', { name: 'Pair full control' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Pairing locked while disabled')
+  })
+
+  it('keeps failures visible even when the clients list is filtered out', async () => {
+    getSettingsMock.mockResolvedValue({
+      success: true,
+      data: { localControl: { enabled: true, bindMode: 'loopback' } }
+    })
+    startPairingMock.mockResolvedValue({ success: false, error: { message: 'Pairing failed' } })
+    render(<LocalControlSection matchingIds={new Set(['local-control-pairing'])} />)
+    const pair = screen.getByRole('button', { name: 'Pair read-only' })
+    await waitFor(() => expect(pair).toBeEnabled())
+    fireEvent.click(pair)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pairing failed')
+  })
+
+  it('shows lighting write errors on the filtered enable control', async () => {
+    Object.assign(window.api.lightingControl, {
+      getStatus: jest
+        .fn()
+        .mockResolvedValue({ success: true, data: { adminAllowed: true, settingsEnabled: false } })
+    })
+    updateSettingsMock.mockResolvedValue({ success: false, error: { message: 'Access denied' } })
+    render(<LocalControlSection matchingIds={new Set(['lighting-control-enable'])} />)
+    const control = screen.getByTestId('lighting-control-settings-enabled')
+    await waitFor(() => expect(control).toBeEnabled())
+    fireEvent.click(control)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Access denied')
+    expect(control).not.toBeChecked()
+  })
+
+  it('requires review of each import and discards acceptance after edits', async () => {
+    Object.assign(window.api.automationWorkspace, {
+      previewImport: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          ok: true,
+          previewToken: 'reviewed',
+          diffs: [{ id: 'map', title: 'Map', detail: 'Changed', requiresAcceptance: true }]
+        }
+      })
+    })
+    render(<AutomationWorkspacePanel matchingIds={new Set(['automation-workspace-import'])} />)
+    const editor = screen.getByTestId('automation-workspace-import-json')
+    const apply = screen.getByTestId('automation-workspace-apply')
+    fireEvent.change(editor, { target: { value: '{}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview import' }))
+    const accept = await screen.findByTestId('automation-import-accept-map')
+    expect(apply).toBeDisabled()
+    fireEvent.click(accept)
+    expect(apply).toBeEnabled()
+    fireEvent.change(editor, { target: { value: '{"changed":true}' } })
+    expect(apply).toBeDisabled()
+    expect(screen.queryByTestId('automation-workspace-import-diffs')).toBeNull()
   })
 
   it('gates AutomationWorkspacePanel behind advancedMode, reveals matched search rows, and organizes Overview & Diagnostics tabs', async () => {

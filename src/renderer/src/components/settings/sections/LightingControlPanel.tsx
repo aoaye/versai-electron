@@ -1,3 +1,4 @@
+import { updateIntegration } from './updateIntegration'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, InfoTooltip, Label, Switch } from '../../ui'
 import { SettingsFieldLabel, SettingsRow, SettingsToggleRow } from './SettingsSectionChrome'
@@ -46,10 +47,8 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   const status = payload?.status
   const adminAllowed = payload?.adminAllowed === true
 
-  const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api?.settings?.update?.({ lightingControl: { enabled } })
-    await refresh()
-  }
+  const setAppEnabled = (enabled: boolean): Promise<void> =>
+    updateIntegration({ lightingControl: { enabled } }, refresh, setError)
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
     const res = await window.api?.lightingControl?.setEnabled?.(enabled)
@@ -84,7 +83,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       setError(res.error?.message ?? 'Endpoint rejected')
       return
     }
-    await window.api?.lightingControl?.upsertLook?.({
+    const look = await window.api?.lightingControl?.upsertLook?.({
       lookId: 'look-test',
       title: 'Test look',
       patches: [
@@ -95,6 +94,10 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
         }
       ]
     })
+    if (!look?.success) {
+      setError(look?.error?.message ?? 'Unable to save the lighting test look.')
+      return
+    }
     await refresh()
   }
 
@@ -103,6 +106,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       setError('Confirm test output first — it is conspicuous and time-bounded')
       return
     }
+    setConfirmTest(false)
     const res = await window.api?.lightingControl?.startTest?.({
       lookId: 'look-test',
       confirmed: true,
@@ -112,12 +116,16 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       setError(res.error?.message ?? 'Test blocked')
       return
     }
-    setConfirmTest(false)
     await refresh()
   }
 
   return (
     <>
+      {error && (
+        <p role="alert" className="text-xs text-status-danger break-words">
+          {error}
+        </p>
+      )}
       <SettingsRow id="lighting-control-enable" visible={show('lighting-control-enable')}>
         <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
@@ -193,7 +201,13 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
         checked={profile?.failSafe === 'hold'}
         disabled={!adminAllowed}
         onCheckedChange={(hold) =>
-          void window.api?.lightingControl?.setFailSafe?.(hold ? 'hold' : 'release').then(refresh)
+          void window.api?.lightingControl?.setFailSafe?.(hold ? 'hold' : 'release').then((res) => {
+            if (!res.success) {
+              setError(res.error?.message ?? 'Could not set the lighting fail-safe.')
+              return
+            }
+            void refresh()
+          })
         }
         testId="lighting-control-fail-safe"
       />
@@ -249,7 +263,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
             <Button
               type="button"
               size="sm"
-              disabled={!adminAllowed}
+              disabled={!adminAllowed || !confirmTest}
               onClick={() => void startTest()}
               data-testid="lighting-control-start-test"
             >
@@ -259,16 +273,19 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => void window.api?.lightingControl?.stopTest?.().then(refresh)}
+              onClick={() =>
+                void window.api?.lightingControl?.stopTest?.().then((res) => {
+                  if (!res.success) {
+                    setError(res.error?.message ?? 'Could not stop the lighting test.')
+                    return
+                  }
+                  void refresh()
+                })
+              }
             >
               Stop test
             </Button>
           </div>
-          {error ? (
-            <p className="text-xs text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
     </>

@@ -1,3 +1,4 @@
+import { waitMessage } from './waitMessage'
 import { createServer } from 'http'
 import WebSocket from 'ws'
 import {
@@ -26,7 +27,10 @@ import {
   emptyProductionStateSnapshot,
   setProductionStateProvider
 } from '../../../src/main/localControl/stateProvider'
-import { resetLocalControlSecurityRuntimeForTests } from '../../../src/main/localControl/securityRuntime'
+import {
+  getLocalControlSecurityRuntime,
+  resetLocalControlSecurityRuntimeForTests
+} from '../../../src/main/localControl/securityRuntime'
 
 async function freePort(): Promise<number> {
   const server = createServer()
@@ -41,20 +45,6 @@ async function freePort(): Promise<number> {
     server.close((err) => (err ? reject(err) : resolve()))
   )
   return port
-}
-
-function waitMessage(ws: WebSocket): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout waiting for ws message')), 3000)
-    ws.once('message', (data) => {
-      clearTimeout(timer)
-      resolve(JSON.parse(String(data)) as Record<string, unknown>)
-    })
-    ws.once('error', (err) => {
-      clearTimeout(timer)
-      reject(err)
-    })
-  })
 }
 
 function collectMessages(
@@ -209,6 +199,24 @@ describe('LocalControlService', () => {
   afterEach(async () => {
     setSyncRendererCommandExecutor(null)
     await resetLocalControlServiceForTestsAsync()
+  })
+
+  it('serializes rapid service changes and cancels pending pairing on shutdown and revoke all', async () => {
+    const service = getLocalControlService()
+    const port = await freePort()
+    const options = { scopes: LOCAL_CONTROL_READ_ONLY_SCOPES }
+    await expect(service.startPairing(options)).rejects.toThrow('Enable local control')
+    const changes = [true, false, true].map((enabled) => service.applySettings({ enabled, port }))
+    expect((await Promise.all(changes)).map((s) => s.listening)).toEqual([true, false, true])
+    const pairing = getLocalControlSecurityRuntime().pairing
+    const first = await service.startPairing({ ...options, ttlMs: Number.NaN })
+    expect(Number.isFinite(first.expiresAtMs)).toBe(true)
+    await service.revokeAllClients()
+    expect(pairing.getActive()).toBeNull()
+    await service.startPairing(options)
+    await service.applySettings({ enabled: false, port })
+    expect(pairing.getActive()).toBeNull()
+    expect(service.getStatus().listening).toBe(false)
   })
 
   it('does not listen when disabled', async () => {

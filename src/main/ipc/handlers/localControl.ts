@@ -46,7 +46,7 @@ export function registerLocalControlHandlers(): void {
         lanExposureAcknowledgedAtMs: acknowledgedAtMs
       })
       updateAppSettings({ localControl: next })
-      getLocalControlService().applySettingsSync(next)
+      await getLocalControlService().applySettings(next)
       return getLocalControlService().getLanExposureInfo()
     })
   )
@@ -75,7 +75,8 @@ export function registerLocalControlHandlers(): void {
     wrapHandler(async () => {
       const current = getAppSettings()
       const next = mergeLocalControlSettings(current.localControl, {
-        bindMode: 'loopback'
+        bindMode: 'loopback',
+        lanExposureAcknowledgedAtMs: null
       })
       updateAppSettings({ localControl: next })
       await getLocalControlService().applySettings(next)
