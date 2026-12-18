@@ -1,3 +1,4 @@
+import { mediaPathsMatch } from '../../../shared/mediaPath'
 import { resolveContentTypeForCue } from '../../../shared/displayTemplates'
 import {
   useMediaStore,
@@ -13,7 +14,7 @@ import { getStageChordContextCache } from './stageChordContextCache'
  */
 export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
   const { liveOutputText } = useOutputStore.getState()
-  const { liveBackgroundMedia } = useMediaStore.getState()
+  const { liveBackgroundMedia, previewBackgroundMedia } = useMediaStore.getState()
   const { liveSlideId, liveSlides } = usePresentationStore.getState()
   const { liveId, items } = useServiceFlowStore.getState()
   const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
@@ -25,6 +26,7 @@ export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
     liveSlideId,
     liveOutputText,
     liveBackgroundMedia,
+    previewMediaAtFreeze: previewBackgroundMedia,
     liveId,
     liveContentType: resolveContentTypeForCue({
       itemType: liveItem?.type,
@@ -58,7 +60,15 @@ export function hasNavigatedAwayFromFrozen(params?: {
     params?.activeSlideId !== undefined
       ? params.activeSlideId
       : usePresentationStore.getState().activeSlideId
-  return activeServiceId !== frozenSnapshot.liveId || activeSlideId !== frozenSnapshot.liveSlideId
+  if (activeServiceId !== frozenSnapshot.liveId || activeSlideId !== frozenSnapshot.liveSlideId)
+    return true
+  const preview = useMediaStore.getState().previewBackgroundMedia
+  // Browsing another clip does not necessarily change the agenda or slide.
+  return (
+    frozenSnapshot.previewMediaAtFreeze !== undefined &&
+    frozenSnapshot.previewMediaAtFreeze !== preview &&
+    !mediaPathsMatch(preview, frozenSnapshot.liveBackgroundMedia)
+  )
 }
 
 export interface ToggleFreezeResult {
@@ -138,5 +148,11 @@ export function unfreezeReturnToOnAir(): void {
     useOutputStore.getState().setLiveOutputText(snapshot.liveOutputText)
   }
   useMediaStore.setState({ liveBackgroundMedia: snapshot.liveBackgroundMedia })
+  if (
+    snapshot.previewMediaAtFreeze !== undefined &&
+    snapshot.previewMediaAtFreeze !== useMediaStore.getState().previewBackgroundMedia
+  ) {
+    useMediaStore.getState().setPreviewBackgroundMedia(snapshot.liveBackgroundMedia)
+  }
   usePresentationStore.getState().setupAutoAdvance()
 }

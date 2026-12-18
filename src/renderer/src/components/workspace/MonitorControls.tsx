@@ -80,6 +80,7 @@ export function MediaTransport({
       <input
         type="range"
         min={0}
+        step={0.1}
         max={duration || 100}
         value={currentTime}
         aria-label={compact || sameMediaIsLive ? 'Seek live media' : 'Seek preview media'}

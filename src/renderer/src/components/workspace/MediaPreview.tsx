@@ -4,7 +4,7 @@ import { useMonitorSize } from './useMonitorSize'
 import { MusicNotes, X } from '@phosphor-icons/react'
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { classifyMediaPath } from '../../../../shared/mediaPath'
+import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
@@ -44,8 +44,8 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const { ref: frameSlotRef, size: slotSize } = useMonitorSize()
-  useAudioRoutingMediaAttach(videoRef)
-  useAudioRoutingMediaAttach(audioRef)
+  useAudioRoutingMediaAttach(videoRef, mediaPath)
+  useAudioRoutingMediaAttach(audioRef, mediaPath)
 
   const playback = useMediaStore((s) => s.playback)
   const liveBackgroundMedia = useMediaStore((s) => s.liveBackgroundMedia)
@@ -61,9 +61,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const isAudio = kind === 'audio'
   const isImage = kind === 'image'
 
-  const sameMediaIsLive =
-    !!liveBackgroundMedia &&
-    liveBackgroundMedia.replace(/\\/g, '/').toLowerCase() === normalizedPath.toLowerCase()
+  const sameMediaIsLive = mediaPathsMatch(liveBackgroundMedia, normalizedPath)
 
   // Avoid double-audio: when this clip is already Live, keep the workspace player silent
   const elementMuted = sameMediaIsLive ? true : playback.isMuted
@@ -94,6 +92,12 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
     if (playback.isPlaying && el.paused) {
       el.play().catch((err) => {
+        if (
+          el !== getActiveElement() ||
+          !useMediaStore.getState().playback.isPlaying ||
+          err?.name === 'AbortError'
+        )
+          return
         console.warn('Autoplay blocked: forcing muted fallback.', err)
         el.muted = true
         setPlayback({ isMuted: true })
@@ -116,13 +120,14 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     const el = getActiveElement()
     if (!el) return
     try {
-      if (Math.abs(el.currentTime - playback.currentTime) > 0.05) {
-        el.currentTime = playback.currentTime
+      const target = useMediaStore.getState().playback.currentTime
+      if (el.currentTime !== target) {
+        el.currentTime = target
       }
     } catch {
       /* metadata may not be ready yet */
     }
-  }, [playback.seekEpoch, getActiveElement, playback.currentTime])
+  }, [playback.seekEpoch, getActiveElement, mediaPath])
 
   // Publish time/duration from the master element
   const handleTimeUpdate = (): void => {
@@ -144,8 +149,6 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
   const handleSeek = (seconds: number): void => {
     seekPlayback(seconds)
-    const element = getActiveElement()
-    if (element) element.currentTime = seconds
   }
 
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)

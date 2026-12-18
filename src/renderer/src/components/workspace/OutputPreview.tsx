@@ -14,7 +14,6 @@ import { Button, SegmentedControl } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { computeOutputMonitorLayout } from './outputMonitorLayout'
-import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
   getCurrentPreviewRevision,
@@ -37,7 +36,7 @@ import {
   unfreezeAndGoLive,
   unfreezeReturnToOnAir
 } from '../../outputs/freezeOutput'
-import { classifyMediaPath } from '../../../../shared/mediaPath'
+import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
 
 export const OutputPreview: React.FC = () => {
@@ -98,60 +97,43 @@ export const OutputPreview: React.FC = () => {
     void refreshPreviewFromSource().finally(() => setIsRefreshingPreview(false))
   }
 
-  // Release preview follower decoders on path clear/change / unmount (VRS-068)
-  React.useEffect(() => {
-    const video = previewVideoRef.current
-    const audio = previewAudioRef.current
-    return () => {
-      releaseMediaElement(video)
-      releaseMediaElement(audio)
-    }
-  }, [previewBackgroundMedia])
-
+  // LiveRenderer owns decoder cleanup. A staging monitor must stay on the
+  // preview clock, even when it occupies the usual live monitor slot.
   const handleFollowerLoadedMetadata = (
     e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>,
     role: 'preview' | 'live'
   ): void => {
     const el = e.currentTarget
-
-    if (role === 'live') {
-      el.loop = livePlayback.isLooping
-      el.muted = Boolean(muteLiveMonitor || livePlayback.isMuted)
-      try {
-        el.currentTime = livePlayback.currentTime
-      } catch {
-        /* ignore */
-      }
-      if (el.duration && !Number.isNaN(el.duration)) {
-        setLivePlayback({ duration: el.duration })
-      }
-      if (livePlayback.isPlaying) {
-        el.play().catch(console.error)
-      } else {
-        el.pause()
-      }
-      return
-    }
-
-    el.loop = playback.isLooping
-    el.muted = true
-
-    // Resume from shared clock instead of restarting at 0
+    const live = role === 'live'
+    const clock = live ? livePlayback : playback
+    el.loop = clock.isLooping
+    el.muted = !live || muteLiveMonitor || clock.isMuted
     try {
-      el.currentTime = playback.currentTime
+      el.currentTime = clock.currentTime
     } catch {
-      /* ignore */
+      /* Media without a seekable range. */
     }
+    if (Number.isFinite(el.duration) && el.duration > 0 && clock.duration !== el.duration) {
+      const update = live ? setLivePlayback : setPlayback
+      update({ duration: el.duration })
+    }
+    if (clock.isPlaying && el.paused) void el.play().catch(() => {})
+    else if (!clock.isPlaying && !el.paused) el.pause()
+  }
 
-    if (el.duration && !Number.isNaN(el.duration)) {
-      setPlayback({ duration: el.duration })
-    }
-
-    if (playback.isPlaying) {
-      el.play().catch(console.error)
-    } else {
-      el.pause()
-    }
+  const handleLiveTime = (event: React.SyntheticEvent<HTMLMediaElement>): void => {
+    // When the preview moves on to another clip there is no longer a shared master.
+    const el = event.currentTarget
+    const state = useMediaStore.getState()
+    if (
+      !mediaPathsMatch(state.liveBackgroundMedia, effectiveLiveBackgroundMedia) ||
+      mediaPathsMatch(state.previewBackgroundMedia, state.liveBackgroundMedia) ||
+      el.seeking
+    )
+      return
+    if (el.ended) setLivePlayback({ currentTime: el.currentTime, isPlaying: false })
+    else if (state.livePlayback.isPlaying && !el.paused && Number.isFinite(el.currentTime))
+      setLivePlayback({ currentTime: el.currentTime })
   }
 
   const {
@@ -472,12 +454,15 @@ export const OutputPreview: React.FC = () => {
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}
               compact
-              muteProgramAudio={muteLiveMonitor}
-              onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'live')}
+              muteProgramAudio={showDirectStaging || muteLiveMonitor}
+              onMediaLoadedMetadata={(e) =>
+                handleFollowerLoadedMetadata(e, showDirectStaging ? 'preview' : 'live')
+              }
+              onMediaTimeUpdate={showDirectStaging ? undefined : handleLiveTime}
             />
 
             {/* Clear mode — blank live area indicator (local only, not on audience display) */}
-            {isClear && !isBlackout && !isLogoOnly && (
+            {!showDirectStaging && isClear && !isBlackout && !isLogoOnly && (
               <span className="absolute z-20 rounded bg-black/80 px-2 py-1 text-[11px] font-medium text-white">
                 Output Cleared
               </span>

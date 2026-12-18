@@ -158,6 +158,39 @@ describe('serviceRecordingStore (CLN-13)', () => {
     audioCaptureService.stop()
   })
 
+  it('coalesces repeated starts without replacing an active writer', async () => {
+    const { startRecording } = useServiceRecordingStore.getState()
+    expect(await Promise.all([startRecording(true), startRecording(true)])).toEqual([true, true])
+    expect(await startRecording(true)).toBe(true)
+    expect(recordingStart).toHaveBeenCalledTimes(1)
+    expect(audioCaptureService.isRecordingTeeEnabled).toBe(true)
+  })
+
+  it('finalizes the recording when the service clock goes offline', async () => {
+    await useServiceRecordingStore.getState().startRecording(true)
+    getSnapshot.mockRejectedValueOnce(new Error('clock offline'))
+    const saved = await useServiceRecordingStore.getState().stopRecording()
+    expect(saved).toMatchObject({ id: 'rec-1' })
+    expect(recordingStop).toHaveBeenCalledTimes(1)
+    expect(audioCaptureService.isRecordingTeeEnabled).toBe(false)
+  })
+
+  it('keeps recording if neither stop nor the status check can be confirmed', async () => {
+    await useServiceRecordingStore.getState().startRecording(true)
+    recordingStop.mockRejectedValueOnce(new Error('stop lost'))
+    recordingStatus.mockRejectedValueOnce(new Error('status lost'))
+    expect(await useServiceRecordingStore.getState().stopRecording()).toBeNull()
+    expect(useServiceRecordingStore.getState().active).toBe(true)
+    expect(audioCaptureService.isRecordingTeeEnabled).toBe(true)
+    expect(useServiceRecordingStore.getState().lastError).toBe('stop lost')
+  })
+
+  it('refuses to attach an old recording request to a different service', async () => {
+    getSnapshot.mockResolvedValueOnce({ success: true, data: { active: true, runId: 'run-2' } })
+    expect(await useServiceRecordingStore.getState().startRecording(true)).toBe(false)
+    expect(recordingStart).not.toHaveBeenCalled()
+  })
+
   it('opens getUserMedia once, skips audio:push-frame when audioCaptureEnabled is false, and stops capture on stopRecording', async () => {
     const started = await useServiceRecordingStore.getState().startRecording(true)
     expect(started).toBe(true)
@@ -254,6 +287,9 @@ describe('serviceRecordingStore (CLN-13)', () => {
     const recOk = await recordingStartPromise
 
     expect(recOk).toBe(true)
+    expect(recordingStart).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceId: '__system_default__' })
+    )
     // 1 failed missing-mic + 1 fallback default (no extra getUserMedia from startRecording)
     expect(getUserMedia).toHaveBeenCalledTimes(2)
     expect(useAudioTopologyStore.getState().deviceId).toBe('__system_default__')

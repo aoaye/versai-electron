@@ -109,14 +109,21 @@ export function useOutputPayloadSync(): void {
     const unsubOutputWindow = window.api.window?.onOutputWindowReady?.(() => {
       syncOutputPayloads()
     })
+    let windowsChanged = false
     const unsubOpenWindows = window.api.window?.onOutputWindowsChanged?.((windows) => {
+      windowsChanged = true
       useOutputStore.getState().setOpenOutputWindows(windows)
     })
-    void window.api.window?.getOpenOutputWindows?.().then((res) => {
-      if (res.success && res.data) {
-        useOutputStore.getState().setOpenOutputWindows(res.data)
-      }
-    })
+    void window.api.window
+      ?.getOpenOutputWindows?.()
+      .then((res) => {
+        if (!disposed && !windowsChanged && res.success && res.data) {
+          useOutputStore.getState().setOpenOutputWindows(res.data)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!disposed) console.warn('Could not read initial output window state.', error)
+      })
 
     const lyricApi = window.api?.lyricTracking
     let unsubLyric: (() => void) | undefined

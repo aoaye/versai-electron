@@ -107,6 +107,16 @@ describe('freezeOutput (CLN-22)', () => {
     expect(useOutputStore.getState().frozenSnapshot?.liveOutputText).toBe('Amazing Grace')
   })
 
+  it('does not take a newly browsed clip live when unfreezing the same slide', () => {
+    useMediaStore.getState().setPreviewBackgroundMedia('bg-loop.mp4')
+    toggleOutputFreeze()
+    useMediaStore.getState().setPreviewBackgroundMedia('/media/private.mp4')
+    expect(hasNavigatedAwayFromFrozen()).toBe(true)
+    toggleOutputFreeze()
+    expect(useMediaStore.getState().liveBackgroundMedia).toBe('bg-loop.mp4')
+    expect(useMediaStore.getState().previewBackgroundMedia).toBe('bg-loop.mp4')
+  })
+
   it('pushes edited slide text live when unfreezing on the same slide', () => {
     act(() => {
       useOutputStore.getState().setLiveOutputText('Amazing Grace')
