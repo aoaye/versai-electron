@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, InfoTooltip, Label } from '../../ui'
 import {
+  SettingsDisclosure,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -32,6 +33,32 @@ type ClientRow = {
   displayName: string
   scopes: LocalControlPermissionScope[]
   revokedAtMs: number | null
+}
+
+function Integration({
+  title,
+  prefix,
+  matchingIds,
+  children
+}: LocalControlSectionProps & {
+  title: string
+  prefix: string
+  children: React.ReactNode
+}): React.JSX.Element | null {
+  const [expanded, setExpanded] = useState(false)
+  if (matchingIds && !Array.from(matchingIds).some((id) => id.startsWith(prefix))) return null
+  return (
+    <SettingsGroup>
+      {!matchingIds && (
+        <SettingsDisclosure
+          label={title}
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        />
+      )}
+      {matchingIds || expanded ? children : null}
+    </SettingsGroup>
+  )
 }
 
 export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchingIds }) => {
@@ -383,18 +410,22 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup>
+      <Integration title="MIDI controllers" prefix="midi-control-" matchingIds={matchingIds}>
         <MidiControlPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration title="Lighting" prefix="lighting-control-" matchingIds={matchingIds}>
         <LightingControlPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration title="Timecode cues" prefix="timecode-cues-" matchingIds={matchingIds}>
         <TimecodeCuesPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration
+        title="Automation workspace"
+        prefix="automation-workspace-"
+        matchingIds={matchingIds}
+      >
         <AutomationWorkspacePanel matchingIds={matchingIds} />
-      </SettingsGroup>
+      </Integration>
     </SettingsSectionChrome>
   )
 }

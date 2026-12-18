@@ -157,7 +157,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
         data-testid="automation-advanced-mode-hint"
       >
         Automation Workspace (live inspection, dry-run simulation, and JSON import/export) is
-        available when Advanced / Production Mode is enabled in General settings.
+        available when Advanced / Production Mode is enabled in Workspace settings.
       </p>
     )
   }

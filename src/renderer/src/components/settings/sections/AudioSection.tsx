@@ -19,6 +19,7 @@ import type { EmbeddingModelTier, RetrievalModelSnapshot } from '../../../../../
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
 import { useServiceRecordingStore } from '../../../stores/serviceRecordingStore'
 import {
+  SettingsDisclosure,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -33,6 +34,8 @@ import { audioCaptureService } from '../../../audio/audioCaptureService'
 
 export interface AudioSectionProps {
   matchingIds: Set<string> | null
+  searching?: boolean
+  advancedLabel?: string
 }
 
 type TimeCodeFrameRateSetting = NonNullable<
@@ -72,7 +75,11 @@ const ADVANCED_ROW_IDS = [
   'service-recording-wipe'
 ] as const
 
-export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
+export const AudioSection: React.FC<AudioSectionProps> = ({
+  matchingIds,
+  searching = matchingIds !== null,
+  advancedLabel = 'Advanced & Production'
+}) => {
   const {
     advancedMode,
     audioCaptureEnabled,
@@ -104,7 +111,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioRouting,
     updateSettings
   } = useSettingsStore()
-  const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
+  const devices = useAudioCaptureStore((s) => s.devices)
   const wipeAllRecordings = useServiceRecordingStore((s) => s.wipeAll)
   const [retrievalSnapshot, setRetrievalSnapshot] = React.useState<RetrievalModelSnapshot | null>(
     null
@@ -113,7 +120,9 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
   const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
 
+  const needsRetrieval = isSettingsRowVisible('live-retrieval-quality', matchingIds)
   React.useEffect(() => {
+    if (!needsRetrieval) return
     let cancelled = false
     const listModels = window.api?.retrieval?.listModels
     if (!listModels) return
@@ -129,7 +138,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [needsRetrieval])
 
   const desiredRetrievalTier: 'balanced' | 'accurate' =
     retrievalSnapshot?.desiredTier === 'accurate' ? 'accurate' : 'balanced'
@@ -151,9 +160,10 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const [topologyLoading, setTopologyLoading] = React.useState(false)
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
-  const showAdvancedSection = Boolean(advancedMode) || matchingIds !== null
+  const [expanded, setExpanded] = React.useState<boolean | null>(null)
+  const showAdvancedSection = searching || (expanded ?? Boolean(advancedMode))
   const showAdvanced = (id: string): boolean => showAdvancedSection && show(id)
-  const anyAdvancedVisible = showAdvancedSection && ADVANCED_ROW_IDS.some((id) => show(id))
+  const hasAdvanced = ADVANCED_ROW_IDS.some(show)
 
   const enabled = Boolean(audioCaptureEnabled)
   const processing = audioProcessingEnabled !== false
@@ -285,22 +295,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </SettingsRow>
 
         <SettingsRow id="live-audio-meter" visible={show('live-audio-meter')}>
-          <SettingsFieldLabel label="Input level" />
-          <LevelMeter
-            value={levelRms}
-            enabled={enabled}
-            capturing={isCapturing}
-            failed={Boolean(error)}
-          />
-          {error ? (
-            <p
-              className="text-[10px] text-status-danger"
-              data-testid="live-audio-error"
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
+          <InputLevel enabled={enabled} />
         </SettingsRow>
       </SettingsGroup>
 
@@ -501,21 +496,14 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </SettingsRow>
       </SettingsGroup>
 
-      {anyAdvancedVisible ? (
-        <div className="pt-sm border-t border-border-subtle">
-          <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted">
-            Advanced &amp; Production
-          </h4>
-        </div>
-      ) : matchingIds === null ? (
-        <p
-          className="text-2xs text-text-muted pt-xs border-t border-border-subtle"
-          data-testid="audio-advanced-mode-hint"
-        >
-          Multichannel routing, voice detection tuning, SMPTE/MIDI time code, and diagnostics are
-          available when Advanced / Production Mode is enabled in General settings.
-        </p>
-      ) : null}
+      {hasAdvanced && !searching && (
+        <SettingsDisclosure
+          label={advancedLabel}
+          expanded={showAdvancedSection}
+          onToggle={() => setExpanded(!showAdvancedSection)}
+          testId={showAdvancedSection ? 'audio-advanced-collapse' : 'audio-advanced-mode-hint'}
+        />
+      )}
 
       <SettingsGroup
         visible={
@@ -1013,5 +1001,27 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </SettingsRow>
       </SettingsGroup>
     </SettingsSectionChrome>
+  )
+}
+
+/** Meter updates should never repaint the device list or other settings pages. */
+function InputLevel({ enabled }: { enabled: boolean }): React.JSX.Element {
+  const { levelRms, isCapturing, error } = useAudioCaptureStore()
+  return (
+    <>
+      {' '}
+      <SettingsFieldLabel label="Input level" />
+      <LevelMeter
+        value={levelRms}
+        enabled={enabled}
+        capturing={isCapturing}
+        failed={Boolean(error)}
+      />
+      {error ? (
+        <p className="text-[10px] text-status-danger" data-testid="live-audio-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   )
 }

@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   SlidersHorizontal,
+  SquaresFour,
+  MusicNotes,
+  Images,
+  PresentationChart,
+  Sparkle,
+  Database,
+  Stamp,
   UserCircle,
   Palette,
   Monitor,
@@ -22,7 +29,9 @@ import {
 } from './settingsSearch'
 import { GeneralSection } from './sections/GeneralSection'
 import { AccountSection } from './sections/AccountSection'
-import { AppearanceSection } from './sections/AppearanceSection'
+import { SettingsSectionChrome, SettingsToggleRow } from './sections/SettingsSectionChrome'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { AppearanceSection, ChurchLogoSettings } from './sections/AppearanceSection'
 import { OutputsSection } from './sections/OutputsSection'
 import { MediaSection } from './sections/MediaSection'
 import { AudioSection } from './sections/AudioSection'
@@ -39,6 +48,7 @@ export interface SettingsHubProps {
   initialSection?: SettingsSectionId
   /** Live display list from App (also used for hotplug routing). */
   screens: DisplayInfo[]
+  onResetWorkspaceLayout?: () => void
   onOpenRecent: (project: ProjectMetadata) => Promise<boolean>
 }
 
@@ -47,7 +57,14 @@ const sectionIcons = {
   account: UserCircle,
   appearance: Palette,
   outputs: Monitor,
-  media: Books,
+  workspace: SquaresFour,
+  songs: MusicNotes,
+  scripture: Books,
+  media: Images,
+  branding: Stamp,
+  presentation: PresentationChart,
+  ai: Sparkle,
+  storage: Database,
   audio: Microphone,
   localControl: Broadcast,
   shortcuts: Keyboard,
@@ -56,11 +73,34 @@ const sectionIcons = {
   about: Info
 }
 
+function QuickAccessSetting({
+  library
+}: {
+  library: 'media' | 'slides' | 'songs'
+}): React.JSX.Element {
+  const collapsed = useSettingsStore((s) => s.quickAccessCollapsed[library])
+  const setCollapsed = useSettingsStore((s) => s.setQuickAccessCollapsed)
+  const id = 'quick-' + library
+  const label = { songs: 'songs', slides: 'slide decks', media: 'media' }[library]
+  return (
+    <SettingsToggleRow
+      id={id}
+      htmlFor={id}
+      visible
+      label={`Expand quick access for ${label}`}
+      tooltip="Show pinned, recent and frequently used items when available."
+      checked={collapsed === false}
+      onCheckedChange={(expanded) => void setCollapsed(library, !expanded)}
+    />
+  )
+}
+
 export const SettingsHub: React.FC<SettingsHubProps> = ({
   isOpen,
   onClose,
   initialSection,
   screens,
+  onResetWorkspaceLayout,
   onOpenRecent
 }) => {
   const baseSection = initialSection ?? 'general'
@@ -69,13 +109,19 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
     section: SettingsSectionId
   } | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedMatch, setSelectedMatch] = useState<SettingsSectionId | null>(null)
   const search = React.useRef<HTMLInputElement>(null)
   const content = React.useRef<HTMLDivElement>(null)
 
   const manualSection =
     sectionOverride && sectionOverride.base === baseSection ? sectionOverride.section : baseSection
   const searchResult = useMemo(() => resolveSettingsSearch(searchQuery), [searchQuery])
-  const activeSection = searchResult.section ?? manualSection
+  const activeSection = selectedMatch ?? searchResult.section ?? manualSection
+  const page = SETTINGS_SECTIONS.find((s) => s.id === activeSection)!
+  const activeLink = React.useRef<HTMLButtonElement>(null)
+  React.useLayoutEffect(() => {
+    if (isOpen) activeLink.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isOpen, activeSection, searchQuery])
 
   useEffect(() => {
     if (!isOpen) return
@@ -89,12 +135,22 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
   const handleClose = (): void => {
     setSearchQuery('')
     setSectionOverride(null)
+    setSelectedMatch(null)
     onClose()
   }
 
   const matchingIds = searchResult.matchingIds
   const noMatches = matchingIds !== null && matchingIds.size === 0
 
+  const pageRows = useMemo(
+    () =>
+      new Set(
+        SETTINGS_SEARCH_INDEX.filter(
+          (entry) => entry.section === activeSection && (!matchingIds || matchingIds.has(entry.id))
+        ).map((entry) => entry.id)
+      ),
+    [activeSection, matchingIds]
+  )
   const sidebarSections = useMemo(() => {
     if (matchingIds === null) return SETTINGS_SECTIONS
     if (matchingIds.size === 0) return SETTINGS_SECTIONS
@@ -123,14 +179,17 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
       <div className="flex h-[min(74vh,680px)] min-h-0 overflow-hidden bg-background-elevated">
         <nav
           aria-label="Settings sections"
-          className="flex w-[232px] flex-col shrink-0 border-r border-border-subtle bg-background p-md min-h-0 gap-md"
+          className="flex w-[min(252px,35vw)] flex-col shrink-0 border-r border-border-subtle bg-background p-md min-h-0 gap-md"
           data-testid="settings-hub-sidebar"
         >
           <SearchInput
             ref={search}
             type="search"
             value={searchQuery}
-            onChange={setSearchQuery}
+            onChange={(query) => {
+              setSearchQuery(query)
+              setSelectedMatch(null)
+            }}
             placeholder="Search settings"
             inputSize="md"
             clearable={false}
@@ -138,12 +197,20 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
             aria-label="Search settings"
           />
           <ul className="flex flex-col gap-2xs min-h-0 overflow-y-auto">
-            {sidebarSections.map((section) => {
+            {sidebarSections.map((section, index) => {
               const isActive = !noMatches && activeSection === section.id
               const Icon = sectionIcons[section.id]
               return (
                 <li key={section.id}>
+                  {sidebarSections[index - 1]?.group !== section.group && (
+                    <div
+                      className={`px-sm pb-xs text-xs font-medium text-text-muted ${index ? 'pt-md' : ''}`}
+                    >
+                      {section.group}
+                    </div>
+                  )}
                   <Button
+                    ref={isActive ? activeLink : undefined}
                     type="button"
                     variant="ghost"
                     aria-current={isActive ? 'page' : undefined}
@@ -151,9 +218,10 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                     size="sm"
                     onClick={() => {
                       setSectionOverride({ base: baseSection, section: section.id })
-                      setSearchQuery('')
+                      if (matchingIds && !noMatches) setSelectedMatch(section.id)
+                      else setSearchQuery('')
                     }}
-                    className={`w-full h-auto min-h-9 justify-start gap-sm whitespace-normal py-xs px-sm text-left text-[13px] font-medium ${
+                    className={`w-full h-auto min-h-8 justify-start gap-sm whitespace-normal py-xs px-sm text-left text-[13px] font-medium ${
                       isActive
                         ? 'bg-action-primary/10 text-action-primary hover:bg-action-primary/15'
                         : 'text-text-secondary hover:bg-background-secondary'
@@ -190,34 +258,67 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
               </Button>
             </div>
           ) : (
-            <>
-              {activeSection === 'general' && (
+            <SettingsSectionChrome
+              key={activeSection}
+              title={activeSection === 'shortcuts' ? 'Shortcuts' : page.label}
+              description={page.description}
+            >
+              {pageRows.has('workspace-layout') && onResetWorkspaceLayout && (
+                <div>
+                  <Button variant="secondary" onClick={onResetWorkspaceLayout}>
+                    Reset workspace layout
+                  </Button>
+                  <p className="mt-xs text-xs text-text-secondary">
+                    Restore the default panels without changing your plan or live output.
+                  </p>
+                </div>
+              )}
+              {pageRows.has('church-logo') && <ChurchLogoSettings matchingIds={pageRows} />}
+              {['general', 'workspace', 'presentation', 'branding', 'ai'].includes(
+                activeSection
+              ) && (
                 <GeneralSection
-                  matchingIds={matchingIds}
+                  matchingIds={pageRows}
                   onOpenRecent={onOpenRecent}
                   onClose={handleClose}
                 />
               )}
               {activeSection === 'account' && <AccountSection matchingIds={matchingIds} />}
               {activeSection === 'appearance' && <AppearanceSection matchingIds={matchingIds} />}
-              {activeSection === 'outputs' && (
-                <OutputsSection matchingIds={matchingIds} screens={screens} />
+              {['presentation', 'branding', 'outputs'].includes(activeSection) && (
+                <OutputsSection matchingIds={pageRows} screens={screens} />
               )}
-              {activeSection === 'media' && <MediaSection matchingIds={matchingIds} />}
-              {activeSection === 'audio' && <AudioSection matchingIds={matchingIds} />}
+              {(activeSection === 'songs' || activeSection === 'scripture') && (
+                <MediaSection matchingIds={pageRows} />
+              )}
+              {(['songs', 'media', 'slides'] as const).map((library) =>
+                pageRows.has('quick-' + library) ? (
+                  <QuickAccessSetting key={library} library={library} />
+                ) : null
+              )}
               {activeSection === 'localControl' && (
                 <LocalControlSection matchingIds={matchingIds} />
+              )}
+              {['audio', 'ai', 'storage', 'localControl'].includes(activeSection) && (
+                <AudioSection
+                  matchingIds={pageRows}
+                  searching={matchingIds !== null || activeSection === 'storage'}
+                  advancedLabel={
+                    activeSection === 'audio'
+                      ? 'Routing and voice detection'
+                      : activeSection === 'ai'
+                        ? 'Suggestion and lyric diagnostics'
+                        : 'Timecode inputs and diagnostics'
+                  }
+                />
               )}
               {activeSection === 'shortcuts' && <ShortcutsSection matchingIds={matchingIds} />}
               {activeSection === 'backup' && <BackupSection matchingIds={matchingIds} />}
               {activeSection === 'diagnostics' && (
-                <DiagnosticsSection
-                  matchingIds={matchingIds}
-                  isActive={isOpen && activeSection === 'diagnostics'}
-                />
+                <DiagnosticsSection matchingIds={matchingIds} isActive={isOpen} />
               )}
               {activeSection === 'about' && <AboutSection matchingIds={matchingIds} />}
-            </>
+            </SettingsSectionChrome>
           )}
         </div>
       </div>

@@ -39,10 +39,12 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     promptBeforeAutoStartService
   } = useSettingsStore()
 
+  const needsDirectory = isSettingsRowVisible('default-location', matchingIds)
+  const needsModels = isSettingsRowVisible('local-ai-assistant', matchingIds)
   const [resolvedDefaultDir, setResolvedDefaultDir] = useState<string>('')
 
   useEffect(() => {
-    if (defaultLocation?.trim()) return
+    if (!needsDirectory || defaultLocation?.trim()) return
     let cancelled = false
     void window.api?.project?.getDefaultDirectory?.().then((res) => {
       if (!cancelled && res?.success && res.data) {
@@ -52,7 +54,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     return () => {
       cancelled = true
     }
-  }, [defaultLocation])
+  }, [defaultLocation, needsDirectory])
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
@@ -74,6 +76,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   }, [])
 
   React.useEffect(() => {
+    if (!needsModels) return
     let cancelled = false
     const load = async (): Promise<void> => {
       const res = await window.api?.structuredGeneration?.listModels?.()
@@ -92,7 +95,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       cancelled = true
       unsub?.()
     }
-  }, [])
+  }, [needsModels])
 
   const handleInstallOrActivateSlm = async (modelId: string, installed: boolean): Promise<void> => {
     setSlmBusyModelId(modelId)
