@@ -53,6 +53,7 @@ export interface ServiceFlowProps {
   onRedo?: () => void
   canUndo?: boolean
   canRedo?: boolean
+  onBrowseLibrary?: (tab: 'songs' | 'scriptures') => void
   onAddItem?: (
     action: 'song' | 'scripture' | 'presentation' | 'other' | 'media-file' | 'document-file'
   ) => void
@@ -77,40 +78,12 @@ export interface ServiceFlowProps {
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
-const TYPE_META: Record<
-  ProjectItem['type'],
-  { Icon: React.ElementType; label: string; color: string; bg: string }
-> = {
-  song: {
-    Icon: MusicNote,
-    label: 'Song',
-    color: 'text-violet-400',
-    bg: 'bg-violet-400/10'
-  },
-  scripture: {
-    Icon: BookOpen,
-    label: 'Scripture',
-    color: 'text-amber-400',
-    bg: 'bg-amber-400/10'
-  },
-  presentation: {
-    Icon: Presentation,
-    label: 'Slides',
-    color: 'text-sky-400',
-    bg: 'bg-sky-400/10'
-  },
-  media: {
-    Icon: Video,
-    label: 'Media',
-    color: 'text-emerald-400',
-    bg: 'bg-emerald-400/10'
-  },
-  other: {
-    Icon: Gear,
-    label: 'Other',
-    color: 'text-text-muted',
-    bg: 'bg-background-tertiary'
-  }
+const TYPE_META: Record<ProjectItem['type'], { Icon: React.ElementType; label: string }> = {
+  song: { Icon: MusicNote, label: 'Song' },
+  scripture: { Icon: BookOpen, label: 'Scripture' },
+  presentation: { Icon: Presentation, label: 'Slides' },
+  media: { Icon: Video, label: 'Media' },
+  other: { Icon: Gear, label: 'Other' }
 }
 
 // ─── Sortable row ─────────────────────────────────────────────────────────────
@@ -159,7 +132,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
     zIndex: isDragging ? 10 : undefined
   }
 
-  const { Icon, label, color, bg } = TYPE_META[item.type]
+  const { Icon, label } = TYPE_META[item.type]
 
   const handleSaveRename = (): void => {
     if (editTitle.trim() && editTitle.trim() !== item.title) {
@@ -236,36 +209,25 @@ const SortableItem: React.FC<SortableItemProps> = ({
       ref={setNodeRef}
       style={style}
       onClick={() => onSelect(item.id)}
-      onDoubleClick={() => onDoubleClickItem?.(item.id)}
-      className={`group relative flex items-center gap-xs px-xs py-sm rounded-lg cursor-pointer transition-all duration-fast select-none ${
+      onDoubleClick={(event) => {
+        if (
+          isEditing ||
+          (event.target as Element).closest('button, input, [role="button"], [role="menu"]')
+        )
+          return
+        onDoubleClickItem?.(item.id)
+      }}
+      className={`group relative flex shrink-0 items-center gap-xs pl-xs pr-2xs min-h-9 rounded-md cursor-pointer transition-colors select-none ${
         isActive
-          ? 'bg-gradient-to-r from-indigo-600/90 to-violet-600/80 text-white shadow-md'
-          : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
-      } ${isDragging ? 'shadow-xl ring-1 ring-action-primary/40' : ''}`}
+          ? 'bg-action-primary/10 text-action-primary'
+          : 'text-text-primary hover:bg-background-secondary'
+      } ${isDragging ? 'shadow-md ring-1 ring-action-primary/40' : ''}`}
     >
-      {/* Left accent bar */}
-      <div
-        className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r-full transition-all duration-fast ${
-          isActive
-            ? 'h-6 bg-white/60'
-            : isLive
-              ? 'h-6 bg-status-live animate-pulse'
-              : 'h-0 group-hover:h-4 bg-action-primary/60'
-        }`}
-      />
-
-      {/* Index number */}
-      <span
-        className={`flex-shrink-0 text-[10px] font-mono w-4 text-right ml-xs ${
-          isActive ? 'text-white/50' : 'text-text-muted'
-        }`}
-      >
+      <span className="shrink-0 min-w-4 text-right text-[11px] tabular-nums text-text-muted">
         {index + 1}
       </span>
-
-      {/* Type icon */}
-      <span className={`flex-shrink-0 ${isActive ? 'text-white/80' : color}`}>
-        <Icon size={14} weight="bold" />
+      <span className={isActive ? 'text-action-primary' : 'text-text-secondary'} title={label}>
+        <Icon size={15} weight={isActive ? 'fill' : 'regular'} />
       </span>
 
       {/* Title / Inline Rename */}
@@ -284,12 +246,8 @@ const SortableItem: React.FC<SortableItemProps> = ({
         />
       ) : (
         <span
-          onDoubleClick={() => {
-            setIsEditing(true)
-            setEditTitle(item.title)
-          }}
-          className="text-[11px] font-semibold truncate flex-1 leading-tight"
-          title="Double click to rename"
+          className="text-xs font-medium truncate flex-1 leading-tight"
+          title={onDoubleClickItem ? `${item.title} · Double-click to go live` : item.title}
         >
           {item.title}
         </span>
@@ -297,49 +255,29 @@ const SortableItem: React.FC<SortableItemProps> = ({
 
       {/* Notes Indicator */}
       {item.notes && item.notes.trim() && (
-        <span
-          className={`flex-shrink-0 cursor-pointer p-[2px] rounded hover:bg-background-secondary/30 transition-colors ${
-            isActive
-              ? 'text-white/70 hover:text-white'
-              : 'text-text-muted hover:text-text-secondary'
-          }`}
-          onClick={(e) => {
-            e.stopPropagation()
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="size-6 p-0 text-text-secondary"
+          onClick={(event) => {
+            event.stopPropagation()
             onEditNotes?.(item.id)
           }}
           title={`Notes: ${item.notes}`}
         >
-          <FileText size={11} weight="bold" />
-        </span>
+          <FileText size={14} />
+        </Button>
       )}
 
-      {/* Type badge — hidden when active to save space */}
-      {!isActive && (
-        <span
-          className={`flex-shrink-0 text-[8px] font-extrabold uppercase tracking-wide px-[5px] py-[2px] rounded-full ${color} ${bg}`}
-        >
-          {label}
-        </span>
-      )}
-
-      {/* LIVE badge */}
       {isLive && (
-        <span
-          className={`flex-shrink-0 text-[8px] px-xs py-[2px] rounded-full font-extrabold uppercase tracking-widest ${
-            isActive
-              ? 'bg-white/20 text-white'
-              : 'bg-status-live/15 text-status-live border border-status-live/30 animate-pulse'
-          }`}
-        >
+        <span className="shrink-0 rounded px-xs py-0.5 text-[10px] font-semibold bg-status-live/15 text-status-live">
           Live
         </span>
       )}
 
       {/* Options Dropdown */}
-      <div
-        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity ml-2xs flex items-center"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="shrink-0 flex items-center" onClick={(e) => e.stopPropagation()}>
         <Dropdown
           align="right"
           trigger={
@@ -349,11 +287,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
               size="sm"
               title="Item options"
               aria-label="Item options"
-              className={`h-auto p-[2px] rounded hover:bg-background-secondary/35 ${
-                isActive
-                  ? 'text-white/60 hover:text-white'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
+              className="size-6 p-0 rounded text-text-secondary hover:text-text-primary"
             >
               <DotsThreeVertical size={13} weight="bold" />
             </Button>
@@ -367,9 +301,8 @@ const SortableItem: React.FC<SortableItemProps> = ({
         {...attributes}
         {...listeners}
         onClick={(e) => e.stopPropagation()}
-        className={`flex-shrink-0 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity ml-sm mr-xs flex items-center ${
-          isActive ? 'text-white/50' : 'text-text-muted hover:text-text-primary'
-        }`}
+        className="shrink-0 flex items-center justify-center w-5 h-7 rounded cursor-grab active:cursor-grabbing text-text-muted hover:text-text-primary"
+        aria-label={`Reorder ${item.title}`}
         title="Drag to reorder"
       >
         <DotsSix size={14} weight="bold" />
@@ -391,6 +324,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   canUndo,
   canRedo,
   onAddItem,
+  onBrowseLibrary,
   onDropFiles,
   onDropUnresolved,
   onRemoveItem,
@@ -481,11 +415,11 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         </div>
       )}
       {/* Toolbar — actions only; panel title lives on Dockview tab (VRS-196) */}
-      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-end shrink-0">
-        <div className="flex items-center gap-xs">
+      <div className="px-xs py-1 border-b border-border-subtle shrink-0">
+        <div className="flex items-center gap-0.5">
           {isOpeningProject && (
             <span
-              className="text-[9px] font-semibold text-action-primary animate-pulse mr-xs"
+              className="text-[11px] truncate text-action-primary"
               data-testid="opening-project-indicator"
             >
               <span className={PANE_DENSITY_CLASS.compactOnly}>Opening…</span>
@@ -500,7 +434,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               disabled={!canUndo}
               title="Undo (Ctrl+Z)"
               aria-label="Undo"
-              className="h-auto p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30"
+              className="size-6 p-0 text-text-secondary disabled:opacity-40"
             >
               <ArrowCounterClockwise size={12} weight="bold" />
             </Button>
@@ -513,26 +447,43 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               disabled={!canRedo}
               title="Redo (Ctrl+Y)"
               aria-label="Redo"
-              className="h-auto p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30"
+              className="size-6 p-0 text-text-secondary disabled:opacity-40"
             >
               <ArrowClockwise size={12} weight="bold" />
             </Button>
           )}
           {onAddItem && (
             <Dropdown
-              align="right"
+              align="left"
+              className="order-first mr-auto"
               trigger={
                 <Button
                   variant="ghost"
                   size="sm"
                   title="Add new item"
                   aria-label="Add new item"
-                  className="h-auto p-[3px] text-text-secondary hover:text-action-primary"
+                  className="gap-1 h-7 px-xs text-xs text-action-primary hover:bg-action-primary/10"
                 >
-                  <Plus size={12} weight="bold" />
+                  <Plus size={14} weight="bold" /> Add item
                 </Button>
               }
               items={[
+                ...(onBrowseLibrary
+                  ? [
+                      {
+                        id: 'browse-songs',
+                        label: 'Choose a song…',
+                        icon: <MusicNote size={14} />,
+                        onClick: () => onBrowseLibrary('songs')
+                      },
+                      {
+                        id: 'browse-scriptures',
+                        label: 'Choose scripture…',
+                        icon: <BookOpen size={14} />,
+                        onClick: () => onBrowseLibrary('scriptures')
+                      }
+                    ]
+                  : []),
                 {
                   id: 'add-media-file',
                   label: 'Add Media File…',
@@ -557,7 +508,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                   size="sm"
                   title="Timeline options"
                   aria-label="Timeline options"
-                  className="h-auto p-[3px] text-text-secondary hover:text-action-primary"
+                  className="size-6 p-0 text-text-secondary"
                 >
                   <DotsThree size={14} weight="bold" />
                 </Button>
@@ -597,7 +548,10 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               ]}
             />
           )}
-          <span className={PANE_DENSITY_CLASS.badge} title={`${items.length} agenda items`}>
+          <span
+            className="hidden @[320px]:inline px-xs text-[11px] tabular-nums text-text-muted"
+            title={`${items.length} agenda items`}
+          >
             {items.length}
           </span>
         </div>
@@ -646,10 +600,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
 
           {!isOpeningProject && items.length === 0 && (
             <div className="flex-1 flex flex-col items-center justify-center py-2xs gap-3xs text-center">
-              <span className="text-[10px] text-text-muted font-medium opacity-70">
-                No items in service
-              </span>
-              <span className="text-[10px] text-text-muted">Use + to add an item</span>
+              <span className="text-xs text-text-secondary font-medium">No items in service</span>
+              <span className="text-[11px] text-text-muted">Use + to add an item</span>
               {suggestedSongs.length > 0 && onAddSuggestedSong && (
                 <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
                   <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">

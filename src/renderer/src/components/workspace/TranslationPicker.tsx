@@ -19,11 +19,8 @@ export function TranslationPicker(): React.ReactElement | null {
   const showSecondary = installed.length > 1
 
   return (
-    <div
-      data-testid="translation-picker"
-      className="flex items-center gap-2xs overflow-x-auto shrink-0 min-w-0"
-    >
-      <div className="flex items-center gap-2xs shrink-0">
+    <div data-testid="translation-picker" className="flex items-center gap-2xs shrink-0 min-w-0">
+      <div className="flex items-center gap-2xs min-w-0 overflow-x-auto">
         {installed.map((bible) => {
           const isPrimary = bible.id === primaryTranslationId
           const isSecondary = bible.id === secondaryTranslationId
@@ -31,12 +28,17 @@ export function TranslationPicker(): React.ReactElement | null {
             <Button
               key={bible.id}
               type="button"
-              variant={isPrimary ? 'primary' : 'secondary'}
+              variant="ghost"
+              aria-pressed={isPrimary}
               size="sm"
               title={bible.name || bible.id}
               onClick={() => void setPrimary(bible.id)}
-              className={`h-6 min-w-0 px-xs text-[10px] font-bold shrink-0 ${
-                isSecondary ? 'ring-1 ring-accent/60' : ''
+              className={`h-6 min-w-0 px-xs text-[11px] font-semibold shrink-0 ${
+                isPrimary
+                  ? 'bg-action-primary/10 text-action-primary'
+                  : isSecondary
+                    ? 'underline underline-offset-2'
+                    : 'text-text-secondary'
               }`}
             >
               {bible.id}
@@ -53,7 +55,7 @@ export function TranslationPicker(): React.ReactElement | null {
             <SelectTrigger
               aria-label="Secondary translation"
               data-testid="secondary-translation-select"
-              className="h-6 w-auto min-w-[76px] px-xs text-[10px] bg-background border-border-subtle"
+              className="h-6 w-auto min-w-[76px] max-w-[105px] px-xs text-[11px] bg-background border-border-subtle"
             >
               <SelectValue />
             </SelectTrigger>

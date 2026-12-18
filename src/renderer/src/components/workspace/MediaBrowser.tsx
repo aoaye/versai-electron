@@ -22,7 +22,6 @@ import {
   Check,
   Warning,
   Link,
-  MagnifyingGlass,
   Copy,
   ArrowsClockwise,
   FilePdf,
@@ -37,7 +36,7 @@ import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { parseAudioTopologyJson } from '../../../../shared/audioTopology'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
-import { Modal, Input, Button, Popover } from '../ui'
+import { Modal, Input, SearchInput, Button, Popover } from '../ui'
 import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
@@ -49,6 +48,7 @@ import { createThumbnailQueue } from '../../utils/thumbnailQueue'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
 import { QuickAccessStrip } from './QuickAccessStrip'
 import {
+  NEAT_CONFIGS,
   makeSolidColorBackground,
   parseSolidColorBackground,
   SOLID_BLACK_BACKGROUND
@@ -57,6 +57,21 @@ import { PANE_DENSITY_CLASS } from './paneDensity'
 import { closeSlideDeckSessionsForResource } from '../../documents/slideDeckDocumentActions'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import { formatMediaDuration } from '../../../../shared/timeFormat'
+
+// Use each motion preset's own palette without creating a WebGL context per thumbnail.
+const systemLoops = [
+  { id: 'builtin-black', name: SOLID_BLACK_BACKGROUND, kind: 'black' as const },
+  { id: 'builtin-color', name: 'Custom Color', kind: 'color' as const },
+  ...Object.entries(NEAT_CONFIGS).map(([name, preset], index) => {
+    const colors = preset.colors.filter(({ enabled }) => enabled).map(({ color }) => color)
+    return {
+      id: `loop${index + 1}`,
+      name,
+      kind: 'neat' as const,
+      thumbnail: `radial-gradient(ellipse at 12% 18%, ${colors[0]}, transparent 75%), radial-gradient(ellipse at 86% 90%, ${colors.at(-1)}, transparent 75%), linear-gradient(120deg, ${colors.join(',')})`
+    }
+  })
+]
 
 const MEDIA_GRID_SCOPE_HANDLERS = {
   ArrowLeft: () => true,
@@ -139,7 +154,9 @@ const MediaVirtualCell = function MediaVirtualCell({
     <div style={style} className="p-[6px] box-border">
       <div
         onClick={(e) => onItemClick(e, item, index, items)}
-        onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+        onDoubleClick={() => {
+          if (!isMissing) onDoubleClickMedia?.(item.filePath)
+        }}
         onContextMenu={(e) => {
           if (!selectedIds.includes(item.id)) {
             setSelectedIds([item.id])
@@ -190,7 +207,7 @@ const MediaVirtualCell = function MediaVirtualCell({
             </span>
           )}
         </div>
-        <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+        <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
           {item.title}
         </div>
       </div>
@@ -967,16 +984,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     await importFiles({ toast, updateToast })
   }
 
-  // System background loops + solid built-ins (Background Media root)
-  const systemLoops = [
-    { id: 'builtin-black', name: SOLID_BLACK_BACKGROUND, thumbnail: '⬛', kind: 'black' as const },
-    { id: 'builtin-color', name: 'Custom Color', thumbnail: '🎨', kind: 'color' as const },
-    { id: 'loop1', name: 'Ambient Purple Motion', thumbnail: '🟣', kind: 'neat' as const },
-    { id: 'loop2', name: 'Ethereal Cloud Slow', thumbnail: '☁️', kind: 'neat' as const },
-    { id: 'loop3', name: 'Golden Particle Spark', thumbnail: '✨', kind: 'neat' as const },
-    { id: 'loop4', name: 'Midnight Deep Blue Wave', thumbnail: '🌊', kind: 'neat' as const }
-  ]
-
   const isBuiltInSelected = (item: (typeof systemLoops)[number]): boolean => {
     if (selectedIds.includes(item.id)) return true
     if (item.kind === 'black') return previewBackgroundMedia === SOLID_BLACK_BACKGROUND
@@ -1197,7 +1204,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Bar 1: Categories tab bar (left) + folder/import & Audio Channels actions (right) */}
-      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs shrink-0">
+      <div className="px-sm border-b border-border-subtle bg-background-elevated flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs py-0.5 shrink-0">
         <div className="flex basis-full flex-wrap items-center gap-1 min-w-0 @[800px]:basis-auto @[800px]:flex-1">
           {TABS.map(({ id, label, Icon }) => (
             <Button
@@ -1209,17 +1216,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               aria-label={label}
               aria-pressed={activeCategory === id}
               onClick={() => setActiveCategory(id)}
-              className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-xs py-[5px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
+              className={`h-7 [&_svg]:size-[unset] gap-1 px-xs text-[11px] font-medium shrink-0 ${
                 activeCategory === id
-                  ? 'text-action-primary'
-                  : 'text-text-muted hover:text-text-secondary'
+                  ? 'text-action-primary bg-action-primary/10'
+                  : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
               <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
-              {activeCategory === id && (
-                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
-              )}
             </Button>
           ))}
         </div>
@@ -1246,7 +1250,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 size="sm"
                 disabled={currentFolderId === null}
                 onClick={() => navigateToFolder(null, 'Root')}
-                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer disabled:cursor-default flex items-center gap-1 text-[10px] font-bold disabled:opacity-45"
+                className="h-7 px-xs gap-1 text-[11px] text-text-secondary disabled:hidden"
                 title={
                   currentFolderId
                     ? `Back to Root (current: ${breadcrumbs[breadcrumbs.length - 1]?.name ?? 'Folder'})`
@@ -1287,7 +1291,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setModalState({ type: 'createFolder', value: '' })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
+                className="h-7 px-xs gap-1 text-[11px] text-text-secondary"
                 title="Create new folder"
                 aria-label="New Folder"
               >
@@ -1299,7 +1303,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={handleImportTrigger}
-                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
+                className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary bg-action-primary/10 hover:bg-action-primary/15"
                 title="Import media file"
                 aria-label="Import File"
               >
@@ -1404,19 +1408,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       {/* Slide Category & Search Filter Toolbar */}
       {activeCategory === 'slides' && (
         <div className="px-sm py-3xs border-b border-border-subtle bg-background-secondary/10 flex flex-wrap items-center justify-between gap-xs shrink-0">
-          <div className="relative flex-1 min-w-[140px] max-w-xs">
-            <MagnifyingGlass
-              size={12}
-              className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted z-10"
-            />
-            <Input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search slide decks..."
-              className="h-auto min-h-0 w-full pl-[24px] pr-xs py-[2px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
-            />
-          </div>
+          <SearchInput
+            placeholder="Search slide decks..."
+            aria-label="Search slide decks"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            containerClassName="flex-1 min-w-[130px] max-w-xs"
+          />
           <div className="flex items-center gap-[4px] overflow-x-auto scrollbar-none">
             {['All', 'Sermon', 'Announcement', 'Notice', 'Timer', 'General'].map((cat) => (
               <Button
@@ -1424,11 +1422,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-pressed={categoryFilter === cat}
                 onClick={() => setCategoryFilter(cat)}
                 className={`h-auto min-h-0 [&_svg]:size-[unset] px-2xs py-[2px] rounded text-[10px] font-semibold cursor-pointer border transition-colors ${
                   categoryFilter === cat
-                    ? 'bg-action-primary text-white border-action-primary'
-                    : 'bg-background hover:bg-background-secondary text-text-muted border-border-subtle'
+                    ? 'bg-action-primary/10 text-action-primary border-transparent'
+                    : 'hover:bg-background-secondary text-text-secondary border-transparent'
                 }`}
               >
                 <span className={PANE_DENSITY_CLASS.iconOnly}>{cat.charAt(0)}</span>
@@ -1488,52 +1487,50 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
           {!loading && activeCategory === 'slides' && (
             <>
-              {/* New Deck Card */}
               <div
-                onClick={handleCreateNewDeck}
-                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-                title="Create a new slide deck"
+                className="grid grid-cols-2 gap-1 w-44 shrink-0"
+                role="group"
+                aria-label="Create or import a presentation"
               >
-                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                  <Plus size={16} weight="bold" />
-                </div>
-                <div className="text-[10px] font-bold text-action-primary">New Deck</div>
-              </div>
-
-              {/* Import PowerPoint Card */}
-              <div
-                onClick={handleImportPowerPoint}
-                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-[#d24726]/60 hover:border-[#d24726] rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-                title="Import PowerPoint presentation (.pptx / .ppsx / .ppt)"
-              >
-                <div className="text-xl flex items-center justify-center h-10 w-10 bg-[#d24726]/10 text-[#d24726] rounded-full">
-                  <Presentation size={16} weight="bold" />
-                </div>
-                <div className="text-[10px] font-bold text-[#d24726]">Import PPTX</div>
-              </div>
-
-              {/* Import ODP Card */}
-              <div
-                onClick={handleImportOdp}
-                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-                title="Import an OpenDocument Presentation (.odp)"
-              >
-                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                  <BookOpen size={16} weight="bold" />
-                </div>
-                <div className="text-[10px] font-bold text-action-primary">Import ODP</div>
-              </div>
-
-              {/* Import PDF Card */}
-              <div
-                onClick={handleImportPdf}
-                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-                title="Import a PDF document"
-              >
-                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                  <FilePdf size={16} weight="bold" />
-                </div>
-                <div className="text-[10px] font-bold text-action-primary">Import PDF</div>
+                {[
+                  {
+                    label: 'New Deck',
+                    title: 'Create a new slide deck',
+                    Icon: Plus,
+                    run: handleCreateNewDeck
+                  },
+                  {
+                    label: 'Import PPTX',
+                    title: 'Import PowerPoint presentation (.pptx / .ppsx / .ppt)',
+                    Icon: Presentation,
+                    run: handleImportPowerPoint
+                  },
+                  {
+                    label: 'Import ODP',
+                    title: 'Import an OpenDocument Presentation (.odp)',
+                    Icon: BookOpen,
+                    run: handleImportOdp
+                  },
+                  {
+                    label: 'Import PDF',
+                    title: 'Import a PDF document',
+                    Icon: FilePdf,
+                    run: handleImportPdf
+                  }
+                ].map(({ label, title, Icon, run }) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={run}
+                    title={title}
+                    className="flex-col gap-0.5 h-11 px-1 rounded-md bg-background-secondary/60 hover:bg-action-primary/10 hover:text-action-primary text-[11px] text-text-secondary"
+                  >
+                    <Icon size={16} />
+                    {label}
+                  </Button>
+                ))}
               </div>
 
               {/* List of Decks */}
@@ -1563,24 +1560,18 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     title="Right-click for options. Double-click to add to agenda."
                   >
                     <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                      {isImported
-                        ? importType === 'pdf'
-                          ? '📄'
-                          : importType === 'odp'
-                            ? '📊'
-                            : '📈'
-                        : '🔲'}
+                      {importType === 'pdf' ? <FilePdf size={22} /> : <Presentation size={22} />}
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                      <div className="text-xs font-medium text-text-primary truncate text-center">
                         {deck.title}
                       </div>
-                      <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
+                      <div className="text-[10px] text-text-muted text-center flex items-center justify-center gap-1">
                         <span>
                           {count} {count === 1 ? 'Slide' : 'Slides'}
                         </span>
                         {deck.category && deck.category !== 'General' && (
-                          <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                          <span className="min-w-0 truncate text-[9px] bg-action-primary/10 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
                             {deck.category}
                           </span>
                         )}
@@ -1625,7 +1616,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                             onDoubleClickMedia?.(item.name)
                           }
                         }}
-                        className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm relative ${
+                        className={`shrink-0 w-[148px] h-[108px] bg-background-elevated border rounded-md p-1 flex flex-col gap-1 cursor-pointer transition-colors relative ${
                           isSelected
                             ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
                             : 'border-border-subtle hover:border-action-primary'
@@ -1663,7 +1654,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                               />
                             </>
                           ) : (
-                            item.thumbnail
+                            <div
+                              className="absolute inset-0"
+                              style={{ background: item.thumbnail }}
+                            />
                           )}
                           {isSelected && (
                             <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
@@ -1671,7 +1665,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                             </div>
                           )}
                         </div>
-                        <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                        <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
                           {item.name}
                         </div>
                       </div>
@@ -1692,7 +1686,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                   <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
                     <Folder size={28} weight="fill" className="text-[#facc15]" />
                   </div>
-                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                  <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
                     {folder.name}
                   </div>
                 </div>
@@ -1768,7 +1762,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 <div className="text-xl flex items-center justify-center h-12 bg-background-secondary rounded-sm">
                   {item.thumbnail}
                 </div>
-                <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                <div className="text-xs font-medium text-text-primary truncate text-center">
                   {item.name}
                 </div>
               </div>

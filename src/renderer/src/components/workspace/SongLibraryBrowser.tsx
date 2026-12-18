@@ -1,29 +1,27 @@
 import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  MagnifyingGlass,
   Star,
   Tag,
   ArrowsDownUp,
   Plus,
   MusicNote,
   BookOpen,
-  XCircle,
   Spinner,
   Pencil,
   DotsThreeVertical,
   Trash,
+  UploadSimple,
   DownloadSimple
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
-import { Button, Dropdown, Input, Tabs, VirtualList, type RowComponentProps } from '../ui'
+import { Button, Dropdown, SearchInput, Tabs, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
-import { PANE_DENSITY_CLASS } from './paneDensity'
 
 const SONG_ROW_HEIGHT = 40
 
@@ -82,25 +80,25 @@ const SongRow = function SongRow({
       id: 'add-flow',
       label: 'Add to Agenda',
       onClick: () => onAddSongToFlow(song),
-      icon: <Plus size={11} weight="bold" />
+      icon: <Plus size={14} weight="regular" />
     },
     {
       id: 'edit-song',
       label: 'Edit Song',
       onClick: () => onEditSong(song),
-      icon: <Pencil size={11} weight="bold" />
+      icon: <Pencil size={14} weight="regular" />
     },
     {
       id: 'export-song',
       label: 'Export Song',
       onClick: () => onExportSong(song),
-      icon: <DownloadSimple size={11} weight="bold" />
+      icon: <DownloadSimple size={14} weight="regular" />
     },
     {
       id: 'delete-song',
       label: 'Delete Song',
       onClick: () => onDeleteSong(song),
-      icon: <Trash size={11} weight="bold" />,
+      icon: <Trash size={14} weight="regular" />,
       variant: 'danger' as const
     }
   ]
@@ -108,58 +106,56 @@ const SongRow = function SongRow({
   return (
     <div style={style}>
       <div
-        onClick={(e) => {
-          e.stopPropagation()
-          onSelectSong(song)
-        }}
-        onDoubleClick={(e) => {
-          e.stopPropagation()
-          e.preventDefault()
-          onDoubleClickSong(song)
-        }}
-        className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer h-full ${
-          isSelected ? 'bg-background-secondary' : 'bg-transparent hover:bg-background-secondary/35'
+        className={`group flex items-center justify-between px-xs gap-1 rounded-md transition-colors h-full ${
+          isSelected ? 'bg-action-primary/10' : 'hover:bg-background-secondary/60'
         }`}
         title="Click to preview, Double click to add to Agenda"
       >
-        <div className="flex flex-col min-w-0 flex-1 pr-xs">
-          <span className="text-[11px] font-semibold truncate text-text-primary">{song.title}</span>
-          <span className="text-[9px] text-text-muted truncate">
-            {song.artist || 'Unknown Artist'}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="flex flex-col items-start justify-center gap-0 min-w-0 flex-1 p-0 h-full hover:bg-transparent"
+          aria-pressed={isSelected}
+          onClick={() => onSelectSong(song)}
+          onDoubleClick={() => onDoubleClickSong(song)}
+        >
+          <span
+            className={`w-full text-left text-xs font-medium truncate ${isSelected ? 'text-action-primary' : 'text-text-primary'}`}
+          >
+            {song.title}
           </span>
-        </div>
+          {song.artist && (
+            <span className="w-full text-left text-[11px] font-normal text-text-muted truncate">
+              {song.artist}
+            </span>
+          )}
+        </Button>
 
-        <div className="flex items-center gap-[3px] shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center shrink-0">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onEditSong(song)
-            }}
-            className="p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
+            onClick={() => onEditSong(song)}
+            className="size-6 p-0 text-text-muted hover:text-text-primary"
             title="Edit song"
           >
-            <Pencil size={11} weight="bold" />
+            <Pencil size={14} weight="regular" />
           </Button>
 
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleFavorite(song.id)
-            }}
-            className={`p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
+            onClick={() => toggleFavorite(song.id)}
+            className={`size-6 p-0 ${
               song.isFavorite
                 ? 'text-amber-400 opacity-100'
-                : 'text-text-muted/30 hover:text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100'
+                : 'text-text-muted hover:text-text-primary'
             }`}
             title={song.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
           >
-            <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
+            <Star size={14} weight={song.isFavorite ? 'fill' : 'bold'} />
           </Button>
 
           <Dropdown
@@ -169,10 +165,10 @@ const SongRow = function SongRow({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
+                className="size-6 p-0 text-text-muted hover:text-text-primary flex items-center justify-center"
                 title="More options"
               >
-                <DotsThreeVertical size={11} weight="bold" />
+                <DotsThreeVertical size={14} weight="regular" />
               </Button>
             }
             items={dropdownItems}
@@ -336,14 +332,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-2xs @[300px]:px-md py-xs border-b border-border-subtle bg-background-secondary/40 flex flex-wrap items-center justify-between gap-[2px] shrink-0">
+      <div className="px-xs py-0.5 border-b border-border-subtle flex items-center justify-between gap-1 shrink-0">
         <div className="flex items-center min-w-0">
           <Tabs
             size="sm"
             variant="underline"
             activeId={activeTab}
             onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
-            className="border-b-0 @max-[300px]:gap-0 @max-[300px]:[&_[role=tab]]:px-xs @max-[300px]:[&_[role=tab]>span]:hidden"
+            className="border-b-0 gap-0 [&_[role=tab]]:px-xs @max-[325px]:[&_[role=tab]>span]:hidden"
             items={[
               {
                 id: 'songs',
@@ -393,20 +389,22 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 ? 'Select a song to add it to Agenda'
                 : 'Select verses to add them to Agenda'
           }
-          className={`p-[5px] h-auto min-h-0 rounded-md transition-all focus:outline-none border flex items-center justify-center ${
-            isAddEnabled
-              ? 'bg-action-primary text-white border-transparent hover:bg-action-primary-hover cursor-pointer shadow-sm'
-              : 'bg-background-secondary text-text-muted/40 cursor-not-allowed border-border-subtle/50'
-          }`}
+          className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
-          <span className="whitespace-nowrap px-2xs text-[10px]">Add to Agenda</span>
+          <Plus size={13} weight="bold" />
+          <span className="hidden @[280px]:inline">Add to Agenda</span>
+          <span className="@[280px]:hidden">Add</span>
         </Button>
       </div>
 
       {!collapsed &&
         (activeTab === 'songs' ? (
           <>
-            <div aria-label="Song actions" role="group" className="flex gap-xs px-xs pt-xs">
+            <div
+              aria-label="Song actions"
+              role="group"
+              className="flex items-center gap-xs px-xs pt-1"
+            >
               {(Object.keys(songActions) as SongAction[]).map((id) => (
                 <Button
                   key={id}
@@ -415,9 +413,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   }}
                   type="button"
                   size="xs"
-                  className="focus:ring-2 focus:ring-action-primary"
+                  variant="ghost"
+                  className="h-6 gap-1 px-xs text-[11px] text-text-secondary hover:text-action-primary focus:ring-2 focus:ring-action-primary"
                   onClick={() => onSongAction(id)}
                 >
+                  {id === 'new-song' ? <Plus size={13} /> : <UploadSimple size={13} />}
                   {songActions[id]}
                 </Button>
               ))}
@@ -426,31 +426,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               data-testid="song-library-toolbar"
               className="px-xs py-[5px] border-b border-border-subtle bg-background-elevated flex items-center gap-2xs shrink-0 min-w-0"
             >
-              <div className="relative flex items-center flex-1 min-w-[72px]">
-                <MagnifyingGlass
-                  size={12}
-                  className="absolute left-xs text-text-muted pointer-events-none"
-                />
-                <Input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Search songs..."
-                  className="w-full h-auto text-[11px] bg-background border border-border-subtle rounded-md pl-[24px] pr-[22px] py-[3px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
-                />
-                {searchQuery && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear song search"
-                    className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0 flex items-center justify-center"
-                  >
-                    <XCircle size={12} weight="fill" />
-                  </Button>
-                )}
-              </div>
+              <SearchInput
+                value={searchQuery}
+                onChange={handleSearchChange}
+                aria-label="Search songs"
+                clearLabel="Clear song search"
+                placeholder="Search songs..."
+                containerClassName="flex-1 min-w-0"
+              />
 
               <div className="flex items-center gap-2xs shrink-0">
                 <Button
@@ -460,13 +443,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   onClick={() => setFavoritesOnly(!favoritesOnly)}
                   aria-pressed={favoritesOnly}
                   title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
-                  className={`p-[5px] h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                  className={`size-7 p-0 shrink-0 ${
                     favoritesOnly
-                      ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
-                      : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                      ? 'bg-action-primary/10 text-action-primary'
+                      : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
+                  <Star size={14} weight={favoritesOnly ? 'fill' : 'bold'} />
                 </Button>
 
                 <Dropdown
@@ -477,18 +460,18 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       variant="ghost"
                       size="sm"
                       title="Filter by tag"
-                      className={`px-xs py-[4px] h-auto min-h-0 max-w-[96px] border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all shrink-0 ${
+                      className={`px-xs h-7 min-w-7 max-w-[86px] text-[11px] gap-1 shrink-0 ${
                         selectedTagId
                           ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
-                          : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                          : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       <Tag
-                        size={10}
+                        size={14}
                         weight={selectedTagId ? 'fill' : 'bold'}
                         className="shrink-0"
                       />
-                      <span className={`${PANE_DENSITY_CLASS.labelVisible} truncate`}>
+                      <span className="hidden @[390px]:inline truncate">
                         {selectedTag ? selectedTag.name : 'Tags'}
                       </span>
                     </Button>
@@ -498,13 +481,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       id: 'all-tags',
                       label: 'All Tags',
                       onClick: () => setSelectedTagId(null),
-                      icon: <Tag size={10} weight="bold" />
+                      icon: <Tag size={14} weight="bold" />
                     },
                     ...tagsList.map((tag) => ({
                       id: tag.id,
                       label: tag.name,
+                      active: selectedTagId === tag.id,
                       onClick: () => setSelectedTagId(tag.id),
-                      icon: <Tag size={10} weight="bold" />
+                      icon: <Tag size={14} weight="bold" />
                     }))
                   ]}
                 />
@@ -517,32 +501,34 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       variant="ghost"
                       size="sm"
                       title={sortLabels[sortBy]}
-                      className="px-xs py-[4px] h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all shrink-0"
+                      className="px-xs h-7 min-w-7 text-[11px] gap-1 text-text-secondary shrink-0"
                     >
-                      <ArrowsDownUp size={10} weight="bold" className="shrink-0" />
-                      <span className={`${PANE_DENSITY_CLASS.labelVisible} truncate`}>
-                        {sortLabels[sortBy]}
-                      </span>
+                      <ArrowsDownUp size={14} weight="bold" className="shrink-0" />
+                      <span className="hidden @[390px]:inline truncate">{sortLabels[sortBy]}</span>
                     </Button>
                   }
                   items={[
                     {
                       id: 'sort-title',
+                      active: sortBy === 'title',
                       label: 'Alphabetical: Title',
                       onClick: () => setSortBy('title')
                     },
                     {
                       id: 'sort-artist',
+                      active: sortBy === 'artist',
                       label: 'Alphabetical: Artist',
                       onClick: () => setSortBy('artist')
                     },
                     {
                       id: 'sort-recent',
+                      active: sortBy === 'recent',
                       label: 'Recently Used',
                       onClick: () => setSortBy('recent')
                     },
                     {
                       id: 'sort-popular',
+                      active: sortBy === 'popular',
                       label: 'Most Used',
                       onClick: () => setSortBy('popular')
                     }
@@ -591,14 +577,25 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   />
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
-                  <MusicNote size={24} weight="thin" className="text-text-muted" />
-                  <span className="text-[10px] text-text-muted font-medium">
+                <div className="flex-1 flex flex-col items-center justify-center p-xs gap-1 text-center overflow-auto">
+                  <span className="text-xs text-text-secondary font-medium">
                     {searchLoading ? 'Searching…' : 'No songs found'}
                   </span>
-                  <span className="text-[9px] text-text-muted/70">
-                    Try adjusting your filters or search
-                  </span>
+                  {!searchLoading && (searchQuery || favoritesOnly || selectedTagId) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="text-action-primary"
+                      onClick={() => {
+                        setSearchQuery('')
+                        setSelectedTagId(null)
+                        setFavoritesOnly(false)
+                      }}
+                    >
+                      Clear search and filters
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

@@ -18,7 +18,7 @@ import {
 } from '../../stores'
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
-import { Badge, Banner, Button, Input, SegmentedControl } from '../ui'
+import { Badge, Banner, Button, Input, SearchInput, SegmentedControl } from '../ui'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
@@ -60,21 +60,6 @@ interface ScriptureLibraryBrowserProps {
 }
 
 type ScriptureSubTab = 'lookup' | 'search' | 'favorites' | 'recents'
-
-interface BookCategory {
-  name: string
-  color: string
-}
-
-function getBookCategory(bookNum: number): BookCategory {
-  if (bookNum <= 5) return { name: 'Law', color: 'bg-[#7c5a3c]' }
-  if (bookNum <= 17) return { name: 'History', color: 'bg-[#d97706]' }
-  if (bookNum <= 22) return { name: 'Poetry', color: 'bg-[#b91c1c]' }
-  if (bookNum <= 39) return { name: 'Prophets', color: 'bg-[#7e22ce]' }
-  if (bookNum <= 44) return { name: 'Gospels & Acts', color: 'bg-[#0891b2]' }
-  if (bookNum <= 65) return { name: 'Epistles', color: 'bg-[#059669]' }
-  return { name: 'Revelation', color: 'bg-[#84cc16]' }
-}
 
 export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({
   projectId,
@@ -124,10 +109,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     clearRecents
   } = useScriptureStore()
 
-  const { toast } = useToast()
+  const { toast, updateToast } = useToast()
   const { scriptureBrowseMode, searchCorpusMode, searchTranslationIds, updateSettings } =
     useSettingsStore()
-  const { installedBibles } = useBibleStore()
+  const { installedBibles, installTranslation } = useBibleStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
   const previewGenerationRef = useRef(0)
@@ -345,7 +330,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     presentGeneratedSlides(slides)
     toast(`Presenting ${title} live`, 'success')
   }
-  const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('reference')
+  const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('keyword')
   const [searchInput, setSearchInput] = useState('')
   const [highlightedResult, setHighlightedResult] = useState(0)
   const [refSearchValue, setRefSearchValue] = useState('')
@@ -353,12 +338,40 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const lastInputLength = React.useRef(0)
   const composedRef = refInputFocused ? refSearchValue : verseSelection.formattedReference
 
+  const results = React.useMemo(
+    () =>
+      lastSearchBackend === 'like' && searchResults.length > 0
+        ? searchResults.map((v) => ({
+            key: v.id,
+            bookNumber: v.bookNumber,
+            bookName: v.bookName,
+            chapter: v.chapter,
+            verseStart: v.verse,
+            verseEnd: v.verse,
+            endChapter: undefined,
+            source: 'substring',
+            text: v.text,
+            secondary: v.secondarySnippet
+          }))
+        : retrievalResults.map((row) => ({
+            key: `${row.canonicalVerseId}-${row.spanEndVerseId}`,
+            bookNumber: row.bookNumber,
+            bookName: row.bookName,
+            chapter: row.chapter,
+            verseStart: row.verseStart,
+            verseEnd: row.verseEnd,
+            endChapter: row.endChapter,
+            source: row.sources.join(' · '),
+            text: row.text,
+            secondary: undefined
+          })),
+    [lastSearchBackend, searchResults, retrievalResults]
+  )
+
   const resultListHandlers = React.useMemo(
     () => ({
       ArrowDown: () => {
-        const state = useScriptureStore.getState()
-        const count = Math.max(state.retrievalResults.length, state.searchResults.length)
-        setHighlightedResult((index) => Math.min(index + 1, Math.max(count - 1, 0)))
+        setHighlightedResult((index) => Math.min(index + 1, Math.max(results.length - 1, 0)))
         return true
       },
       ArrowUp: () => {
@@ -368,7 +381,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       ArrowLeft: () => true,
       ArrowRight: () => true
     }),
-    []
+    [results.length]
   )
   const resultListScope = useKeyboardScope('result-list', resultListHandlers)
 
@@ -603,30 +616,50 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
   if (installed.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-md text-center bg-background-elevated">
-        <BookOpen size={36} className="text-text-muted/40 mb-sm" />
+      <div className="flex-1 min-h-0 overflow-auto flex flex-col items-center justify-center gap-xs p-xs text-center">
         <span className="text-xs font-semibold text-text-primary">No Bible Translations</span>
-        <span className="text-[10px] text-text-muted mt-2xs max-w-[200px]">
-          Please go to Settings to install one of the supported Bible formats.
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          onClick={() => void installTranslation({ toast, updateToast })}
+        >
+          <Plus size={14} /> Install Translation
+        </Button>
+        <span className="text-[11px] text-text-secondary">
+          OpenSong, Zefania, OSIS, USX or USFM
         </span>
       </div>
     )
   }
 
+  const referenceInput = (
+    <Input
+      type="text"
+      value={composedRef}
+      onChange={handleRefSearchChange}
+      onFocus={handleRefInputFocus}
+      onBlur={handleRefInputBlur}
+      placeholder="John 3:16 or 1 Kings 11:2-4,7,12-18"
+      aria-label="Composed scripture reference"
+      className="flex-1 w-full min-w-0 h-7 bg-background-field px-xs text-xs text-text-primary placeholder:text-text-muted"
+    />
+  )
+
   return (
-    <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden text-xs">
+    <div className="flex flex-col flex-1 min-h-0 bg-background-elevated select-none overflow-hidden text-xs">
       {/* Translation Selector Bar */}
-      <div className="px-xs py-[4px] border-b border-border-subtle bg-background-secondary/35 shrink-0">
+      <div className="px-xs py-[4px] border-b border-border-subtle bg-background-elevated shrink-0">
         <TranslationPicker />
       </div>
 
       {/* Sub tabs */}
-      <div className="flex border-b border-border-subtle shrink-0 bg-background/50">
+      <div className="flex shrink-0 px-xs gap-0.5">
         {(
           [
             { id: 'lookup', label: 'Lookup', icon: <BookOpen size={11} /> },
             { id: 'search', label: 'Search', icon: <MagnifyingGlass size={11} /> },
-            { id: 'favorites', label: 'Favs', icon: <Star size={11} /> },
+            { id: 'favorites', label: 'Favorites', icon: <Star size={11} /> },
             { id: 'recents', label: 'History', icon: <Clock size={11} /> }
           ] as const
         ).map((tab) => (
@@ -639,13 +672,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               setRefInputFocused(false)
               setSubTab(tab.id)
             }}
-            className={`flex-1 py-[4px] h-auto min-h-0 flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all rounded-none ${
+            aria-pressed={subTab === tab.id}
+            className={`flex-1 px-0.5 h-7 gap-1 font-medium text-[11px] rounded-md transition-colors ${
               subTab === tab.id
-                ? 'border-action-primary text-text-primary bg-background-elevated'
-                : 'border-transparent text-text-muted hover:text-text-primary hover:bg-background-secondary/30'
+                ? 'text-action-primary bg-action-primary/10'
+                : 'text-text-secondary hover:text-text-primary'
             }`}
           >
-            {tab.icon}
+            <span className="hidden @[335px]:inline-flex">{tab.icon}</span>
             {tab.label}
           </Button>
         ))}
@@ -656,17 +690,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         {/* Tab 1: Lookup */}
         {subTab === 'lookup' && (
           <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-            <div className="px-xs py-2xs border-b border-border-subtle/50 bg-background/40 flex items-center gap-xs shrink-0">
-              <Input
-                type="text"
-                value={composedRef}
-                onChange={handleRefSearchChange}
-                onFocus={handleRefInputFocus}
-                onBlur={handleRefInputBlur}
-                placeholder="Select verses"
-                aria-label="Composed scripture reference"
-                className="flex-1 min-w-0 h-auto bg-transparent border-0 shadow-none text-[10px] font-semibold text-text-primary placeholder:text-text-muted/50 focus:outline-none focus-visible:ring-0"
-              />
+            <div className="p-xs flex items-center gap-xs shrink-0">
+              {referenceInput}
               <Button
                 type="button"
                 variant="ghost"
@@ -687,6 +712,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             >
               {/* Books Grid (Left, Resizable) */}
               <div
+                role="group"
+                aria-label="Books"
                 data-testid="scripture-lookup-books"
                 style={{ width: effectiveBookWidth }}
                 className="shrink-0 overflow-y-auto overflow-x-hidden p-2xs"
@@ -699,7 +726,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   }}
                 >
                   {books.map((b) => {
-                    const category = getBookCategory(b.bookNumber)
                     const isSelected = activeBook?.bookNumber === b.bookNumber
                     const displayLabel = formatBookRailLabel(b, bookLabelMode)
                     return (
@@ -710,11 +736,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         size="sm"
                         onClick={() => handleBookClick(b)}
                         aria-label={b.bookName}
-                        className={`${pickerDensity.bookLabelClass} min-w-0 w-full truncate leading-tight font-semibold px-[2px] py-[4px] h-auto min-h-0 rounded text-white text-center cursor-pointer transition-all border ${
+                        aria-pressed={isSelected}
+                        className={`${pickerDensity.bookLabelClass} min-w-0 w-full truncate font-medium px-0.5 h-6 rounded text-center transition-colors ${
                           isSelected
-                            ? 'border-white ring-1 ring-white/50 scale-[0.97]'
-                            : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
-                        } ${category.color}`}
+                            ? 'bg-action-primary text-primary-foreground'
+                            : 'text-text-primary bg-background-secondary/50 hover:bg-action-primary/10'
+                        }`}
                         title={b.bookName}
                       >
                         {displayLabel}
@@ -742,6 +769,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
               {/* Chapters Grid (Middle) */}
               <div
+                role="group"
+                aria-label="Chapters"
                 data-testid="scripture-lookup-chapters"
                 className="flex-1 min-w-0 border-r border-border-subtle/50 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start"
               >
@@ -761,11 +790,13 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-pressed={isSelected}
+                          title={`Chapter ${ch}`}
                           onClick={() => handleChapterClick(ch)}
-                          className={`${pickerDensity.chipLabelClass} min-w-0 font-bold py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} min-w-0 font-medium px-0 h-6 rounded text-center transition-colors ${
                             isSelected
-                              ? 'bg-action-primary text-white'
-                              : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                              ? 'bg-action-primary text-primary-foreground'
+                              : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary'
                           }`}
                         >
                           {ch}
@@ -781,6 +812,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               {/* Verses Grid (Right) */}
               <div
                 {...verseSelection.verseGridScope}
+                role="group"
+                aria-label="Verses"
                 data-testid="scripture-lookup-verses"
                 className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
               >
@@ -802,11 +835,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           variant="ghost"
                           size="sm"
                           aria-pressed={isSelected}
+                          title={`Verse ${v}`}
                           onClick={(event) => verseSelection.onVerseClick(v, event)}
-                          className={`${pickerDensity.chipLabelClass} min-w-0 font-medium py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} min-w-0 font-medium px-0 h-6 rounded text-center transition-colors ${
                             isSelected
-                              ? 'bg-action-accent text-white'
-                              : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                              ? 'bg-action-primary text-primary-foreground'
+                              : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary'
                           } ${focused ? 'ring-1 ring-action-primary' : ''}`}
                         >
                           {v}
@@ -824,78 +858,49 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
         {/* Tab 2: Keyword Search */}
         {subTab === 'search' && (
-          <div className="flex-1 overflow-hidden flex flex-col bg-background/20 border-b border-border-subtle/50">
-            {/* Search Type Toggle */}
-            <div className="px-sm pt-xs border-b border-border-subtle/30 flex gap-xs shrink-0">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setSearchMode('reference')}
-                className={`pb-xs h-auto min-h-0 text-[10px] font-bold border-b-2 cursor-pointer transition-all rounded-none ${
-                  searchMode === 'reference'
-                    ? 'border-action-primary text-text-primary'
-                    : 'border-transparent text-text-muted hover:text-text-primary'
-                }`}
-              >
-                By Reference
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setSearchMode('keyword')}
-                className={`pb-xs h-auto min-h-0 text-[10px] font-bold border-b-2 cursor-pointer transition-all rounded-none ${
-                  searchMode === 'keyword'
-                    ? 'border-action-primary text-text-primary'
-                    : 'border-transparent text-text-muted hover:text-text-primary'
-                }`}
-              >
-                Semantic
-              </Button>
+          <div className="flex-1 overflow-y-auto flex flex-col">
+            <div className="flex gap-xs px-xs pt-xs shrink-0">
+              {(
+                [
+                  { id: 'keyword', label: 'Semantic' },
+                  { id: 'reference', label: 'By Reference' }
+                ] as const
+              ).map(({ id, label }) => (
+                <Button
+                  key={id}
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  aria-pressed={searchMode === id}
+                  onClick={() => setSearchMode(id)}
+                  className={`h-6 text-[11px] px-xs ${searchMode === id ? 'text-action-primary font-semibold' : 'text-text-secondary'}`}
+                >
+                  {label}
+                </Button>
+              ))}
             </div>
 
             {searchMode === 'reference' ? (
-              <div className="p-sm flex flex-col gap-xs shrink-0">
-                <div className="relative flex items-center">
-                  <MagnifyingGlass
-                    size={12}
-                    className="absolute left-xs text-text-muted pointer-events-none"
-                  />
-                  <Input
-                    type="text"
-                    value={composedRef}
-                    onChange={handleRefSearchChange}
-                    onFocus={handleRefInputFocus}
-                    onBlur={handleRefInputBlur}
-                    placeholder="John 3:16 or 1 Kings 11:2-4,7,12-18"
-                    className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
-                  />
-                </div>
-                <div className="text-[9px] text-text-muted italic px-xs">
-                  Commas separate verse runs; semicolons separate chapters.
+              <div className="p-xs flex flex-col gap-xs shrink-0">
+                {referenceInput}
+                <div className="text-[11px] text-text-secondary px-xs">
+                  Separate verse groups with commas and chapters with semicolons.
                 </div>
               </div>
             ) : (
-              <div className="flex-1 overflow-hidden flex flex-col">
+              <div className="flex-1 flex flex-col">
                 <form
                   onSubmit={handleSearchSubmit}
-                  className="p-sm border-b border-border-subtle/50 flex flex-col gap-2xs shrink-0"
+                  className="p-xs border-b border-border-subtle flex flex-col gap-2xs shrink-0"
                 >
                   <div className="flex gap-2xs">
-                    <div className="relative flex-1 flex items-center">
-                      <MagnifyingGlass
-                        size={12}
-                        className="absolute left-xs text-text-muted pointer-events-none"
-                      />
-                      <Input
-                        type="text"
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Ask or quote (e.g. God so loved the world)..."
-                        className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted focus:outline-none"
-                      />
-                    </div>
+                    <SearchInput
+                      value={searchInput}
+                      onChange={setSearchInput}
+                      placeholder="Ask or quote a passage"
+                      aria-label="Ask or quote a passage"
+                      containerClassName="flex-1 min-w-0"
+                    />
                     <Button
                       type="submit"
                       variant="primary"
@@ -1065,63 +1070,22 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   )}
                 </form>
 
-                <div
-                  {...resultListScope}
-                  className="flex-1 overflow-y-auto p-xs flex flex-col gap-[3px] outline-none"
-                >
+                <div {...resultListScope} className="p-xs flex flex-col gap-[3px] outline-none">
                   {loading ? (
                     <div className="flex flex-col items-center justify-center py-xl text-text-muted gap-2xs">
                       <Spinner size={16} className="animate-spin text-action-primary" />
                       <span className="text-[10px]">Searching scripture...</span>
                     </div>
-                  ) : searchMode === 'keyword' &&
-                    lastSearchBackend === 'like' &&
-                    searchResults.length > 0 ? (
-                    searchResults.map((v, index) => (
-                      <div
-                        key={v.id}
+                  ) : results.length > 0 ? (
+                    results.map((row, index) => (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        key={row.key}
+                        onFocus={() => setHighlightedResult(index)}
                         onClick={() =>
-                          loadPassage(v.bookNumber, v.bookName, v.chapter, v.verse, v.verse)
-                        }
-                        onContextMenu={(e) =>
-                          handleContextMenu(e, {
-                            bookNumber: v.bookNumber,
-                            bookName: v.bookName,
-                            chapter: v.chapter,
-                            verseStart: v.verse,
-                            verseEnd: v.verse
-                          })
-                        }
-                        className={`p-xs rounded border cursor-pointer transition-colors ${
-                          index === highlightedResult
-                            ? 'bg-action-accent/15 border-action-primary/50'
-                            : 'bg-background/40 hover:bg-background-secondary border-border-subtle/30'
-                        }`}
-                      >
-                        <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
-                          <span>
-                            {v.bookName} {v.chapter}:{v.verse}
-                          </span>
-                          <span className="text-2xs text-text-secondary font-normal">
-                            substring
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
-                          {v.text}
-                        </p>
-                        {v.secondarySnippet ? (
-                          <p className="text-[9px] text-text-secondary line-clamp-2 leading-snug mt-[2px] italic">
-                            {v.secondarySnippet}
-                          </p>
-                        ) : null}
-                      </div>
-                    ))
-                  ) : retrievalResults.length > 0 ? (
-                    retrievalResults.map((row, index) => (
-                      <div
-                        key={`${row.canonicalVerseId}-${row.spanEndVerseId}`}
-                        onClick={() =>
-                          loadPassage(
+                          void loadPassage(
                             row.bookNumber,
                             row.bookName,
                             row.chapter,
@@ -1130,41 +1094,33 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                             row.endChapter
                           )
                         }
-                        onContextMenu={(e) =>
-                          handleContextMenu(e, {
-                            bookNumber: row.bookNumber,
-                            bookName: row.bookName,
-                            chapter: row.chapter,
-                            verseStart: row.verseStart,
-                            verseEnd: row.verseEnd,
-                            endChapter: row.endChapter
-                          })
-                        }
-                        className={`p-xs rounded border cursor-pointer transition-colors ${
+                        onContextMenu={(event) => handleContextMenu(event, row)}
+                        className={`w-full h-auto shrink-0 items-stretch flex-col gap-1 px-xs py-2 text-left whitespace-normal rounded-md ${
                           index === highlightedResult
-                            ? 'bg-action-accent/15 border-action-primary/50'
-                            : 'bg-background/40 hover:bg-background-secondary border-border-subtle/30'
+                            ? 'bg-action-primary/10'
+                            : 'hover:bg-background-secondary'
                         }`}
                       >
-                        <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
+                        <span className="flex flex-wrap justify-between gap-1 text-[11px] font-semibold text-action-primary">
                           <span>
                             {row.bookName}{' '}
                             {row.endChapter && row.endChapter !== row.chapter
                               ? `${row.chapter}:${row.verseStart}–${row.endChapter}:${row.verseEnd}`
-                              : `${row.chapter}:${
-                                  row.verseStart === row.verseEnd
-                                    ? row.verseStart
-                                    : `${row.verseStart}–${row.verseEnd}`
-                                }`}
+                              : `${row.chapter}:${row.verseStart}${row.verseStart === row.verseEnd ? '' : `–${row.verseEnd}`}`}
                           </span>
-                          <span className="text-2xs text-text-secondary font-normal">
-                            {row.sources.join(' · ')}
+                          <span className="text-[10px] text-text-secondary font-normal">
+                            {row.source}
                           </span>
-                        </div>
-                        <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
+                        </span>
+                        <span className="text-xs font-normal text-text-primary line-clamp-2 leading-snug">
                           {row.text}
-                        </p>
-                      </div>
+                        </span>
+                        {row.secondary && (
+                          <span className="text-[11px] text-text-secondary font-normal line-clamp-2 leading-snug">
+                            {row.secondary}
+                          </span>
+                        )}
+                      </Button>
                     ))
                   ) : searchQuery ? (
                     <div className="text-center py-lg text-xs text-text-secondary flex flex-col gap-2xs items-center">

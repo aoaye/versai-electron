@@ -39,12 +39,12 @@ function Row({
   if (!items.length) return null
   return (
     <div className="flex flex-col gap-[2px]">
-      <div className="flex items-center gap-2xs px-2xs text-[8px] font-bold uppercase tracking-wide text-text-muted">
+      <div className="flex items-center gap-2xs px-2xs text-[11px] font-medium text-text-muted">
         {icon}
         {label}
       </div>
       <div className="flex flex-wrap gap-[3px]">
-        {items.slice(0, 8).map((item) => (
+        {items.map((item) => (
           <Button
             key={item.id}
             type="button"
@@ -52,7 +52,7 @@ function Row({
             size="sm"
             title={item.subtitle || item.title}
             onClick={() => onSelect(item.id)}
-            className="max-w-[120px] truncate px-2xs py-[2px] h-auto min-h-0 rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated text-text-primary hover:border-action-primary/40 hover:bg-action-primary/5 cursor-pointer transition-colors"
+            className="max-w-[120px] truncate px-2xs py-[2px] h-auto min-h-0 rounded-sm text-[11px] font-medium bg-background-secondary/60 text-text-primary hover:border-action-primary/40 hover:bg-action-primary/5 cursor-pointer transition-colors"
           >
             {item.title}
           </Button>
@@ -73,10 +73,20 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
   const collapsed = useSettingsStore((s) => s.quickAccessCollapsed[section] ?? true)
   const setQuickAccessCollapsed = useSettingsStore((s) => s.setQuickAccessCollapsed)
 
-  const totalCount = useMemo(
-    () => Math.min(pinned.length, 8) + Math.min(recent.length, 8) + Math.min(frequent.length, 8),
-    [pinned.length, recent.length, frequent.length]
-  )
+  const groups = useMemo(() => {
+    const seen = new Set<string>()
+    const unique = (entries: QuickAccessItem[]): QuickAccessItem[] =>
+      entries.filter(({ id }) => {
+        if (seen.has(id)) return false
+        seen.add(id)
+        return true
+      })
+    return [
+      { label: 'Pinned', Icon: PushPin, items: unique(pinned.slice(0, 8)) },
+      { label: 'Recent', Icon: ClockCounterClockwise, items: unique(recent.slice(0, 8)) },
+      { label: 'Frequent', Icon: ChartLineUp, items: unique(frequent.slice(0, 8)) }
+    ]
+  }, [pinned, recent, frequent])
 
   if (!pinned.length && !recent.length && !frequent.length) return null
 
@@ -100,33 +110,22 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
         ) : (
           <CaretDown size={10} weight="bold" className="text-text-muted shrink-0" />
         )}
-        <span className="text-[9px] font-bold uppercase tracking-wide text-text-muted">
-          Quick Access
-        </span>
-        <span className="text-[8px] text-text-muted/70 font-mono ml-auto tabular-nums">
-          {totalCount}
+        <span className="text-[11px] font-medium text-text-secondary">Quick Access</span>
+        <span className="text-[11px] text-text-muted ml-auto tabular-nums">
+          {groups.reduce((total, group) => total + group.items.length, 0)}
         </span>
       </Button>
       {!collapsed && (
-        <div className="flex flex-col gap-xs max-h-[96px] overflow-y-auto">
-          <Row
-            label="Pinned"
-            icon={<PushPin size={10} weight="fill" />}
-            items={pinned}
-            onSelect={onSelect}
-          />
-          <Row
-            label="Recent"
-            icon={<ClockCounterClockwise size={10} weight="bold" />}
-            items={recent}
-            onSelect={onSelect}
-          />
-          <Row
-            label="Frequent"
-            icon={<ChartLineUp size={10} weight="bold" />}
-            items={frequent}
-            onSelect={onSelect}
-          />
+        <div className="flex flex-col gap-xs max-h-[min(96px,32cqh)] overflow-y-auto">
+          {groups.map(({ label, Icon, items }) => (
+            <Row
+              key={label}
+              label={label}
+              icon={<Icon size={12} />}
+              items={items}
+              onSelect={onSelect}
+            />
+          ))}
         </div>
       )}
     </div>

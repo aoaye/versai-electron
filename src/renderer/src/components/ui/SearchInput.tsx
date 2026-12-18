@@ -13,6 +13,7 @@ export interface SearchInputProps extends Omit<
   onClear?: () => void
   shortcut?: string
   clearable?: boolean
+  clearLabel?: string
   containerClassName?: string
 }
 
@@ -29,6 +30,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
       inputSize = 'sm',
       shortcut,
       clearable = true,
+      clearLabel = 'Clear search',
       placeholder = 'Search',
       className,
       containerClassName,
@@ -84,7 +86,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
                 variant="ghost"
                 size="xs"
                 onClick={handleClear}
-                aria-label="Clear search"
+                aria-label={clearLabel}
                 className="h-5 w-5 p-0 text-text-muted hover:text-text-primary"
               >
                 <X size={11} weight="bold" />
