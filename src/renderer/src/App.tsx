@@ -37,7 +37,7 @@ import type { SettingsSectionId } from './components/settings/settingsSearch'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
-import { LaunchBackdrop, LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
+import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
 import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
 import { ClearAgendaDialog } from './components/workspace/dialogs/ClearAgendaDialog'
@@ -179,7 +179,7 @@ function clearForegroundPreviewBackgroundIfNeeded(
 // Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
 function App(): React.JSX.Element {
-  const { theme, isDark, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { toast } = useToast()
   useLiveAudioCapture()
   useAudioCaptureToast(toast)
@@ -1561,21 +1561,27 @@ function App(): React.JSX.Element {
     ]
   )
 
-  const handleOpenPlan = useCallback((): void => {
-    window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
-      if (res.success && res.data) {
-        window.api.project.open(res.data).then((pRes) => {
-          if (pRes.success && pRes.data) {
-            handleProjectOpenSuccess(pRes.data)
-            toast(`Opened plan: ${pRes.data.metadata.name}`, 'success')
-            setIsLaunchModalOpen(false)
-          } else {
-            toast(pRes.error?.message || 'Failed to open plan', 'danger')
-          }
-        })
+  const openPlanFile = useCallback(
+    async (path: string): Promise<boolean> => {
+      const result = await window.api.project.open(path)
+      if (!result.success || !result.data) {
+        toast(result.error?.message || 'Failed to open plan', 'danger')
+        return false
       }
+      handleProjectOpenSuccess(result.data)
+      toast(`Opened plan: ${result.data.metadata.name}`, 'success')
+      setIsLaunchModalOpen(false)
+      return true
+    },
+    [handleProjectOpenSuccess, toast]
+  )
+
+  const handleOpenPlan = useCallback((): void => {
+    void window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
+      if (res.success && res.data) return openPlanFile(res.data)
+      return false
     })
-  }, [handleProjectOpenSuccess, toast])
+  }, [openPlanFile])
 
   useEffect(() => {
     if (!isNewProjectModalOpen) return
@@ -1676,22 +1682,13 @@ function App(): React.JSX.Element {
     setNewProjectError('')
   }, [])
 
-  const handleOpenRecentFromLaunch = useCallback(
-    (project: ProjectMetadata): void => {
-      void (async () => {
-        const res = await window.api.project.open(project.path)
-        if (res.success && res.data) {
-          handleProjectOpenSuccess(res.data)
-          toast(`Opened plan: ${res.data.metadata.name}`, 'success')
-          setIsLaunchModalOpen(false)
-        } else {
-          toast(res.error?.message || 'Failed to open plan', 'danger')
-          const updated = recentProjects.filter((p) => p.path !== project.path)
-          void updateSettings({ recentProjects: updated })
-        }
-      })()
+  const handleOpenRecent = useCallback(
+    async (project: ProjectMetadata): Promise<boolean> => {
+      if (await openPlanFile(project.path)) return true
+      void updateSettings({ recentProjects: recentProjects.filter((p) => p.path !== project.path) })
+      return false
     },
-    [handleProjectOpenSuccess, toast, recentProjects, updateSettings]
+    [openPlanFile, recentProjects, updateSettings]
   )
 
   const handleSavePlan = useCallback((): void => {
@@ -2299,7 +2296,6 @@ function App(): React.JSX.Element {
           }}
           onCheckUpdates={() => toast('Checking for updates...', 'info')}
         />
-        {isLaunchModalOpen && <LaunchBackdrop isDark={isDark} />}
         <WorkspaceHeader
           hasActiveProject={!!activeProject}
           autosaveStatus={autosaveStatus}
@@ -2759,8 +2755,7 @@ function App(): React.JSX.Element {
         }}
         initialSection={settingsSection}
         screens={screens}
-        onProjectOpenSuccess={handleProjectOpenSuccess}
-        onDismissLaunch={() => setIsLaunchModalOpen(false)}
+        onOpenRecent={handleOpenRecent}
       />
 
       <LaunchDialog
@@ -2778,7 +2773,7 @@ function App(): React.JSX.Element {
           setIsNewProjectModalOpen(true)
         }}
         onOpenPlan={handleOpenPlan}
-        onOpenRecent={handleOpenRecentFromLaunch}
+        onOpenRecent={handleOpenRecent}
       />
 
       <EditNotesDialog

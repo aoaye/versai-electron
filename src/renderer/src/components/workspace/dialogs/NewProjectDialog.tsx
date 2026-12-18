@@ -39,24 +39,41 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
   onBrowseDirectory,
   onCreate
 }) => {
+  const formId = React.useId()
+  const nameInput = React.useRef<HTMLInputElement>(null)
+  const selectedTemplate = templates.find((template) => template.id === templateId)
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
       title="Create a service plan"
+      contentProps={{
+        onOpenAutoFocus: (event) => {
+          event.preventDefault()
+          nameInput.current?.focus()
+        }
+      }}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={onCreate}>
+          <Button variant="primary" type="submit" form={formId}>
             Create Plan
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-md py-sm">
+      <form
+        className="flex flex-col gap-lg"
+        id={formId}
+        onSubmit={(event) => {
+          event.preventDefault()
+          onCreate()
+        }}
+      >
         <Input
+          ref={nameInput}
           label="Plan name"
           placeholder="e.g. Sunday Morning Worship"
           value={name}
@@ -64,7 +81,7 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
         />
         <div className="flex flex-col gap-2xs">
           <Label className="text-xs font-semibold text-text-secondary">
-            Order of Service Template
+            Order of service template
           </Label>
           <Select value={templateId} onValueChange={onTemplateChange}>
             <SelectTrigger className="h-9 text-xs" aria-label="Order of service template">
@@ -73,30 +90,39 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
             <SelectContent>
               {templates.map((t) => (
                 <SelectItem key={t.id} value={t.id}>
-                  {t.name} — {t.description}
+                  {t.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {selectedTemplate?.description && (
+            <p className="text-xs text-text-secondary">{selectedTemplate.description}</p>
+          )}
         </div>
         <div className="flex flex-col gap-2xs">
-          <Label className="text-xs font-semibold text-text-secondary">Plan folder</Label>
+          <Label htmlFor={formId + '-folder'} className="text-xs font-semibold text-text-secondary">
+            Plan folder
+          </Label>
           <div className="flex gap-xs">
             <Input
+              id={formId + '-folder'}
+              title={path}
               readOnly
               placeholder="No directory selected"
               value={path}
-              className="flex-1 cursor-not-allowed"
+              className="min-w-0 flex-1 truncate"
             />
-            <Button variant="secondary" size="sm" onClick={onBrowseDirectory}>
+            <Button type="button" variant="secondary" onClick={onBrowseDirectory}>
               Browse...
             </Button>
           </div>
         </div>
         {error && (
-          <p className="text-xs text-status-danger font-semibold mt-xs font-sans">{error}</p>
+          <p role="alert" className="text-xs text-status-danger font-semibold mt-xs font-sans">
+            {error}
+          </p>
         )}
-      </div>
+      </form>
     </Dialog>
   )
 }

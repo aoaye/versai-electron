@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
+import { RecentPlans } from '../../workspace/RecentPlans'
 import { Trash } from '@phosphor-icons/react'
 import { Badge, Button, Input, SegmentedControl, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
-import type { PresentationMode, ProjectData, ProjectMetadata } from '../../../../../shared/types'
+import type { PresentationMode, ProjectMetadata } from '../../../../../shared/types'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
 import {
   SettingsSectionChrome,
@@ -15,16 +16,14 @@ import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface GeneralSectionProps {
   matchingIds: Set<string> | null
-  onProjectOpenSuccess: (project: ProjectData) => void
+  onOpenRecent: (project: ProjectMetadata) => Promise<boolean>
   onClose: () => void
-  onDismissLaunch?: () => void
 }
 
 export const GeneralSection: React.FC<GeneralSectionProps> = ({
   matchingIds,
-  onProjectOpenSuccess,
-  onClose,
-  onDismissLaunch
+  onOpenRecent,
+  onClose
 }) => {
   const { toast } = useToast()
   const {
@@ -243,60 +242,30 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
 
         <SettingsRow id="recent-projects" visible={show('recent-projects')}>
           <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-text-secondary">Recent Services</span>
+            <span className="text-xs font-semibold text-text-secondary">Recent plans</span>
             {recentProjects && recentProjects.length > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   clearRecentProjects()
-                  toast('Recent services history cleared', 'info')
+                  toast('Recent plans cleared', 'info')
                 }}
-                className="h-auto p-0 text-[10px] text-status-danger hover:underline hover:bg-transparent"
+                className="h-auto p-0 text-xs text-text-secondary hover:underline hover:bg-transparent"
               >
                 Clear History
               </Button>
             )}
           </div>
 
-          {recentProjects && recentProjects.length > 0 ? (
-            <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs">
-              {recentProjects.map((project: ProjectMetadata) => (
-                <div
-                  key={project.id}
-                  className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
-                >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
-                    <span className="font-semibold text-text-primary truncate">{project.name}</span>
-                    <span className="text-[10px] text-text-muted truncate font-mono">
-                      {project.path}
-                    </span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      const res = await window.api.project.open(project.path)
-                      if (res.success && res.data) {
-                        onProjectOpenSuccess(res.data)
-                        toast(`Opened plan: ${res.data.metadata.name}`, 'success')
-                        onClose()
-                        onDismissLaunch?.()
-                      } else {
-                        toast(res.error?.message || 'Failed to open plan', 'danger')
-                        const updated = recentProjects.filter((p) => p.path !== project.path)
-                        updateSettings({ recentProjects: updated })
-                      }
-                    }}
-                  >
-                    Open
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-text-muted italic">No recent services yet.</p>
-          )}
+          <div className="max-h-48 overflow-y-auto">
+            <RecentPlans
+              projects={recentProjects ?? []}
+              onOpen={async (project) => {
+                if (await onOpenRecent(project)) onClose()
+              }}
+            />
+          </div>
         </SettingsRow>
 
         <SettingsRow id="custom-templates" visible={show('custom-templates')}>

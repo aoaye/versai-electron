@@ -15,8 +15,8 @@ export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
 }) => (
   <div className="w-full flex flex-col gap-md">
     <div className="flex flex-col gap-2xs">
-      <h3 className="text-sm font-bold text-text-primary">{title}</h3>
-      <p className="text-xs text-text-muted leading-relaxed">{description}</p>
+      <h3 className="text-lg font-semibold tracking-tight text-text-primary">{title}</h3>
+      <p className="text-[13px] text-text-secondary leading-relaxed">{description}</p>
     </div>
     <div className="w-full flex flex-col gap-xl">{children}</div>
   </div>
@@ -40,7 +40,7 @@ export const SettingsGroup: React.FC<SettingsGroupProps> = ({
   return (
     <div className={`w-full flex flex-col gap-md empty:hidden ${className}`.trim()}>
       {title ? (
-        <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted pt-xs border-t border-border-subtle">
+        <h4 className="text-sm font-semibold text-text-primary pt-md border-t border-border-subtle">
           {title}
         </h4>
       ) : null}
@@ -88,7 +88,7 @@ export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
         : `inline-flex items-center gap-1.5 min-w-0 ${className}`.trim()
     }
   >
-    <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
+    <Label htmlFor={htmlFor} className="text-[13px] font-medium text-text-primary">
       {label}
     </Label>
     {tooltip ? (
@@ -129,8 +129,8 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
   testId
 }) => (
   <SettingsRow id={id} visible={visible}>
-    <div className="flex w-fit max-w-full items-center gap-sm">
-      <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
+    <div className="flex w-full min-h-8 justify-between items-center gap-md">
+      <Label htmlFor={htmlFor} className="text-[13px] font-medium text-text-primary">
         {label}
       </Label>
       <div className="flex items-center gap-xs shrink-0">
@@ -138,7 +138,7 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
           <InfoTooltip
             content={tooltip}
             label={tooltipLabel ?? `${label} information`}
-            side="right"
+            side="left"
           />
         ) : null}
         <Switch

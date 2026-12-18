@@ -92,7 +92,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
     try {
       render(
         <ToastProvider>
-          <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+          <GeneralSection matchingIds={null} onOpenRecent={jest.fn()} onClose={jest.fn()} />
         </ToastProvider>
       )
       expect(screen.queryByTestId('application-language-select')).toBeNull()
@@ -116,7 +116,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
     try {
       render(
         <ToastProvider>
-          <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+          <GeneralSection matchingIds={null} onOpenRecent={jest.fn()} onClose={jest.fn()} />
         </ToastProvider>
       )
 
@@ -138,7 +138,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
     useSettingsStore.setState({ presentationMode: 'preview-live' })
     render(
       <ToastProvider>
-        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+        <GeneralSection matchingIds={null} onOpenRecent={jest.fn()} onClose={jest.fn()} />
       </ToastProvider>
     )
     await user.click(screen.getByRole('radio', { name: 'Direct Live' }))
@@ -256,7 +256,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
 
     const firstRender = render(
       <ToastProvider>
-        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+        <GeneralSection matchingIds={null} onOpenRecent={jest.fn()} onClose={jest.fn()} />
       </ToastProvider>
     )
 
@@ -280,7 +280,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
       <ToastProvider>
         <GeneralSection
           matchingIds={new Set(['advanced-mode'])}
-          onProjectOpenSuccess={jest.fn()}
+          onOpenRecent={jest.fn()}
           onClose={jest.fn()}
         />
       </ToastProvider>
@@ -293,7 +293,7 @@ describe('UI-10 Settings deduplication and formatting', () => {
     // Second mount with an active GGUF model renders modelId badge and Disable button
     render(
       <ToastProvider>
-        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+        <GeneralSection matchingIds={null} onOpenRecent={jest.fn()} onClose={jest.fn()} />
       </ToastProvider>
     )
     expect(await screen.findByRole('button', { name: 'Disable' })).toBeInTheDocument()
