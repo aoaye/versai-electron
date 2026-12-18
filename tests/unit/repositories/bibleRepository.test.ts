@@ -104,7 +104,7 @@ describe('installBibleTranslationAsync', () => {
   })
   it('keeps staged verses invisible and rejects a conflicting install', async () => {
     const verse = { bookNumber: 43, bookName: 'John', chapter: 3, verse: 16, text: 'Original' }
-    const install = () =>
+    const install = (): Promise<void> =>
       installBibleTranslationAsync('TST', 'Original Bible', 'English', 'en', [verse], () => {})
     const pending = install()
     expect(getDb().select().from(bibleTranslations).all()).toHaveLength(0)

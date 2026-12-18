@@ -5,6 +5,12 @@ module.exports = {
   content: ['./src/renderer/index.html', './src/renderer/src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      textColor: {
+        'action-primary': 'var(--text-link)',
+        'action-primary-hover': 'var(--text-link)',
+        'action-accent': 'var(--text-link)',
+        'action-accent-hover': 'var(--text-link)'
+      },
       colors: {
         foreground: 'var(--foreground)',
         card: {
@@ -106,7 +112,8 @@ module.exports = {
         'border-subtle': 'var(--border-subtle)',
         'border-strong': 'var(--border-strong)',
         action: {
-          primary: 'var(--action-primary)',
+          primary:
+            'color-mix(in srgb, var(--action-primary) calc(<alpha-value> * 100%), transparent)',
           'primary-hover': 'var(--action-primary-hover)',
           'primary-active': 'var(--action-primary-active)',
           accent: 'var(--action-accent)',
@@ -147,8 +154,8 @@ module.exports = {
         '3xs': '2px',
         '2xs': '4px',
         xs: '6px',
-        sm: '8px',
-        md: '12px',
+        sm: 'var(--ui-gap, 8px)',
+        md: 'var(--ui-space, 12px)',
         lg: '16px',
         xl: '20px',
         '2xl': '24px',

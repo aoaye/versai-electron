@@ -434,7 +434,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 onChange={handleSearchChange}
                 aria-label="Search songs"
                 clearLabel="Clear song search"
-                placeholder="Search songs..."
+                placeholder="Search"
                 containerClassName="flex-1 min-w-0"
               />
 

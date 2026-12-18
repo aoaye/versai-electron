@@ -8,18 +8,18 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.1</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.2</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
 <ol><li>Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.</li>
-<li>Enter a title. Paste your words into Bulk lyrics and choose Apply lyrics. Check the sections and slide breaks in the editor.</li>
+<li>Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.</li>
 <li>Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda.</li></ol></article>
 <article id="import-song" data-terms="import song upload load file existing lyrics chordpro opensong openlyrics xml txt json">
 <h2>Import a song file</h2><p>Library › Songs › Import Song</p>
 <ol><li>Choose Import Song in the Songs tab of the Library. File › Import Song also opens the file picker from any tab.</li>
-<li>Select a text, VersAI song JSON, ChordPro, OpenSong XML, or OpenLyrics XML file.</li>
-<li>If Review import opens, check which elements will be retained or discarded. Choose Import to continue or Cancel to leave the library as it was.</li>
+<li>Choose one or more files. VersAI reads plain text, song JSON, ChordPro, OpenSong XML and OpenLyrics XML.</li>
+<li>In Review import, check for skipped files and formatting changes. Matching titles start unchecked. Select one only if you want another copy. Cancel before importing to leave your library unchanged.</li>
 <li>A single imported song opens in Preview. For a multi-song file, search the Library for each imported title.</li></ol></article>
 <article id="agenda" data-terms="add to agenda flow schedule plan setlist queue playlist service order">
 <h2>Add an existing song to the Agenda</h2><p>Library › Songs › Add to Agenda</p>
@@ -44,7 +44,39 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <article id="live-transcript" data-terms="transcription captions speech mic microphone audio sound">
 <h2>Find the live transcript and audio settings</h2><p>Workspace › Live transcript</p>
 <ol><li>Choose Workspace › Live transcript to reveal the transcript panel.</li>
-<li>To check the input device or choose Transcription quality (Basic, Standard, High, or Ultra) and Spoken language, open Edit › Settings and choose Audio.</li></ol></article></main>
+<li>Open Settings and choose Audio &amp; recording to check the input device. Choose AI &amp; intelligence for transcription quality and spoken language.</li></ol></article>
+<article id="appearance" data-terms="theme appearance midnight contrast accent spacing sidebar labels motion light dark">
+<h2>Change workspace colours and text size</h2><p>Settings › Appearance</p>
+<ol><li>Choose a palette to preview it immediately. System remembers separate light and dark palettes. Your presentation backgrounds stay unchanged.</li>
+<li>Adjust spacing, text size and sidebar labels. Choose Reduce motion to limit animation. Reset appearance restores the defaults.</li></ol></article>
+<article id="scripture" data-terms="install import bible translation osis usx usfm zefania opensong">
+<h2>Install a Bible translation</h2><p>Settings › Scripture</p>
+<ol><li>Choose Install Translation and select an OpenSong, Zefania, OSIS, USX or USFM file.</li>
+<li>If the translation is already installed, check which version will be replaced before confirming. Open Scripture in the workspace and choose a passage to verify the text.</li></ol></article>
+<article id="ai" data-terms="language transcription quality scripture search ai models lyrics recognition">
+<h2>Adjust transcription and scripture suggestions</h2><p>Settings › AI &amp; intelligence</p>
+<ol><li>Choose the transcription quality and spoken language for the service. Check the input under Audio &amp; recording if the transcript stays empty.</li>
+<li>Review scripture search quality and decide whether accepted suggestions should enter the Agenda.</li></ol></article>
+<article id="branding" data-terms="logo branding template">
+<h2>Change the church logo</h2><p>Settings › Branding &amp; templates</p>
+<ol><li>Choose Upload or Replace and check the logo preview. Choose Remove to restore the VersAI logo.</li>
+<li>The Logo control in the workspace changes what the audience sees. Use it only when ready.</li></ol></article>
+<article id="storage" data-terms="privacy delete recordings storage retention archive">
+<h2>Manage recordings and transcript retention</h2><p>Settings › Storage &amp; privacy</p>
+<ol><li>Review the storage limit and retention period before changing either one.</li>
+<li>Keep a copy of recordings and transcripts you need before using any deletion controls.</li></ol></article>
+<article id="backup" data-terms="backup restore export migrate database">
+<h2>Back up or restore the library</h2><p>Settings › Backup &amp; restore</p>
+<ol><li>Choose Export backup and save the .versai file. Copy your original media and plan files separately.</li>
+<li>Between services, save your work before choosing a backup to restore. Confirm the file only if you intend to replace the current database and preferences.</li></ol></article>
+<article id="shortcuts" data-terms="keyboard shortcut key hotkey">
+<h2>Find a keyboard shortcut</h2><p>Settings › Keyboard shortcuts</p>
+<ol><li>Open Shortcuts at the bottom of the workspace to see the key assignments.</li>
+<li>Check for conflicts before changing a shortcut you use during a service.</li></ol></article>
+<article id="outputs" data-terms="audience stage monitor displays ndi stream routing">
+<h2>Check display routing</h2><p>Settings › Outputs &amp; displays</p>
+<ol><li>Identify the audience, stage and stream destinations. Check their assigned displays before connecting an audience screen.</li>
+<li>Test routing during rehearsal. Changes to active destinations can be visible immediately.</li></ol></article></main>
 <script>
 const input = document.getElementById('query')
 const articles = [...document.querySelectorAll('article')]

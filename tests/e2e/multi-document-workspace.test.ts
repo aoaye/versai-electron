@@ -47,7 +47,7 @@ test('opens multiple song document sessions without cross-contamination', async 
     }
 
     const library = page.getByTestId('song-library-browser')
-    const query = library.getByPlaceholder('Search songs...')
+    const query = library.getByRole('textbox', { name: 'Search songs' })
     const tabs = page.locator('.versai-dockview-tab[data-panel-id^="doc-"]')
     const editorFor = async (title: string): Promise<Locator> => {
       const tab = tabs.filter({ hasText: title })
@@ -82,7 +82,7 @@ test('opens multiple song document sessions without cross-contamination', async 
     const active = await editorFor(songB)
     await active.getByLabel('Bulk lyrics paste field').fill('[verse]\nRevised second song')
     await active.getByRole('button', { name: 'Save Song' }).click()
-    const readLyrics = (id: string) =>
+    const readLyrics = (id: string): Promise<string | null | undefined> =>
       page.evaluate(async (id) => (await window.api.songs.getById(id)).data?.lyrics, id)
     await expect.poll(() => readLyrics('e2e-doc-b-' + stamp)).toContain('Revised second song')
     expect(await readLyrics('e2e-doc-a-' + stamp)).toContain('Alpha line')

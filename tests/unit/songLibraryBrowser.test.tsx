@@ -104,7 +104,7 @@ describe('SongLibraryBrowser compact chrome (UI-05)', () => {
     expect(screen.getByTestId('song-library-browser')).toBeInTheDocument()
     const toolbar = screen.getByTestId('song-library-toolbar')
     expect(toolbar).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Search songs...')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Search songs' })).toBeInTheDocument()
     expect(screen.getByTitle('Filter by favorites')).toBeInTheDocument()
     expect(screen.getByTitle('Filter by tag')).toBeInTheDocument()
     expect(screen.getByText('Amazing Grace')).toBeInTheDocument()
@@ -140,7 +140,7 @@ describe('SongLibraryBrowser compact chrome (UI-05)', () => {
     expect(tagBtn.className).toContain('text-action-primary')
     expect(tagBtn).toHaveTextContent('Hymn')
 
-    const search = screen.getByPlaceholderText('Search songs...')
+    const search = screen.getByRole('textbox', { name: 'Search songs' })
     await user.type(search, 'Grace')
     await user.click(screen.getByLabelText('Clear song search'))
     expect(useSongStore.getState().searchQuery).toBe('')

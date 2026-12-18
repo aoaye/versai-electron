@@ -1,5 +1,5 @@
 {
-  "edition": "1.1",
+  "edition": "1.2",
   "topics": [
     {
       "id": "new-song",
@@ -19,7 +19,7 @@
       "path": "Library › Songs › New Song",
       "steps": [
         "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.",
-        "Enter a title. Paste your words into Bulk lyrics and choose Apply lyrics. Check the sections and slide breaks in the editor.",
+        "Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.",
         "Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda."
       ],
       "action": "new-song",
@@ -45,8 +45,8 @@
       "path": "Library › Songs › Import Song",
       "steps": [
         "Choose Import Song in the Songs tab of the Library. File › Import Song also opens the file picker from any tab.",
-        "Select a text, VersAI song JSON, ChordPro, OpenSong XML, or OpenLyrics XML file.",
-        "If Review import opens, check which elements will be retained or discarded. Choose Import to continue or Cancel to leave the library as it was.",
+        "Choose one or more files. VersAI reads plain text, song JSON, ChordPro, OpenSong XML and OpenLyrics XML.",
+        "In Review import, check for skipped files and formatting changes. Matching titles start unchecked. Select one only if you want another copy. Cancel before importing to leave your library unchanged.",
         "A single imported song opens in Preview. For a multi-song file, search the Library for each imported title."
       ],
       "action": "import-song",
@@ -144,10 +144,143 @@
       "path": "Workspace › Live transcript",
       "steps": [
         "Choose Workspace › Live transcript to reveal the transcript panel.",
-        "To check the input device or choose Transcription quality (Basic, Standard, High, or Ultra) and Spoken language, open Edit › Settings and choose Audio."
+        "Open Settings and choose Audio & recording to check the input device. Choose AI & intelligence for transcription quality and spoken language."
       ],
       "action": "live-transcript",
       "actionLabel": "Open Live transcript"
+    },
+    {
+      "id": "appearance",
+      "title": "Change workspace colours and text size",
+      "contexts": [],
+      "keywords": [
+        "theme",
+        "appearance",
+        "midnight",
+        "contrast",
+        "accent",
+        "spacing",
+        "sidebar",
+        "labels",
+        "motion",
+        "light",
+        "dark"
+      ],
+      "path": "Settings › Appearance",
+      "steps": [
+        "Choose a palette to preview it immediately. System remembers separate light and dark palettes. Your presentation backgrounds stay unchanged.",
+        "Adjust spacing, text size and sidebar labels. Choose Reduce motion to limit animation. Reset appearance restores the defaults."
+      ],
+      "action": "appearance",
+      "actionLabel": "Open Appearance"
+    },
+    {
+      "id": "scripture",
+      "title": "Install a Bible translation",
+      "contexts": [],
+      "keywords": [
+        "install",
+        "import bible",
+        "translation",
+        "osis",
+        "usx",
+        "usfm",
+        "zefania",
+        "opensong"
+      ],
+      "path": "Settings › Scripture",
+      "steps": [
+        "Choose Install Translation and select an OpenSong, Zefania, OSIS, USX or USFM file.",
+        "If the translation is already installed, check which version will be replaced before confirming. Open Scripture in the workspace and choose a passage to verify the text."
+      ],
+      "action": "scripture",
+      "actionLabel": "Open Bible settings"
+    },
+    {
+      "id": "ai",
+      "title": "Adjust transcription and scripture suggestions",
+      "contexts": [],
+      "keywords": [
+        "language",
+        "transcription quality",
+        "scripture search",
+        "ai",
+        "models",
+        "lyrics",
+        "recognition"
+      ],
+      "path": "Settings › AI & intelligence",
+      "steps": [
+        "Choose the transcription quality and spoken language for the service. Check the input under Audio & recording if the transcript stays empty.",
+        "Review scripture search quality and decide whether accepted suggestions should enter the Agenda."
+      ],
+      "action": "ai",
+      "actionLabel": "Open AI settings"
+    },
+    {
+      "id": "branding",
+      "title": "Change the church logo",
+      "contexts": [],
+      "keywords": ["logo", "branding", "template"],
+      "path": "Settings › Branding & templates",
+      "steps": [
+        "Choose Upload or Replace and check the logo preview. Choose Remove to restore the VersAI logo.",
+        "The Logo control in the workspace changes what the audience sees. Use it only when ready."
+      ],
+      "action": "branding",
+      "actionLabel": "Open Branding"
+    },
+    {
+      "id": "storage",
+      "title": "Manage recordings and transcript retention",
+      "contexts": [],
+      "keywords": ["privacy", "delete", "recordings", "storage", "retention", "archive"],
+      "path": "Settings › Storage & privacy",
+      "steps": [
+        "Review the storage limit and retention period before changing either one.",
+        "Keep a copy of recordings and transcripts you need before using any deletion controls."
+      ],
+      "action": "storage",
+      "actionLabel": "Open Storage"
+    },
+    {
+      "id": "backup",
+      "title": "Back up or restore the library",
+      "contexts": [],
+      "keywords": ["backup", "restore", "export", "migrate", "database"],
+      "path": "Settings › Backup & restore",
+      "steps": [
+        "Choose Export backup and save the .versai file. Copy your original media and plan files separately.",
+        "Between services, save your work before choosing a backup to restore. Confirm the file only if you intend to replace the current database and preferences."
+      ],
+      "action": "backup",
+      "actionLabel": "Open Backup"
+    },
+    {
+      "id": "shortcuts",
+      "title": "Find a keyboard shortcut",
+      "contexts": [],
+      "keywords": ["keyboard", "shortcut", "key", "hotkey"],
+      "path": "Settings › Keyboard shortcuts",
+      "steps": [
+        "Open Shortcuts at the bottom of the workspace to see the key assignments.",
+        "Check for conflicts before changing a shortcut you use during a service."
+      ],
+      "action": "shortcuts",
+      "actionLabel": "Open Shortcuts"
+    },
+    {
+      "id": "outputs",
+      "title": "Check display routing",
+      "contexts": [],
+      "keywords": ["audience", "stage", "monitor", "displays", "ndi", "stream", "routing"],
+      "path": "Settings › Outputs & displays",
+      "steps": [
+        "Identify the audience, stage and stream destinations. Check their assigned displays before connecting an audience screen.",
+        "Test routing during rehearsal. Changes to active destinations can be visible immediately."
+      ],
+      "action": "outputs",
+      "actionLabel": "Open Outputs"
     }
   ]
 }

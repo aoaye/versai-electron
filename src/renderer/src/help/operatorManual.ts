@@ -1,6 +1,17 @@
 import manual from '../../../../docs/operator-manual/topics.json'
 
+export const helpSettings = [
+  'appearance',
+  'ai',
+  'branding',
+  'scripture',
+  'storage',
+  'backup',
+  'shortcuts',
+  'outputs'
+] as const
 export type HelpAction =
+  | (typeof helpSettings)[number]
   | 'new-song'
   | 'import-song'
   | 'songs'
@@ -14,6 +25,7 @@ export const songActions = {
 export type SongAction = keyof typeof songActions
 
 const actions: readonly HelpAction[] = [
+  ...helpSettings,
   'new-song',
   'import-song',
   'songs',

@@ -338,6 +338,7 @@ export interface OutputProfile {
 
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system'
+  operatorAppearance?: import('./operatorAppearance').OperatorAppearance
   language: string
   autoUpdate: boolean
   panelStates?: PanelStates

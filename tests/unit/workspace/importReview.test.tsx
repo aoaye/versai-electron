@@ -15,7 +15,7 @@ const unsubscribe = jest.fn()
 const toasts = { toast: jest.fn(() => 'progress'), updateToast: jest.fn() }
 const refresh = jest.fn()
 
-function Importer() {
+function Importer(): React.JSX.Element {
   const { startImport, reviewProps } = useSongImport(preview)
   return (
     <>
@@ -67,7 +67,7 @@ beforeEach(() => {
   }))
   save.mockResolvedValue({ success: true })
 })
-function choose() {
+function choose(): void {
   render(
     <ToastProvider>
       <Importer />
@@ -150,12 +150,10 @@ it('exports complete song versions instead of the lightweight search metadata', 
   const structure = { version: { id: 'v1' }, chords: [{ name: 'G' }] }
   Object.assign(window.api.songs, {
     getAll: jest.fn().mockResolvedValue({ success: true, data: [row] }),
-    getById: jest
-      .fn()
-      .mockResolvedValue({
-        success: true,
-        data: { ...row, lyrics: 'First light', latestVersionId: 'v1', tags: [{ name: 'Hymn' }] }
-      }),
+    getById: jest.fn().mockResolvedValue({
+      success: true,
+      data: { ...row, lyrics: 'First light', latestVersionId: 'v1', tags: [{ name: 'Hymn' }] }
+    }),
     getStructure: jest.fn().mockResolvedValue({ success: true, data: structure })
   })
   render(

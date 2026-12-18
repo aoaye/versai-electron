@@ -1,5 +1,7 @@
+import { helpSettings } from './help/operatorManual'
+import { useSongImport } from './hooks/useSongImport'
 import { WorkspaceNavigation } from './workspace/WorkspaceNavigation'
-import { FolderOpen, FilePlus, MusicNotes, BookOpen } from '@phosphor-icons/react'
+import { FolderOpen, FilePlus, MusicNotes, BookOpen, FilmStrip } from '@phosphor-icons/react'
 import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { OperatorHelp } from './help/OperatorHelp'
 import type { HelpAction, SongAction } from './help/operatorManual'
@@ -7,19 +9,14 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import {
   exportSong,
   formatFromExtension,
-  importSongs,
-  reportRequiresReview,
-  type ExportDegradationReport,
-  type ImportCapabilityReport,
-  type ImportedSong,
-  type InterchangeFormat
+  type ExportDegradationReport
 } from '../../shared/songModel'
 import { usePresentLive } from './live/usePresentLive'
 import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
 import { toggleOutputFreeze } from './outputs/freezeOutput'
 import { formatElapsedMs } from '../../shared/timeFormat'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
-import { useTheme } from './hooks/useTheme'
+import { useApplyTheme, useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useAudioCaptureToast } from './hooks/useAudioCaptureToast'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
@@ -180,6 +177,7 @@ function clearForegroundPreviewBackgroundIfNeeded(
 // Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
 function App(): React.JSX.Element {
+  useApplyTheme()
   const { theme, setTheme } = useTheme()
   const { toast } = useToast()
   useLiveAudioCapture()
@@ -226,7 +224,6 @@ function App(): React.JSX.Element {
   const [previewTitle, setPreviewTitle] = useState<string>('')
 
   // Song Editing States
-  const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
   const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
@@ -254,12 +251,6 @@ function App(): React.JSX.Element {
     onRestore?: () => void
     onDiscard?: () => void
   }>({ isOpen: false })
-  const [importReviewDialog, setImportReviewDialog] = useState<{
-    isOpen: boolean
-    reports: ImportCapabilityReport[]
-    songs: ImportedSong[]
-    onConfirm?: () => void | Promise<void>
-  }>({ isOpen: false, reports: [], songs: [] })
   const [exportDegradationDialog, setExportDegradationDialog] = useState<{
     isOpen: boolean
     report: ExportDegradationReport | null
@@ -1207,123 +1198,11 @@ function App(): React.JSX.Element {
   )
 
   const handleNewSongAction = useCallback((): void => {
-    setIsImportingSong(false)
     void openNewSongDocument()
   }, [])
 
-  const persistImportedSong = useCallback(
-    async (imported: ImportedSong): Promise<{ songId: string; success: boolean }> => {
-      const songId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-      const res = await window.api.songs.saveContentVersion({
-        songId,
-        title: imported.title,
-        artist: imported.artist,
-        composer: imported.composer,
-        isFavorite: imported.isFavorite,
-        tags: imported.tagNames,
-        structure: imported.structure,
-        projectedLyrics: imported.projectedLyrics,
-        projectedVerseArrangement: imported.projectedVerseArrangement,
-        createIfMissing: true
-      })
-      return { songId, success: Boolean(res.success) }
-    },
-    []
-  )
-
-  const handleImportSongAction = useCallback(async (): Promise<void> => {
-    const filters = [
-      {
-        name: 'All Supported Formats',
-        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
-      },
-      { name: 'JSON Song Files', extensions: ['json'] },
-      { name: 'Text Lyrics Files', extensions: ['txt'] },
-      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
-      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
-    ]
-
-    const selectRes = await window.api.fs.selectFile(filters)
-    if (!selectRes.success || !selectRes.data) {
-      return
-    }
-
-    const filePath = selectRes.data
-    const readRes = await window.api.fs.readFile(filePath)
-    if (!readRes.success || !readRes.data) {
-      toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
-      return
-    }
-
-    const parts = filePath.split(/[/\\]/)
-    const fileName = parts[parts.length - 1]
-
-    let result
-    try {
-      result = importSongs(readRes.data, fileName)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      toast(`Failed to parse file: ${message}`, 'danger')
-      return
-    }
-
-    if (result.songs.length === 0) {
-      toast('No songs found in the selected file.', 'warning')
-      return
-    }
-
-    const commit = async (): Promise<void> => {
-      setImportReviewDialog({ isOpen: false, reports: [], songs: [] })
-      if (result.songs.length === 1) {
-        const imported = result.songs[0]
-        const { songId, success } = await persistImportedSong(imported)
-        if (!success) {
-          toast('Failed to import song', 'danger')
-          return
-        }
-        const { fetchSongs } = useSongStore.getState()
-        await fetchSongs()
-        void window.api.songs.rebuildFts()
-        const persisted = (await window.api.songs.getById(songId)).data
-        if (persisted) {
-          handlePreviewLibrarySong(persisted)
-        }
-        toast(`Imported song "${imported.title}".`, 'success')
-      } else {
-        const { fetchSongs } = useSongStore.getState()
-        let successCount = 0
-        for (const imported of result.songs) {
-          const { success } = await persistImportedSong(imported)
-          if (success) successCount++
-        }
-        await fetchSongs()
-        void window.api.songs.rebuildFts()
-        toast(`Bulk imported ${successCount} songs to library.`, 'success')
-      }
-    }
-
-    const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
-    const forceReview =
-      chordfulFormats.includes(result.report.format) ||
-      result.songs.some(
-        (s) =>
-          s.structure.chords.length > 0 ||
-          s.meta.originalKey !== null ||
-          s.meta.defaultKey !== null ||
-          s.meta.tempoBpm !== null ||
-          s.meta.timeSignature !== null
-      )
-    if (reportRequiresReview(result.report) || forceReview) {
-      setImportReviewDialog({
-        isOpen: true,
-        reports: [result.report],
-        songs: result.songs,
-        onConfirm: commit
-      })
-    } else {
-      await commit()
-    }
-  }, [toast, persistImportedSong, handlePreviewLibrarySong])
+  const { startImport: handleImportSongAction, reviewProps } =
+    useSongImport(handlePreviewLibrarySong)
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
@@ -2237,6 +2116,12 @@ function App(): React.JSX.Element {
 
   function navigateHelp(action: HelpAction): void {
     setHelpOpen(false)
+    const page = helpSettings.find((id) => id === action)
+    if (page) {
+      setSettingsSection(page)
+      setIsSettingsModalOpen(true)
+      return
+    }
     if (action === 'output-preview' || action === 'live-transcript') {
       handleSelectWorkspacePanel(action)
       return
@@ -2320,10 +2205,6 @@ function App(): React.JSX.Element {
           onSelectResult={onSearchSelect}
           onResultAction={handleGlobalSearchAction}
           activeLibraryTab={activeLibraryTab}
-          isNewSong={false}
-          isImportingSong={isImportingSong}
-          onNewSong={handleNewSongAction}
-          onImportSong={handleImportSongAction}
           onOpenScriptureStyle={() => setIsScriptureStyleModalOpen(true)}
           defaultTransition={defaultTransition}
           defaultTransitionDuration={defaultTransitionDuration}
@@ -2404,7 +2285,7 @@ function App(): React.JSX.Element {
             onLibrary={browseLibrary}
             onHelp={() => setHelpOpen(true)}
           />
-          <main className="flex-1 min-w-0 min-h-0 flex flex-col p-1 overflow-hidden relative">
+          <main className="isolate flex-1 min-w-0 min-h-0 flex flex-col p-1 overflow-hidden relative">
             {temporaryPlanHasWork && (
               <Banner
                 variant="warning"
@@ -2499,7 +2380,6 @@ function App(): React.JSX.Element {
                         onAddSongToFlow={handleAddSongToFlow}
                         onDeleteSong={handleDeleteSong}
                         onEditSong={(song) => {
-                          setIsImportingSong(false)
                           void openSongDocumentFromLibrary(song)
                         }}
                         onExportSong={handleExportSong}
@@ -2665,6 +2545,14 @@ function App(): React.JSX.Element {
                                 <BookOpen size={18} />
                                 Find scripture
                               </Button>
+                              <Button
+                                variant="ghost"
+                                className="desk-link justify-start"
+                                onClick={() => handleSelectWorkspacePanel('media-browser')}
+                              >
+                                <FilmStrip size={18} />
+                                Browse media
+                              </Button>
                             </div>
                           </div>
                         </section>
@@ -2769,6 +2657,7 @@ function App(): React.JSX.Element {
       />
 
       <SettingsHub
+        onResetWorkspaceLayout={handleResetWorkspaceLayout}
         isOpen={isSettingsModalOpen}
         onClose={() => {
           setIsSettingsModalOpen(false)
@@ -2868,16 +2757,7 @@ function App(): React.JSX.Element {
         onClose={() => setIsScriptureStyleModalOpen(false)}
       />
 
-      <SongImportReviewDialog
-        isOpen={importReviewDialog.isOpen}
-        onClose={() => setImportReviewDialog({ isOpen: false, reports: [], songs: [] })}
-        reports={importReviewDialog.reports}
-        songCount={importReviewDialog.songs.length}
-        onConfirm={() => {
-          if (importReviewDialog.onConfirm) void importReviewDialog.onConfirm()
-        }}
-      />
-
+      <SongImportReviewDialog {...reviewProps} />
       <SongExportDegradationDialog
         isOpen={exportDegradationDialog.isOpen}
         onClose={() => setExportDegradationDialog({ isOpen: false, report: null, targetName: '' })}

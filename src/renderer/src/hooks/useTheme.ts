@@ -1,71 +1,39 @@
-import { useEffect } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { useSettingsStore } from '../stores'
+import { applyOperatorTheme } from '../operatorTheme'
+import type { OperatorMode } from '../../../shared/operatorAppearance'
+
+function systemTheme(): MediaQueryList {
+  return window.matchMedia('(prefers-color-scheme: dark)')
+}
+function subscribeSystemTheme(notify: () => void): () => void {
+  const media = systemTheme()
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+function useSystemDark(): boolean {
+  return useSyncExternalStore(subscribeSystemTheme, () => systemTheme().matches)
+}
+
+// Hydration belongs to useAppBoot. Only the operator root writes document styles.
+export function useApplyTheme(): void {
+  const mode = useSettingsStore((s) => s.theme)
+  const appearance = useSettingsStore((s) => s.operatorAppearance)
+  const dark = useSystemDark()
+  useLayoutEffect(() => applyOperatorTheme({ mode, appearance }, dark), [mode, appearance, dark])
+}
 
 export function useTheme(): {
-  theme: 'dark' | 'light' | 'system'
+  theme: OperatorMode
   isDark: boolean
-  setTheme: (theme: 'dark' | 'light' | 'system') => Promise<void>
+  setTheme: (mode: OperatorMode) => Promise<void>
 } {
-  const theme = useSettingsStore((state) => state.theme)
-  const setStoreTheme = useSettingsStore((state) => state.setTheme)
-
-  useEffect(() => {
-    // 1. Fetch initial theme from Electron settings store
-    window.api.settings.get().then((res) => {
-      if (res.success && res.data?.theme) {
-        setStoreTheme(res.data.theme)
-      }
-    })
-  }, [setStoreTheme])
-
-  useEffect(() => {
-    const root = document.documentElement
-
-    const applyTheme = (): void => {
-      if (theme === 'dark') {
-        root.classList.add('dark')
-        root.classList.remove('light')
-      } else if (theme === 'light') {
-        root.classList.add('light')
-        root.classList.remove('dark')
-      } else {
-        // system theme
-        const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-        if (systemDark) {
-          root.classList.add('dark')
-          root.classList.remove('light')
-        } else {
-          root.classList.add('light')
-          root.classList.remove('dark')
-        }
-      }
-    }
-
-    applyTheme()
-
-    // Listen to system color scheme changes if theme is system
-    if (theme === 'system') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-      const listener = (): void => applyTheme()
-      mediaQuery.addEventListener('change', listener)
-      return () => mediaQuery.removeEventListener('change', listener)
-    }
-
-    return undefined
-  }, [theme])
-
-  const changeTheme = async (newTheme: 'dark' | 'light' | 'system'): Promise<void> => {
-    setStoreTheme(newTheme)
-    await window.api.settings.update({ theme: newTheme })
-  }
-
-  const systemDark =
-    typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
-  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
-
+  const theme = useSettingsStore((s) => s.theme)
+  const update = useSettingsStore((s) => s.updateSettings)
+  const dark = useSystemDark()
   return {
     theme,
-    isDark,
-    setTheme: changeTheme
+    isDark: theme === 'dark' || (theme === 'system' && dark),
+    setTheme: (mode) => update({ theme: mode })
   }
 }

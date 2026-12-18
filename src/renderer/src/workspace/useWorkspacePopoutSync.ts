@@ -1,3 +1,4 @@
+import { useSettingsStore } from '../stores/settingsStore'
 import { useEffect, useRef } from 'react'
 import type { WorkspaceLayoutSnapshot } from '../../../shared/workspaceLayoutSnapshot'
 import type { WorkspacePopoutPersistedMeta } from '../../../shared/workspacePopoutBounds'
@@ -8,14 +9,15 @@ export function useWorkspacePopoutSync(options: {
   onPopoutsMetaChange?: (popouts: WorkspacePopoutPersistedMeta[]) => void
 }): void {
   const { theme, layoutSnapshot, onPopoutsMetaChange } = options
+  const appearance = useSettingsStore((s) => s.operatorAppearance)
   const onPopoutsMetaChangeRef = useRef(onPopoutsMetaChange)
   useEffect(() => {
     onPopoutsMetaChangeRef.current = onPopoutsMetaChange
   }, [onPopoutsMetaChange])
 
   useEffect(() => {
-    window.api.workspacePopout.broadcastTheme(theme)
-  }, [theme])
+    window.api.workspacePopout.broadcastTheme({ mode: theme, appearance })
+  }, [theme, appearance])
 
   useEffect(() => {
     const popouts = layoutSnapshot?.popouts

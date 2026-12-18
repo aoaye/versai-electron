@@ -223,7 +223,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                     }}
                     className={`w-full h-auto min-h-8 justify-start gap-sm whitespace-normal py-xs px-sm text-left text-[13px] font-medium ${
                       isActive
-                        ? 'bg-action-primary/10 text-action-primary hover:bg-action-primary/15'
+                        ? 'bg-background-secondary text-text-link hover:bg-background-secondary'
                         : 'text-text-secondary hover:bg-background-secondary'
                     }`}
                     data-testid={`settings-nav-${section.id}`}

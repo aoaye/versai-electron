@@ -63,7 +63,7 @@ export function PrepareLyricsDialog({
     textarea.current?.focus()
   }
   async function webSearch(): Promise<void> {
-    setBusy(true)
+    setOperation('lookup')
     setError('')
     try {
       const result = await window.api.searchLyricWeb(songName, artist)
@@ -77,7 +77,7 @@ export function PrepareLyricsDialog({
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Web search failed.')
     } finally {
-      setBusy(false)
+      setOperation(null)
     }
   }
   const [songName, setSongName] = useState(title)
@@ -93,7 +93,9 @@ export function PrepareLyricsDialog({
   const activeRequest = useRef<string | null>(null)
   useEffect(
     () => () => {
-      if (activeRequest.current) window.api.cancelRecordingLyrics(activeRequest.current)
+      const id = activeRequest.current
+      activeRequest.current = null
+      if (id) window.api.cancelRecordingLyrics(id)
     },
     []
   )
@@ -110,7 +112,8 @@ export function PrepareLyricsDialog({
   const [onlineSource, setOnlineSource] = useState(structure.lyricReview?.attribution ?? '')
   const [captionTrack, setCaptionTrack] = useState('1')
   const [language, setLanguage] = useState('en')
-  const [busy, setBusy] = useState(false)
+  const [operation, setOperation] = useState<'reading' | 'lookup' | null>(null)
+  const busy = operation !== null
   const [recording, setRecording] = useState<RecordingLyrics | null>(
     structure.lyricReview?.recording ?? null
   )
@@ -129,7 +132,7 @@ export function PrepareLyricsDialog({
     [text, marker, keepPages, preferredLines, validLines, initialText]
   )
   async function search(): Promise<void> {
-    setBusy(true)
+    setOperation('lookup')
     setError('')
     setMatches([])
     try {
@@ -139,7 +142,7 @@ export function PrepareLyricsDialog({
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Online lookup failed.')
     } finally {
-      setBusy(false)
+      setOperation(null)
     }
   }
   function selectMatch(match: LyricSearchMatch): void {
@@ -160,7 +163,7 @@ export function PrepareLyricsDialog({
       !window.confirm('Replace the current draft with lyrics from a recording?')
     )
       return
-    setBusy(true)
+    setOperation('reading')
     setError('')
     const id = newSongModelId()
     activeRequest.current = id
@@ -196,7 +199,7 @@ export function PrepareLyricsDialog({
     } finally {
       if (activeRequest.current === id) {
         activeRequest.current = null
-        setBusy(false)
+        setOperation(null)
       }
     }
   }
@@ -241,13 +244,13 @@ export function PrepareLyricsDialog({
               {error}
             </p>
           )}
-          {activeRequest.current && (
+          {operation === 'reading' && (
             <Button
               onClick={() => {
                 const id = activeRequest.current
                 if (!id) return
                 activeRequest.current = null
-                setBusy(false)
+                setOperation(null)
                 window.api.cancelRecordingLyrics(id)
               }}
             >
@@ -409,7 +412,7 @@ export function PrepareLyricsDialog({
             onClick={() => void load()}
             disabled={busy || (remote && !url.trim())}
           >
-            {busy
+            {operation === 'reading'
               ? 'Reading recording…'
               : remote
                 ? 'Read video'

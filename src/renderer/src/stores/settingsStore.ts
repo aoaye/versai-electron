@@ -1,4 +1,9 @@
 import {
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+  type OperatorAppearance
+} from '../../../shared/operatorAppearance'
+import {
   DEFAULT_SPOKEN_LANGUAGE,
   isLiveTranscriptionBackendId,
   migrateLegacyAsrSettings,
@@ -97,6 +102,7 @@ import {
 import { diagLog } from '../diagnostics/log'
 
 export interface SettingsState {
+  operatorAppearance: OperatorAppearance
   theme: 'dark' | 'light' | 'system'
   language: string
   autoUpdate: boolean
@@ -252,6 +258,7 @@ const DEFAULT_OUTPUTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = 
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
+  operatorAppearance: DEFAULT_APPEARANCE,
   language: 'en',
   autoUpdate: false,
   panelStates: DEFAULT_PANEL_STATES,
@@ -496,6 +503,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const asrMigrated = migrateLegacyAsrSettings(res.data)
       set({
         theme: res.data.theme,
+        operatorAppearance: normalizeAppearance(res.data.operatorAppearance),
         language: res.data.language,
         autoUpdate: res.data.autoUpdate,
         panelStates: normalizePanelStates(res.data.panelStates),

@@ -7,20 +7,20 @@ import './assets/main.css'
 import 'dockview-react/dist/styles/dockview.css'
 import './workspace/dockviewTheme.css'
 
-function applyThemeClass(theme: 'dark' | 'light' | 'system'): void {
-  const root = document.documentElement
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
-  root.classList.toggle('dark', isDark)
-  root.classList.toggle('light', !isDark)
+import { applyOperatorTheme } from './operatorTheme'
+import { normalizeAppearance, type OperatorTheme } from '../../shared/operatorAppearance'
+
+const media = window.matchMedia('(prefers-color-scheme: dark)')
+let current: OperatorTheme | undefined
+function sync(theme: OperatorTheme): void {
+  current = theme
+  applyOperatorTheme(theme, media.matches)
 }
-
-window.api.settings.get().then((res) => {
-  if (res.success && res.data?.theme) {
-    applyThemeClass(res.data.theme)
-  }
+media.addEventListener('change', () => {
+  if (current) sync(current)
 })
-
-window.api.workspacePopout.onThemeSync((theme) => {
-  applyThemeClass(theme)
+window.api.workspacePopout.onThemeSync(sync)
+window.api.settings.get().then((res) => {
+  if (!current && res.success && res.data)
+    sync({ mode: res.data.theme, appearance: normalizeAppearance(res.data.operatorAppearance) })
 })

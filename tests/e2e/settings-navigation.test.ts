@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,8 +19,8 @@ test('settings separates setup tasks and finds advanced controls without changin
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const content = page.getByTestId('settings-hub-content')
     const search = page.getByTestId('settings-hub-search')
-    const nav = (id: string) => page.getByTestId('settings-nav-' + id)
-    const row = (id: string) => content.locator(`[data-settings-row="${id}"]`)
+    const nav = (id: string): Locator => page.getByTestId('settings-nav-' + id)
+    const row = (id: string): Locator => content.locator(`[data-settings-row="${id}"]`)
     for (const group of ['Preferences', 'Content', 'Production', 'System']) {
       await expect(
         page.getByTestId('settings-hub-sidebar').getByText(group, { exact: true })
@@ -69,6 +69,43 @@ test('settings separates setup tasks and finds advanced controls without changin
     await expect(content.getByTestId('settings-advanced-mode-toggle')).not.toBeChecked()
     await page.keyboard.press('Escape')
     await expect(content).toHaveCount(0)
+    await page.getByRole('button', { name: 'Open operator help' }).click()
+    const help = page.getByRole('dialog', { name: 'Operator help' })
+    await help.getByLabel('What are you trying to do?').fill('midnight')
+    await help.getByRole('button', { name: 'Search', exact: true }).click()
+    await help.getByRole('button', { name: 'Open Appearance' }).click()
+    await expect(nav('appearance')).toHaveAttribute('aria-current', 'page')
+    await expect(row('operator-theme')).toBeVisible()
+    for (const id of [
+      'general',
+      'appearance',
+      'workspace',
+      'shortcuts',
+      'songs',
+      'scripture',
+      'media',
+      'branding',
+      'presentation',
+      'outputs',
+      'audio',
+      'ai',
+      'localControl',
+      'account',
+      'storage',
+      'backup',
+      'diagnostics',
+      'about'
+    ]) {
+      await nav(id).click()
+      await expect(content.getByRole('heading', { level: 3 })).toHaveCount(1)
+      await expect(content.locator('[data-settings-row]').first()).toBeVisible()
+      await expect
+        .poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth), {
+          message: 'Settings overflow on ' + id
+        })
+        .toBeLessThanOrEqual(1)
+      await page.screenshot({ path: test.info().outputPath(id + '.png') })
+    }
   } finally {
     await closeRehearsal(app)
     await rm(dir, { recursive: true, force: true })

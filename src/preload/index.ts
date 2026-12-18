@@ -721,7 +721,10 @@ const api: VersaiAPI = {
       return () => ipcRenderer.removeListener('workspacePopout:redock-all', handler)
     },
     onThemeSync: (callback) => {
-      const handler = (_event: unknown, theme: 'dark' | 'light' | 'system'): void => callback(theme)
+      const handler = (
+        _event: unknown,
+        theme: import('../shared/operatorAppearance').OperatorTheme
+      ): void => callback(theme)
       ipcRenderer.on('workspacePopout:theme-sync', handler)
       return () => ipcRenderer.removeListener('workspacePopout:theme-sync', handler)
     }

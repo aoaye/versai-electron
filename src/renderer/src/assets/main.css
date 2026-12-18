@@ -1,4 +1,5 @@
 @import './theme.css';
+@import './appearance.css';
 
 html,
 body,
@@ -43,7 +44,7 @@ body {
   display: grid;
   justify-items: center;
   align-content: center;
-  min-height: 51px;
+  min-height: var(--rail-item, 51px);
   font-size: 10px;
   font-weight: 550;
   gap: 4px;

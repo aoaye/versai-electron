@@ -16,8 +16,7 @@ const REQUIRED_PANEL_TEST_IDS = [
   'workspace-panel-service-flow',
   'workspace-panel-library-browser',
   'workspace-panel-editor-viewer',
-  'workspace-panel-output-preview',
-  'workspace-panel-media-browser'
+  'workspace-panel-output-preview'
 ] as const
 
 async function setMainWindowSize(
@@ -82,6 +81,11 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await dismissLaunchOverlay(page)
         await assertNoHorizontalOverflow(page)
         await assertDockviewShellVisible(page)
+        const media = page.getByTestId('workspace-panel-media-browser')
+        await expect(media).toHaveCount(0)
+        await page.getByRole('button', { name: 'Show Media', exact: true }).click()
+        await expect(media).toBeVisible()
+        await assertNoHorizontalOverflow(page)
 
         if (size.width === MAIN_WINDOW_MIN_WIDTH) {
           expect(bounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
@@ -115,9 +119,11 @@ test.describe('workspace viewport matrix (Dockview)', () => {
           await input.press('Escape')
           await expect(trigger).toBeVisible()
         }
-        for (const category of ['slides', 'style', 'view']) {
-          await header.getByTestId('toolbar-category-' + category).click()
-          await expect(header.getByTestId('toolbar-context-' + category)).toBeVisible()
+        const transitions = header.getByRole('button', { name: 'Slide transitions' })
+        for (const open of [true, false]) {
+          await transitions.click()
+          await expect(transitions).toHaveAttribute('aria-expanded', String(open))
+          await expect(header.getByTestId('workspace-tools')).toBeVisible()
           await expect
             .poll(
               () =>
@@ -142,7 +148,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
                         action.tagName
                     )
                 }),
-              { message: 'Occluded header actions at ' + width + 'px in ' + category }
+              { message: 'Occluded header actions at ' + width + 'px, transitions open ' + open }
             )
             .toEqual([])
         }
@@ -190,13 +196,13 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertDockviewShellVisible(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
+      await page.getByRole('menuitem', { name: /^Hide Output Preview/ }).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
       await assertNoHorizontalOverflow(page)
 
       await page.getByTestId('workspace-menu').click()
       await expect(page.getByRole('menu')).toBeVisible()
-      await page.getByRole('menuitem', {name:/^Show Output Preview/}).click()
+      await page.getByRole('menuitem', { name: /^Show Output Preview/ }).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
@@ -217,7 +223,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await assertDockviewShellVisible(page)
 
         await page.getByTestId('workspace-menu').click()
-        await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
+        await page.getByRole('menuitem', { name: /^Hide Output Preview/ }).click()
         await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
         await page.waitForTimeout(800)
       } finally {
@@ -287,7 +293,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertScripturePanesFit()
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByRole('menuitem',{name:/^Library/}).click()
+      await page.getByRole('menuitem', { name: /^Library/ }).click()
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {

@@ -1,8 +1,11 @@
 /** @jest-environment jsdom */
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
-import { AppearanceSection } from '../../../src/renderer/src/components/settings/sections/AppearanceSection'
+import {
+  AppearanceSection,
+  ChurchLogoSettings
+} from '../../../src/renderer/src/components/settings/sections/AppearanceSection'
 import { useSettingsStore } from '../../../src/renderer/src/stores'
 
 describe('AppearanceSection (UI-23)', () => {
@@ -43,7 +46,7 @@ describe('AppearanceSection (UI-23)', () => {
         <AppearanceSection matchingIds={null} />
       </ToastProvider>
     )
-    await waitFor(() => expect(getSettings).toHaveBeenCalled())
+    expect(getSettings).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(useSettingsStore.getState().theme).toBe('dark')
@@ -55,10 +58,10 @@ describe('AppearanceSection (UI-23)', () => {
   it('fits Church Logo preview proportionally inside 448x200 for standard, square, portrait, and ultrawide ratios and omits Default Presentation Font', async () => {
     const { rerender } = render(
       <ToastProvider>
-        <AppearanceSection matchingIds={null} />
+        <ChurchLogoSettings matchingIds={null} />
       </ToastProvider>
     )
-    await waitFor(() => expect(getSettings).toHaveBeenCalled())
+    expect(getSettings).not.toHaveBeenCalled()
 
     expect(screen.queryByText('Default Presentation Font')).toBeNull()
     const cases: Array<{ setting: string; aspect: string; width: string; height: string }> = [
@@ -76,7 +79,7 @@ describe('AppearanceSection (UI-23)', () => {
       })
       rerender(
         <ToastProvider>
-          <AppearanceSection matchingIds={null} />
+          <ChurchLogoSettings matchingIds={null} />
         </ToastProvider>
       )
       const box = screen.getByTestId('church-logo-preview')

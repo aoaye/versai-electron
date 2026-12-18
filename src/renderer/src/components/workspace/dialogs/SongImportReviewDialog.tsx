@@ -43,7 +43,10 @@ function ReportSection({
   )
 }
 
-export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
+export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = (props) =>
+  props.isOpen ? <ImportReview {...props} /> : null
+
+const ImportReview: React.FC<SongImportReviewDialogProps> = ({
   isOpen,
   onClose,
   onConfirm,
@@ -59,9 +62,6 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
     songs: ImportedSong[]
     excluded: Set<number>
   } | null>(null)
-  React.useEffect(() => {
-    if (!isOpen) setChoices(null)
-  }, [isOpen])
   const excluded = choices?.songs === songs ? choices.excluded : duplicates
   const selected = songs.filter((_, index) => !excluded.has(index))
   const label = selected.length === 1 ? '1 song' : selected.length + ' songs'

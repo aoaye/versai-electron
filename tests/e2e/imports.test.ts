@@ -36,7 +36,7 @@ test('reviewing a mixed songbook batch can be cancelled and retried without touc
       },
       [book, broken]
     )
-    const imported = () =>
+    const imported = (): Promise<string[]> =>
       page.evaluate(async () => {
         const result = await (
           window as unknown as { api: { songs: VersaiSongsApi } }
