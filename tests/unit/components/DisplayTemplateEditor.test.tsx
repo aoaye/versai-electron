@@ -294,6 +294,21 @@ describe('DisplayTemplateEditor flows', () => {
     expect(screen.getByTestId('template-save')).toBeDisabled()
   })
 
+  it('keeps unsaved edits when the operator cancels New or Duplicate', () => {
+    const id = createBlankDisplayTemplate('mock-custom').id
+    mountEditor(id)
+    const rename = screen.getByTestId('template-rename')
+    fireEvent.change(rename, { target: { value: 'My unfinished template' } })
+    window.confirm = jest.fn(() => false)
+    fireEvent.click(screen.getByTestId('template-list-' + id))
+    expect(window.confirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('template-create'))
+    fireEvent.click(screen.getByTestId('template-duplicate'))
+    expect(window.confirm).toHaveBeenCalledTimes(2)
+    expect(rename).toHaveValue('My unfinished template')
+    expect(screen.getByTestId('template-dirty')).toBeTruthy()
+  })
+
   it('marks dirty and prompts on unsaved close', async () => {
     const onClose = jest.fn()
     const custom = createBlankDisplayTemplate('dirty-close')

@@ -23,11 +23,14 @@ import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { TranslationPicker } from './TranslationPicker'
 import { useScriptureBrowse } from '../../hooks/useScriptureBrowse'
 import { useElementWidth } from '../../hooks/useElementWidth'
-import { splitIntoViewerColumns } from '../../utils/scriptureViewerLayout'
+import {
+  nextVerseFromArrow,
+  type VerseArrowKey,
+  splitIntoViewerColumns
+} from '../../utils/scriptureViewerLayout'
 import { VirtualList, type RowComponentProps } from '../ui/VirtualList'
 import type { ScriptureBrowseRow } from '../../utils/scriptureBrowseRows'
 import { browseSequenceOriginIndex } from '../../utils/scriptureBrowseRows'
-import { nextVerseFromArrow, type VerseArrowKey } from '../../utils/scriptureViewerLayout'
 import { applyDoubleClickSlideLive } from '../../live/goLiveSequences'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import type { ProjectSlide, ScriptureVerseInfo } from '../../../../shared/types'
@@ -60,7 +63,7 @@ function ScriptureBrowseListRow({
         style={style}
         data-testid="scripture-browse-header"
         data-chapter={row.chapter}
-        className="flex items-center px-md text-[10px] font-bold uppercase tracking-wider text-text-secondary bg-background-elevated border-b border-border-subtle"
+        className="flex items-center px-md min-h-7 text-xs font-semibold text-text-secondary bg-background-elevated border-b border-border-subtle"
       >
         {bookName} {row.chapter}
       </div>
@@ -527,8 +530,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs"
       >
         <BookOpen size={32} className="text-text-muted/40 mb-xs" />
-        <span className="text-xs font-semibold text-text-primary">No Scripture Selected</span>
-        <span className="text-[10px] text-text-muted max-w-[280px]">
+        <span className="text-xs font-semibold text-text-primary">No scripture selected</span>
+        <span className="text-xs text-text-muted max-w-[280px]">
           Select a book, chapter, and optional verse range in the lookup panel to load it here.
         </span>
       </div>
@@ -547,15 +550,15 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         aria-pressed={isRangeSelected}
         onClick={(e) => handleVerseClick(v, e)}
         onDoubleClick={(e) => handleVerseDoubleClick(v, e)}
-        className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
+        className={`px-sm py-xs rounded-md text-[13px] leading-relaxed break-words cursor-pointer transition-colors border ${
           isActive
-            ? 'bg-action-primary/20 border-action-primary text-text-primary font-semibold shadow-xs'
+            ? 'bg-action-primary/15 border-action-primary text-text-primary'
             : isRangeSelected
-              ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
+              ? 'bg-action-primary/10 border-action-primary/30 text-text-primary'
               : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
         } ${focused ? 'ring-1 ring-action-primary' : ''}`}
       >
-        <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
+        <span className="font-semibold text-action-primary mr-sm select-none text-xs tabular-nums">
           {v.verse}
         </span>
         {v.text}
@@ -570,27 +573,28 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       data-browse-mode={browse.isContinuous ? 'continuous' : 'chapter'}
       className="@container flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle"
     >
-      <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0 gap-sm">
-        <div className="flex items-center gap-xs min-w-0">
-          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary truncate">
-            Scripture Viewer: {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
-            <span className="text-text-muted font-normal uppercase">({translationLabel})</span>
+      <div className="px-md py-xs border-b border-border-subtle bg-background flex flex-wrap justify-between items-center shrink-0 gap-xs">
+        <div className="flex flex-1 flex-wrap items-center gap-xs min-w-[min(100%,240px)]">
+          <span className="text-sm font-semibold text-text-primary truncate">
+            {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
+            <span className="text-text-secondary font-normal">({translationLabel})</span>
           </span>
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            aria-pressed={isFavorited}
             onClick={handleFavoriteClick}
             className={`p-[3px] h-auto min-h-0 rounded-md hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
-              isFavorited ? 'text-amber-400' : 'text-text-muted/30 hover:text-text-muted'
+              isFavorited ? 'text-amber-400' : 'text-text-secondary hover:text-text-primary'
             }`}
             title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
           >
-            <Star size={12} weight={isFavorited ? 'fill' : 'bold'} />
+            <Star size={16} weight={isFavorited ? 'fill' : 'bold'} />
           </Button>
 
           {installed.length > 1 ? (
-            <div className="ml-sm border-l border-border-subtle pl-sm min-w-0">
+            <div className="min-w-0 flex-auto max-w-full">
               <TranslationPicker />
             </div>
           ) : null}
@@ -602,19 +606,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => verseSelection.selectAllInChapter()}
-            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all cursor-pointer"
           >
             Select all
           </Button>
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={triggerAddToFlow}
             disabled={isAligning || currentSlides.length === 0}
-            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Plus size={10} weight="bold" /> Add to Flow
+            <Plus size={14} weight="bold" /> Add to Flow
           </Button>
         </div>
       </div>
@@ -642,7 +644,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
               <div
                 data-testid="scripture-browse-sticky"
                 data-chapter={browse.stickyChapter ?? activeChapter}
-                className="flex h-7 shrink-0 items-center px-md text-[10px] font-bold uppercase tracking-wider text-text-secondary bg-background-elevated border-b border-border-subtle"
+                className="flex h-7 shrink-0 items-center px-md min-h-7 text-xs font-semibold text-text-secondary bg-background-elevated border-b border-border-subtle"
               >
                 {activeBook.bookName} {browse.stickyChapter ?? activeChapter}
               </div>

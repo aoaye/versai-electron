@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MediaPreview } from '../../../src/renderer/src/components/workspace/MediaPreview'
 import {
   BUILTIN_TEMPLATE_IDS,
@@ -114,6 +114,31 @@ describe('MediaPreview content type (VRS-123)', () => {
     expect(screen.getByTitle('Enable Loop')).toBeInTheDocument()
     expect(screen.getByTitle('Unmute')).toBeInTheDocument()
     expect(screen.getByRole('slider')).toBeInTheDocument()
+  })
+
+  it('identifies live controls, silences duplicate video audio and seeks without taking another clip live', () => {
+    const onGoLive = jest.fn()
+    useMediaStore.setState({
+      liveBackgroundMedia: '/media/live.mp4',
+      playback: { ...useMediaStore.getState().playback, duration: 60, isMuted: false }
+    })
+    const { container } = render(
+      <MediaPreview
+        mediaPath="/media/live.mp4"
+        slideText=""
+        activeSlide={null}
+        onGoLive={onGoLive}
+        onClose={jest.fn()}
+        mediaTitle="Recording"
+      />
+    )
+    const video = container.querySelector('video')
+    expect(video?.muted).toBe(true)
+    fireEvent.click(screen.getByTitle('Skip forward 10s'))
+    expect(video?.currentTime).toBe(10)
+    expect(useMediaStore.getState().playback.currentTime).toBe(10)
+    expect(screen.getByRole('slider', { name: 'Seek live media' })).toBeTruthy()
+    expect(onGoLive).not.toHaveBeenCalled()
   })
 
   it('fits the preview frame proportionally inside default 420x240 and ResizeObserver-measured slot sizes (UI-23)', () => {

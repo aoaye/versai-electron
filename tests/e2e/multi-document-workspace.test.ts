@@ -77,6 +77,15 @@ test('opens multiple song document sessions without cross-contamination', async 
       await editor.getByText('Title *', { exact: true }).click()
       await expect(field).toBeFocused()
     }
+
+    // Saving directly from the paste field must persist only the active document.
+    const active = await editorFor(songB)
+    await active.getByLabel('Bulk lyrics paste field').fill('[verse]\nRevised second song')
+    await active.getByRole('button', { name: 'Save Song' }).click()
+    const readLyrics = (id: string) =>
+      page.evaluate(async (id) => (await window.api.songs.getById(id)).data?.lyrics, id)
+    await expect.poll(() => readLyrics('e2e-doc-b-' + stamp)).toContain('Revised second song')
+    expect(await readLyrics('e2e-doc-a-' + stamp)).toContain('Alpha line')
   } finally {
     await closeRehearsal(app)
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {})

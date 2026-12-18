@@ -137,12 +137,10 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           id={contentId}
           role="region"
           aria-label="Music & Chords (Stage)"
-          className="grid grid-cols-2 md:grid-cols-4 gap-sm p-sm border-t border-border-subtle"
+          className="grid grid-cols-1 @[300px]:grid-cols-2 @[620px]:grid-cols-4 gap-sm p-sm border-t border-border-subtle"
         >
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">
-              Concert / original
-            </Label>
+            <Label className="text-xs font-semibold text-text-secondary">Concert / original</Label>
             <Select
               value={meta.originalKey ?? '__unset__'}
               onValueChange={(value) =>
@@ -166,7 +164,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Default key</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Default key</Label>
             <Select
               value={meta.defaultKey ?? '__unset__'}
               onValueChange={(value) =>
@@ -190,9 +188,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">
-              Display (concert)
-            </Label>
+            <Label className="text-xs font-semibold text-text-secondary">Display (concert)</Label>
             <Select
               value={projection.displayKey ?? '__follow__'}
               onValueChange={(value) =>
@@ -216,7 +212,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Capo (frets)</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Capo (frets)</Label>
             <Input
               aria-label="Capo frets"
               type="number"
@@ -234,7 +230,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Tempo (BPM)</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Tempo (BPM)</Label>
             <Input
               aria-label="Tempo BPM"
               type="number"
@@ -252,7 +248,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Time signature</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Time signature</Label>
             <Input
               aria-label="Time signature"
               value={meta.timeSignature ?? ''}
@@ -268,7 +264,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Notation</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Notation</Label>
             <Select
               value={projection.notationSystem}
               onValueChange={(value) =>
@@ -290,7 +286,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
           </div>
 
           <div className="flex flex-col gap-2xs">
-            <Label className="text-[10px] font-semibold text-text-secondary">Enharmonic</Label>
+            <Label className="text-xs font-semibold text-text-secondary">Enharmonic</Label>
             <Select
               value={projection.enharmonicPrefer ?? '__auto__'}
               onValueChange={(value) =>
@@ -311,7 +307,7 @@ export const SongMusicControls: React.FC<SongMusicControlsProps> = ({
             </Select>
           </div>
           {arrangement && (
-            <fieldset className="col-span-full grid grid-cols-2 gap-sm border-t border-border-subtle pt-sm md:grid-cols-4">
+            <fieldset className="col-span-full grid min-w-0 grid-cols-1 @[300px]:grid-cols-2 @[620px]:grid-cols-4 gap-sm border-t border-border-subtle pt-sm">
               <legend className="text-xs font-semibold text-text-secondary">
                 Performance annotations
               </legend>

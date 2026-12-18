@@ -50,7 +50,7 @@ export function RegionGeometryInspector({
     return (
       <div
         data-testid="region-geometry-inspector-empty"
-        className="rounded border border-border-subtle bg-background p-sm text-[10px] text-text-muted"
+        className="rounded border border-border-subtle bg-background p-sm text-xs text-text-muted"
       >
         Select a region to edit geometry.
       </div>
@@ -79,11 +79,11 @@ export function RegionGeometryInspector({
       role="group"
       aria-label="Region geometry"
     >
-      <div className="text-[10px] font-bold uppercase text-text-secondary">Geometry</div>
+      <div className="text-xs font-semibold text-text-secondary">Geometry</div>
       <div className="grid grid-cols-2 gap-xs">
         {(['x', 'y', 'w', 'h'] as const).map((key) => (
           <div key={key} className="flex flex-col gap-2xs">
-            <label htmlFor={`region-${key}`} className="text-[9px] uppercase text-text-muted">
+            <label htmlFor={`region-${key}`} className="text-xs text-text-muted">
               {key.toUpperCase()}
             </label>
             <Input
@@ -105,11 +105,11 @@ export function RegionGeometryInspector({
         ))}
       </div>
 
-      <div className="text-[10px] font-bold uppercase text-text-secondary">Padding %</div>
+      <div className="text-xs font-semibold text-text-secondary">Padding %</div>
       <div className="grid grid-cols-2 gap-xs">
         {(['top', 'right', 'bottom', 'left'] as const).map((key) => (
           <div key={key} className="flex flex-col gap-2xs">
-            <label htmlFor={`region-pad-${key}`} className="text-[9px] uppercase text-text-muted">
+            <label htmlFor={`region-pad-${key}`} className="text-xs text-text-muted">
               {key}
             </label>
             <Input
@@ -133,7 +133,7 @@ export function RegionGeometryInspector({
 
       <div className="grid grid-cols-2 gap-xs">
         <div className="flex flex-col gap-2xs">
-          <span className="text-[9px] uppercase text-text-muted">H align</span>
+          <span className="text-xs text-text-muted">H align</span>
           <div
             data-testid="region-h-align"
             role="group"
@@ -169,7 +169,7 @@ export function RegionGeometryInspector({
           </div>
         </div>
         <div className="flex flex-col gap-2xs">
-          <span className="text-[9px] uppercase text-text-muted">V align</span>
+          <span className="text-xs text-text-muted">V align</span>
           <div
             data-testid="region-v-align"
             role="group"
@@ -211,7 +211,7 @@ export function RegionGeometryInspector({
         size="sm"
         variant="ghost"
         disabled={disabled}
-        className="h-6 text-[9px]"
+        className="h-7 text-xs"
         onClick={() =>
           onChangeTransform({
             ...transform,

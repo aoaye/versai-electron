@@ -36,13 +36,13 @@ export function AssignmentMatrix({
       data-capability-gate="none"
       className="overflow-x-auto rounded border border-border-subtle"
     >
-      <table className="w-full min-w-[520px] border-collapse text-[10px]">
+      <table className="w-full min-w-[520px] border-collapse text-xs">
         <thead>
           <tr className="bg-background-secondary text-left text-text-secondary">
-            <th className="p-2xs font-bold uppercase">Content</th>
-            <th className="p-2xs font-bold uppercase">Default</th>
+            <th className="p-2xs font-bold">Content</th>
+            <th className="p-2xs font-bold">Default</th>
             {OUTPUT_IDS.map((output) => (
-              <th key={output} className="p-2xs font-bold uppercase">
+              <th key={output} className="p-2xs font-bold">
                 {output}
               </th>
             ))}
@@ -56,7 +56,7 @@ export function AssignmentMatrix({
                 {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact assignment matrix select */}
                 <select
                   data-testid={`assignment-default-${contentType}`}
-                  className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-[10px]"
+                  className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-xs"
                   value={assignments.defaults[contentType] ?? ''}
                   onChange={(event) => onSetDefault(contentType, event.target.value)}
                   aria-label={`${contentType} default template`}
@@ -77,7 +77,7 @@ export function AssignmentMatrix({
                       <select
                         data-testid={`assignment-${outputId}-${contentType}`}
                         data-inherited={cell.inherited ? 'true' : 'false'}
-                        className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-[10px]"
+                        className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-xs"
                         value={cell.inherited ? '' : (cell.templateId ?? '')}
                         onChange={(event) => {
                           const value = event.target.value
@@ -93,7 +93,7 @@ export function AssignmentMatrix({
                         ))}
                       </select>
                       <span
-                        className="text-[8px] uppercase text-text-muted"
+                        className="text-[8px] text-text-muted"
                         data-testid={`assignment-flag-${outputId}-${contentType}`}
                       >
                         {cell.inherited ? 'Inherited' : 'Override'}

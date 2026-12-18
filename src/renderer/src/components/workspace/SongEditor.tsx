@@ -13,6 +13,9 @@ import { SongWithTags, SongSectionType } from '../../../../shared/types'
 import { Button, Input, Textarea } from '../ui'
 import {
   FloppyDisk,
+  MusicNotes,
+  Waveform,
+  X,
   Trash,
   BookOpen,
   ArrowCounterClockwise,
@@ -46,13 +49,7 @@ import type { StructuredGenerationModelSnapshot } from '../../../../shared/struc
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { KeyboardScopeHandlers } from '../../keyboard/scope'
 
-const SECTION_OPTIONS: Array<{ type: SongSectionType; color: string }> = [
-  { type: 'verse', color: 'text-indigo-400' },
-  { type: 'chorus', color: 'text-purple-400' },
-  { type: 'bridge', color: 'text-amber-400' },
-  { type: 'tag', color: 'text-emerald-400' },
-  { type: 'outro', color: 'text-slate-400' }
-]
+const SECTION_OPTIONS: SongSectionType[] = ['verse', 'chorus', 'bridge', 'tag', 'outro']
 
 const PILL_COLORS: Record<SongSectionType, string> = {
   verse: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
@@ -124,8 +121,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     } | null>(null)
     const [movingChordId, setMovingChordId] = useState<string | null>(null)
     const [savedContentFp, setSavedContentFp] = useState('')
-    const [bulkLyricsDraft, setBulkLyricsDraft] = useState('')
-    const [bulkDraftSyncEpoch, setBulkDraftSyncEpoch] = useState(0)
+    const [pendingLyrics, setPendingLyrics] = useState<string | null>(null)
+    const [tagInput, setTagInput] = useState<string | null>(null)
     const bulkTextareaRef = useRef<HTMLTextAreaElement | null>(null)
     const bulkToolbarTargetRef = useRef(false)
     const [slmSnapshot, setSlmSnapshot] = useState<StructuredGenerationModelSnapshot | null>(null)
@@ -174,7 +171,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           const empty = emptySongEditorDocument({ title: 'Untitled Song' })
           history.replaceDocument(empty)
           setSavedContentFp(contentFingerprint(empty))
-          setBulkLyricsDraft(empty.projectedLyrics ?? '')
+          setPendingLyrics(null)
+          setTagInput(null)
           setProjection(defaultProjectionState())
           setIsLoading(false)
           return
@@ -203,7 +201,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           })
           history.replaceDocument(next)
           setSavedContentFp(contentFingerprint(next))
-          setBulkLyricsDraft(next.projectedLyrics ?? '')
+          setPendingLyrics(null)
+          setTagInput(null)
           setProjection({
             ...defaultProjectionState(),
             displayKey: structure.version.meta.defaultKey ?? structure.version.meta.originalKey
@@ -223,15 +222,13 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [song?.id])
 
+    // The projected text is authoritative until someone edits the paste field.
+    const bulkLyricsDraft = pendingLyrics ?? doc.projectedLyrics ?? ''
+    const hasDraft = bulkLyricsDraft !== (doc.projectedLyrics ?? '')
+    const isDirty = history.isDirty || hasDraft
     useEffect(() => {
-      onDirtyChange?.(history.isDirty)
-    }, [history.isDirty, onDirtyChange])
-
-    useEffect(() => {
-      setBulkLyricsDraft(doc.projectedLyrics ?? '')
-      // Sync only after load (song id) or explicit undo/redo epoch bumps — not on every structure edit.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bulkDraftSyncEpoch, song?.id])
+      onDirtyChange?.(isDirty)
+    }, [isDirty, onDirtyChange])
 
     const projectedChords = useMemo(
       () => projectChordsForDisplay(doc, projection),
@@ -247,10 +244,32 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           .slice()
           .sort((a, b) => a.position - b.position)
           .map((o) => o.id)
-      return ids
-        .map((id) => doc.structure.occurrences.find((o) => o.id === id))
-        .filter((o): o is NonNullable<typeof o> => Boolean(o))
+      const byId = new Map(doc.structure.occurrences.map((o) => [o.id, o]))
+      return ids.map((id) => byId.get(id)).filter((o): o is NonNullable<typeof o> => Boolean(o))
     }, [doc.structure])
+
+    const applyBulkLyrics = useCallback(() => {
+      bulkToolbarTargetRef.current = false
+      if (!hasDraft) return doc
+      let result = history.dispatch({
+        type: 'apply_bulk_lyrics',
+        lyrics: bulkLyricsDraft,
+        resolveConflicts: 'block'
+      })
+      if (result.conflicts.length > 0) {
+        const remove = window.confirm(
+          'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
+        )
+        if (!remove) return null
+        result = history.dispatch({
+          type: 'apply_bulk_lyrics',
+          lyrics: bulkLyricsDraft,
+          resolveConflicts: 'remove'
+        })
+      }
+      setPendingLyrics(null)
+      return result.doc
+    }, [bulkLyricsDraft, hasDraft, doc, history])
 
     const handleSave = useCallback(async (): Promise<boolean> => {
       if (!doc.title.trim()) {
@@ -258,24 +277,26 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         return false
       }
 
+      const snapshot = applyBulkLyrics()
+      if (!snapshot) return false
       setIsSaving(true)
       setError(null)
 
       try {
-        const tags = doc.tags
-        const flat = projectFlatFromStructure(doc.structure)
-        const songId = doc.songId ?? song?.id ?? `song-${Date.now()}`
-        const contentChanged = contentFingerprint(doc) !== savedContentFp
+        const tags = snapshot.tags
+        const flat = projectFlatFromStructure(snapshot.structure)
+        const songId = snapshot.songId ?? song?.id ?? `song-${Date.now()}`
+        const contentChanged = contentFingerprint(snapshot) !== savedContentFp
 
         if (contentChanged || !song) {
           const res = await window.api.songs.saveContentVersion({
             songId,
-            title: doc.title.trim(),
-            artist: doc.artist,
-            composer: doc.composer,
-            isFavorite: doc.isFavorite,
+            title: snapshot.title.trim(),
+            artist: snapshot.artist,
+            composer: snapshot.composer,
+            isFavorite: snapshot.isFavorite,
             tags,
-            structure: doc.structure,
+            structure: snapshot.structure,
             projectedLyrics: flat.projectedLyrics,
             projectedVerseArrangement: flat.projectedVerseArrangement,
             createIfMissing: !song
@@ -286,12 +307,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           }
           await onSave(
             {
-              title: doc.title.trim(),
-              artist: doc.artist,
-              composer: doc.composer,
+              title: snapshot.title.trim(),
+              artist: snapshot.artist,
+              composer: snapshot.composer,
               lyrics: flat.projectedLyrics,
               verseArrangement: flat.projectedVerseArrangement,
-              isFavorite: doc.isFavorite
+              isFavorite: snapshot.isFavorite
             },
             tags,
             { songId, usedContentVersion: true, versionId: res.data?.versionId ?? null }
@@ -300,10 +321,10 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           // Metadata-only: never pass lyrics/arrangement or updateSong rebuilds and wipes chords.
           await onSave(
             {
-              title: doc.title.trim(),
-              artist: doc.artist,
-              composer: doc.composer,
-              isFavorite: doc.isFavorite
+              title: snapshot.title.trim(),
+              artist: snapshot.artist,
+              composer: snapshot.composer,
+              isFavorite: snapshot.isFavorite
             },
             tags,
             { songId, usedContentVersion: false }
@@ -311,7 +332,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         }
 
         history.markSaved()
-        setSavedContentFp(contentFingerprint(doc))
+        setSavedContentFp(contentFingerprint(snapshot))
         return true
       } catch (err: unknown) {
         console.error(err)
@@ -320,49 +341,47 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       } finally {
         setIsSaving(false)
       }
-    }, [doc, song, onSave, savedContentFp, history])
+    }, [doc, applyBulkLyrics, song, onSave, savedContentFp, history])
 
     useImperativeHandle(
       ref,
       () => ({
         save: handleSave,
         undo: () => {
-          if (!history.canUndo) return false
+          if (hasDraft || !history.canUndo) return false
           history.undo()
-          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         redo: () => {
-          if (!history.canRedo) return false
+          if (hasDraft || !history.canRedo) return false
           history.redo()
-          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
-        isDirty: () => history.isDirty,
+        isDirty: () => isDirty,
         getCommandState: () => ({
-          canSave: history.isDirty,
-          canUndo: history.canUndo,
-          canRedo: history.canRedo
+          canSave: isDirty,
+          canUndo: !hasDraft && history.canUndo,
+          canRedo: !hasDraft && history.canRedo
         })
       }),
-      [handleSave, history]
+      [handleSave, history, isDirty, hasDraft]
     )
 
     const keyboardHandlers = useMemo<KeyboardScopeHandlers>(
       () => ({
         'Ctrl+Z': () => {
+          if (hasDraft || document.activeElement === bulkTextareaRef.current) return false
           history.undo()
-          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         'Ctrl+Shift+Z': () => {
+          if (hasDraft || document.activeElement === bulkTextareaRef.current) return false
           history.redo()
-          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         'Ctrl+Y': () => {
+          if (hasDraft || document.activeElement === bulkTextareaRef.current) return false
           history.redo()
-          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         Escape: () => {
@@ -373,7 +392,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           return true
         }
       }),
-      [history, movingChordId]
+      [history, hasDraft, movingChordId]
     )
     const editorScope = useKeyboardScope('song-editor', keyboardHandlers)
 
@@ -409,43 +428,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       setChordDraft(null)
     }
 
-    const applyBulkLyrics = useCallback(() => {
-      bulkToolbarTargetRef.current = false
-      const result = history.dispatch({
-        type: 'apply_bulk_lyrics',
-        lyrics: bulkLyricsDraft,
-        resolveConflicts: 'block'
-      })
-      if (result.conflicts.length > 0) {
-        const remove = window.confirm(
-          'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
-        )
-        if (!remove) return
-        const forced = history.dispatch({
-          type: 'apply_bulk_lyrics',
-          lyrics: bulkLyricsDraft,
-          resolveConflicts: 'remove'
-        })
-        setBulkLyricsDraft(forced.doc.projectedLyrics ?? bulkLyricsDraft)
-        return
-      }
-      setBulkLyricsDraft(result.doc.projectedLyrics ?? bulkLyricsDraft)
-    }, [bulkLyricsDraft, history])
-
     const insertSectionMarker = useCallback(
       (sectionType: SongSectionType) => {
         const marker = `[${sectionType}]\n`
         const el = bulkTextareaRef.current
-        if (!el) {
-          setBulkLyricsDraft(
-            (current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}${marker}`
-          )
-          return
-        }
+        if (!el) return
         const start = el.selectionStart ?? bulkLyricsDraft.length
         const end = el.selectionEnd ?? start
         const next = `${bulkLyricsDraft.slice(0, start)}${marker}${bulkLyricsDraft.slice(end)}`
-        setBulkLyricsDraft(next)
+        setPendingLyrics(next)
         requestAnimationFrame(() => {
           const caret = start + marker.length
           el.focus()
@@ -461,17 +452,14 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           insertSectionMarker(sectionType)
           return
         }
-        const wasSynced = bulkLyricsDraft === (doc.projectedLyrics ?? '')
+        if (!applyBulkLyrics()) return
         history.dispatch({
           type: 'insert_section',
           sectionType,
           content: ''
         })
-        if (wasSynced) {
-          setBulkDraftSyncEpoch((n) => n + 1)
-        }
       },
-      [bulkLyricsDraft, doc.projectedLyrics, history, insertSectionMarker]
+      [applyBulkLyrics, history, insertSectionMarker]
     )
 
     if (isLoading) {
@@ -493,8 +481,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
             structure={doc.structure}
             onClose={() => setPrepareOpen(false)}
             onApply={(structure, title) => {
-              const result = history.dispatch({ type: 'apply_lyric_structure', structure, title })
-              setBulkLyricsDraft(result.doc.projectedLyrics ?? '')
+              history.dispatch({ type: 'apply_lyric_structure', structure, title })
               setPrepareOpen(false)
             }}
           />
@@ -614,7 +601,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           >
             <div
               data-testid="song-editor-header"
-              className="shrink-0 border-b border-border-subtle bg-background px-lg py-sm flex flex-col gap-xs"
+              className="shrink-0 max-h-[50%] overflow-y-auto border-b border-border-subtle bg-background px-md py-sm flex flex-col gap-xs"
             >
               <div className="flex flex-wrap items-end justify-between gap-sm">
                 <div className="flex-1 min-w-[180px]">
@@ -627,18 +614,16 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     required
                   />
                 </div>
-                <div className="flex items-center gap-xs shrink-0 flex-wrap">
+                <div className="flex items-center gap-xs flex-wrap">
                   <div className="flex items-center gap-2xs">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       aria-label="Undo"
-                      disabled={!history.canUndo}
-                      onClick={() => {
-                        history.undo()
-                        setBulkDraftSyncEpoch((n) => n + 1)
-                      }}
+                      disabled={hasDraft || !history.canUndo}
+                      title="Undo"
+                      onClick={history.undo}
                     >
                       <ArrowCounterClockwise size={14} />
                     </Button>
@@ -647,11 +632,9 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       variant="ghost"
                       size="sm"
                       aria-label="Redo"
-                      disabled={!history.canRedo}
-                      onClick={() => {
-                        history.redo()
-                        setBulkDraftSyncEpoch((n) => n + 1)
-                      }}
+                      disabled={hasDraft || !history.canRedo}
+                      title="Redo"
+                      onClick={history.redo}
                     >
                       <ArrowClockwise size={14} />
                     </Button>
@@ -659,14 +642,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   {song && onDelete ? (
                     <Button
                       type="button"
-                      variant="danger"
+                      variant="ghost"
                       size="sm"
+                      title="Delete Song"
+                      aria-label="Delete Song"
                       isLoading={isDeleting}
                       disabled={isSaving}
                       onClick={() => void handleDeleteClick()}
-                      leftIcon={<Trash size={12} weight="bold" />}
                     >
-                      Delete Song
+                      <Trash size={16} />
                     </Button>
                   ) : null}
                   <Button
@@ -683,7 +667,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     variant="primary"
                     size="sm"
                     isLoading={isSaving}
-                    disabled={isDeleting}
+                    disabled={isSaving || isDeleting}
                     leftIcon={<FloppyDisk size={12} weight="bold" />}
                   >
                     Save Song
@@ -691,42 +675,48 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 @[420px]:grid-cols-3 items-end gap-xs">
-                <Input
-                  label="Artist"
-                  inputSize="sm"
-                  value={doc.artist ?? ''}
-                  onChange={(e) =>
-                    history.dispatch({ type: 'set_artist', artist: e.target.value || null })
-                  }
-                  placeholder="e.g. John Newton"
-                />
-                <Input
-                  label="Composer"
-                  inputSize="sm"
-                  value={doc.composer ?? ''}
-                  onChange={(e) =>
-                    history.dispatch({ type: 'set_composer', composer: e.target.value || null })
-                  }
-                  placeholder="e.g. Traditional"
-                />
-                <Input
-                  label="Tags (comma-separated)"
-                  inputSize="sm"
-                  value={doc.tags.join(', ')}
-                  onChange={(e) =>
-                    history.dispatch({
-                      type: 'set_tags',
-                      tags: e.target.value
-                        .split(',')
-                        .map((t) => t.trim())
-                        .filter(Boolean)
-                    })
-                  }
-                  placeholder="e.g. Hymn, Worship, Grace"
-                />
-              </div>
-
+              <details className="text-xs text-text-secondary">
+                <summary className="cursor-pointer py-xs hover:text-text-primary truncate">
+                  Artist, composer &amp; tags{doc.artist ? ' · ' + doc.artist : ''}
+                </summary>
+                <div className="grid grid-cols-1 @[420px]:grid-cols-3 items-end gap-xs py-xs">
+                  <Input
+                    label="Artist"
+                    inputSize="sm"
+                    value={doc.artist ?? ''}
+                    onChange={(e) =>
+                      history.dispatch({ type: 'set_artist', artist: e.target.value || null })
+                    }
+                    placeholder="e.g. John Newton"
+                  />
+                  <Input
+                    label="Composer"
+                    inputSize="sm"
+                    value={doc.composer ?? ''}
+                    onChange={(e) =>
+                      history.dispatch({ type: 'set_composer', composer: e.target.value || null })
+                    }
+                    placeholder="e.g. Traditional"
+                  />
+                  <Input
+                    label="Tags (comma-separated)"
+                    inputSize="sm"
+                    value={tagInput ?? doc.tags.join(', ')}
+                    onBlur={() => setTagInput(null)}
+                    onChange={(e) => {
+                      setTagInput(e.target.value)
+                      history.dispatch({
+                        type: 'set_tags',
+                        tags: e.target.value
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean)
+                      })
+                    }}
+                    placeholder="e.g. Hymn, Worship, Grace"
+                  />
+                </div>
+              </details>
               {error ? (
                 <div
                   className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md"
@@ -759,11 +749,11 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
             <div
               data-testid="song-editor-body"
-              className="flex-1 min-h-0 overflow-y-auto px-lg py-md flex flex-col gap-md"
+              className="flex-1 min-h-0 overflow-y-auto px-md py-md flex flex-col gap-sm"
             >
               <div className="flex items-center justify-between gap-sm flex-wrap">
-                <div className="flex items-center gap-xs">
-                  <span className="text-xs font-semibold text-text-secondary">
+                <div className="flex items-center gap-xs flex-wrap">
+                  <span className="text-sm font-semibold text-text-primary">
                     Lyrics &amp; chords
                   </span>
                   <Button
@@ -771,27 +761,22 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     variant="ghost"
                     size="sm"
                     onClick={() => setHelpOpen(true)}
-                    className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-xs text-text-muted"
                     title="Open lyrics editor guide"
                   >
                     <BookOpen size={13} weight="bold" />
                     How to use
                   </Button>
                   <Button
+                    type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      if (
-                        bulkLyricsDraft !== (doc.projectedLyrics ?? '') &&
-                        bulkLyricsDraft.trim()
-                      ) {
-                        setError('Apply your bulk lyric edits before opening Prepare lyrics.')
-                        return
-                      }
-                      setPrepareOpen(true)
-                    }}
+                    disabled={hasDraft}
+                    title="Prepare lyrics from audio, video, captions or YouTube"
+                    leftIcon={<Waveform size={16} />}
+                    onClick={() => setPrepareOpen(true)}
                   >
-                    Prepare lyrics
+                    Prepare lyrics from a recording
                   </Button>
                 </div>
                 <div
@@ -806,34 +791,29 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     }
                   }}
                 >
-                  {SECTION_OPTIONS.map((opt) => (
+                  {SECTION_OPTIONS.map((sectionType) => (
                     <Button
-                      key={opt.type}
+                      key={sectionType}
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className={`h-auto min-h-0 text-[10px] ${opt.color}`}
-                      title={`Insert [${opt.type}] marker when editing Bulk lyrics, or add a ${SECTION_TYPE_LABELS[opt.type]} section`}
+                      className="text-text-secondary"
+                      title={`Insert [${sectionType}] marker when editing Bulk lyrics, or add a ${SECTION_TYPE_LABELS[sectionType]} section`}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleSectionToolbarClick(opt.type)}
+                      onClick={() => handleSectionToolbarClick(sectionType)}
                     >
-                      + {SECTION_TYPE_LABELS[opt.type]}
+                      + {SECTION_TYPE_LABELS[sectionType]}
                     </Button>
                   ))}
                 </div>
               </div>
 
-              <div className="flex flex-col gap-sm rounded-md border border-border-subtle p-sm">
-                <div className="flex items-center justify-between gap-sm flex-wrap">
-                  <span className="text-xs font-semibold text-text-secondary">Bulk lyrics</span>
-                </div>
+              <div className="flex flex-col gap-sm">
                 <Textarea
                   ref={bulkTextareaRef}
                   aria-label="Bulk lyrics paste field"
-                  className="min-h-[140px] font-mono text-xs"
-                  placeholder={
-                    'Paste a full lyric sheet here, optionally with [verse] / [chorus] markers.\nThen click Apply lyrics (or Ctrl/Cmd+Enter).'
-                  }
+                  className="min-h-[140px] text-sm leading-relaxed"
+                  placeholder="Type or paste lyrics. Use blank lines or [verse] and [chorus] to start sections."
                   value={bulkLyricsDraft}
                   onFocus={() => {
                     bulkToolbarTargetRef.current = true
@@ -844,7 +824,11 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       bulkToolbarTargetRef.current = false
                     }
                   }}
-                  onChange={(e) => setBulkLyricsDraft(e.target.value)}
+                  onChange={(e) =>
+                    setPendingLyrics(
+                      e.target.value === (doc.projectedLyrics ?? '') ? null : e.target.value
+                    )
+                  }
                   onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                       e.preventDefault()
@@ -853,16 +837,26 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   }}
                 />
                 <div className="flex items-center justify-between gap-sm flex-wrap">
-                  <p className="text-[10px] text-text-muted flex-1 min-w-[200px]">
-                    Markers and blank lines shape sections. Chord authoring below stays available
-                    after Apply; rewriting a chorded song may ask before removing conflicting
-                    chords.
+                  <p className="text-xs text-text-secondary flex-1 min-w-[160px]">
+                    {hasDraft
+                      ? 'Save Song includes your edits. Apply lyrics to edit chords and sections.'
+                      : 'Use blank lines or markers to separate sections.'}
                   </p>
+                  {hasDraft && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPendingLyrics(null)}
+                    >
+                      Discard draft
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="h-auto min-h-0 text-[10px] shrink-0"
+                    disabled={!hasDraft}
                     onClick={applyBulkLyrics}
                     title="Apply bulk lyrics into sections (Ctrl/Cmd+Enter)"
                   >
@@ -876,77 +870,60 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   className="flex flex-wrap gap-xs items-center"
                   data-testid="song-editor-ai-tools"
                 >
-                  {canStructureLyrics ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-auto min-h-0 text-[10px]"
-                      title="Propose verse/chorus structure with Local AI Assistant"
-                      isLoading={structureProposal.state.phase === 'running'}
-                      leftIcon={<Sparkle size={12} weight="bold" />}
-                      onClick={() => void structureProposal.runStructure()}
-                    >
-                      Structure lyrics
-                    </Button>
-                  ) : null}
-                  {canCoachProjection ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-auto min-h-0 text-[10px]"
-                      title="Coach slide breaks with Local AI Assistant"
-                      isLoading={slideGroupingProposal.state.phase === 'running'}
-                      leftIcon={<Sparkle size={12} weight="bold" />}
-                      onClick={() => void slideGroupingProposal.runCoach()}
-                    >
-                      Coach projection
-                    </Button>
-                  ) : null}
-                  {canCheckAnomalies ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-auto min-h-0 text-[10px]"
-                      title="Check lyric anomalies with Local AI Assistant"
-                      isLoading={anomalyReview.state.phase === 'running'}
-                      leftIcon={<Sparkle size={12} weight="bold" />}
-                      onClick={() => void anomalyReview.runScan()}
-                    >
-                      Check anomalies
-                    </Button>
-                  ) : null}
-                  {canSuggestThemes ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-auto min-h-0 text-[10px]"
-                      title="Suggest song themes with Local AI Assistant"
-                      isLoading={taxonomySuggestion.state.phase === 'running'}
-                      leftIcon={<Sparkle size={12} weight="bold" />}
-                      onClick={() => void taxonomySuggestion.runSuggest()}
-                    >
-                      Suggest themes
-                    </Button>
-                  ) : null}
+                  {[
+                    {
+                      enabled: canStructureLyrics,
+                      title: 'Propose verse/chorus structure with Local AI Assistant',
+                      phase: structureProposal.state.phase,
+                      run: () => structureProposal.runStructure(),
+                      label: 'Structure lyrics'
+                    },
+                    {
+                      enabled: canCoachProjection,
+                      title: 'Coach slide breaks with Local AI Assistant',
+                      phase: slideGroupingProposal.state.phase,
+                      run: () => slideGroupingProposal.runCoach(),
+                      label: 'Coach projection'
+                    },
+                    {
+                      enabled: canCheckAnomalies,
+                      title: 'Check lyric anomalies with Local AI Assistant',
+                      phase: anomalyReview.state.phase,
+                      run: () => anomalyReview.runScan(),
+                      label: 'Check anomalies'
+                    },
+                    {
+                      enabled: canSuggestThemes,
+                      title: 'Suggest song themes with Local AI Assistant',
+                      phase: taxonomySuggestion.state.phase,
+                      run: () => taxonomySuggestion.runSuggest(),
+                      label: 'Suggest themes'
+                    }
+                  ].map(
+                    ({ enabled, title, phase, run, label }) =>
+                      enabled && (
+                        <Button
+                          key={label}
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          title={title}
+                          isLoading={phase === 'running'}
+                          disabled={hasDraft}
+                          leftIcon={<Sparkle size={14} />}
+                          onClick={() => void run()}
+                        >
+                          {label}
+                        </Button>
+                      )
+                  )}
                 </div>
               ) : null}
 
               <div
-                className={`flex flex-col gap-md ${
-                  orderedOccurrences.length > 0 ? 'min-h-[240px]' : ''
-                }`}
+                inert={hasDraft}
+                className="flex flex-col gap-md min-w-0 shrink-0 inert:opacity-50"
               >
-                {orderedOccurrences.length === 0 && (
-                  <p className="text-xs text-text-muted italic">
-                    No sections yet. Paste into Bulk lyrics and click Apply lyrics, or use the
-                    toolbar above to add a verse/chorus for line-by-line chord authoring.
-                  </p>
-                )}
-
                 {orderedOccurrences.map((occ) => {
                   const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
                   if (!def) return null
@@ -963,15 +940,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       className="rounded-md border border-border-subtle p-sm flex flex-col gap-sm"
                       aria-label={`${def.label || def.type} section`}
                     >
-                      <div className="flex items-center justify-between gap-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-sm">
                         <span
-                          className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
+                          className={`text-xs font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
                         >
                           {ARRANGEMENT_CODE[def.type]}
                           {occ.position + 1} · {def.label || SECTION_TYPE_LABELS[def.type]}
                         </span>
                         {sharedCount > 1 && (
-                          <span className="text-[10px] text-amber-600">
+                          <span className="text-xs text-amber-600">
                             Shared definition — edits apply to all {sharedCount} occurrences
                           </span>
                         )}
@@ -989,7 +966,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         return (
                           <div key={line.id} className="flex flex-col gap-2xs">
                             <div
-                              className="relative min-h-[22px] font-mono text-xs text-action-primary"
+                              className="flex flex-wrap gap-xs items-center font-mono text-xs text-action-primary empty:hidden"
                               aria-label={`Chords for line: ${line.displayText || 'empty'}`}
                             >
                               {lineChords.map(({ chordId, rendered, event }) => {
@@ -1002,14 +979,13 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                                 return (
                                   <span
                                     key={chordId}
-                                    className="absolute top-0 inline-flex items-center gap-2xs"
-                                    style={{ left: `${Math.min(offset, 40) * 0.6}rem` }}
+                                    className="inline-flex items-center gap-2xs rounded border border-border-subtle bg-background-elevated"
                                   >
                                     <Button
                                       type="button"
                                       variant="ghost"
                                       size="sm"
-                                      className={`h-auto min-h-0 px-2xs py-0 text-[11px] font-bold ${
+                                      className={`h-auto min-h-0 px-2xs py-0 text-xs font-semibold ${
                                         isMoving ? 'ring-1 ring-action-primary' : ''
                                       }`}
                                       aria-label={`Edit chord ${sourceToken} (showing ${rendered})`}
@@ -1037,12 +1013,19 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                                       }}
                                     >
                                       {rendered}
+                                      <span className="font-normal text-text-secondary ml-xs">
+                                        {line.displayText
+                                          .slice(offset)
+                                          .trim()
+                                          .split(/\s/)[0]
+                                          ?.slice(0, 14) || 'End'}
+                                      </span>
                                     </Button>
                                     <Button
                                       type="button"
                                       variant="ghost"
                                       size="sm"
-                                      className="h-auto min-h-0 px-2xs py-0 text-[9px]"
+                                      className="h-auto min-h-0 px-2xs py-0 text-xs"
                                       aria-label={`Move chord ${sourceToken}`}
                                       aria-pressed={isMoving}
                                       title={
@@ -1065,8 +1048,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                                 <Input
                                   autoFocus
                                   aria-label="New chord symbol"
-                                  className="absolute top-0 h-5 w-16 text-[11px]"
-                                  style={{ left: `${Math.min(chordDraft.offset, 40) * 0.6}rem` }}
+                                  className="h-7 w-20 text-xs"
+                                  placeholder="Chord"
                                   value={chordDraft.token}
                                   onChange={(e) =>
                                     setChordDraft({ ...chordDraft, token: e.target.value })
@@ -1085,7 +1068,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                             <div className="flex gap-xs items-center">
                               <Input
                                 aria-label={`Lyric line ${line.ordinal + 1}`}
-                                className="flex-1 h-8"
+                                className="min-w-0 flex-1 h-8"
                                 value={line.displayText}
                                 onChange={(e) => {
                                   const result = history.dispatch({
@@ -1135,27 +1118,27 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                                 size="sm"
                                 aria-label="Add chord at caret"
                                 title="Add chord (or Alt+click the lyric)"
-                                onClick={() => {
-                                  const el = document.activeElement
-                                  let offset = line.displayText.length
-                                  if (el instanceof HTMLInputElement) {
-                                    offset = el.selectionStart ?? offset
-                                  }
+                                onClick={(e) => {
+                                  // Clicking the button already moved focus away from the lyric.
+                                  const input =
+                                    e.currentTarget.parentElement?.querySelector('input')
+                                  const offset = input?.selectionStart ?? line.displayText.length
                                   setChordDraft({ lineId: line.id, offset, token: '' })
                                 }}
                               >
-                                +♪
+                                <MusicNotes size={16} />
                               </Button>
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 aria-label="Delete line"
+                                title="Delete line"
                                 onClick={() =>
                                   history.dispatch({ type: 'delete_line', lineId: line.id })
                                 }
                               >
-                                ×
+                                <X size={15} />
                               </Button>
                             </div>
                           </div>
@@ -1166,7 +1149,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="self-start text-[10px]"
+                        className="self-start text-xs"
                         onClick={() =>
                           history.dispatch({
                             type: 'insert_line',
@@ -1185,7 +1168,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
                 {orderedOccurrences.length > 0 ? (
                   <>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0">
+                    <span className="text-xs font-semibold text-text-muted shrink-0">
                       Structure
                     </span>
                     {orderedOccurrences.map((occ, i) => {
@@ -1193,9 +1176,9 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       if (!def) return null
                       return (
                         <React.Fragment key={occ.id}>
-                          {i > 0 && <span className="text-text-muted/40 text-[10px]">·</span>}
+                          {i > 0 && <span className="text-text-muted/40 text-xs">·</span>}
                           <span
-                            className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
+                            className={`text-xs font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
                           >
                             {ARRANGEMENT_CODE[def.type]}
                             {i + 1}
@@ -1204,9 +1187,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       )
                     })}
                   </>
-                ) : (
-                  <span className="text-[9px] text-text-muted/50 italic">No sections yet</span>
-                )}
+                ) : null}
               </div>
 
               <SongMusicControls
