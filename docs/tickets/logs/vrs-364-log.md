@@ -29,3 +29,9 @@ For regression testing, run the following files from tests/e2e against a fresh E
 - operator-workflows checks real click targets, preview, presentation and recovery at both widths. The rehearsal records timings for comparison on the same machine.
 
 Native file dialogs are simulated in automated import tests. Actual file parsing and database writes use temporary profiles. The backup format still holds the database in memory and excludes linked media. Rehearse with a representative large library before rolling out to memory-constrained machines.
+
+## Startup dimensions
+
+On a simulated 1366×720 display, the old 1024×768 window put the footer 48 pixels off-screen. A separate Playwright viewport override produced a 1440×800 renderer inside a 1024×720 window. The application now fits normal bounds to the usable display area. The regression tests resize the native host and compare both dimensions with the renderer. The virtual desktop leaves room around the 1920×1080 test window so Electron can size it without a desktop-sized window adjustment.
+
+The short-display replay checked fresh launch, reopening and restoring an oversized window from an unavailable monitor. Physical display hot-plug during a service and mixed-DPI systems still need hardware testing.
