@@ -427,14 +427,14 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     }
   })
 
-  it('uses bolder tab weight, hides collapsed sliver in dockviewTheme.css, and enforces editor-viewer minHeight (UI-17)', () => {
+  it('uses semibold tabs, hides collapsed sliver in dockviewTheme.css, and enforces editor-viewer minHeight (UI-17)', () => {
     const css = fs.readFileSync(
       path.join(__dirname, '../../src/renderer/src/workspace/dockviewTheme.css'),
       'utf8'
     )
-    expect(css).toContain('font-weight: 700;')
+    expect(css).toMatch(/\.dv-tabs-container \.dv-tab\s*\{[^}]*font-weight:\s*600;/)
     expect(css).toMatch(
-      /\.dv-groupview\[data-collapsed='true'\]\s*\{[^}]*background-color:\s*var\(--background-secondary\)/s
+      /\.dv-groupview\[data-collapsed='true'\]\s*\{[^}]*background-color:\s*var\(--background-elevated\)/s
     )
     expect(css).toMatch(
       /\.dv-groupview\[data-collapsed='true'\]\s*>\s*\.dv-tabs-and-actions-container\s*\{[^}]*height:\s*100%/s
