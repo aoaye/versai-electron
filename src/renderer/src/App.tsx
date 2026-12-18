@@ -1576,19 +1576,43 @@ function App(): React.JSX.Element {
     [openPlanFile, recentProjects, updateSettings]
   )
 
+  const savingPlan = useRef(false)
+  const currentPlan = useRef(activeProject)
+  useEffect(() => {
+    currentPlan.current = activeProject
+  }, [activeProject])
   const handleSavePlan = useCallback((): void => {
-    const currentSlides = useServiceFlowStore.getState().slidesByItemId
-    window.api.project.save(activeProject, items, currentSlides).then((res) => {
-      if (res.success && res.data) {
-        setActiveProject(res.data)
-        addRecentProject(res.data)
-        setHasUnsavedChanges(false)
-        toast('Plan saved', 'success', { replacementKey: 'plan-status' })
-      } else if (res.error?.message !== 'Save canceled') {
-        toast(res.error?.message || 'Failed to save plan', 'danger')
-      }
-    })
-  }, [activeProject, items, addRecentProject, toast])
+    if (savingPlan.current) {
+      toast('Saving the current plan…', 'info', { replacementKey: 'plan-status' })
+      return
+    }
+    const snapshot = useServiceFlowStore.getState()
+    savingPlan.current = true
+    void window.api.project
+      .save(activeProject, snapshot.items, snapshot.slidesByItemId)
+      .then((res) => {
+        if (res.success && res.data) {
+          addRecentProject(res.data)
+          if (currentPlan.current !== activeProject) return
+          setActiveProject(res.data)
+          const latest = useServiceFlowStore.getState()
+          const edited =
+            latest.items !== snapshot.items || latest.slidesByItemId !== snapshot.slidesByItemId
+          setHasUnsavedChanges(edited)
+          toast(
+            edited ? 'Plan saved. Save again to include newer edits.' : 'Plan saved',
+            edited ? 'info' : 'success',
+            { replacementKey: 'plan-status' }
+          )
+        } else if (res.error?.message !== 'Save canceled') {
+          toast(res.error?.message || 'Failed to save plan', 'danger')
+        }
+      })
+      .catch(() => toast('Could not save this plan. Your edits are still open.', 'danger'))
+      .finally(() => {
+        savingPlan.current = false
+      })
+  }, [activeProject, addRecentProject, toast])
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -2039,6 +2063,7 @@ function App(): React.JSX.Element {
   })
 
   useAppMenuActions({
+    onOpenHelp: () => setHelpOpen(true),
     onOpenSettings: () => setIsSettingsModalOpen(true),
     onNewProject: () => setIsNewProjectModalOpen(true),
     onOpenProject: handleOpenPlan,
