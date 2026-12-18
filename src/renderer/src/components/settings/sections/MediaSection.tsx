@@ -51,7 +51,7 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
     }
 
     const savePath = selectRes.data
-    const exportData = []
+    const exportData: Array<Record<string, unknown>> = []
     const id = toast('Preparing songbook…', 'info', 0)
     try {
       // Library lists intentionally omit lyrics. Load one complete song at a time
