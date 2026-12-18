@@ -47,9 +47,11 @@ import { normalizeLightingControlSettings } from '../shared/lightingControl'
 import { normalizeTimecodeCuesSettings } from '../shared/timecodeCues'
 
 // Keep Electron's existing versai-electron profile directory when branding the app.
-const profilePath = app.getPath('userData')
-app.setName('VersAI')
-app.setPath('userData', profilePath)
+if (app.isPackaged) {
+  const profilePath = app.getPath('userData')
+  app.setName('VersAI')
+  app.setPath('userData', profilePath)
+}
 
 // Must be registered before app ready
 registerLocalFileScheme()

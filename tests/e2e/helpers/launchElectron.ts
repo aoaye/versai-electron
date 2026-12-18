@@ -1,9 +1,10 @@
 import { mkdtempSync } from 'fs'
-import { tmpdir } from 'os'
+import { rm } from 'node:fs/promises'
 import { join } from 'path'
 import {
   _electron as electron,
   expect,
+  test,
   type ElectronApplication,
   type Page
 } from '@playwright/test'
@@ -13,8 +14,20 @@ export function electronExecutable(): string {
   return join(__dirname, '../../../node_modules/.bin', bin)
 }
 
+// A test may restart Electron with the same profile. Retire only directories
+// created here, after the entire test, including any relaunch, has finished.
+const profiles = new Set<string>()
+test.afterEach(async () => {
+  for (const dir of profiles) {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+    profiles.delete(dir)
+  }
+})
+
 export function createE2eUserDataDir(prefix = 'versai-e2e-'): string {
-  return mkdtempSync(join(tmpdir(), prefix))
+  const dir = mkdtempSync(test.info().outputPath(prefix))
+  profiles.add(dir)
+  return dir
 }
 
 export async function launchVersai(options?: {
