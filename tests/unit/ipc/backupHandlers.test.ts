@@ -58,7 +58,7 @@ beforeEach(() => {
     context.confirm({ file, exportedAt: 1000, songs: 4 })
   )
 })
-function run(id = 5) {
+function run(id = 5): Promise<{ success: boolean; error?: { message: string } }> {
   return handlers.get('app:importBackup')!({ sender: { id } })
 }
 it('reloads only the operator window even if another window takes focus', async () => {
