@@ -368,21 +368,24 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     [lastSearchBackend, searchResults, retrievalResults]
   )
 
-  const resultListHandlers = React.useMemo(
-    () => ({
-      ArrowDown: () => {
-        setHighlightedResult((index) => Math.min(index + 1, Math.max(results.length - 1, 0)))
-        return true
-      },
-      ArrowUp: () => {
-        setHighlightedResult((index) => Math.max(index - 1, 0))
-        return true
-      },
+  const resultListHandlers = React.useMemo(() => {
+    const move = (event: KeyboardEvent, step: number): boolean => {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return false
+      const root = target.closest('[data-kbd-scope="result-list"]')
+      if (!root) return false
+      const rows = Array.from(root.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+      const current = rows.findIndex((row) => row.contains(target))
+      rows[Math.max(0, Math.min(rows.length - 1, current + step))]?.focus()
+      return true
+    }
+    return {
+      ArrowDown: (event: KeyboardEvent) => move(event, 1),
+      ArrowUp: (event: KeyboardEvent) => move(event, -1),
       ArrowLeft: () => true,
       ArrowRight: () => true
-    }),
-    [results.length]
-  )
+    }
+  }, [])
   const resultListScope = useKeyboardScope('result-list', resultListHandlers)
 
   useEffect(() => {
