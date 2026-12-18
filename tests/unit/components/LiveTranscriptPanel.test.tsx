@@ -62,6 +62,7 @@ describe('LiveTranscriptPanel', () => {
 
   it('renders committed and provisional text with distinct kind and aria labels', async () => {
     render(<LiveTranscriptPanel />)
+    expect(window.api.transcription.onStabilized).toHaveBeenCalledTimes(1)
     const committed = await screen.findByTestId('live-transcript-committed')
     const provisional = await screen.findByTestId('live-transcript-provisional')
     expect(committed).toHaveAttribute('data-kind', 'committed')

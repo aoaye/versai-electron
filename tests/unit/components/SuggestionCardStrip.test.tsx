@@ -12,15 +12,6 @@ import {
   TranscriptStabilizer
 } from '../../../src/main/transcription/transcriptStabilizer'
 
-jest.mock('../../../src/renderer/src/hooks/useStabilizedTranscript', () => ({
-  useStabilizedTranscript: () => ({
-    display: { committedText: 'Read John 3 16 in the KJV', provisionalTail: '' },
-    retrieval: { committedText: 'Read John 3 16 in the KJV' },
-    revision: null,
-    policyId: 'streaming-direct'
-  })
-}))
-
 describe('SuggestionCardStrip (AI-04)', () => {
   const originalApi = (window as unknown as { api?: unknown }).api
 
@@ -99,7 +90,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
     }
 
     const onAccept = jest.fn()
-    render(<SuggestionCardStrip onAccept={onAccept} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />)
 
     const kjvPill = screen.getByTestId('suggestion-pill-JHN.3.16-KJV')
     expect(kjvPill).toBeInTheDocument()
@@ -128,7 +119,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
       bible: { hydrateCanonicalRefs }
     }
     const onAccept = jest.fn()
-    render(<SuggestionCardStrip onAccept={onAccept} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />)
 
     fireEvent.click(screen.getByTestId('suggestion-pill-JHN.3.16-KJV'))
     await waitFor(() => {
@@ -138,7 +129,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
   })
 
   it('uses high-contrast semantic theme tokens instead of legacy text-muted/bg-surface-elevated classes (UI-26)', () => {
-    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={jest.fn()} />)
 
     const region = screen.getByRole('region', { name: 'Scripture suggestions' })
     expect(region.className).toContain('bg-background-elevated')
@@ -232,7 +223,9 @@ describe('SuggestionCardStrip (AI-04)', () => {
       })
     })
 
-    const { getByTestId, queryByTestId } = render(<SuggestionCardStrip onAccept={onAccept} />)
+    const { getByTestId, queryByTestId } = render(
+      <SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />
+    )
 
     const bar = getByTestId('suggestion-hold-bar-MAT.7.7')
     expect(bar.className).toContain('h-1')

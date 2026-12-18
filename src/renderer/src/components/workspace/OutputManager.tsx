@@ -155,13 +155,13 @@ export const OutputManager: React.FC = () => {
     const isOn = !!profile.enabled
 
     return (
-      <div className="flex items-center justify-between bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors gap-xs">
+      <div className="flex items-center justify-between py-2 px-1 gap-xs">
         <div className="flex items-center gap-xs min-w-0 flex-1">
-          <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
+          <div className="w-6 h-6 flex items-center justify-center text-text-muted shrink-0">
             {icon}
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+            <span className="text-2xs font-semibold text-text-primary leading-tight truncate">
               {title}
             </span>
             <span className="text-2xs text-text-muted leading-tight truncate">
@@ -179,7 +179,7 @@ export const OutputManager: React.FC = () => {
             onCheckedChange={(checked) => void setRoleEnabled(profile.id, checked)}
             aria-label={isOn ? `Turn off ${title}` : `Turn on ${title}`}
             title={isOn ? `Turn off ${title}` : `Turn on ${title}`}
-            className="scale-75 origin-right"
+            className="origin-right"
           />
           <Button
             variant="ghost"
@@ -197,46 +197,44 @@ export const OutputManager: React.FC = () => {
   }
 
   return (
-    <div className="w-full flex flex-col gap-xs mt-sm pt-sm border-t border-border-subtle shrink-0">
+    <div className="w-full flex max-h-[58%] flex-col border-t border-border-subtle shrink-0">
       <Button
         type="button"
         variant="ghost"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls="output-routing-drawer"
-        className="flex items-center justify-between w-full h-auto p-0 text-left hover:bg-transparent"
+        className="flex items-center justify-between w-full h-8 shrink-0 px-3 text-left"
       >
-        <span className="flex items-center gap-2xs text-2xs font-bold uppercase tracking-wider text-text-muted">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
           {expanded ? (
             <CaretDown size={10} weight="bold" aria-hidden="true" />
           ) : (
             <CaretRight size={10} weight="bold" aria-hidden="true" />
           )}
           Outputs
-          <span className="normal-case font-medium tracking-normal text-text-muted/80">
-            ({enabledCount} on)
-          </span>
+          <span className="font-normal text-text-secondary">({enabledCount} on)</span>
         </span>
       </Button>
 
       {expanded && (
-        <div id="output-routing-drawer" className="flex flex-col gap-2xs">
-          <span className="text-2xs text-text-muted mb-2xs">
-            Audience defaults on; Stage and Stream are optional.
-          </span>
+        <div
+          id="output-routing-drawer"
+          className="min-h-0 overflow-y-auto divide-y divide-border-subtle px-2"
+        >
           {outputs?.audience &&
             renderProfileRow(outputs.audience, <Monitor size={12} />, ROLE_LABELS.audience)}
           {outputs?.stage &&
             renderProfileRow(outputs.stage, <Desktop size={12} />, ROLE_LABELS.stage)}
           {outputs?.stream &&
             renderProfileRow(outputs.stream, <VideoCamera size={12} />, ROLE_LABELS.stream)}
-          <div className="flex items-center justify-between bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors gap-xs">
+          <div className="flex items-center justify-between py-2 px-1 gap-xs">
             <div className="flex items-center gap-xs min-w-0 flex-1">
-              <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
+              <div className="w-6 h-6 flex items-center justify-center text-text-muted shrink-0">
                 <Broadcast size={12} />
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+                <span className="text-2xs font-semibold text-text-primary leading-tight truncate">
                   NDI network
                 </span>
                 <span className="text-2xs text-text-muted leading-tight truncate">
@@ -266,7 +264,7 @@ export const OutputManager: React.FC = () => {
                       ? 'Turn off NDI'
                       : 'Turn on NDI'
                 }
-                className="scale-75 origin-right"
+                className="origin-right"
               />
             </div>
           </div>

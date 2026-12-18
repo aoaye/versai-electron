@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
-import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import { useBibleStore } from '../../stores/bibleStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
@@ -9,6 +7,7 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 
 export interface SuggestionCardStripProps {
+  mentionedTranslation?: string | null
   onAccept: (card: HydratedSuggestion) => void
   onAddToAgenda?: (card: HydratedSuggestion) => void
 }
@@ -20,6 +19,7 @@ interface CardTranslationPreview {
 }
 
 export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
+  mentionedTranslation,
   onAccept,
   onAddToAgenda
 }) => {
@@ -37,7 +37,6 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const primaryTranslationId = useSettingsStore((s) => s.primaryTranslationId)
   const secondaryTranslationId = useSettingsStore((s) => s.secondaryTranslationId)
   const diagnosticsEnabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled === true)
-  const transcriptSnapshot = useStabilizedTranscript()
   const [focusedIndex, setFocusedIndex] = useState(0)
   const [recentOpen, setRecentOpen] = useState(false)
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
@@ -46,9 +45,6 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const clampedIndex = cards.length === 0 ? 0 : Math.min(focusedIndex, cards.length - 1)
 
   const translationPills = useMemo(() => {
-    const mentioned = detectMentionedTranslation(
-      `${transcriptSnapshot.display.committedText} ${transcriptSnapshot.display.provisionalTail}`
-    )
     const pills: Array<{ id: string; label: string; isMentioned: boolean }> = []
     const seen = new Set<string>()
     const addBible = (id: string | null | undefined, isMentioned = false): void => {
@@ -67,22 +63,16 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
     }
     addBible(primaryTranslationId, false)
     addBible(secondaryTranslationId, false)
-    if (mentioned) {
+    if (mentionedTranslation) {
       const matched = installedBibles.find(
         (b) =>
-          b.id.toUpperCase() === mentioned.toUpperCase() ||
-          b.name.toUpperCase().includes(mentioned.toUpperCase())
+          b.id.toUpperCase() === mentionedTranslation.toUpperCase() ||
+          b.name.toUpperCase().includes(mentionedTranslation.toUpperCase())
       )
       if (matched) addBible(matched.id, true)
     }
     return pills
-  }, [
-    installedBibles,
-    primaryTranslationId,
-    secondaryTranslationId,
-    transcriptSnapshot.display.committedText,
-    transcriptSnapshot.display.provisionalTail
-  ])
+  }, [installedBibles, primaryTranslationId, secondaryTranslationId, mentionedTranslation])
 
   const resolveEffectiveCard = useCallback(
     (card: HydratedSuggestion): HydratedSuggestion => {
@@ -233,18 +223,17 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   return (
     <section
       {...scopeProps}
-      className="border-border-subtle bg-background-elevated flex min-h-0 flex-col gap-2 border-t px-3 py-2"
+      className="border-border-subtle bg-background-elevated flex min-h-0 flex-col gap-1.5 border-t px-2 py-2 overflow-y-auto"
       aria-label="Scripture suggestions"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-text-secondary text-xs font-semibold uppercase tracking-wide">
-            Suggestions
-          </span>
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <span className="text-text-secondary text-xs font-semibold">Suggestions</span>
           {semanticCue ? (
             <span
               data-testid="suggestion-semantic-status-cue"
-              className="text-text-muted truncate text-[11px]"
+              title={semanticCue}
+              className="text-text-secondary truncate text-[11px]"
             >
               {semanticCue}
             </span>
@@ -256,6 +245,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-xs text-text-secondary hover:text-text-primary"
+            aria-expanded={recentOpen}
             onClick={() => setRecentOpen((open) => !open)}
           >
             Recent ({recentCards.length})
@@ -284,7 +274,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       ) : null}
 
       {cards.length > 0 ? (
-        <div className="flex items-end gap-2 overflow-x-auto pb-1">
+        <div className="flex shrink-0 items-end gap-2 overflow-x-auto p-0.5">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
@@ -313,14 +303,18 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ) : null}
                 <div
                   role="button"
+                  aria-label={`Preview ${card.referenceLabel}`}
+                  onFocus={() => setFocusedIndex(index)}
                   tabIndex={0}
                   data-testid={`suggestion-card-${card.canonicalVerseId}`}
                   data-held={card.heldUntilMs != null ? 'true' : undefined}
                   data-card-state={isPast ? 'past' : 'current'}
                   data-group-role={card.groupRole ?? 'leader'}
                   data-group-id={card.groupId ?? undefined}
-                  className={`hover:border-primary/60 relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-lg p-2 text-left transition-colors ${cardSizeAndToneClass} ${
-                    index === clampedIndex ? 'ring-primary/50 ring-2' : ''
+                  className={`hover:border-action-primary/60 focus-visible:outline-action-primary relative flex shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-lg p-2 text-left transition-colors ${cardSizeAndToneClass} ${
+                    index === clampedIndex
+                      ? 'ring-action-primary/60 ring-2 ring-inset bg-action-primary/5'
+                      : ''
                   }`}
                   onPointerEnter={() => handlePointerEnter(card.canonicalVerseId)}
                   onPointerDown={() => handlePointerDown(card.canonicalVerseId)}

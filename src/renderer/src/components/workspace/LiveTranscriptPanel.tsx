@@ -1,3 +1,5 @@
+import { Waveform } from '@phosphor-icons/react'
+import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
@@ -5,6 +7,8 @@ import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { recentCommittedLines } from './liveTranscriptText'
+
+const TranscriptSuggestions = React.memo(SuggestionCardStrip)
 
 export interface LiveTranscriptPanelProps {
   /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
@@ -49,15 +53,6 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
     [onAcceptSuggestion]
   )
 
-  const handleAddToAgenda = useCallback(
-    (card: HydratedSuggestion) => {
-      if (onAddSuggestionToAgenda) {
-        onAddSuggestionToAgenda(card)
-      }
-    },
-    [onAddSuggestionToAgenda]
-  )
-
   useEffect(() => {
     const body = bodyRef.current
     if (!body || !stickToBottomRef.current) return
@@ -82,7 +77,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
-            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words p-2xs @[301px]:p-xs"
+            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words px-3 py-2"
             data-testid="live-transcript-body"
           >
             {transcriptionError ? (
@@ -95,7 +90,10 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </p>
             ) : null}
             {!transcriptionError && idle ? (
-              <p className="text-[11px] text-text-muted">Waiting for speech…</p>
+              <p className="flex items-center gap-2 text-xs text-text-secondary">
+                <Waveform size={16} aria-hidden />
+                Waiting for speech…
+              </p>
             ) : null}
             {!idle ? (
               <>
@@ -104,7 +102,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     data-kind="committed"
                     data-testid="live-transcript-committed"
                     aria-label="Committed transcript"
-                    className="text-[12px] leading-snug text-text-primary"
+                    className="text-[13px] leading-relaxed text-text-primary"
                   >
                     {lines.map((line, index) => (
                       <p
@@ -122,7 +120,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     data-testid="live-transcript-provisional"
                     aria-label="Provisional transcript"
                     aria-live="polite"
-                    className="mt-2xs text-[12px] italic leading-snug text-text-muted"
+                    className="mt-2xs text-[13px] italic leading-relaxed text-text-secondary"
                   >
                     {provisional}
                   </p>
@@ -130,9 +128,10 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             ) : null}
           </div>
-          <SuggestionCardStrip
+          <TranscriptSuggestions
             onAccept={handleAccept}
-            onAddToAgenda={onAddSuggestionToAgenda ? handleAddToAgenda : undefined}
+            mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisional}`)}
+            onAddToAgenda={onAddSuggestionToAgenda}
           />
         </div>
       )}
