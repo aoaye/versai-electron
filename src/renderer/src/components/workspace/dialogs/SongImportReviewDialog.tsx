@@ -1,5 +1,5 @@
 import React from 'react'
-import { Button, Dialog } from '../../ui'
+import { Button, Checkbox, Dialog } from '../../ui'
 import type {
   ImportCapabilityReport,
   ImportedSong,
@@ -9,7 +9,8 @@ import type {
 export interface SongImportReviewDialogProps {
   isOpen: boolean
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: (songs: ImportedSong[]) => void
+  duplicates: Set<number>
   reports: ImportCapabilityReport[]
   songs: ImportedSong[]
   problems: string[]
@@ -47,13 +48,23 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
   onClose,
   onConfirm,
   reports,
+  duplicates,
   songs,
   problems,
   progress
 }) => {
   const saving = progress !== null
   const count = songs.length
-  const label = count === 1 ? '1 song' : count + ' songs'
+  const [choices, setChoices] = React.useState<{
+    songs: ImportedSong[]
+    excluded: Set<number>
+  } | null>(null)
+  React.useEffect(() => {
+    if (!isOpen) setChoices(null)
+  }, [isOpen])
+  const excluded = choices?.songs === songs ? choices.excluded : duplicates
+  const selected = songs.filter((_, index) => !excluded.has(index))
+  const label = selected.length === 1 ? '1 song' : selected.length + ' songs'
   return (
     <Dialog
       isOpen={isOpen}
@@ -64,14 +75,18 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
         <div className="flex items-center gap-sm w-full">
           {saving && (
             <span role="status" className="text-xs">
-              Saving {progress} of {count}
+              Saving {progress} of {selected.length}
             </span>
           )}
           <Button className="ml-auto" variant="secondary" onClick={onClose}>
             {saving ? 'Stop after this song' : count ? 'Cancel' : 'Close'}
           </Button>
           {!!count && !saving && (
-            <Button variant="primary" onClick={onConfirm}>
+            <Button
+              variant="primary"
+              disabled={!selected.length}
+              onClick={() => onConfirm(selected)}
+            >
               Import {label}
             </Button>
           )}
@@ -81,8 +96,9 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
       <div className="flex flex-col gap-md text-xs leading-relaxed break-words">
         {!!count && (
           <p>
-            {label} will be added to your library as new entries. Existing songs with the same title
-            will stay in place.
+            Selected songs will be saved as new entries. Existing songs stay unchanged.
+            {!!duplicates.size &&
+              ' Matching titles in your library or this batch are unchecked. Select them to keep additional copies.'}
           </p>
         )}
         {!!problems.length && (
@@ -108,11 +124,25 @@ export const SongImportReviewDialog: React.FC<SongImportReviewDialogProps> = ({
         ))}
         <ul className="divide-y divide-border-subtle">
           {songs.map((song, index) => (
-            <li key={index} className="py-xs">
-              <details open={count === 1}>
+            <li key={index} className="py-xs flex gap-xs items-start">
+              <Checkbox
+                checked={!excluded.has(index)}
+                disabled={saving}
+                aria-label={'Include ' + song.title}
+                onCheckedChange={(checked) => {
+                  const next = new Set(excluded)
+                  if (checked === true) next.delete(index)
+                  else next.add(index)
+                  setChoices({ songs, excluded: next })
+                }}
+              />
+              <details className="min-w-0 flex-1" open={count === 1}>
                 <summary className="cursor-pointer font-semibold">
                   {song.title}
                   {song.artist && ' · ' + song.artist}
+                  {duplicates.has(index) && (
+                    <span className="ml-1 font-normal text-text-secondary">Same title</span>
+                  )}
                 </summary>
                 <p className="whitespace-pre-line text-text-secondary mt-xs">
                   {song.projectedLyrics || 'No lyrics'}

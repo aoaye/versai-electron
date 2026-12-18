@@ -90,6 +90,7 @@ export function useSongImport(preview?: (song: SongWithTags) => void): {
   reviewProps: SongImportReviewDialogProps
 } {
   const { toast, updateToast } = useToast()
+  const [duplicates, setDuplicates] = useState<Set<number>>(new Set())
   const [batch, setBatch] = useState<Batch>(empty)
   const [progress, setProgress] = useState<number | null>(null)
   const stop = useRef(false)
@@ -166,7 +167,27 @@ export function useSongImport(preview?: (song: SongWithTags) => void): {
     const input = await readBatch(selected.data)
     if (progressId)
       updateToast(progressId, { message: 'Finished reading song files.', duration: 1200 })
-    if (!preview || requiresReview(input)) setBatch(input)
+    const matches = new Set<number>()
+    if (input.songs.length) {
+      // The store is lazily loaded. Check the actual library before allowing a one-click import.
+      const normalize = (title: string): string =>
+        title.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+      const titles = new Set<string>()
+      try {
+        const library = await window.api.songs.getAll()
+        if (!library.success || !library.data) throw new Error()
+        for (const song of library.data) titles.add(normalize(song.title))
+      } catch {
+        input.problems.push('Unable to check existing titles. Importing may create copies.')
+      }
+      input.songs.forEach((song, index) => {
+        const title = normalize(song.title)
+        if (titles.has(title)) matches.add(index)
+        titles.add(title)
+      })
+    }
+    setDuplicates(matches)
+    if (!preview || matches.size || requiresReview(input)) setBatch(input)
     else await commit(input)
   }
   return {
@@ -179,7 +200,8 @@ export function useSongImport(preview?: (song: SongWithTags) => void): {
         if (progress !== null) stop.current = true
         else setBatch(empty)
       },
-      onConfirm: () => void commit(batch)
+      duplicates,
+      onConfirm: (selected) => void commit({ ...batch, songs: selected })
     }
   }
 }

@@ -1,7 +1,7 @@
 import { DownloadSimple, UploadSimple, BookOpen } from '@phosphor-icons/react'
 import React, { useCallback, useState } from 'react'
 import { Button, SegmentedControl, useToast } from '../../ui'
-import { useBibleStore, useScriptureStore, useSettingsStore, useSongStore } from '../../../stores'
+import { useBibleStore, useScriptureStore, useSettingsStore } from '../../../stores'
 import { useSongImport } from '../../../hooks/useSongImport'
 import { SongImportReviewDialog } from '../../workspace/dialogs/SongImportReviewDialog'
 import {
@@ -29,7 +29,12 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
   const { startImport: handleBulkImportSongs, reviewProps } = useSongImport()
 
   const handleExportLibrary = useCallback(async (): Promise<void> => {
-    const { songs } = useSongStore.getState()
+    const listed = await window.api.songs.getAll()
+    if (!listed.success || !listed.data) {
+      toast('Could not read the library. Nothing was exported.', 'danger')
+      return
+    }
+    const songs = listed.data
     if (songs.length === 0) {
       toast('No songs in library to export.', 'warning')
       return
@@ -46,16 +51,42 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
     }
 
     const savePath = selectRes.data
-    const exportData = songs.map((song) => ({
-      title: song.title,
-      artist: song.artist,
-      composer: song.composer,
-      lyrics: song.lyrics,
-      verseArrangement: song.verseArrangement,
-      isFavorite: song.isFavorite,
-      tagNames: song.tags.map((t) => t.name)
-    }))
-
+    const exportData = []
+    const id = toast('Preparing songbook…', 'info', 0)
+    try {
+      // Library lists intentionally omit lyrics. Load one complete song at a time
+      // and only write after every version has been read successfully.
+      for (const row of songs) {
+        const full = await window.api.songs.getById(row.id)
+        if (!full.success || !full.data) throw new Error(row.title)
+        const song = full.data
+        const structure = await window.api.songs.getStructure(song.id, {
+          versionId: song.latestVersionId
+        })
+        if (!structure.success || (song.latestVersionId && !structure.data))
+          throw new Error(row.title)
+        exportData.push({
+          title: song.title,
+          artist: song.artist,
+          composer: song.composer,
+          lyrics: song.lyrics,
+          verseArrangement: song.verseArrangement,
+          isFavorite: song.isFavorite,
+          tagNames: song.tags.map((tag) => tag.name),
+          structure: structure.data ?? undefined
+        })
+        if (exportData.length % 20 === 0)
+          updateToast(id, { message: `Preparing songbook (${exportData.length}/${songs.length})…` })
+      }
+    } catch (error) {
+      updateToast(id, {
+        message: `Cannot export ${error instanceof Error ? error.message : 'all songs'}. No file written.`,
+        type: 'danger',
+        duration: 5000
+      })
+      return
+    }
+    updateToast(id, { message: 'Writing songbook…', duration: 1500 })
     const content = JSON.stringify(exportData, null, 2)
     const writeRes = await window.api.fs.writeFile(savePath, content)
     if (writeRes.success) {
@@ -66,7 +97,7 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
     } else {
       toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
     }
-  }, [toast])
+  }, [toast, updateToast])
 
   return (
     <>

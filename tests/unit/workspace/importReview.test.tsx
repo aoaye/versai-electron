@@ -1,3 +1,4 @@
+import { MediaSection } from '../../../src/renderer/src/components/settings/sections/MediaSection'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useSongImport } from '../../../src/renderer/src/hooks/useSongImport'
 import { SongImportReviewDialog } from '../../../src/renderer/src/components/workspace/dialogs/SongImportReviewDialog'
@@ -37,6 +38,7 @@ beforeEach(() => {
       fs: { selectFiles, readFile },
       songs: {
         saveContentVersion: save,
+        getAll: jest.fn().mockResolvedValue({ success: true, data: [] }),
         getById: jest.fn().mockResolvedValue({ data: { title: 'Morning' } }),
         rebuildFts: jest.fn().mockResolvedValue({ success: true })
       },
@@ -121,4 +123,50 @@ it('allows text-only presentation fallback to be declined before Agenda changes'
   } finally {
     confirm.mockRestore()
   }
+})
+
+it('checks existing and repeated titles without overwriting songs or silently saving copies', async () => {
+  ;(window.api.songs.getAll as jest.Mock).mockResolvedValue({
+    success: true,
+    data: [{ title: '  MORNING ' }]
+  })
+  selectFiles.mockResolvedValue({ success: true, data: ['Songs.json', 'Songs.json'] })
+  choose()
+  await screen.findByText('Import 1 song')
+  expect(screen.getAllByText('Same title')).toHaveLength(3)
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Import 1 song'))
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+  expect(save.mock.calls[0][0].title).toBe('Night')
+})
+
+it('exports complete song versions instead of the lightweight search metadata', async () => {
+  const writeFile = jest.fn().mockResolvedValue({ success: true })
+  Object.assign(window.api.fs, {
+    selectSavePath: jest.fn().mockResolvedValue({ success: true, data: 'library.json' }),
+    writeFile
+  })
+  const row = { title: 'Morning', lyrics: null, id: 's1' }
+  const structure = { version: { id: 'v1' }, chords: [{ name: 'G' }] }
+  Object.assign(window.api.songs, {
+    getAll: jest.fn().mockResolvedValue({ success: true, data: [row] }),
+    getById: jest
+      .fn()
+      .mockResolvedValue({
+        success: true,
+        data: { ...row, lyrics: 'First light', latestVersionId: 'v1', tags: [{ name: 'Hymn' }] }
+      }),
+    getStructure: jest.fn().mockResolvedValue({ success: true, data: structure })
+  })
+  render(
+    <ToastProvider>
+      <MediaSection matchingIds={new Set(['song-library'])} />
+    </ToastProvider>
+  )
+  fireEvent.click(screen.getByText('Export Song Library'))
+  await waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1))
+  expect(JSON.parse(writeFile.mock.calls[0][1])).toEqual([
+    { title: 'Morning', lyrics: 'First light', tagNames: ['Hymn'], structure }
+  ])
+  expect(window.api.songs.getStructure).toHaveBeenCalledWith('s1', { versionId: 'v1' })
 })
