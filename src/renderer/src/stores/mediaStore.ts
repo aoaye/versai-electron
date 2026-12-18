@@ -51,7 +51,7 @@ export interface MediaState {
   toggleFavorite: (id: string) => Promise<void>
   logUsage: (id: string) => Promise<void>
   createFolder: (name: string) => Promise<void>
-  deleteFolder: (id: string) => Promise<void>
+  deleteFolder: (id: string) => Promise<boolean>
   renameFolder: (id: string, name: string) => Promise<void>
   importFiles: (toastApi: {
     toast: (message: string, type?: ToastType, duration?: number) => string
@@ -64,7 +64,7 @@ export interface MediaState {
       updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
     }
   ) => Promise<void>
-  deleteItem: (id: string) => Promise<void>
+  deleteItem: (id: string) => Promise<boolean>
   renameItem: (id: string, title: string) => Promise<void>
   reprocessMetadata: (id: string) => Promise<void>
   updateOptions: (id: string, loop: boolean, preload: 'auto' | 'metadata' | 'none') => Promise<void>
@@ -300,10 +300,12 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       const res = await window.api.media.deleteFolder(id)
       if (res.success) {
         await get().fetchCategoryContents()
+        return true
       }
     } catch (e) {
       console.error('Failed to delete folder:', e)
     }
+    return false
   },
 
   renameFolder: async (id, name) => {
@@ -325,10 +327,12 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       const res = await window.api.media.deleteItem(id)
       if (res.success) {
         await get().fetchCategoryContents()
+        return true
       }
     } catch (e) {
       console.error('Failed to delete item:', e)
     }
+    return false
   },
 
   renameItem: async (id, title) => {

@@ -89,6 +89,21 @@ describe('bibleIO parser utility', () => {
   })
 
   describe('USX Parser', () => {
+    it('reads reordered USX 3 verse attributes without notes, end markers or stale chapter numbers', () => {
+      const xml = `<usx version="3.0">
+      <book code="GEN" style="id">Genesis</book>
+      <chapter number="1" style="c" sid="GEN 1"/>
+      <verse style="v" number="1" sid="GEN 1:1"/>In the <char style="it">beginning</char><note style="f">not part of the verse</note>.<verse eid="GEN 1:1"/>
+      <verse number="2" style="v" sid="GEN 1:2"/>And the earth…<verse eid="GEN 1:2"/>
+      <book code="EXO" style="id">Exodus</book>
+      <verse number="3" style="v"/>Missing chapter
+     </usx>`
+      const parsed = parseBibleFile(xml, 'web.usx')
+      expect(parsed.verses.map((verse) => verse.text)).toEqual([
+        'In the beginning.',
+        'And the earth…'
+      ])
+    })
     it('parses USX XML format successfully', () => {
       const xml = `<usx version="2.0">
   <book code="GEN" style="id" />

@@ -41,16 +41,29 @@ import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema, pathSchema } from '../schemas'
 
+async function removeLibraryItem(item: MediaInfo): Promise<void> {
+  // Relinked files may be the operator's only originals. Only remove copies
+  // owned by this row, including when deleting a whole folder.
+  await deleteMedia(item.id)
+  const root = path.resolve(app.getPath('userData'), 'media')
+  const removeOwned = async (file: string, folder: string, expectedName: string): Promise<void> => {
+    if (
+      path.dirname(path.resolve(file)) !== path.join(root, folder) ||
+      path.basename(file) !== expectedName
+    )
+      return
+    try {
+      await fs.rm(file, { force: true })
+    } catch (error) {
+      console.warn('Could not remove local media copy', error)
+    }
+  }
+  await removeOwned(item.filePath, 'uploads', item.id + path.extname(item.filePath))
+  if (item.thumbnailPath) await removeOwned(item.thumbnailPath, 'thumbnails', item.id + '.png')
+}
 async function deleteFolderRecursive(folderId: string): Promise<void> {
   const items = await getItemsInFolder(folderId)
-  for (const item of items) {
-    try {
-      await fs.unlink(item.filePath)
-    } catch (e) {
-      console.warn(`Failed to delete file ${item.filePath} in recursive folder deletion:`, e)
-    }
-    await deleteMedia(item.id)
-  }
+  for (const item of items) await removeLibraryItem(item)
 
   const subfolders = await getSubfolders(folderId)
   for (const sub of subfolders) {
@@ -95,7 +108,7 @@ async function importMediaPaths(
     }
 
     const ext = path.extname(filePath).toLowerCase()
-    const baseName = path.basename(filePath, ext)
+    const baseName = path.basename(filePath, path.extname(filePath))
 
     const extension = ext.slice(1)
     const mediaType =
@@ -117,46 +130,54 @@ async function importMediaPaths(
       progress: Math.round(((i + 0.3) / total) * 100)
     })
 
-    await fs.copyFile(filePath, localFilePath)
+    try {
+      await fs.copyFile(filePath, localFilePath)
 
-    mainWin?.webContents.send('media:importProgress', {
-      current: i + 1,
-      total,
-      fileName: baseName,
-      phase: 'processing',
-      progress: Math.round(((i + 0.7) / total) * 100)
-    })
+      mainWin?.webContents.send('media:importProgress', {
+        current: i + 1,
+        total,
+        fileName: baseName,
+        phase: 'processing',
+        progress: Math.round(((i + 0.7) / total) * 100)
+      })
 
-    const { metadata, thumbnailPath } = await processMediaFile(
-      localFilePath,
-      mediaType,
-      thumbnailDir,
-      id
-    )
+      const { metadata, thumbnailPath } = await processMediaFile(
+        localFilePath,
+        mediaType,
+        thumbnailDir,
+        id
+      )
 
-    const topologyFields = topologyFieldsFromProbe(metadata, null, null)
+      const topologyFields = topologyFieldsFromProbe(metadata, null, null)
 
-    const mediaData: MediaInfo = {
-      id,
-      title: baseName,
-      filePath: localFilePath,
-      mediaType,
-      folderId: folderId ?? null,
-      thumbnailPath: thumbnailPath ?? null,
-      duration: metadata.duration,
-      width: metadata.width,
-      height: metadata.height,
-      loop: mediaType === 'background' ? 1 : 0,
-      preload: 'auto',
-      audioTopologyJson: topologyFields.audioTopologyJson,
-      contentFingerprint: topologyFields.contentFingerprint,
-      audioProbeError: topologyFields.audioProbeError,
-      createdAt: new Date(),
-      updatedAt: new Date()
+      const mediaData: MediaInfo = {
+        id,
+        title: baseName,
+        filePath: localFilePath,
+        mediaType,
+        folderId: folderId ?? null,
+        thumbnailPath: thumbnailPath ?? null,
+        duration: metadata.duration,
+        width: metadata.width,
+        height: metadata.height,
+        loop: mediaType === 'background' ? 1 : 0,
+        preload: 'auto',
+        audioTopologyJson: topologyFields.audioTopologyJson,
+        contentFingerprint: topologyFields.contentFingerprint,
+        audioProbeError: topologyFields.audioProbeError,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+
+      await createMedia(mediaData)
+      importedItems.push(mediaData)
+    } catch (error) {
+      await Promise.allSettled([
+        fs.rm(localFilePath, { force: true }),
+        fs.rm(path.join(thumbnailDir, id + '.png'), { force: true })
+      ])
+      throw error
     }
-
-    await createMedia(mediaData)
-    importedItems.push(mediaData)
 
     mainWin?.webContents.send('media:importProgress', {
       current: i + 1,
@@ -250,21 +271,7 @@ export function registerMediaHandlers(): void {
     wrapHandler(
       async (id: string) => {
         const mediaItem = await getMediaById(id)
-        if (mediaItem) {
-          try {
-            await fs.unlink(mediaItem.filePath)
-          } catch (e) {
-            console.warn(`Failed to delete physical file ${mediaItem.filePath}:`, e)
-          }
-          if (mediaItem.thumbnailPath) {
-            try {
-              await fs.unlink(mediaItem.thumbnailPath)
-            } catch (e) {
-              console.warn(`Failed to delete thumbnail ${mediaItem.thumbnailPath}:`, e)
-            }
-          }
-          await deleteMedia(id)
-        }
+        if (mediaItem) await removeLibraryItem(mediaItem)
       },
       z.tuple([idSchema])
     )

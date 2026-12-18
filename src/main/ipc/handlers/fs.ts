@@ -1,5 +1,6 @@
 import { ipcMain, dialog } from 'electron'
 import fs from 'fs/promises'
+import { writeTextFile } from '../../writeTextFile'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
 import { pathSchema } from '../schemas'
@@ -76,7 +77,7 @@ export function registerFsHandlers(): void {
     'fs:writeFile',
     wrapHandler(
       async (filePath: string, content: string) => {
-        await fs.writeFile(filePath, content, 'utf-8')
+        await writeTextFile(filePath, content)
       },
       z.tuple([pathSchema, z.string()])
     )

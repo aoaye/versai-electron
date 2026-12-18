@@ -1,5 +1,6 @@
 import { ipcMain, dialog, app } from 'electron'
 import fs from 'fs/promises'
+import { writeTextFile } from '../../writeTextFile'
 import path from 'path'
 import { z } from 'zod'
 import type {
@@ -29,16 +30,59 @@ function formatFilename(date: Date): string {
   return `plan_${dd}-${mm}-${yy}_${hh}_${MM}.json`
 }
 
+const planSchema = z.object({
+  metadata: z.object({ id: z.string().min(1), name: z.string().min(1) }),
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      title: z.string(),
+      type: z.enum(['song', 'scripture', 'presentation', 'media', 'other'])
+    })
+  ),
+  slidesData: z
+    .record(z.string(), z.array(z.object({ id: z.string().min(1), text: z.string() })))
+    .optional()
+})
+
 export function isValidProjectData(data: unknown): boolean {
-  if (!data || typeof data !== 'object') return false
-  const d = data as Record<string, unknown>
-  const metadata = d.metadata as Record<string, unknown> | undefined
-  return (
-    metadata !== undefined &&
-    typeof metadata.id === 'string' &&
-    typeof metadata.name === 'string' &&
-    Array.isArray(d.items)
-  )
+  const validated = planSchema.safeParse(data)
+  if (!validated.success) return false
+  const ids = new Set<string>()
+  for (const item of validated.data.items) {
+    if (ids.has(item.id) || Object.hasOwn(Object.prototype, item.id)) return false
+    ids.add(item.id)
+  }
+  return true
+}
+
+async function createPlanFile(filePath: string, data: ProjectData): Promise<void> {
+  if (!isValidProjectData(data)) throw new Error('Invalid plan contents.')
+  try {
+    await fs.writeFile(filePath, JSON.stringify(data, null, 2), {
+      flag: 'wx',
+      encoding: 'utf8',
+      flush: true
+    })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new Error(
+        'A file with this plan name already exists. Open the existing plan or choose another name.'
+      )
+    throw error
+  }
+}
+
+async function readPlan(filePath: string): Promise<ProjectData> {
+  const parsed = JSON.parse(
+    (await fs.readFile(filePath, 'utf8')).replace(/^\uFEFF/, '')
+  ) as ProjectData
+  if (!isValidProjectData(parsed)) throw new Error('Invalid VersAI plan file format')
+  // Never trust a saved path from another machine.
+  return {
+    metadata: { ...parsed.metadata, path: filePath },
+    items: parsed.items,
+    slidesData: parsed.slidesData ?? {}
+  }
 }
 
 function sanitizeProjectFilename(name: string): string {
@@ -92,63 +136,36 @@ export function registerProjectHandlers(): void {
     wrapHandler(
       async (targetPath: string) => {
         const stats = await fs.stat(targetPath)
-        let filePath = targetPath
-
-        if (stats.isDirectory()) {
-          const files = await fs.readdir(targetPath)
-          const jsonFiles = files.filter((f) => f.endsWith('.json'))
-          const validPlans: { filePath: string; mtimeMs: number; data: ProjectData }[] = []
-
-          for (const file of jsonFiles) {
-            const fullPath = path.join(targetPath, file)
-            try {
-              const fileStats = await fs.stat(fullPath)
-              const content = await fs.readFile(fullPath, 'utf-8')
-              const parsed = JSON.parse(content)
-              if (isValidProjectData(parsed)) {
-                validPlans.push({
-                  filePath: fullPath,
-                  mtimeMs: fileStats.mtimeMs,
-                  data: parsed as ProjectData
-                })
-              }
-            } catch {
-              // Ignore invalid files
-            }
-          }
-
-          if (validPlans.length === 0) {
-            const folderName = sanitizeProjectFilename(path.basename(targetPath))
-            filePath = path.join(targetPath, `${folderName}.json`)
-            const metadata: ProjectMetadata = {
-              id: `project-${Date.now()}`,
-              name: folderName,
-              path: filePath,
-              lastModified: Date.now()
-            }
-            const data: ProjectData = {
-              metadata,
-              items: [],
-              slidesData: {}
-            }
-            await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
-            return data
-          }
-
-          validPlans.sort((a, b) => b.mtimeMs - a.mtimeMs)
-          const selectedPlan = validPlans[0]
-          selectedPlan.data.metadata.path = selectedPlan.filePath
-          return selectedPlan.data
+        if (stats.isFile()) return readPlan(targetPath)
+        if (!stats.isDirectory()) throw new Error('Choose a plan file or folder.')
+        // Only keep names and timestamps. Stop parsing once the newest valid plan is found.
+        const candidates: { filePath: string; mtimeMs: number }[] = []
+        for (const entry of await fs.readdir(targetPath, { withFileTypes: true })) {
+          if (!entry.isFile() || !/\.json$/i.test(entry.name)) continue
+          const filePath = path.join(targetPath, entry.name)
+          const stat = await fs.stat(filePath)
+          candidates.push({ filePath, mtimeMs: stat.mtimeMs })
         }
-
-        const content = await fs.readFile(filePath, 'utf-8')
-        const data = JSON.parse(content) as ProjectData
-
-        if (!isValidProjectData(data)) {
-          return { success: false, error: { message: 'Invalid VersAI plan file format' } }
+        candidates.sort((a, b) => b.mtimeMs - a.mtimeMs)
+        for (const candidate of candidates) {
+          try {
+            return await readPlan(candidate.filePath)
+          } catch {
+            /* Other JSON documents may share the same directory. */
+          }
         }
-
-        data.metadata.path = filePath
+        if (candidates.length)
+          throw new Error(
+            'No readable VersAI plan in this folder. Choose a plan file or create a new plan.'
+          )
+        const name = sanitizeProjectFilename(path.basename(targetPath))
+        const filePath = path.join(targetPath, name + '.json')
+        const data: ProjectData = {
+          metadata: { id: 'project-' + Date.now(), name, path: filePath, lastModified: Date.now() },
+          items: [],
+          slidesData: {}
+        }
+        await createPlanFile(filePath, data)
         return data
       },
       z.tuple([pathSchema])
@@ -178,7 +195,7 @@ export function registerProjectHandlers(): void {
           items: initialItems || [],
           slidesData: initialSlidesData || {}
         }
-        await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
+        await createPlanFile(filePath, data)
         return data
       },
       z.tuple([z.string().min(1), pathSchema, z.any().optional(), z.any().optional()])
@@ -243,8 +260,8 @@ export function registerProjectHandlers(): void {
         }
 
         await fs.mkdir(path.dirname(savePath), { recursive: true })
-        await fs.writeFile(savePath, JSON.stringify(data, null, 2), 'utf-8')
-        console.log(`Saved plan to ${savePath}`)
+        if (!isValidProjectData(data)) throw new Error('Could not save invalid plan contents.')
+        await writeTextFile(savePath, JSON.stringify(data, null, 2))
         return updatedMetadata
       }
     )

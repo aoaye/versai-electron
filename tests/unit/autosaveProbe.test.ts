@@ -11,7 +11,11 @@ jest.mock('electron', () => ({
 
 import { app } from 'electron'
 import { writeCrashRecoveryIndexSync, setAppQuitting } from '../../src/main/crashRecovery'
-import { probeAutosaveRecovery, writeAutosaveSnapshot } from '../../src/main/autosaveService'
+import {
+  resolveAutosaveDir,
+  probeAutosaveRecovery,
+  writeAutosaveSnapshot
+} from '../../src/main/autosaveService'
 import { autosaveSlotPath } from '../../src/main/autosaveRotation'
 
 function sampleSnapshot(overrides?: Partial<AutosaveSnapshot>): AutosaveSnapshot {
@@ -127,5 +131,24 @@ describe('probeAutosaveRecovery', () => {
     const probe = await probeAutosaveRecovery()
     expect(probe.needsRecovery).toBe(true)
     expect(probe.snapshot?.project?.name).toBe('Sunday')
+  })
+
+  it('keeps recovery snapshots inside their directory even with a path-like project ID', () => {
+    const snapshot = sampleSnapshot()
+    const actual = resolveAutosaveDir({
+      ...snapshot.project!,
+      path: path.join(userData, 'plan.json'),
+      id: '../../elsewhere'
+    })
+    expect(path.dirname(actual)).toBe(path.join(userData, '.versai-autosave'))
+  })
+  it('serializes competing writes and recovers older backups after two damaged slots', async () => {
+    const results = await Promise.all(
+      [1, 2, 3, 4].map((savedAt) => writeAutosaveSnapshot(sampleSnapshot({ savedAt })))
+    )
+    expect((await probeAutosaveRecovery()).snapshot?.savedAt).toBe(4)
+    for (const slot of ['current', 'previous'] as const)
+      fs.writeFileSync(autosaveSlotPath(results[3].dir, slot), '{')
+    expect((await probeAutosaveRecovery()).snapshot?.savedAt).toBe(2)
   })
 })

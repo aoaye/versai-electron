@@ -1,4 +1,6 @@
 import fs from 'fs/promises'
+import { createHash } from 'node:crypto'
+import { writeTextFile } from './writeTextFile'
 import path from 'path'
 import { app } from 'electron'
 import type { AutosaveProbeResult, AutosaveSnapshot, AutosaveWriteResult } from '../shared/types'
@@ -15,6 +17,12 @@ export {
 
 export type { AutosaveProbeResult } from '../shared/types'
 
+function safeProjectKey(key: string): string {
+  // Project metadata is supplied by the file. It must remain a single path segment.
+  if (/^[a-zA-Z0-9_-]{1,128}$/.test(key)) return key
+  return 'plan-' + createHash('sha256').update(key).digest('hex')
+}
+
 /**
  * Resolve autosave directory.
  * Prefer `{projectPath}/.versai-autosave` when the project has a folder;
@@ -25,30 +33,23 @@ export function resolveAutosaveDir(project: AutosaveSnapshot['project']): string
     if (project.path.toLowerCase().endsWith('.json')) {
       const baseDir = path.dirname(project.path)
       const slug = project.id || path.basename(project.path, '.json') || 'default'
-      return path.join(baseDir, '.versai-autosave', slug)
+      return path.join(baseDir, '.versai-autosave', safeProjectKey(slug))
     }
     return path.join(project.path, '.versai-autosave')
   }
   const key = project?.id || 'untitled'
-  return path.join(app.getPath('userData'), 'autosave', key)
+  return path.join(app.getPath('userData'), 'autosave', safeProjectKey(key))
 }
 
-async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await fs.access(filePath)
-    return true
-  } catch {
-    return false
-  }
-}
+const slots = ['current', 'previous', 'backup1', 'backup2'] as const
+let writes: Promise<void> = Promise.resolve()
 
 async function safeRename(from: string, to: string): Promise<void> {
-  if (!(await pathExists(from))) return
-  // Windows: destination must not exist for rename
-  if (await pathExists(to)) {
-    await fs.unlink(to)
+  try {
+    await fs.rename(from, to)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
-  await fs.rename(from, to)
 }
 
 function isValidSnapshot(value: unknown): value is AutosaveSnapshot {
@@ -89,15 +90,22 @@ function buildSummary(snapshot: AutosaveSnapshot): AutosaveProbeResult['summary'
  * Atomic autosave write: temp → verify JSON → rotate history → rename to current.
  * Marks crash-recovery index dirty after a successful write.
  */
-export async function writeAutosaveSnapshot(
-  snapshot: AutosaveSnapshot
-): Promise<AutosaveWriteResult> {
+export function writeAutosaveSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWriteResult> {
+  const pending = writes.then(() => persistSnapshot(snapshot))
+  writes = pending.then(
+    () => undefined,
+    () => undefined
+  )
+  return pending
+}
+async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWriteResult> {
+  if (!isValidSnapshot(snapshot)) throw new Error('Invalid autosave snapshot')
   const dir = resolveAutosaveDir(snapshot.project)
   await fs.mkdir(dir, { recursive: true })
 
   const tempPath = autosaveTempPath(dir)
   const payload = JSON.stringify(snapshot, null, 2)
-  await fs.writeFile(tempPath, payload, 'utf-8')
+  await writeTextFile(tempPath, payload)
 
   // Verify written file parses as JSON with expected version
   const raw = await fs.readFile(tempPath, 'utf-8')
@@ -113,7 +121,7 @@ export async function writeAutosaveSnapshot(
   }
 
   const currentPath = autosaveSlotPath(dir, 'current')
-  await safeRename(tempPath, currentPath)
+  await fs.rename(tempPath, currentPath)
 
   await markDirtyExit({
     autosaveDir: dir,
@@ -130,7 +138,7 @@ export async function writeAutosaveSnapshot(
 }
 
 /**
- * Probe dirty-exit + readable autosave. Prefers current.json; falls back to previous.json.
+ * Probe dirty-exit + readable autosave. Try each slot in order, newest first.
  */
 export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
   const index = await readCrashRecoveryIndex()
@@ -140,11 +148,10 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
     return { needsRecovery: false, autosaveDir }
   }
 
-  const currentPath = autosaveSlotPath(autosaveDir, 'current')
-  let snapshot = await tryReadSnapshot(currentPath)
-  if (!snapshot) {
-    const previousPath = autosaveSlotPath(autosaveDir, 'previous')
-    snapshot = await tryReadSnapshot(previousPath)
+  let snapshot: AutosaveSnapshot | null = null
+  for (const slot of slots) {
+    snapshot = await tryReadSnapshot(autosaveSlotPath(autosaveDir, slot))
+    if (snapshot) break
   }
 
   if (!snapshot) {
@@ -163,13 +170,13 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
 export async function discardAutosaveRecovery(): Promise<void> {
   const index = await readCrashRecoveryIndex()
   if (index.autosaveDir) {
-    for (const slot of ['current', 'previous'] as const) {
+    for (const slot of slots) {
       const slotPath = autosaveSlotPath(index.autosaveDir, slot)
       const snapshot = await tryReadSnapshot(slotPath)
       if (snapshot && snapshot.documentRecovery) {
         const rest = { ...snapshot }
         delete rest.documentRecovery
-        await fs.writeFile(slotPath, JSON.stringify(rest, null, 2), 'utf-8').catch(() => {})
+        await writeTextFile(slotPath, JSON.stringify(rest, null, 2)).catch(() => {})
       }
     }
   }

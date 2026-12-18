@@ -442,9 +442,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     async (id: string) => {
       attemptedThumbIdsRef.current.delete(id)
       ensureThumbnailQueueRef.current?.cancel(id)
-      await deleteItem(id)
+      const removed = await deleteItem(id)
+      if (!removed) toast('Could not remove this media item.', 'danger')
+      return removed
     },
-    [deleteItem]
+    [deleteItem, toast]
   )
 
   const [mediaGridWidth, setMediaGridWidth] = useState(0)
@@ -892,7 +894,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             `Are you sure you want to delete "${folder.name}" and all its contents recursively?`
           )
         ) {
-          await deleteFolder(folder.id)
+          if (!(await deleteFolder(folder.id))) {
+            toast('Could not remove the folder. Check which items remain.', 'danger')
+            return
+          }
           toast(`Deleted folder "${folder.name}"`, 'success')
         }
       } else if (action === 'rename') {
@@ -907,7 +912,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       const media = target.media
       if (action === 'delete') {
         if (window.confirm(`Are you sure you want to delete "${media.title}"?`)) {
-          await deleteMediaAndClearQueue(media.id)
+          if (!(await deleteMediaAndClearQueue(media.id))) return
           toast(`Deleted media file "${media.title}"`, 'success')
         }
       } else if (action === 'rename') {
@@ -1179,11 +1184,19 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               size="sm"
               onClick={async () => {
                 const idsToDelete = [...selectedIds]
-                clearSelection()
+                if (
+                  !window.confirm(
+                    `Remove ${idsToDelete.length} items from the media library? Imported copies will be deleted. Linked originals stay on disk.`
+                  )
+                )
+                  return
+                const remaining: string[] = []
                 for (const id of idsToDelete) {
-                  await deleteMediaAndClearQueue(id)
+                  if (!(await deleteMediaAndClearQueue(id))) remaining.push(id)
                 }
-                toast(`Deleted ${idsToDelete.length} items`, 'info')
+                setSelectedIds(remaining)
+                if (remaining.length !== idsToDelete.length)
+                  toast(`Removed ${idsToDelete.length - remaining.length} items`, 'info')
               }}
               className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[2px] bg-status-danger/20 hover:bg-status-danger/30 text-status-danger rounded border border-status-danger/40 text-[10px] flex items-center gap-1 cursor-pointer"
             >
@@ -2090,7 +2103,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           )}
         onRelinkItem={handleRelinkItem}
         onDeleteItem={async (id) => {
-          await deleteMediaAndClearQueue(id)
+          if (!(await deleteMediaAndClearQueue(id))) return
           await checkMissingFiles()
           toast('Removed media item reference', 'success')
         }}

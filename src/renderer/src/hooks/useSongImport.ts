@@ -33,7 +33,16 @@ async function readBatch(paths: string[]): Promise<Batch> {
       const file = await window.api.fs.readFile(path)
       if (!file.success) throw new Error(file.error?.message || 'Cannot read this file.')
       if (!file.data?.trim()) throw new Error('Empty file.')
-      const { songs, report } = importSongs(file.data, name)
+      const { songs, report } = importSongs(file.data.replace(/^\uFEFF/, ''), name)
+      if (
+        songs.some(
+          (song) =>
+            !song.meta ||
+            !Array.isArray(song.structure?.chords) ||
+            !Array.isArray(song.structure?.occurrences)
+        )
+      )
+        throw new Error('Incomplete song structure. Check the exported file.')
       // The interchange adapter falls back to plain text. Never save malformed files as lyrics.
       if (/\.json$/i.test(name) && report.format !== 'json') throw new Error('Invalid song JSON.')
       if (/\.xml$/i.test(name) && !['opensong', 'openlyrics'].includes(report.format))
