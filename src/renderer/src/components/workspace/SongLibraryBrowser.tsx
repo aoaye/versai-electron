@@ -334,8 +334,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-xs py-0.5 border-b border-border-subtle flex items-center justify-between gap-1 shrink-0">
-        <div className="flex items-center min-w-0">
+      <div className="px-xs py-0.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-1 shrink-0">
+        <div className="flex items-center shrink-0">
           <Tabs
             size="sm"
             variant="underline"
@@ -393,7 +393,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           }
           className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
-          <Plus size={13} weight="bold" />
+          <Plus className="hidden @[240px]:block" size={13} weight="bold" />
           <span className="hidden @[300px]:inline">Add to Agenda</span>
           <span className="@[300px]:hidden">Add</span>
         </Button>

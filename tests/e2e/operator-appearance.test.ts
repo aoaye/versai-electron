@@ -37,6 +37,7 @@ test('operator palettes, accessibility and density persist without changing live
           await expect.poll(() => root.evaluate((e, k) => e.dataset[k], key)).toBe(value)
         }
         const library = page.getByTestId('song-library-browser')
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
         const tab = await library.getByTestId('library-tab-scriptures').boundingBox()
         const add = await library
           .getByRole('button', { name: 'Add to Agenda', exact: true })

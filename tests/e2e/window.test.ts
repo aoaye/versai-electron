@@ -18,6 +18,7 @@ test('Main window persists state and splash works', async () => {
 
   const mainWindow = await waitForMainWindow(electronApp)
   expect(mainWindow).toBeDefined()
+  await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
 
   await expect
     .poll(
@@ -28,8 +29,6 @@ test('Main window persists state and splash works', async () => {
       { timeout: 15000 }
     )
     .toBeUndefined()
-
-  await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
 
   await electronApp.close()
 

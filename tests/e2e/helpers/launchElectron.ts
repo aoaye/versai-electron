@@ -87,12 +87,10 @@ export async function setMainWindowSize(
 ): Promise<{ width: number; height: number }> {
   const win = await app.browserWindow(page)
   await win.evaluate((host, next) => host.setContentSize(next.width, next.height), size)
+  // The frameless operator window has no native title bar or border.
+  // Read both sizes in one frame, including after the splash window closes.
   await expect
-    .poll(async () => {
-      const bounds = await win.evaluate((host) => host.getContentBounds())
-      const inner = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-      return [{ width: bounds.width, height: bounds.height }, inner]
-    })
-    .toEqual([size, size])
-  return win.evaluate((host) => host.getBounds())
+    .poll(() => page.evaluate(() => [outerWidth, outerHeight, innerWidth, innerHeight]))
+    .toEqual([size.width, size.height, size.width, size.height])
+  return page.evaluate(() => ({ width: outerWidth, height: outerHeight }))
 }
