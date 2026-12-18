@@ -35,6 +35,12 @@ test('operator palettes, accessibility and density persist without changing live
         })) {
           await expect.poll(() => root.evaluate((e, k) => e.dataset[k], key)).toBe(value)
         }
+        const library = page.getByTestId('song-library-browser')
+        const tab = await library.getByTestId('library-tab-scriptures').boundingBox()
+        const add = await library
+          .getByRole('button', { name: 'Add to Agenda', exact: true })
+          .boundingBox()
+        expect(tab && add && tab.x + tab.width <= add.x).toBe(true)
         await page.screenshot({ path: info.outputPath('compact-midnight.png') })
       }
       await settings.click()

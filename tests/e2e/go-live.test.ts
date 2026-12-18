@@ -66,6 +66,7 @@ test('agenda add, preview, and take-live end to end', async () => {
     )
     expect(created.success).toBe(true)
 
+    await page.getByRole('button', { name: 'Show Media', exact: true }).click()
     await page.getByRole('button', { name: 'Slides' }).click()
     await expect(page.getByText(deckTitle, { exact: true })).toBeVisible({ timeout: 15_000 })
     await page.getByText(deckTitle, { exact: true }).dblclick()

@@ -529,7 +529,7 @@ export function focusOrRevealWorkspacePanel(
   })
   if (id === 'media-browser' && position?.direction === 'below') {
     // Show one complete row of decks even when the file toolbar wraps.
-    added.api.setSize({ height: Math.max(238, Math.round(api.height * 0.32)) })
+    added.api.setSize({ height: Math.max(292, Math.round(api.height * 0.32)) })
   }
   return added
 }

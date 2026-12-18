@@ -188,8 +188,6 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
                     data-capability-key={d.key}
                     data-capability-reason={d.reason}
                   >
-                    <span className="font-mono text-text-primary">{d.key}</span>
-                    <span className="text-text-muted"> — </span>
                     <span className="text-text-secondary">
                       {formatCapabilityLockMessage(explanation)}
                     </span>

@@ -13,3 +13,19 @@ The branch starts from main at 2cf03d24. It keeps existing plan files, dock iden
 Run the Electron build and Playwright suite with a single worker. Inspect the screenshots and task records from operator-workflows and operator-help at 1024 and 1440 pixels. Check the loaded plan immediately after opening it. A stack of old plan confirmations used to cover the media browser. Plan success notices now share one replacement key.
 
 The automated tasks exercise known routes. They cannot establish whether a first-time operator will discover them. For a rehearsal, ask someone unfamiliar with the app to create a song, find a verse, recover a closed library and blank the audience output. Record their first clicks and any unintended output changes. Use a disconnected test display.
+
+## Settings, appearance and recovery
+
+New profiles open in Planning & Editing. Existing saved layouts take precedence. The layout reader now accepts all four built-in presets and rejects unsupported versions. Media opens tall enough for the first deck title at the minimum supported window size.
+
+Settings groups the 18 pages into Preferences, Content, Production and System. Search can reveal an advanced control and Help can open its settings page. Appearance offers seven palettes, four accents, text size, density, navigation labels and motion preferences. The controls affect the operator workspace only.
+
+For regression testing, run the following files from tests/e2e against a fresh Electron build with one Playwright worker.
+
+- operator-appearance checks each palette, Live text, restart persistence, compact library targets and reset.
+- settings-navigation checks each destination, search, overflow and contextual links.
+- imports checks song intake, review, retry and cancellation. Matching titles start unchecked because two different songs can share a title.
+- library-recovery installs a Zefania file, exports a snapshot, cancels and then confirms replacement, restores the snapshot and verifies the original verse after reload.
+- operator-workflows checks real click targets, preview, presentation and recovery at both widths. The rehearsal records timings for comparison on the same machine.
+
+Native file dialogs are simulated in automated import tests. Actual file parsing and database writes use temporary profiles. The backup format still holds the database in memory and excludes linked media. Rehearse with a representative large library before rolling out to memory-constrained machines.

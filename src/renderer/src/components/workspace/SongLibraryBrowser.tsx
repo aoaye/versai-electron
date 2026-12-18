@@ -341,7 +341,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             variant="underline"
             activeId={activeTab}
             onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
-            className="border-b-0 gap-0 [&_[role=tab]]:px-xs @max-[325px]:[&_[role=tab]>span]:hidden"
+            className="border-b-0 gap-0 [&_[role=tab]]:px-xs [&_[role=tab]>span]:hidden @[326px]:[&_[role=tab]>span]:flex"
             items={[
               {
                 id: 'songs',
@@ -394,8 +394,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
           <Plus size={13} weight="bold" />
-          <span className="hidden @[280px]:inline">Add to Agenda</span>
-          <span className="@[280px]:hidden">Add</span>
+          <span className="hidden @[300px]:inline">Add to Agenda</span>
+          <span className="@[300px]:hidden">Add</span>
         </Button>
       </div>
 
