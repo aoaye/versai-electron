@@ -537,7 +537,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-hidden p-xs flex flex-col gap-[2px]">
+            <div className="flex-1 min-h-0 overflow-y-auto p-xs flex flex-col gap-[2px]">
               <QuickAccessStrip
                 section="songs"
                 pinned={songs
@@ -552,7 +552,9 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
                 onSelect={(id) => {
                   const song =
-                    songs.find((s) => s.id === id) || recentSongs.find((s) => s.id === id)
+                    songs.find((s) => s.id === id) ||
+                    recentSongs.find((s) => s.id === id) ||
+                    mostUsedSongs.find((s) => s.id === id)
                   if (song) onSelectSong(song)
                 }}
               />
@@ -562,7 +564,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   <span className="text-[10px] font-medium">Loading song library...</span>
                 </div>
               ) : filteredSongs.length > 0 ? (
-                <div className="flex-1 min-h-0 relative">
+                <div className="flex-1 min-h-10 relative">
                   {searchLoading && searchQuery.trim() && (
                     <div className="absolute top-0 right-0 z-10 p-1">
                       <Spinner size={12} className="animate-spin text-action-primary" />

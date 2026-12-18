@@ -1205,7 +1205,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       {/* Bar 1: Categories tab bar (left) + folder/import & Audio Channels actions (right) */}
       <div className="px-sm border-b border-border-subtle bg-background-elevated flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs py-0.5 shrink-0">
-        <div className="flex basis-full flex-wrap items-center gap-1 min-w-0 @[800px]:basis-auto @[800px]:flex-1">
+        <div className="flex basis-full flex-wrap items-center gap-1 min-w-0 @[650px]:basis-auto @[650px]:flex-1">
           {TABS.map(({ id, label, Icon }) => (
             <Button
               key={id}
@@ -1222,7 +1222,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
+              <Icon
+                className="@[650px]:@max-[800px]:hidden"
+                size={13}
+                weight={activeCategory === id ? 'fill' : 'regular'}
+              />
               <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
             </Button>
           ))}
@@ -1448,7 +1452,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             frequent={mostUsedDecks.map((d) => ({ id: d.id, title: d.title }))}
             onSelect={(id) => {
               const deck =
-                slidesList.find((d) => d.id === id) || recentDecks.find((d) => d.id === id)
+                slidesList.find((d) => d.id === id) ||
+                recentDecks.find((d) => d.id === id) ||
+                favoriteSlides.find((d) => d.id === id) ||
+                mostUsedDecks.find((d) => d.id === id)
               if (deck) {
                 void logSlideUsage(deck.id)
                 onPreviewSlideDeck?.(deck)
@@ -1465,7 +1472,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               const item =
                 mediaList.find((m) => m.id === id) ||
                 recentUsed.find((m) => m.id === id) ||
-                recentUploads.find((m) => m.id === id)
+                recentUploads.find((m) => m.id === id) ||
+                favoriteMedia.find((m) => m.id === id) ||
+                mostUsed.find((m) => m.id === id)
               if (item) {
                 void logUsage(item.id)
                 const asBackground = activeCategory === 'loops' || item.mediaType === 'background'
