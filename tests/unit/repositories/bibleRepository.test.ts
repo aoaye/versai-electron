@@ -80,7 +80,7 @@ describe('installBibleTranslationAsync', () => {
         [{ ...verse, text: 'Replacement' }],
         progress
       )
-    ).rejects.toThrow('Write failed')
+    ).rejects.toMatchObject({ message: 'Write failed' })
     expect(progress).not.toHaveBeenCalledWith(100)
     expect(getDb().select().from(bibleTranslations).get()?.name).toBe('Original Bible')
     expect(getDb().select().from(bibleVerses).get()?.text).toBe('Original')

@@ -1,6 +1,7 @@
 import {
   MAIN_WINDOW_MIN_HEIGHT,
   MAIN_WINDOW_MIN_WIDTH,
+  fitOperatorWindow,
   clampWindowState
 } from '../../src/shared/windowBounds'
 
@@ -57,6 +58,33 @@ describe('clampWindowState', () => {
       x: -80,
       y: 0,
       isMaximized: true
+    })
+  })
+})
+
+describe('fitOperatorWindow', () => {
+  it('fits a saved desktop onto a shorter laptop work area', () => {
+    expect(
+      fitOperatorWindow(
+        { x: 0, y: 0, width: 1920, height: 1080, isMaximized: true },
+        { x: 0, y: 32, width: 1366, height: 696 }
+      )
+    ).toEqual({ x: 0, y: 32, width: 1366, height: 696, isMaximized: true })
+  })
+  it('preserves negative coordinates on a left-hand display and avoids its dock', () => {
+    expect(
+      fitOperatorWindow(
+        { x: -1100, y: 400, width: 1040, height: 810 },
+        { x: -1600, y: 20, width: 1600, height: 880 }
+      )
+    ).toEqual({ x: -1100, y: 90, width: 1040, height: 810 })
+  })
+  it('centers a fresh window in the usable area', () => {
+    expect(fitOperatorWindow({}, { x: 0, y: 32, width: 1440, height: 868 })).toEqual({
+      x: 208,
+      y: 82,
+      width: 1024,
+      height: 768
     })
   })
 })

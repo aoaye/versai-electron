@@ -7,6 +7,7 @@ import {
   closeRehearsal,
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 
@@ -19,7 +20,7 @@ for (const width of [1440, 1024]) {
       const page = await waitForMainWindow(app)
       await dismissLaunchOverlay(page)
       // Emulate the renderer viewport even on window managers that constrain native windows.
-      await page.setViewportSize({ width, height: 800 })
+      await setMainWindowSize(page, app, { width, height: 800 })
       await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
       const library = page.getByTestId('song-library-browser')
       const live = page.getByTestId('live-monitor-box')

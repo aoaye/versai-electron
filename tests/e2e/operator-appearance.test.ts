@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow,
   closeRehearsal,
   dismissLaunchOverlay
@@ -17,7 +18,7 @@ test('operator palettes, accessibility and density persist without changing live
     const app = await launchVersai({ userDataDir: dir })
     try {
       const page = await waitForMainWindow(app)
-      await page.setViewportSize({ width: 1024, height: 768 })
+      await setMainWindowSize(page, app, { width: 1024, height: 768 })
       await dismissLaunchOverlay(page)
       const root = page.locator('html')
       const live = page.getByTestId('live-monitor-box')

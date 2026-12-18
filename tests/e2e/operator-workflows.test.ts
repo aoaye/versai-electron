@@ -6,6 +6,7 @@ import {
   closeRehearsal,
   launchVersai,
   dismissLaunchOverlay,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 import { OperatorAudit } from './helpers/operatorAudit'
@@ -17,7 +18,7 @@ for (const width of [1440, 1024]) {
     const app = await launchVersai({ userDataDir: dir })
     try {
       const page = await waitForMainWindow(app)
-      await page.setViewportSize({ width, height: width === 1024 ? 768 : 800 })
+      await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 800 })
       const audit = new OperatorAudit(page, test.info())
       await expect(page.getByRole('heading', { name: 'Welcome to VersAI' })).toBeVisible()
       await expect

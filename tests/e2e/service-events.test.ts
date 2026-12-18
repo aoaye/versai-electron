@@ -7,6 +7,7 @@ import {
   closeRehearsal,
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 
@@ -40,7 +41,7 @@ test('service event stream survives start, live, end, and restart', async () => 
     const app = await launchVersai({ userDataDir })
     try {
       const page = await waitForMainWindow(app)
-      await page.setViewportSize({ width: 1600, height: 900 })
+      await setMainWindowSize(page, app, { width: 1600, height: 900 })
       await dismissLaunchOverlay(page)
 
       await page.getByTestId('start-service').click()

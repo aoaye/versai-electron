@@ -5,7 +5,7 @@ import { getStoredWindowState, setStoredWindowState } from './store'
 import {
   MAIN_WINDOW_MIN_HEIGHT,
   MAIN_WINDOW_MIN_WIDTH,
-  clampWindowState
+  fitOperatorWindow
 } from '@shared/windowBounds'
 import icon from '../../resources/icon.png?asset'
 import { getRendererIndexUrl } from './rendererOrigin'
@@ -55,15 +55,34 @@ export function createSplashWindow(): BrowserWindow {
 }
 
 export function createMainWindow(): BrowserWindow {
-  const windowState = clampWindowState(getStoredWindowState())
+  const saved = getStoredWindowState()
+  const primary = screen.getPrimaryDisplay()
+  const { x, y } = saved
+  const display =
+    typeof x === 'number' && typeof y === 'number'
+      ? screen
+          .getAllDisplays()
+          .find(
+            ({ bounds }) =>
+              x >= bounds.x &&
+              x < bounds.x + bounds.width &&
+              y >= bounds.y &&
+              y < bounds.y + bounds.height
+          )
+      : undefined
+  const area = (display ?? primary).workArea
+  const windowState = fitOperatorWindow(
+    display ? saved : { ...saved, x: undefined, y: undefined },
+    area
+  )
 
   mainWindow = new BrowserWindow({
     width: windowState.width,
     height: windowState.height,
     x: windowState.x,
     y: windowState.y,
-    minWidth: MAIN_WINDOW_MIN_WIDTH,
-    minHeight: MAIN_WINDOW_MIN_HEIGHT,
+    minWidth: Math.min(MAIN_WINDOW_MIN_WIDTH, area.width),
+    minHeight: Math.min(MAIN_WINDOW_MIN_HEIGHT, area.height),
     show: false,
     frame: false,
     titleBarStyle: 'hidden',
@@ -87,7 +106,7 @@ export function createMainWindow(): BrowserWindow {
 
   const saveState = (): void => {
     if (!mainWindow) return
-    const bounds = mainWindow.getBounds()
+    const bounds = mainWindow.getNormalBounds()
     setStoredWindowState({
       x: bounds.x,
       y: bounds.y,

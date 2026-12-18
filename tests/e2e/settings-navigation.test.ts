@@ -6,6 +6,7 @@ import {
   closeRehearsal,
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 
@@ -14,7 +15,7 @@ test('settings separates setup tasks and finds advanced controls without changin
   const app = await launchVersai({ userDataDir: dir })
   try {
     const page = await waitForMainWindow(app)
-    await page.setViewportSize({ width: 1024, height: 768 })
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
     await dismissLaunchOverlay(page)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const content = page.getByTestId('settings-hub-content')

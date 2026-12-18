@@ -1,7 +1,12 @@
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
 
 export function electronExecutable(): string {
   const bin = process.platform === 'win32' ? 'electron.cmd' : 'electron'
@@ -72,4 +77,22 @@ export async function dismissLaunchOverlay(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Close' }).last().click()
   }
   await welcome.waitFor({ state: 'hidden' })
+}
+
+/** Resize the native host so Electron and its renderer agree on the available space. */
+export async function setMainWindowSize(
+  page: Page,
+  app: ElectronApplication,
+  size: { width: number; height: number }
+): Promise<{ width: number; height: number }> {
+  const win = await app.browserWindow(page)
+  await win.evaluate((host, next) => host.setContentSize(next.width, next.height), size)
+  await expect
+    .poll(async () => {
+      const bounds = await win.evaluate((host) => host.getContentBounds())
+      const inner = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      return [{ width: bounds.width, height: bounds.height }, inner]
+    })
+    .toEqual([size, size])
+  return win.evaluate((host) => host.getBounds())
 }

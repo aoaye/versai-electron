@@ -3,6 +3,7 @@ import { MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../../src/shared/
 import {
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow,
   createE2eUserDataDir
 } from './helpers/launchElectron'
@@ -18,31 +19,6 @@ const REQUIRED_PANEL_TEST_IDS = [
   'workspace-panel-editor-viewer',
   'workspace-panel-output-preview'
 ] as const
-
-async function setMainWindowSize(
-  page: Page,
-  app: Awaited<ReturnType<typeof launchVersai>>,
-  size: { width: number; height: number }
-): Promise<{ width: number; height: number }> {
-  const browserWindow = await app.browserWindow(page)
-  await browserWindow.evaluate((win, next) => {
-    win.setSize(next.width, next.height)
-  }, size)
-
-  let bounds = { width: 0, height: 0 }
-  await expect
-    .poll(
-      async () => {
-        bounds = await browserWindow.evaluate((win) => win.getBounds())
-        const innerWidth = await page.evaluate(() => window.innerWidth)
-        return innerWidth > 0 && Math.abs(innerWidth - bounds.width) <= 80
-      },
-      { timeout: 10_000 }
-    )
-    .toBe(true)
-
-  return bounds
-}
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
   await expect
@@ -108,7 +84,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         1024, 1039, 1040, 1041, 1139, 1140, 1141, 1259, 1260, 1261, 1399, 1400, 1401, 1920
       ]
       for (const width of widths) {
-        await page.setViewportSize({ width, height: MAIN_WINDOW_MIN_HEIGHT })
+        await setMainWindowSize(page, app, { width, height: MAIN_WINDOW_MIN_HEIGHT })
         await expect.poll(() => header.evaluate((el) => el.clientWidth)).toBe(width)
         if (width < 1140) {
           const trigger = header.getByRole('button', { name: 'Search', exact: true })

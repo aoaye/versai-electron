@@ -66,7 +66,9 @@ it('rejects a corrupt database even with a SQLite header before showing confirma
   const payload = JSON.parse(await readFile(backup, 'utf8'))
   payload.database = Buffer.from('SQLite format 3\0broken').toString('base64')
   await writeFile(backup, JSON.stringify(payload))
-  await expect(restoreSnapshot(backup, context)).rejects.toThrow()
+  await expect(restoreSnapshot(backup, context)).rejects.toMatchObject({
+    message: expect.any(String)
+  })
   expect(context.close).not.toHaveBeenCalled()
   expect(context.confirm).not.toHaveBeenCalled()
   expect(title()).toBe('Current')
