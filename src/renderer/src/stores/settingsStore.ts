@@ -706,7 +706,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       }
     }
     set(next)
-    await window.api.settings.update(settings)
+    try {
+      const result = await window.api.settings.update(settings)
+      if (settings.audioCaptureEnabled !== undefined && result?.success === false) {
+        throw new Error(result.error?.message ?? 'Could not save microphone settings')
+      }
+    } catch (error) {
+      // A failed start must not leave the microphone running. Never restart a
+      // microphone the operator stopped just because persistence failed.
+      if (settings.audioCaptureEnabled !== undefined) set({ audioCaptureEnabled: false })
+      throw error
+    }
     if (next.ndi) {
       void window.api.ndi?.applySettings(next.ndi)
     }

@@ -20,7 +20,7 @@ export type NdiSenderHostHandlers = {
 
 /**
  * Child-process boundary for the native NDI sender binary.
- * Drops packets when stdin is not writable or Node reports write backpressure.
+ * Skip new frames while a previously accepted packet is draining.
  */
 export class NdiSenderHost {
   private child: ChildProcessWithoutNullStreams | null = null
@@ -58,12 +58,23 @@ export class NdiSenderHost {
       })
       this.child = child
 
+      child.on('error', (err) => {
+        if (this.child !== child) return
+        this.child = null
+        this.handlers.onError(err.message)
+        this.handlers.onExit(null)
+      })
+      child.stdin.on('error', (err) => {
+        if (this.child === child) this.handlers.onError(err.message)
+      })
       child.stdin.on('drain', () => {
+        if (this.child !== child) return
         this.stdinBackpressured = false
       })
 
       const rl = createInterface({ input: child.stdout })
       rl.on('line', (line) => {
+        if (this.child !== child) return
         try {
           const parsed = JSON.parse(line) as SenderStatusLine
           this.handlers.onStatus(parsed)
@@ -73,11 +84,13 @@ export class NdiSenderHost {
       })
 
       child.stderr.on('data', (buf: Buffer) => {
+        if (this.child !== child) return
         const msg = buf.toString('utf8').trim()
         if (msg) this.handlers.onError(msg)
       })
 
       child.on('exit', (code) => {
+        if (this.child !== child) return
         this.child = null
         this.handlers.onExit(code)
       })
@@ -157,10 +170,7 @@ export class NdiSenderHost {
       const okPayload = payload.length === 0 ? true : child.stdin.write(payload)
       if (!okHeader || !okPayload) {
         this.stdinBackpressured = true
-        if (dropOnBackpressure) {
-          this.droppedWrites += 1
-          return false
-        }
+        // Writable.write(false) queued this packet. Only subsequent skips are drops.
       }
       return true
     } catch {

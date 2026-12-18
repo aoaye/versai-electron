@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
+import { useOutputStore } from '../../stores/outputStore'
 import { useBibleStore } from '../../stores/bibleStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -23,6 +24,9 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   onAccept,
   onAddToAgenda
 }) => {
+  const direct = useSettingsStore((s) => s.presentationMode === 'direct-live')
+  const frozen = useOutputStore((s) => s.isFrozen)
+  const sendsLive = direct && !frozen
   const enabled = useLiveSuggestionStore((s) => s.enabled)
   const cards = useLiveSuggestionStore((s) => s.cards)
   const recentCards = useLiveSuggestionStore((s) => s.recentCards)
@@ -229,6 +233,11 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           <span className="text-text-secondary text-xs font-semibold">Suggestions</span>
+          {sendsLive && (
+            <span className="text-xs font-semibold text-status-danger">
+              Select a verse to go live
+            </span>
+          )}
           {semanticCue ? (
             <span
               data-testid="suggestion-semantic-status-cue"
@@ -303,7 +312,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ) : null}
                 <div
                   role="button"
-                  aria-label={`Preview ${card.referenceLabel}`}
+                  aria-label={`${sendsLive ? 'Go live with' : 'Preview'} ${card.referenceLabel}`}
+                  title={sendsLive ? 'Send this passage directly to Live' : 'Preview this passage'}
                   onFocus={() => setFocusedIndex(index)}
                   tabIndex={0}
                   data-testid={`suggestion-card-${card.canonicalVerseId}`}

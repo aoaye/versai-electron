@@ -41,6 +41,6 @@ Public HTTP endpoints (no auth): `GET /health`, `GET /discovery`. Commands, quer
 | `Missing scope …`                    | Client was paired read-only; re-pair with full control.                                                                             |
 | Button shows unavailable             | Action needs a target (agenda item, timer, …) and none is configured — VersAI will **not** fire a fallback command.                 |
 | Feedback stuck after reconnect       | Companion must re-subscribe and apply the snapshot; never drive buttons from the last press.                                        |
-| Commands accepted but Live unchanged | Protocol path is stubbed as `accepted_not_wired` until Live executor wiring; status feedback still follows the injectable snapshot. |
+| Commands accepted but Live unchanged | Check that the operator window is open, a target is selected and the paired client has control permission. Check the returned command result. |
 
 More detail: [troubleshooting.md](./troubleshooting.md). Hardware checklist: [verification-matrix.md](./verification-matrix.md).

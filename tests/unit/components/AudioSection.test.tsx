@@ -105,7 +105,10 @@ describe('AudioSection', () => {
     const select = screen.getByTestId('live-transcription-backend-select')
     expect(select).toHaveTextContent('Basic · Built-in')
     expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
-    expect(screen.queryByText(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)).toBeNull()
+    expect(select).not.toHaveTextContent(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)
+    expect(screen.getByText(/Zipformer English/)).not.toBeVisible()
+    fireEvent.click(screen.getByText('Speech model details'))
+    expect(screen.getByText(/Zipformer English/)).toBeVisible()
     expect(screen.getByTestId('live-retrieval-quality-select')).toHaveTextContent(
       'Balanced — Instant Offline (Bundled)'
     )
@@ -134,7 +137,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'Standard · Live Captions' })
+      const option = await screen.findByRole('option', { name: 'Standard · Live captions' })
       fireEvent.keyDown(option, { key: 'Enter' })
 
       // Consent modal opens with exact MiB size; cancelling leaves tier unchanged with 0 downloads
@@ -149,7 +152,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      fireEvent.keyDown(await screen.findByRole('option', { name: 'Standard · Live Captions' }), {
+      fireEvent.keyDown(await screen.findByRole('option', { name: 'Standard · Live captions' }), {
         key: 'Enter'
       })
       const download = await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
@@ -202,7 +205,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Ultra · Live with corrections'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       expect(await screen.findByText(/CC-BY-4\.0/i)).toBeInTheDocument()
@@ -240,7 +243,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'High · Maximum Accuracy' })
+      const option = await screen.findByRole('option', { name: 'High · After each pause' })
       fireEvent.keyDown(option, { key: 'Enter' })
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent('Pack index unreachable')
@@ -342,7 +345,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Ultra · Live with corrections'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -398,7 +401,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Ultra · Live with corrections'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -489,7 +492,7 @@ describe('AudioSection', () => {
       )
       expect(
         await screen.findByText(
-          'Using High pause-level accuracy until live captions model download completes.'
+          'Using High after each pause until the live captions download completes.'
         )
       ).toBeInTheDocument()
     } finally {

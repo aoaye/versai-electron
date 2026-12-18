@@ -344,6 +344,10 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
               </div>
             ) : null}
           </div>
+          <p className="text-xs text-text-secondary">
+            Choose tools for editing songs. This download is separate from microphone transcription
+            and scripture search.
+          </p>
           <div
             className="flex flex-col gap-2xs border border-border-subtle rounded-md bg-background-field p-2xs"
             data-testid="settings-local-ai-assistant"
@@ -367,8 +371,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                       </span>
                       <span className="text-[10px] text-text-muted">
                         {entry.modelId === 'qwen3-1.7b'
-                          ? 'Balanced (~1.2 GB) — enables all 4 Song Editor AI tools'
-                          : 'Compact (~450 MB) — anomaly checks & theme suggestions'}
+                          ? 'Full editing (~1.2 GB) — lyric structure, slide grouping, checks and themes'
+                          : 'Review (~450 MB) — checks and theme suggestions'}
                       </span>
                     </div>
                     <div className="flex items-center gap-xs shrink-0">

@@ -27,17 +27,28 @@ import { SettingsFieldLabel } from './SettingsSectionChrome'
 
 const TIER_LABELS: Record<SystemPerformanceMode, string> = {
   basic: 'Basic · Built-in',
-  standard: 'Standard · Live Captions',
-  high: 'High · Maximum Accuracy',
-  ultra: 'Ultra · Live + Maximum Accuracy'
+  standard: 'Standard · Live captions',
+  high: 'High · After each pause',
+  ultra: 'Ultra · Live with corrections'
 }
 
-const TIER_DESCRIPTIONS: Record<SystemPerformanceMode, string> = {
-  basic: 'Built-in offline engine with the lowest memory footprint (~220 MB). English only.',
-  standard: 'Live word-by-word captions with strong accuracy (~650 MB memory).',
-  high: 'Highest single-pass accuracy and low CPU usage; captions finalize after each pause (~650 MB memory).',
-  ultra:
-    'Live word-by-word captions upgraded to highest accuracy after every pause (~1.3 GB memory).'
+function describeMode(plan: ReturnType<typeof resolveTranscriptionTierPlan>): string {
+  if (plan.secondPassPackId)
+    return 'See words as you speak, then refine each phrase after a pause. Uses the most memory.'
+  switch (plan.primaryBackend) {
+    case 'zipformer-en':
+      return 'English transcription with the built-in offline model. Uses the least memory.'
+    case 'parakeet-tdt-en':
+      return 'Text appears after a pause. Choose this when a delayed transcript is acceptable.'
+    case 'qwen-mixed':
+      return 'Transcribe English and Mandarin together after each pause.'
+    default:
+      return 'See words as you speak. Recommended for live scripture suggestions.'
+  }
+}
+
+function modelName(id: 'zipformer-en' | AsrPackId): string {
+  return id === 'zipformer-en' ? 'Zipformer English' : ASR_PACKS[id].label
 }
 
 function encodeLanguageOption(lang: SpokenLanguage): string {
@@ -319,10 +330,10 @@ export function AsrModelControl({
       return 'Download required before starting live transcription in this language.'
     }
     if (resolution.value.effectiveBackend === 'parakeet-tdt-en') {
-      return 'Using High pause-level accuracy until live captions model download completes.'
+      return 'Using High after each pause until the live captions download completes.'
     }
     if (resolution.value.degradedReason === 'missing-second-pass-fallback-standard') {
-      return 'Using Standard live captions until maximum-accuracy model download completes.'
+      return 'Using Standard live captions until second model download completes.'
     }
     if (resolution.value.effectiveBackend === 'nemotron-multi') {
       return 'Using Standard multilingual streaming until mixed-language download completes.'
@@ -335,7 +346,7 @@ export function AsrModelControl({
       <div>
         <SettingsFieldLabel
           label="Transcription quality"
-          tooltip="Choose accuracy and responsiveness. Built-in Basic mode works offline immediately; higher tiers download optional speech packs once."
+          tooltip="Choose when words appear. Basic works offline immediately in English. Other modes require a one-time download."
         />
         <Select
           value={activeTier}
@@ -365,7 +376,7 @@ export function AsrModelControl({
             ))}
           </SelectContent>
         </Select>
-        <p className="mt-2xs text-xs text-text-secondary">{TIER_DESCRIPTIONS[activeTier]}</p>
+        <p className="mt-2xs text-xs text-text-secondary">{describeMode(activePlan)}</p>
         {activePlan.languageDegradedFromTier && (
           <p className="mt-3xs text-xs text-text-secondary">
             {activePlan.languageCategory === 'en-zh-mixed'
@@ -431,9 +442,19 @@ export function AsrModelControl({
         </div>
       )}
 
-      {activePlan.attributions.length > 0 && (
-        <p className="text-[11px] text-text-muted">{activePlan.attributions.join(' · ')}</p>
-      )}
+      <details className="text-xs text-text-secondary">
+        <summary className="cursor-pointer">Speech model details</summary>
+        <p>
+          Selected models —{' '}
+          {[activePlan.primaryBackend, activePlan.secondPassPackId]
+            .map((id) => (id ? modelName(id) : null))
+            .filter(Boolean)
+            .join(' + ')}
+        </p>
+        {activePlan.attributions.map((credit) => (
+          <p key={credit}>{credit}</p>
+        ))}
+      </details>
 
       {error && !consent && (
         <p role="alert" className="text-xs text-status-danger">

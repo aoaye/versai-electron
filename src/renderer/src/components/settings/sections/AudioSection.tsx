@@ -165,6 +165,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
   const showAdvanced = (id: string): boolean => showAdvancedSection && show(id)
   const hasAdvanced = ADVANCED_ROW_IDS.some(show)
 
+  const [captureSaveError, setCaptureSaveError] = React.useState(false)
   const enabled = Boolean(audioCaptureEnabled)
   const processing = audioProcessingEnabled !== false
   const vadEnabled = audioVadEnabled !== false
@@ -216,10 +217,18 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           tooltip="Starts live microphone capture for transcription. Turning this off never deletes installed models."
           checked={enabled}
           onCheckedChange={(checked) => {
-            void updateSettings({ audioCaptureEnabled: checked })
+            setCaptureSaveError(false)
+            void updateSettings({ audioCaptureEnabled: checked }).catch(() =>
+              setCaptureSaveError(true)
+            )
           }}
           testId="live-audio-capture-toggle"
         />
+        {captureSaveError && (
+          <p role="alert" className="text-xs text-status-danger">
+            Could not save microphone settings. Capture has been switched off for this session.
+          </p>
+        )}
 
         <SettingsRow id="live-audio-device" visible={show('live-audio-device')}>
           <SettingsFieldLabel

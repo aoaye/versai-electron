@@ -4,6 +4,7 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -66,6 +67,19 @@ describe('SuggestionCardStrip (AI-04)', () => {
 
   afterEach(() => {
     ;(window as unknown as { api?: unknown }).api = originalApi
+  })
+
+  it('warns when a card can go live and reverts to Preview while frozen', () => {
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    expect(screen.getByText('Select a verse to go live')).toBeVisible()
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toHaveAccessibleName(/Go live with/)
+    act(() => useOutputStore.setState({ isFrozen: true }))
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toHaveAccessibleName(/Preview/)
+    act(() => {
+      useSettingsStore.setState({ presentationMode: 'preview-live' })
+      useOutputStore.setState({ isFrozen: false })
+    })
   })
 
   it('renders translation pills, switches preview without accepting, and accepts updated card', async () => {

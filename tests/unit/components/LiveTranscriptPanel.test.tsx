@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { LiveTranscriptPanel } from '../../../src/renderer/src/components/workspace/LiveTranscriptPanel'
 import { useLiveTranscription } from '../../../src/renderer/src/hooks/useLiveTranscription'
@@ -56,7 +56,7 @@ describe('LiveTranscriptPanel', () => {
       liveTranscriptVisible: true,
       updateSettings: jest.fn().mockResolvedValue(undefined)
     })
-    useAudioCaptureStore.setState({ transcriptionError: null })
+    useAudioCaptureStore.setState({ transcriptionError: null, isCapturing: false, error: null })
     useLiveSuggestionStore.setState({ cards: [], recentCards: [] })
   })
 
@@ -171,12 +171,23 @@ describe('LiveTranscriptPanel', () => {
     expect(screen.getByTestId('live-transcript-provisional')).toHaveTextContent('maybe')
   })
 
-  it('shows idle copy for an empty snapshot', async () => {
+  it('controls the shared input and distinguishes disabled, connecting and capturing', async () => {
     ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
       success: true,
       data: emptyStabilizedSnapshot()
     })
     render(<LiveTranscriptPanel />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Start transcription' }))
+    expect(useSettingsStore.getState().updateSettings).toHaveBeenCalledWith({
+      audioCaptureEnabled: true
+    })
+    act(() => useSettingsStore.setState({ audioCaptureEnabled: true }))
+    expect(await screen.findByText('Connecting to the microphone…')).toBeInTheDocument()
+    act(() => useAudioCaptureStore.setState({ isCapturing: true }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop transcription' }))
+    expect(useSettingsStore.getState().updateSettings).toHaveBeenCalledWith({
+      audioCaptureEnabled: false
+    })
     expect(await screen.findByText('Waiting for speech…')).toBeInTheDocument()
   })
 

@@ -188,3 +188,26 @@ test('standalone manual opens from disk and searches without a network connectio
   await page.getByLabel('Search workflows').fill('absentterm')
   await expect(page.getByRole('status')).toContainText('No matching workflows')
 })
+
+test('starts and stops the shared input from Transcript without opening Settings', async () => {
+  test.setTimeout(75000)
+  const microphoneFixture = join(
+    __dirname,
+    '../../scripts/transcribe-spike/fixtures/speech/clip-order/concord.wav'
+  )
+  const app = await launchVersai({ microphoneFixture })
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    await page.getByRole('button', { name: 'Show Transcript', exact: true }).click()
+    const panel = page.getByTestId('live-transcript-panel')
+    const start = panel.getByRole('button', { name: 'Start transcription' })
+    await start.click()
+    await expect(panel.getByText('Mic on', { exact: true })).toBeVisible({ timeout: 20000 })
+    await panel.getByRole('button', { name: 'Stop transcription' }).click({ timeout: 10000 })
+    await expect(start).toBeVisible()
+    await expect(panel.getByText('Off', { exact: true })).toBeVisible()
+  } finally {
+    await closeRehearsal(app)
+  }
+})

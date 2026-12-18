@@ -1152,13 +1152,17 @@ function App(): React.JSX.Element {
 
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
+      // A preview click must never become a live take while the verse is loading.
+      const requestedLive =
+        useSettingsStore.getState().presentationMode === 'direct-live' &&
+        !useOutputStore.getState().isFrozen
       void useLiveSuggestionStore.getState().acceptCard(
         card,
         (title, slides) => {
           handlePreviewScripture(title, slides)
           const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
           const isFrozen = useOutputStore.getState().isFrozen
-          if (isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
+          if (requestedLive && isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
             presentClickedSlide(slides, slides[0].id, '')
           }
         },

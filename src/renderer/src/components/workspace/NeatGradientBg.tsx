@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react'
 import { NeatGradient } from '@firecms/neat'
-import { useSettingsStore } from '../../stores'
 import { NEAT_CONFIGS, NeatConfigName } from './neatConfigs'
 
 interface NeatGradientBgProps {
@@ -20,7 +19,6 @@ interface OptimizedNeatGradient {
 export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'preview' }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gradientRef = useRef<NeatGradient | null>(null)
-  const { performanceMode } = useSettingsStore()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -29,16 +27,8 @@ export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'pr
     const config = NEAT_CONFIGS[name]
     let cancelled = false
 
-    const resolutionScale = (() => {
-      if (type === 'preview') {
-        if (performanceMode === 'high' || performanceMode === 'ultra') return 0.5
-        if (performanceMode === 'basic') return 0.2
-        return 0.3
-      }
-      if (performanceMode === 'high' || performanceMode === 'ultra') return 0.8
-      if (performanceMode === 'basic') return 0.3
-      return 0.5
-    })()
+    // Keep visual output stable when the operator changes speech recognition.
+    const resolutionScale = type === 'preview' ? 0.3 : 0.5
 
     let gradient: NeatGradient
     try {
@@ -129,7 +119,7 @@ export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'pr
         }
       }
     }
-  }, [name, performanceMode, type])
+  }, [name, type])
 
   return (
     <canvas

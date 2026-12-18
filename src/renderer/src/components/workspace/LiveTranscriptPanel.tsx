@@ -1,4 +1,6 @@
-import { Waveform } from '@phosphor-icons/react'
+import { Button } from '../ui/Button'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { Microphone, MicrophoneSlash, Waveform } from '@phosphor-icons/react'
 import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
@@ -30,7 +32,25 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   onAddSuggestionToAgenda
 }) => {
   const snapshot = useStabilizedTranscript()
-  const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
+  const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
+  const updateSettings = useSettingsStore((s) => s.updateSettings)
+  const capturing = useAudioCaptureStore((s) => s.isCapturing)
+  const transcriptionError = useAudioCaptureStore(
+    (s) => s.transcriptionError ?? (enabled ? s.error : null)
+  )
+  const [toggleError, setToggleError] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+  const toggleCapture = async (): Promise<void> => {
+    setPending(true)
+    setToggleError(false)
+    try {
+      await updateSettings({ audioCaptureEnabled: !enabled })
+    } catch {
+      setToggleError(true)
+    } finally {
+      setPending(false)
+    }
+  }
   const provisional = snapshot.display.provisionalTail.trim()
   const maxCommittedLines = provisional.length > 0 ? 7 : 8
   const committedText = snapshot.display.committedText
@@ -74,6 +94,40 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
     >
       {collapsed ? null : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              type="button"
+              disabled={pending}
+              onClick={() => void toggleCapture()}
+              aria-pressed={enabled}
+              aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
+              title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
+            >
+              {enabled ? (
+                <Microphone size={16} aria-hidden />
+              ) : (
+                <MicrophoneSlash size={16} aria-hidden />
+              )}
+              {enabled ? 'Stop' : 'Start'} transcription
+            </Button>
+            <span role="status" className="text-xs text-text-secondary">
+              {!enabled
+                ? 'Off'
+                : transcriptionError
+                  ? 'Check input'
+                  : capturing
+                    ? 'Mic on'
+                    : 'Starting…'}
+            </span>
+          </div>
+          {toggleError && (
+            <p role="alert" className="px-3 text-xs text-status-danger">
+              Could not save microphone settings. Check Live Audio &amp; AI.
+            </p>
+          )}
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
@@ -92,7 +146,11 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
             {!transcriptionError && idle ? (
               <p className="flex items-center gap-2 text-xs text-text-secondary">
                 <Waveform size={16} aria-hidden />
-                Waiting for speech…
+                {!enabled
+                  ? 'Start transcription to follow speech here.'
+                  : capturing
+                    ? 'Waiting for speech…'
+                    : 'Connecting to the microphone…'}
               </p>
             ) : null}
             {!idle ? (
