@@ -354,6 +354,7 @@ function App(): React.JSX.Element {
     const controller = dockviewControllerRef.current
     if (controller) {
       setOutputPreviewVisible(controller.isOutputPreviewVisible())
+      setEditorFocusActive(controller.isEditorFocusActive())
     }
   }, [])
   const handleWorkspaceActivePanelChange = useCallback((id: WorkspacePanelId | null) => {
@@ -612,6 +613,7 @@ function App(): React.JSX.Element {
     if (!controller) return
     const active = controller.toggleEditorFocus()
     setEditorFocusActive(active)
+    setOutputPreviewVisible(controller.isOutputPreviewVisible())
   }, [])
 
   const serviceOpenRun = useServiceEventStore((s) => s.openRun)
