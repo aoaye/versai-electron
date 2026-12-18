@@ -6,7 +6,6 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { z } from 'zod'
 import type { AppSettings } from '../shared/types'
-import { sqliteDatabaseOptions } from './sqliteNativeBinding'
 
 const payloadSchema = z.object({
   version: z.literal(1),
@@ -46,7 +45,6 @@ export async function exportSnapshot(
 export interface RestoreContext {
   databasePath: string
   migrationsFolder: string
-  packaged: boolean
   confirm: (summary: { file: string; exportedAt: number; songs: number }) => Promise<boolean>
   close: () => void
   open: () => void
@@ -56,7 +54,6 @@ export interface RestoreContext {
 
 function validateSnapshot(candidate: string, context: RestoreContext): number {
   const db = new Database(candidate, {
-    ...sqliteDatabaseOptions({ packaged: context.packaged }),
     fileMustExist: true
   })
   try {

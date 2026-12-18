@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
@@ -30,13 +32,17 @@ function formatReleaseNotes(releaseNotes: string | string[] | undefined): string
   return releaseNotes.join('\n\n')
 }
 
-export async function checkForUpdates(): Promise<UpdateStatus> {
-  if (!app.isPackaged) {
-    return {
-      status: 'not-available',
-      releaseNotes: 'Auto updates are available only in packaged builds.'
-    }
+function unavailableReason(): string | undefined {
+  if (!app.isPackaged) return 'Auto updates are available only in packaged builds.'
+  if (!process.resourcesPath || !existsSync(join(process.resourcesPath, 'app-update.yml'))) {
+    return 'This build has no update feed configured.'
   }
+  return undefined
+}
+
+export async function checkForUpdates(): Promise<UpdateStatus> {
+  const reason = unavailableReason()
+  if (reason) return { status: 'not-available', releaseNotes: reason }
 
   const result = await autoUpdater.checkForUpdates()
   if (
@@ -70,17 +76,15 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
 }
 
 export async function downloadUpdate(): Promise<void> {
-  if (!app.isPackaged) {
-    throw new Error('Auto updates are available only in packaged builds.')
-  }
+  const reason = unavailableReason()
+  if (reason) throw new Error(reason)
 
   await autoUpdater.downloadUpdate()
 }
 
 export async function installUpdate(): Promise<void> {
-  if (!app.isPackaged) {
-    throw new Error('Auto updates are available only in packaged builds.')
-  }
+  const reason = unavailableReason()
+  if (reason) throw new Error(reason)
 
   autoUpdater.quitAndInstall()
 }

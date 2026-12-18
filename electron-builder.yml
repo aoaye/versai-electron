@@ -1,5 +1,5 @@
 appId: com.electron.app
-productName: temp-scaffold
+productName: VersAI
 directories:
   buildResources: build
 files:
@@ -19,6 +19,7 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  - node_modules/better-sqlite3/prebuilds/**
   - node_modules/ffmpeg-static/**/*
   - node_modules/ffprobe-static/**/*
   - node_modules/@huggingface/transformers/**/*
@@ -54,7 +55,7 @@ extraResources:
   - from: resources/models/punctuation
     to: models/punctuation
 win:
-  executableName: temp-scaffold
+  executableName: VersAI
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
@@ -75,7 +76,7 @@ linux:
     - AppImage
     - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: VersAI
   category: Utility
   extraResources:
     - from: resources/ndi/linux-x64
@@ -87,6 +88,3 @@ linux:
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates

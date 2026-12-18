@@ -290,3 +290,14 @@ describe('runGlobalSearch', () => {
     )
   })
 })
+
+it('skips unrelated libraries and keeps one selectable result for a recent song', async () => {
+  const song = { id: 's', title: 'Hymn', tags: [] } as unknown as SongWithTags
+  const ctx = baseCtx({ query: 'song:hymn', recentSongs: [song], songs: [song] })
+  const read = jest.fn(() => [])
+  Object.defineProperty(ctx, 'slideDecks', { get: read })
+  Object.defineProperty(ctx, 'agendaItems', { get: read })
+  const result = await runGlobalSearch(ctx)
+  expect(read).not.toHaveBeenCalled()
+  expect(result.map((item) => item.songId)).toEqual(['s'])
+})

@@ -26,9 +26,6 @@ jobs:
       - name: Verify the bundled embedding model offline
         run: node scripts/verify-bundled-embeddings.mjs
 
-      - name: Rebuild native modules for Jest
-        run: npm rebuild better-sqlite3
-
       - name: Run Linter
         run: npm run lint
 

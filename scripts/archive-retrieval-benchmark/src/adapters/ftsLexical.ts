@@ -4,7 +4,6 @@
 
 import Database from 'better-sqlite3'
 import { buildFtsMatchQuery } from '../../../../src/db/songFtsHelpers'
-import { sqliteDatabaseOptions } from '../../../../src/db/sqliteNativeBinding'
 import type { ArchiveSyntheticCorpus } from '../corpus'
 import {
   estimateRssBytes,
@@ -17,7 +16,7 @@ import {
 } from './types'
 
 function createFtsDb(corpus: ArchiveSyntheticCorpus): Database.Database {
-  const db = new Database(':memory:', sqliteDatabaseOptions())
+  const db = new Database(':memory:')
   db.exec(`
     CREATE TABLE docs (
       id TEXT PRIMARY KEY,

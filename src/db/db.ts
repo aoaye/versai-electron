@@ -13,7 +13,6 @@ import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
 import { finalizeCanonicalBibleVersesCleanup } from './finalizeCanonicalMigration'
 import { ensureSongsCanonicalMigrated } from './migrateSongsCanonical'
-import { sqliteDatabaseOptions } from './sqliteNativeBinding'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
 let sqliteInstance: Database.Database | null = null
@@ -164,7 +163,7 @@ export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Databa
   if (dbInstance) return dbInstance
 
   const dbPath = path.join(app.getPath('userData'), 'database.db')
-  const sqlite = new Database(dbPath, sqliteDatabaseOptions({ packaged: app.isPackaged }))
+  const sqlite = new Database(dbPath)
 
   try {
     // Enable foreign keys

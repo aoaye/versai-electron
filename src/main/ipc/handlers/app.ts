@@ -111,7 +111,6 @@ export function registerAppHandlers(): void {
       const restored = await restoreSnapshot(result.filePaths[0], {
         databasePath: path.join(app.getPath('userData'), 'database.db'),
         migrationsFolder: databaseMigrationsFolder(),
-        packaged: app.isPackaged,
         confirm: async ({ file, exportedAt, songs }) => {
           checkRestoreAllowed()
           const answer = await dialog.showMessageBox(operator, {

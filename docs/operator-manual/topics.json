@@ -91,7 +91,7 @@
       ],
       "path": "Workspace › Output Preview",
       "steps": [
-        "Open Workspace › Output Preview. In the Library, click a song once to preview it.",
+        "Choose Workspace › Output Preview to inspect the feeds. It replaces Editor Focus. Select the active mode again to restore your previous layout. In the Library, click a song once to preview it.",
         "In Preview/Live mode, check the selected slide in Preview and check what is currently on air in Live. Direct Live mode has different staging controls.",
         "When you are ready in Preview/Live mode, choose Go Live yourself. Double-clicking a slide or Agenda item can also send it live."
       ],

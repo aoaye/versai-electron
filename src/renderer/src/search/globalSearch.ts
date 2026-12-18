@@ -226,7 +226,7 @@ export async function runGlobalSearch(
         }
       })
     )
-  } else {
+  } else if (allows(filter, 'song')) {
     for (const song of ctx.songs) {
       const base = scoreMatch(query, song.title, song.artist, ...song.tags.map((t) => t.name))
       if (base <= 0) continue
@@ -244,85 +244,86 @@ export async function runGlobalSearch(
   }
 
   // Slide decks
-  for (const deck of ctx.slideDecks) {
-    const base = scoreMatch(query, deck.title, deck.content)
-    if (base <= 0) continue
-    const score = applyUsageBoost(base, `deck:${deck.id}`, usage)
-    pushIfAllowed({
-      id: `deck-${deck.id}`,
-      type: 'slideDeck',
-      title: deck.title,
-      subtitle: 'Slide deck',
-      score,
-      slideDeckId: deck.id
-    })
-  }
-
-  // Agenda items
-  for (const item of ctx.agendaItems) {
-    const base = scoreMatch(query, item.title)
-    if (base <= 0) continue
-    pushIfAllowed({
-      id: `agenda-${item.id}`,
-      type: 'agenda',
-      title: item.title,
-      subtitle: `Agenda · ${item.type}`,
-      score: base,
-      itemId: item.id
-    })
-  }
-
-  // Agenda slide text
-  for (const [itemId, slides] of Object.entries(ctx.agendaSlides)) {
-    const item = ctx.agendaItems.find((i) => i.id === itemId)
-    const itemTitle = item?.title || 'Agenda item'
-    slides.forEach((slide, index) => {
-      const base = scoreMatch(query, slide.text)
-      if (base <= 0) return
+  if (allows(filter, 'slideDeck'))
+    for (const deck of ctx.slideDecks) {
+      const base = scoreMatch(query, deck.title, deck.content)
+      if (base <= 0) continue
+      const score = applyUsageBoost(base, `deck:${deck.id}`, usage)
       pushIfAllowed({
-        id: `agenda-slide-${itemId}-${slide.id}`,
-        type: 'agendaSlide',
-        title: itemTitle,
-        subtitle: `Slide ${index + 1} · ${truncate(slide.text)}`,
-        score: base - 5,
-        itemId,
-        slideId: slide.id,
-        slideIndex: index
+        id: `deck-${deck.id}`,
+        type: 'slideDeck',
+        title: deck.title,
+        subtitle: 'Slide deck',
+        score,
+        slideDeckId: deck.id
       })
-    })
+    }
+
+  if (allows(filter, 'agenda')) {
+    // Visit each item and its slides once. Orphaned slides cannot be cued.
+    for (const item of ctx.agendaItems) {
+      const base = scoreMatch(query, item.title)
+      if (base > 0)
+        pushIfAllowed({
+          id: 'agenda-' + item.id,
+          type: 'agenda',
+          title: item.title,
+          subtitle: 'Agenda · ' + item.type,
+          score: base,
+          itemId: item.id
+        })
+      const slides = ctx.agendaSlides[item.id]
+      if (!Array.isArray(slides)) continue
+      slides.forEach((slide, index) => {
+        const score = scoreMatch(query, slide.text)
+        if (score <= 0) return
+        pushIfAllowed({
+          id: 'agenda-slide-' + item.id + '-' + slide.id,
+          type: 'agendaSlide',
+          title: item.title,
+          subtitle: 'Slide ' + (index + 1) + ' · ' + truncate(slide.text),
+          score: score - 5,
+          itemId: item.id,
+          slideId: slide.id,
+          slideIndex: index
+        })
+      })
+    }
   }
 
   // Recents (filter by query) — songs + media only
-  for (const song of ctx.recentSongs) {
-    const base = scoreMatch(query, song.title, song.artist)
-    if (base <= 0) continue
-    pushIfAllowed({
-      id: `recent-song-${song.id}`,
-      type: 'recent',
-      title: song.title,
-      subtitle: 'Recent · Song',
-      score: applyUsageBoost(base - 2, `song:${song.id}`, usage),
-      recentKind: 'song',
-      song: song,
-      songId: song.id
-    })
-  }
+  if (allows(filter, 'song'))
+    for (const song of ctx.recentSongs) {
+      const base = scoreMatch(query, song.title, song.artist)
+      if (base <= 0) continue
+      pushIfAllowed({
+        id: `recent-song-${song.id}`,
+        type: 'recent',
+        title: song.title,
+        subtitle: 'Recent · Song',
+        score: applyUsageBoost(base - 2, `song:${song.id}`, usage),
+        recentKind: 'song',
+        song: song,
+        songId: song.id
+      })
+    }
 
-  for (const mediaItem of ctx.recentMedia) {
-    const base = scoreMatch(query, mediaItem.title, mediaItem.filePath)
-    if (base <= 0) continue
-    pushIfAllowed({
-      id: `recent-media-${mediaItem.id}`,
-      type: 'recent',
-      title: mediaItem.title,
-      subtitle: `Recent · ${mediaItem.mediaType}`,
-      score: applyUsageBoost(base - 2, `media:${mediaItem.id}`, usage),
-      recentKind: 'media',
-      media: mediaItem,
-      mediaId: mediaItem.id,
-      mediaPath: mediaItem.filePath
-    })
-  }
+  if (allows(filter, 'media'))
+    for (const mediaItem of ctx.recentMedia) {
+      const base = scoreMatch(query, mediaItem.title, mediaItem.filePath)
+      if (base <= 0) continue
+      pushIfAllowed({
+        id: `recent-media-${mediaItem.id}`,
+        type: 'recent',
+        title: mediaItem.title,
+        subtitle: `Recent · ${mediaItem.mediaType}`,
+        score: applyUsageBoost(base - 2, `media:${mediaItem.id}`, usage),
+        recentKind: 'media',
+        media: mediaItem,
+        mediaId: mediaItem.id,
+        mediaPath: mediaItem.filePath
+      })
+    }
 
   // Async: full media library
   if (fetchers.searchMedia && (filter === 'all' || filter === 'media')) {
@@ -352,7 +353,9 @@ export async function runGlobalSearch(
 
   // Per-type cap then global sort
   const byType = new Map<GlobalSearchResultType, GlobalSearchResult[]>()
+  const songHits = new Set(results.filter((r) => r.type === 'song').map((r) => r.songId))
   for (const r of results) {
+    if (r.recentKind === 'song' && r.songId && songHits.has(r.songId)) continue
     const list = byType.get(r.type) || []
     list.push(r)
     byType.set(r.type, list)

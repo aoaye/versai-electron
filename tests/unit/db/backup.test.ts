@@ -5,7 +5,6 @@ import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { exportSnapshot, restoreSnapshot, type RestoreContext } from '../../../src/db/backup'
-import { sqliteDatabaseOptions } from '../../../src/db/sqliteNativeBinding'
 import type { AppSettings } from '../../../src/shared/types'
 
 let temp: string
@@ -24,7 +23,6 @@ beforeEach(async () => {
   context = {
     databasePath,
     migrationsFolder,
-    packaged: false,
     confirm: jest.fn().mockResolvedValue(true),
     getSettings: () => prefs,
     applySettings: (next) => {
@@ -34,7 +32,7 @@ beforeEach(async () => {
       if (db.open) db.close()
     }),
     open: () => {
-      db = new Database(databasePath, sqliteDatabaseOptions())
+      db = new Database(databasePath)
     }
   }
   context.open()

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import {
@@ -6,6 +7,8 @@ import {
   downloadUpdate,
   installUpdate
 } from '../../src/main/updateManager'
+
+jest.mock('node:fs', () => ({ ...jest.requireActual('node:fs'), existsSync: jest.fn() }))
 
 jest.mock('electron', () => ({
   app: {
@@ -26,7 +29,13 @@ jest.mock('electron-updater', () => ({
 }))
 
 describe('updateManager', () => {
+  const resources = process.resourcesPath
+  afterAll(() => {
+    process.resourcesPath = resources
+  })
   beforeEach(() => {
+    process.resourcesPath = '/app/resources'
+    jest.mocked(existsSync).mockReturnValue(true)
     jest.clearAllMocks()
     // reset default state
     ;(app as { isPackaged: boolean }).isPackaged = false
@@ -47,6 +56,17 @@ describe('updateManager', () => {
       expect(autoUpdater.allowPrerelease).toBe(false)
       expect(autoUpdater.logger).toBeNull()
     })
+  })
+
+  it('blocks checks, downloads and installs in a packaged build without a feed', async () => {
+    ;(app as { isPackaged: boolean }).isPackaged = true
+    jest.mocked(existsSync).mockReturnValue(false)
+    expect((await checkForUpdates()).releaseNotes).toMatch(/no update feed/)
+    await expect(downloadUpdate()).rejects.toThrow(/no update feed/)
+    await expect(installUpdate()).rejects.toThrow(/no update feed/)
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled()
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled()
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled()
   })
 
   describe('checkForUpdates', () => {

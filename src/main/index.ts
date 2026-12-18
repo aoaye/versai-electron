@@ -1,3 +1,4 @@
+import { legacyProfile } from './packagedProfile'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -46,6 +47,11 @@ import { normalizeMidiControlSettings } from '../shared/midiControl'
 import { normalizeLightingControlSettings } from '../shared/lightingControl'
 import { normalizeTimecodeCuesSettings } from '../shared/timecodeCues'
 
+if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  const legacy = legacyProfile(app.getPath('appData'), app.getPath('userData'))
+  if (legacy) app.setPath('userData', legacy)
+}
+
 // Must be registered before app ready
 registerLocalFileScheme()
 app.commandLine.appendSwitch('enable-transparent-visuals')
@@ -88,7 +94,7 @@ function createWindow(): void {
 
 function formatDatabaseInitFailure(message: string): string {
   if (message.includes('NODE_MODULE_VERSION') || message.includes('native binding missing')) {
-    return `${message}\n\nKeep Node and Electron copies in native/better-sqlite3. Run npm test or npm run dev once so the missing ABI is built; later runs reuse those files instead of overwriting one another.`
+    return `${message}\n\nReinstall VersAI to restore its SQLite component. Keep your library and backups.`
   }
   return message
 }

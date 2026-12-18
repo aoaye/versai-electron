@@ -8,7 +8,6 @@ import { seedBookAliases } from '../../../src/db/seedBookAliases'
 import { seedVerseAlignments } from '../../../src/db/seedVerseAlignments'
 import { finalizeCanonicalBibleVersesCleanup } from '../../../src/db/finalizeCanonicalMigration'
 import { setDbInstance, setSqliteInstance } from '../../../src/db/db'
-import { sqliteDatabaseOptions } from '../../../src/db/sqliteNativeBinding'
 
 const migrationsFolder = path.join(__dirname, '../../../src/db/migrations')
 
@@ -49,7 +48,7 @@ export function createTestDatabase(options?: {
 
   closeActiveTestDatabase()
 
-  const sqlite = new Database(':memory:', sqliteDatabaseOptions())
+  const sqlite = new Database(':memory:')
   sqlite.pragma('foreign_keys = ON')
   const db = drizzle(sqlite, { schema })
   activeSqlite = sqlite
