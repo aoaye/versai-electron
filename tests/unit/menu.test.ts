@@ -1,4 +1,5 @@
-import { Menu } from 'electron'
+import { setMainWindowRef } from '../../src/main/mainWindowRef'
+import { Menu, type BrowserWindow } from 'electron'
 import { setupAppMenu } from '../../src/main/menu'
 
 jest.mock('electron', () => ({
@@ -40,16 +41,26 @@ describe('App Menu Configuration', () => {
     expect(fileMenu).toBeDefined()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const newProjectItem = fileMenu.submenu.find((item: any) => item.label === 'New Project')
+    const newProjectItem = fileMenu.submenu.find((item: any) => item.label === 'New Plan')
     expect(newProjectItem).toBeDefined()
     expect(newProjectItem.accelerator).toBe('CmdOrCtrl+N')
 
     // Test the click handler logic
     const mockWebContents = { send: jest.fn() }
-    const mockWindow = { webContents: mockWebContents }
+    const mockWindow = {
+      webContents: mockWebContents,
+      focus: jest.fn(),
+      isMinimized: () => false,
+      isDestroyed: () => false
+    }
+    setMainWindowRef(mockWindow as unknown as BrowserWindow)
 
     // Trigger click
-    newProjectItem.click({}, mockWindow)
+    newProjectItem.click({}, null)
+    const help = template.find((item: { role: string }) => item.role === 'help')
+    help.submenu.find((item: { label: string }) => item.label === 'VersAI Help').click()
+    expect(mockWebContents.send).toHaveBeenCalledWith('menu-action', 'open-help')
+    setMainWindowRef(null)
 
     expect(mockWebContents.send).toHaveBeenCalledWith('menu-action', 'new-project')
   })

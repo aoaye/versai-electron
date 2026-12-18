@@ -40,6 +40,7 @@ import {
   floatWorkspacePanel,
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
+  isWorkspacePanelCollapsed,
   maximizeWorkspacePanel,
   reconcileCollapsedWorkspacePanels,
   resolveWorkspaceTabContextMenuItems,
@@ -252,17 +253,27 @@ export function DockviewWorkspace({
     [onBeforeDocumentPanelRemove]
   )
 
+  // Dockview keeps the underlying layout mounted. Unmaximize in place so
+  // drafts, playback and scroll positions survive temporary editor focus.
+  const exitEditorFocus = useCallback((api: DockviewApi) => {
+    if (!editorFocusActiveRef.current) return
+    editorFocusActiveRef.current = false
+    editorFocusReturnRef.current = null
+    api.exitMaximizedGroup()
+  }, [])
+
   const focusOrReveal = useCallback(
     (id: WorkspacePanelId) => {
       const api = apiRef.current
       if (!api) return
+      if (id !== 'editor-viewer') exitEditorFocus(api)
       focusOrRevealWorkspacePanel(api, id)
       publishPresence(api)
       requestAnimationFrame(() => {
         focusWorkspacePanelContent(id, hostRef.current)
       })
     },
-    [publishPresence]
+    [exitEditorFocus, publishPresence]
   )
 
   const maximizeActive = useCallback(() => {
@@ -323,25 +334,33 @@ export function DockviewWorkspace({
   }, [captureLayoutSnapshot])
 
   const isOutputPreviewVisible = useCallback(() => {
-    return Boolean(apiRef.current?.getPanel('output-preview'))
+    const panel = apiRef.current?.getPanel('output-preview')
+    return Boolean(
+      !editorFocusActiveRef.current &&
+      panel &&
+      panel.api.isVisible &&
+      !isWorkspacePanelCollapsed(panel)
+    )
   }, [])
 
   const toggleOutputPreview = useCallback(() => {
     const api = apiRef.current
     if (!api) return false
-    clearEditorFocusState()
+    const visible = isOutputPreviewVisible()
+    exitEditorFocus(api)
     const panel = api.getPanel('output-preview')
-    if (panel) {
+    if (panel && visible) {
       panel.api.close()
       publishPresence(api)
       schedulePersist(api)
       return false
     }
+    api.exitMaximizedGroup()
     focusOrRevealWorkspacePanel(api, 'output-preview')
     publishPresence(api)
     schedulePersist(api)
     return true
-  }, [clearEditorFocusState, publishPresence, schedulePersist])
+  }, [exitEditorFocus, isOutputPreviewVisible, publishPresence, schedulePersist])
 
   const isEditorFocusActive = useCallback(() => editorFocusActiveRef.current, [])
 
@@ -350,16 +369,9 @@ export function DockviewWorkspace({
     if (!api) return false
 
     if (editorFocusActiveRef.current) {
-      const saved = editorFocusReturnRef.current
-      editorFocusActiveRef.current = false
-      editorFocusReturnRef.current = null
-      if (saved) {
-        applySnapshot(api, saved)
-        captureAndEmit(api, 'custom')
-      } else {
-        const editor = api.getPanel('editor-viewer')
-        if (editor?.api.isMaximized()) editor.api.exitMaximized()
-      }
+      exitEditorFocus(api)
+      publishPresence(api)
+      schedulePersist(api)
       return false
     }
 
@@ -370,14 +382,11 @@ export function DockviewWorkspace({
     editorFocusActiveRef.current = true
     clearPersistTimer()
     persistGenRef.current += 1
-    const editor = api.getPanel('editor-viewer')
-    if (editor && !editor.api.isMaximized()) {
-      editor.api.maximize()
-    } else if (!editor) {
-      focusOrRevealWorkspacePanel(api, 'editor-viewer').api.maximize()
-    }
+    const editor = focusOrRevealWorkspacePanel(api, 'editor-viewer')
+    if (!editor.api.isMaximized()) editor.api.maximize()
+    publishPresence(api)
     return true
-  }, [applySnapshot, captureAndEmit, captureLayoutSnapshot, clearPersistTimer])
+  }, [captureLayoutSnapshot, clearPersistTimer, exitEditorFocus, publishPresence, schedulePersist])
 
   useEffect(() => {
     bindDocumentPanelDock(apiRef.current)
@@ -433,6 +442,10 @@ export function DockviewWorkspace({
     const api = apiRef.current
     if (!api) return
     const disposables = [
+      api.onDidMaximizedGroupChange(() => {
+        if (!api.getPanel('editor-viewer')?.api.isMaximized()) clearEditorFocusState()
+        publishPresence(api)
+      }),
       api.onDidRemovePanel(() => {
         publishPresence(api)
         schedulePersist(api)
@@ -446,6 +459,7 @@ export function DockviewWorkspace({
         schedulePersist(api)
       }),
       api.onDidActivePanelChange((ev) => {
+        publishPresence(api)
         const panel = ev.panel
         const panelId =
           panel && isWorkspacePanelId(panel.id) ? (panel.id as WorkspacePanelId) : null
@@ -459,7 +473,7 @@ export function DockviewWorkspace({
     return () => {
       for (const d of disposables) d.dispose()
     }
-  }, [apiEpoch, publishPresence, onActivePanelChange, schedulePersist])
+  }, [apiEpoch, clearEditorFocusState, publishPresence, onActivePanelChange, schedulePersist])
 
   useEffect(() => {
     const api = apiRef.current
@@ -556,7 +570,10 @@ export function DockviewWorkspace({
           const panel = apiRef.current?.getPanel(panelId)
           if (!panel) return false
           const next = toggleWorkspacePanelCollapsed(panel, apiRef.current ?? undefined)
-          if (apiRef.current) schedulePersist(apiRef.current)
+          if (apiRef.current) {
+            publishPresence(apiRef.current)
+            schedulePersist(apiRef.current)
+          }
           return next
         }}
         onHidePanel={(panelId) => {
@@ -565,7 +582,7 @@ export function DockviewWorkspace({
         }}
       />
     ),
-    [hidePanel, schedulePersist]
+    [hidePanel, publishPresence, schedulePersist]
   )
 
   const getTabContextMenuItems = useCallback(

@@ -39,7 +39,7 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
 
   const result = await autoUpdater.checkForUpdates()
   if (
-    result &&
+    result?.isUpdateAvailable &&
     result.updateInfo &&
     result.updateInfo.version &&
     result.updateInfo.version !== app.getVersion()

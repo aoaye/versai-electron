@@ -48,7 +48,8 @@ export function normalizeNdiOutputSettings(raw: unknown): NdiOutputSettings {
     transparent: o.transparent !== false,
     // HB SDR BGRA is full-range; `limited` is accepted for persistence but coerced to full.
     colorRange: 'full',
-    audioSource: o.audioSource === 'program' ? 'program' : 'silence',
+    // The sender currently provides only a silent audio clock.
+    audioSource: 'silence',
     startOnEnable: o.startOnEnable !== false
   }
 }

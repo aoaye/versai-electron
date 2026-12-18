@@ -352,6 +352,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Output panel unavailable in this layout'
         }
         aria-label="Toggle Output Preview panel visibility"
+        aria-pressed={isOutputVisible}
         className={`rounded-pill font-semibold flex items-center gap-xs ${
           isOutputVisible
             ? 'text-text-link bg-background-secondary'
@@ -359,7 +360,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         }`}
       >
         <Monitor size={13} weight="bold" />
-        {!iconOnly && <span>Monitor</span>}
+        {!iconOnly && <span>Output Preview</span>}
       </Button>
 
       <Button
@@ -373,6 +374,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Editor focus unavailable in this layout'
         }
         aria-label="Toggle Editor Focus"
+        aria-pressed={isEditorFocused}
         className={`rounded-pill font-semibold flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'

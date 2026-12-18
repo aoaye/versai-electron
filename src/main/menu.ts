@@ -1,5 +1,14 @@
-import { app, Menu, MenuItemConstructorOptions, shell, BrowserWindow, dialog } from 'electron'
+import { app, Menu, MenuItemConstructorOptions, dialog } from 'electron'
+import { getMainWindowRef } from './mainWindowRef'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
+
+function sendOperatorAction(action: string): void {
+  const operator = getMainWindowRef()
+  if (!operator || operator.isDestroyed()) return
+  if (operator.isMinimized()) operator.restore()
+  operator.focus()
+  operator.webContents.send('menu-action', action)
+}
 
 export function setupAppMenu(): void {
   const isMac = process.platform === 'darwin'
@@ -29,41 +38,25 @@ export function setupAppMenu(): void {
       label: 'File',
       submenu: [
         {
-          label: 'New Project',
+          label: 'New Plan',
           accelerator: 'CmdOrCtrl+N',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'new-project')
-            }
-          }
+          click: () => sendOperatorAction('new-project')
         },
         {
-          label: 'Open Project',
+          label: 'Open Plan',
           accelerator: 'CmdOrCtrl+O',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-project')
-            }
-          }
+          click: () => sendOperatorAction('open-project')
         },
         {
-          label: 'Save',
+          label: 'Save Plan',
           accelerator: 'CmdOrCtrl+S',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'save-project')
-            }
-          }
+          click: () => sendOperatorAction('save-project')
         },
         { type: 'separator' },
         {
           label: 'Settings',
           accelerator: 'CmdOrCtrl+,',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-settings')
-            }
-          }
+          click: () => sendOperatorAction('open-settings')
         },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' }
@@ -125,14 +118,20 @@ export function setupAppMenu(): void {
         {
           label: 'Check for Updates...',
           click: async () => {
-            const result = await checkForUpdates()
+            const result = await checkForUpdates().catch(async () => {
+              await dialog.showMessageBox({
+                type: 'error',
+                title: 'Updates',
+                message: 'Could not check for updates. Check your connection and try again.'
+              })
+              return null
+            })
+            if (!result) return
             if (!result.status || result.status === 'not-available') {
               await dialog.showMessageBox({
                 type: 'info',
                 title: 'Updates',
-                message:
-                  result.releaseNotes ??
-                  'No update is available right now. Auto updates are available only in packaged builds.'
+                message: result.releaseNotes ?? 'VersAI is up to date.'
               })
               return
             }
@@ -177,10 +176,8 @@ export function setupAppMenu(): void {
           }
         },
         {
-          label: 'Learn More',
-          click: async () => {
-            await shell.openExternal('https://electronjs.org')
-          }
+          label: 'VersAI Help',
+          click: () => sendOperatorAction('open-help')
         }
       ]
     }

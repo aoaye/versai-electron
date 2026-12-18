@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
 import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
 import type { TranscriptionHypothesis } from '../shared/transcription'
 import type { StabilizedTranscriptSnapshot } from '../shared/transcriptStabilization'
@@ -794,19 +793,16 @@ const api: VersaiAPI = {
   }
 }
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
+// Output windows only subscribe to their own feed. Never expose raw IPC.
+if (process.contextIsolated && process.isMainFrame) {
+  const role = process.argv.find((arg) => arg.startsWith('--versai-output='))?.split('=')[1]
+  if (role === 'audience' || role === 'stage' || role === 'stream') {
+    contextBridge.exposeInMainWorld('api', { [role]: { onSyncPayload: api[role].onSyncPayload } })
+  } else if (role === undefined) {
+    const { electron, chrome, node } = process.versions
+    contextBridge.exposeInMainWorld('electron', {
+      process: { versions: { electron, chrome, node } }
+    })
     contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
   }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI
-  // @ts-ignore (define in dts)
-  window.api = api
 }

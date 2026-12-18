@@ -62,6 +62,7 @@ describe('updateManager', () => {
     it('should check for updates and return available when a new version exists', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.1.0',
           releaseNotes: 'New feature support'
@@ -77,9 +78,19 @@ describe('updateManager', () => {
       expect(autoUpdater.checkForUpdates).toHaveBeenCalled()
     })
 
+    it('respects the updater decision when a different release is ineligible', async () => {
+      ;(app as { isPackaged: boolean }).isPackaged = true
+      ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: false,
+        updateInfo: { version: '0.9.0' }
+      })
+      expect(await checkForUpdates()).toEqual({ status: 'not-available' })
+    })
+
     it('should return not-available when version matches', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.0.0',
           releaseNotes: 'Some notes'
@@ -95,6 +106,7 @@ describe('updateManager', () => {
     it('should handle formatReleaseNotes with string array and null', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.1.0',
           releaseNotes: ['Note 1', 'Note 2', { note: 'Note 3' }, null] as unknown as string[]

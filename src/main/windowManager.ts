@@ -54,6 +54,15 @@ export function createSplashWindow(): BrowserWindow {
   return splashWindow
 }
 
+// Renderer pages stay on their entry document. Navigation initiated by the
+// main process (loadFile/loadURL) is separate from renderer navigation.
+function protectWindow(win: BrowserWindow, operator = false): void {
+  const contents = win.webContents
+  contents.on('will-navigate', (event) => event.preventDefault())
+  contents.on('will-redirect', (event) => event.preventDefault())
+  if (!operator) contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+}
+
 export function createMainWindow(): BrowserWindow {
   const saved = getStoredWindowState()
   const primary = screen.getPrimaryDisplay()
@@ -90,10 +99,11 @@ export function createMainWindow(): BrowserWindow {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true
     }
   })
 
+  protectWindow(mainWindow, true)
   setMainWindowRef(mainWindow)
 
   if (windowState.isMaximized) {
@@ -275,9 +285,11 @@ export function createAudienceWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=audience'],
+      sandbox: true
     }
   })
+  protectWindow(audienceWindow)
 
   audienceDisplayId = displayId
   audienceFullscreen = wantFullscreen
@@ -351,9 +363,11 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=stage'],
+      sandbox: true
     }
   })
+  protectWindow(stageWindow)
 
   stageRouteDisplays.set(routeId, displayId)
   stageWindows.set(routeId, stageWindow)
@@ -466,9 +480,11 @@ export function createStreamWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=stream'],
+      sandbox: true
     }
   })
+  protectWindow(streamWindow)
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     streamWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/stream.html`)

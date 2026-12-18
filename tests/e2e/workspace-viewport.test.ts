@@ -277,3 +277,38 @@ test.describe('workspace viewport matrix (Dockview)', () => {
     }
   })
 })
+
+test('Editor Focus hides Output Preview temporarily and showing it restores the workspace', async () => {
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    const output = page.getByRole('button', { name: 'Toggle Output Preview panel visibility' })
+    const editor = page.getByRole('button', { name: 'Toggle Editor Focus' })
+    const preview = page.getByTestId('live-monitor-box')
+    const check = async (focused: boolean, visible: boolean): Promise<void> => {
+      await expect(editor).toHaveAttribute('aria-pressed', String(focused))
+      await expect(output).toHaveAttribute('aria-pressed', String(visible))
+      if (visible) await expect(preview).toBeInViewport()
+      else await expect(preview).not.toBeInViewport()
+    }
+    await check(false, true)
+    await editor.click()
+    await check(true, false)
+    await editor.click()
+    await check(false, true)
+    await output.click()
+    await check(false, false)
+    await editor.click()
+    await editor.click()
+    await check(false, false)
+    await editor.click()
+    await output.click()
+    await check(false, true)
+    await editor.click()
+    await output.click()
+    await check(false, true)
+  } finally {
+    await app.close()
+  }
+})
