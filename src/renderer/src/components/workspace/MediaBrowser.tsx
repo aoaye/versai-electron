@@ -1,4 +1,11 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem
+} from '../ui/shadcn/dropdown-menu'
 import { extractDroppedFilePaths, isExternalFileDrag } from '../../utils/fileIngestion'
 import {
   Plus,
@@ -387,6 +394,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const [isDraggingOver, setIsDraggingOver] = useState(false)
 
   // Modals / Dialogs overlay state
+  const [submitting, setSubmitting] = useState(false)
   const [modalState, setModalState] = useState<{
     type: 'createFolder' | 'createDeck' | 'renameFolder' | 'renameItem' | null
     id?: string // folder or item ID for renaming
@@ -398,7 +406,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const [contextMenu, setContextMenu] = useState<{
     x: number
     y: number
-    visible: boolean
     type: 'deck' | 'folder' | 'media'
     deck?: SlideInfo
     folder?: MediaFolder
@@ -575,14 +582,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     }
   }, [activeCategory, fetchSlides])
 
-  useEffect(() => {
-    const handleCloseMenu = (): void => {
-      if (contextMenu) setContextMenu(null)
-    }
-    window.addEventListener('click', handleCloseMenu)
-    return () => window.removeEventListener('click', handleCloseMenu)
-  }, [contextMenu])
-
   const handleContextMenu = (
     e: React.MouseEvent,
     type: 'deck' | 'folder' | 'media',
@@ -590,29 +589,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   ): void => {
     e.preventDefault()
 
-    // Estimate menu heights to calculate safe viewport offsets
-    let menuHeight = 160
-    if (type === 'folder') menuHeight = 80
-    if (type === 'media') menuHeight = 130
-    const menuWidth = 180
-
-    let x = e.clientX
-    let y = e.clientY
-
-    // Open upwards if near bottom of screen
-    if (y + menuHeight > window.innerHeight) {
-      y = Math.max(10, e.clientY - menuHeight)
-    }
-
-    // Open leftwards if near right side of screen
-    if (x + menuWidth > window.innerWidth) {
-      x = Math.max(10, e.clientX - menuWidth)
-    }
-
     setContextMenu({
-      x,
-      y,
-      visible: true,
+      x: e.clientX,
+      y: e.clientY,
       type,
       ...target
     })
@@ -834,7 +813,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       const deck = target.deck
       if (action === 'delete') {
         if (window.confirm(`Are you sure you want to delete "${deck.title}"?`)) {
-          await deleteSlideDeck(deck.id)
+          if (!(await deleteSlideDeck(deck.id))) {
+            toast('Could not delete the slide deck. Try again.', 'danger')
+            return
+          }
           closeSlideDeckSessionsForResource(deck.id)
           toast(`Deleted slide deck "${deck.title}"`, 'success')
         }
@@ -857,7 +839,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       }
 
       if (action === 'clone') {
-        await cloneSlideDeck(deck.id)
+        if (!(await cloneSlideDeck(deck.id))) {
+          toast('Could not clone the slide deck. Try again.', 'danger')
+          return
+        }
         toast(`Cloned slide deck "${deck.title}"`, 'success')
         return
       }
@@ -930,7 +915,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         toast(`Added "${media.title}" to Agenda`, 'success')
       } else if (action === 'reprocess') {
         toast(`Reprocessing metadata for "${media.title}"…`, 'info')
-        await reprocessMetadata(media.id)
+        if (!(await reprocessMetadata(media.id))) {
+          toast('Could not update the file metadata. Try again.', 'danger')
+          return
+        }
         toast(`Metadata updated for "${media.title}"`, 'success')
       } else if (action === 'relink') {
         const ext = media.filePath.split('.').pop() || '*'
@@ -947,13 +935,19 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         const currentLoop = media.loop !== null ? !!media.loop : true
         const nextLoop = !currentLoop
         const preloadVal = media.preload || 'auto'
-        await useMediaStore.getState().updateOptions(media.id, nextLoop, preloadVal)
+        if (!(await useMediaStore.getState().updateOptions(media.id, nextLoop, preloadVal))) {
+          toast('Could not change loop playback. Try again.', 'danger')
+          return
+        }
         toast(`Loop ${nextLoop ? 'enabled' : 'disabled'} for "${media.title}"`, 'success')
       } else if (action === 'toggle-preload') {
         const currentPreload = media.preload !== 'none'
         const nextPreload = currentPreload ? 'none' : 'auto'
         const loopVal = media.loop !== null ? !!media.loop : true
-        await useMediaStore.getState().updateOptions(media.id, loopVal, nextPreload)
+        if (!(await useMediaStore.getState().updateOptions(media.id, loopVal, nextPreload))) {
+          toast('Could not change preloading. Try again.', 'danger')
+          return
+        }
         toast(
           `Preloading ${nextPreload === 'auto' ? 'enabled' : 'disabled'} for "${media.mediaType === 'audio' ? 'audio' : 'video'}"`,
           'success'
@@ -964,25 +958,43 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
   const handleModalSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
-    if (!modalState.value.trim()) return
+    if (submitting || !modalState.value.trim()) return
+    setSubmitting(true)
+    try {
+      if (modalState.type === 'createFolder') {
+        if (!(await createFolder(modalState.value.trim()))) {
+          toast('Could not create the folder. Try again.', 'danger')
+          return
+        }
+        toast(`Created folder "${modalState.value.trim()}"`, 'success')
+      } else if (modalState.type === 'createDeck') {
+        const title = modalState.value.trim()
+        const content = createStarterNativeDeckContent({ title, loop: true })
+        const deck = await createSlideDeck(title, content)
+        if (!deck) {
+          toast('Could not create the slide deck. Your title is still here. Try again.', 'danger')
+          return
+        }
+        onEditSlideDeck?.(deck)
+        toast(`Created slide deck "${title}"`, 'success')
+      } else if (modalState.type === 'renameFolder' && modalState.id) {
+        if (!(await renameFolder(modalState.id, modalState.value.trim()))) {
+          toast('Could not rename the folder. Try again.', 'danger')
+          return
+        }
+        toast(`Renamed folder to "${modalState.value.trim()}"`, 'success')
+      } else if (modalState.type === 'renameItem' && modalState.id) {
+        if (!(await renameItem(modalState.id, modalState.value.trim()))) {
+          toast('Could not rename the file. Try again.', 'danger')
+          return
+        }
+        toast(`Renamed file to "${modalState.value.trim()}"`, 'success')
+      }
 
-    if (modalState.type === 'createFolder') {
-      await createFolder(modalState.value.trim())
-      toast(`Created folder "${modalState.value.trim()}"`, 'success')
-    } else if (modalState.type === 'createDeck') {
-      const title = modalState.value.trim()
-      const content = createStarterNativeDeckContent({ title, loop: true })
-      await createSlideDeck(title, content)
-      toast(`Created slide deck "${title}"`, 'success')
-    } else if (modalState.type === 'renameFolder' && modalState.id) {
-      await renameFolder(modalState.id, modalState.value.trim())
-      toast(`Renamed folder to "${modalState.value.trim()}"`, 'success')
-    } else if (modalState.type === 'renameItem' && modalState.id) {
-      await renameItem(modalState.id, modalState.value.trim())
-      toast(`Renamed file to "${modalState.value.trim()}"`, 'success')
+      setModalState({ type: null, value: '' })
+    } finally {
+      setSubmitting(false)
     }
-
-    setModalState({ type: null, value: '' })
   }
 
   const handleImportTrigger = async (): Promise<void> => {
@@ -1585,7 +1597,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                       {importType === 'pdf' ? <FilePdf size={22} /> : <Presentation size={22} />}
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <div className="text-xs font-medium text-text-primary truncate text-center">
+                      <div
+                        className="text-xs font-medium text-text-primary truncate text-center"
+                        title={deck.title}
+                      >
                         {deck.title}
                       </div>
                       <div className="text-[10px] text-text-muted text-center flex items-center justify-center gap-1">
@@ -1795,7 +1810,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       {/* Inline Overlay Modal for Creating/Renaming Folders and Items */}
       <Modal
         isOpen={!!modalState.type}
-        onClose={() => setModalState({ type: null, value: '' })}
+        onClose={() => {
+          if (!submitting) setModalState({ type: null, value: '' })
+        }}
         title={
           modalState.type === 'createFolder'
             ? 'Create New Folder'
@@ -1813,6 +1830,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               type="button"
               variant="secondary"
               size="sm"
+              disabled={submitting}
               onClick={() => setModalState({ type: null, value: '' })}
             >
               Cancel
@@ -1822,7 +1840,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               form="media-browser-modal-form"
               variant="primary"
               size="sm"
-              disabled={!modalState.value.trim()}
+              disabled={submitting || !modalState.value.trim()}
             >
               {modalState.type === 'createDeck' || modalState.type === 'createFolder'
                 ? 'Create'
@@ -1835,6 +1853,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           <Input
             autoFocus
             type="text"
+            disabled={submitting}
             value={modalState.value}
             onChange={(e) => setModalState({ ...modalState, value: e.target.value })}
             placeholder={
@@ -1850,246 +1869,201 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       </Modal>
 
       {/* Context Menu for Slides/Folders/Media */}
-      {contextMenu?.visible && (
-        <div
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          className="fixed w-44 rounded-md bg-background-elevated border border-border-subtle shadow-lg z-50 overflow-hidden py-2xs"
-        >
-          {contextMenu.type === 'deck' && contextMenu.deck && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('preview', { deck: contextMenu.deck })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-              >
-                <BookOpen size={11} weight="bold" />
-                Preview Deck
-              </Button>
-              {!isImportedDeck(contextMenu.deck) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleContextAction('edit', { deck: contextMenu.deck })}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-                >
-                  <Pencil size={11} weight="bold" />
-                  Edit Slide Deck
-                </Button>
-              )}
-              {isImportedDeck(contextMenu.deck) && !isPdfDeck(contextMenu.deck) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleContextAction('convertToNative', { deck: contextMenu.deck })}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-                >
-                  <ArrowsClockwise size={11} weight="bold" />
-                  Convert to Native Deck
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  void toggleSlideFavorite(contextMenu.deck!.id)
-                  setContextMenu(null)
-                }}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-              >
-                <Star size={11} weight={contextMenu.deck?.isFavorite ? 'fill' : 'bold'} />
-                {contextMenu.deck?.isFavorite ? 'Unpin' : 'Pin'} Slide Deck
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('clone', { deck: contextMenu.deck })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-              >
-                <Copy size={11} weight="bold" />
-                Clone Slide Deck
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('add', { deck: contextMenu.deck })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Plus size={11} weight="bold" />
-                Add to Agenda
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('present', { deck: contextMenu.deck })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Play size={11} weight="fill" />
-                Present Live
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('delete', { deck: contextMenu.deck })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Trash size={11} weight="bold" />
-                Delete Slide Deck
-              </Button>
-            </>
-          )}
-
-          {contextMenu.type === 'folder' && contextMenu.folder && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('rename', { folder: contextMenu.folder })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-              >
-                <Pencil size={11} weight="bold" />
-                Rename Folder
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('delete', { folder: contextMenu.folder })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Trash size={11} weight="bold" />
-                Delete Folder
-              </Button>
-            </>
-          )}
-
-          {contextMenu.type === 'media' && contextMenu.media && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  void toggleFavorite(contextMenu.media!.id)
-                  setContextMenu(null)
-                }}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-              >
-                <Star size={11} weight={contextMenu.media.isFavorite ? 'fill' : 'bold'} />
-                {contextMenu.media.isFavorite ? 'Unpin' : 'Pin'} Media
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('present', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent"
-              >
-                <Play size={11} weight="fill" />
-                Present Live
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('add', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Plus size={11} weight="bold" />
-                Add to Agenda
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('rename', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Pencil size={11} weight="bold" />
-                Rename File
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('reprocess', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <ArrowLeft size={11} weight="bold" />
-                Reprocess Metadata
-              </Button>
-              {(contextMenu.media.mediaType === 'video' ||
-                contextMenu.media.mediaType === 'background' ||
-                contextMenu.media.mediaType === 'audio') && (
+      {contextMenu &&
+        createPortal(
+          <DropdownMenu
+            open
+            modal={false}
+            onOpenChange={(open) => {
+              if (!open) setContextMenu(null)
+            }}
+          >
+            <DropdownMenuTrigger asChild>
+              <span
+                aria-hidden="true"
+                className="fixed pointer-events-none"
+                style={{ top: contextMenu.y, left: contextMenu.x }}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              aria-labelledby={undefined}
+              aria-label="Media actions"
+              align="start"
+              collisionPadding={8}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              className="w-max max-w-[calc(100vw-1rem)]"
+            >
+              {contextMenu.type === 'deck' && contextMenu.deck && (
                 <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleContextAction('toggle-loop', { media: contextMenu.media })}
-                    className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('preview', { deck: contextMenu.deck })}
                   >
-                    <div className="flex items-center gap-xs">
-                      <Repeat size={11} weight="bold" />
-                      <span>Loop Playback</span>
-                    </div>
-                    {(contextMenu.media.loop !== null ? !!contextMenu.media.loop : true) && (
-                      <Check size={11} weight="bold" className="text-action-primary" />
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      handleContextAction('toggle-preload', { media: contextMenu.media })
-                    }
-                    className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                    <BookOpen size={11} weight="bold" />
+                    Preview Deck
+                  </DropdownMenuItem>
+                  {!isImportedDeck(contextMenu.deck) && (
+                    <DropdownMenuItem
+                      onSelect={() => handleContextAction('edit', { deck: contextMenu.deck })}
+                    >
+                      <Pencil size={11} weight="bold" />
+                      Edit Slide Deck
+                    </DropdownMenuItem>
+                  )}
+                  {isImportedDeck(contextMenu.deck) && !isPdfDeck(contextMenu.deck) && (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        handleContextAction('convertToNative', { deck: contextMenu.deck })
+                      }
+                      className="text-action-primary"
+                    >
+                      <ArrowsClockwise size={11} weight="bold" />
+                      Convert to Native Deck
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void toggleSlideFavorite(contextMenu.deck!.id)
+                    }}
                   >
-                    <div className="flex items-center gap-xs">
-                      <ClockCounterClockwise size={11} weight="bold" />
-                      <span>Preload File</span>
-                    </div>
-                    {contextMenu.media.preload !== 'none' && (
-                      <Check size={11} weight="bold" className="text-action-primary" />
-                    )}
-                  </Button>
+                    <Star size={11} weight={contextMenu.deck?.isFavorite ? 'fill' : 'bold'} />
+                    {contextMenu.deck?.isFavorite ? 'Unpin' : 'Pin'} Slide Deck
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('clone', { deck: contextMenu.deck })}
+                  >
+                    <Copy size={11} weight="bold" />
+                    Clone Slide Deck
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('add', { deck: contextMenu.deck })}
+                  >
+                    <Plus size={11} weight="bold" />
+                    Add to Agenda
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('present', { deck: contextMenu.deck })}
+                    className="text-action-primary"
+                  >
+                    <Play size={11} weight="fill" />
+                    Present Live
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('delete', { deck: contextMenu.deck })}
+                    className="text-status-danger focus:text-status-danger border-t border-border-subtle"
+                  >
+                    <Trash size={11} weight="bold" />
+                    Delete Slide Deck
+                  </DropdownMenuItem>
                 </>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('relink', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-warning hover:bg-status-warning/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Link size={11} weight="bold" />
-                Relink File...
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleContextAction('delete', { media: contextMenu.media })}
-                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-              >
-                <Trash size={11} weight="bold" />
-                Delete File
-              </Button>
-            </>
-          )}
-        </div>
-      )}
+
+              {contextMenu.type === 'folder' && contextMenu.folder && (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('rename', { folder: contextMenu.folder })}
+                  >
+                    <Pencil size={11} weight="bold" />
+                    Rename Folder
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('delete', { folder: contextMenu.folder })}
+                    className="text-status-danger focus:text-status-danger border-t border-border-subtle"
+                  >
+                    <Trash size={11} weight="bold" />
+                    Delete Folder
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {contextMenu.type === 'media' && contextMenu.media && (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void toggleFavorite(contextMenu.media!.id)
+                    }}
+                  >
+                    <Star size={11} weight={contextMenu.media.isFavorite ? 'fill' : 'bold'} />
+                    {contextMenu.media.isFavorite ? 'Unpin' : 'Pin'} Media
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('present', { media: contextMenu.media })}
+                    className="text-action-primary"
+                  >
+                    <Play size={11} weight="fill" />
+                    Present Live
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('add', { media: contextMenu.media })}
+                  >
+                    <Plus size={11} weight="bold" />
+                    Add to Agenda
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('rename', { media: contextMenu.media })}
+                  >
+                    <Pencil size={11} weight="bold" />
+                    Rename File
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('reprocess', { media: contextMenu.media })}
+                  >
+                    <ArrowLeft size={11} weight="bold" />
+                    Reprocess Metadata
+                  </DropdownMenuItem>
+                  {(contextMenu.media.mediaType === 'video' ||
+                    contextMenu.media.mediaType === 'background' ||
+                    contextMenu.media.mediaType === 'audio') && (
+                    <>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          handleContextAction('toggle-loop', { media: contextMenu.media })
+                        }
+                        className="justify-between"
+                      >
+                        <div className="flex items-center gap-xs">
+                          <Repeat size={11} weight="bold" />
+                          <span>Loop Playback</span>
+                        </div>
+                        {(contextMenu.media.loop !== null ? !!contextMenu.media.loop : true) && (
+                          <Check size={11} weight="bold" className="text-action-primary" />
+                        )}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          handleContextAction('toggle-preload', { media: contextMenu.media })
+                        }
+                        className="justify-between"
+                      >
+                        <div className="flex items-center gap-xs">
+                          <ClockCounterClockwise size={11} weight="bold" />
+                          <span>Preload File</span>
+                        </div>
+                        {contextMenu.media.preload !== 'none' && (
+                          <Check size={11} weight="bold" className="text-action-primary" />
+                        )}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('relink', { media: contextMenu.media })}
+                  >
+                    <Link size={11} weight="bold" />
+                    Relink File...
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => handleContextAction('delete', { media: contextMenu.media })}
+                    className="text-status-danger focus:text-status-danger border-t border-border-subtle"
+                  >
+                    <Trash size={11} weight="bold" />
+                    Delete File
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>,
+          document.body
+        )}
 
       {/* Missing Media File Recovery Modal */}
       <MediaRecoveryModal

@@ -288,3 +288,9 @@
   outline: 2px solid var(--action-primary);
   outline-offset: 1px;
 }
+
+/* Keep the visible document identifiable even while the operator uses the library. */
+.dockview-theme-versai .dv-tabs-container:has(.dv-inactive-tab) .dv-tab.dv-active-tab {
+  box-shadow: inset 0 -2px var(--action-primary);
+  background: color-mix(in srgb, var(--action-primary) 9%, var(--background-elevated));
+}

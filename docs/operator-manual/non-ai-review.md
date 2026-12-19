@@ -28,3 +28,13 @@ Retain the existing internal installer ID and profile path until upgrade testing
 ## Rehearsal gate
 
 Use a disposable profile first. Start a service, stage audio and video, edit the plan, import a document, interrupt a control connection and recover a hidden panel. Confirm that only explicit live actions change the audience output. Record and replay the session. Repeat with the actual venue equipment. Treat accidental live changes, lost edits, audible staging, unavailable recovery and unauthorized control as release blockers.
+
+## 19 December follow-up
+
+The [second operator review](../tickets/logs/vrs-364-log.md#second-operator-review) records changes, timings and remaining checks. The screenshots show a fresh 1024 × 768 workspace with Midnight, Large text, Spacious spacing and navigation labels.
+
+| [New Song](assets/compact-song.png) | [Slide deck actions](assets/compact-menu.png) |
+| --- | --- |
+| ![New Song shares the centre with the viewer. Save Song and Go Live are both visible.](assets/compact-song.png) | ![The deck menu opens above the selected card. The last action fits inside the window.](assets/compact-menu.png) |
+
+A final scan of all 18 settings pages at this size found no horizontal overflow in the sampled labels and controls. The scan checked the visible state of each page. Conditional controls and every possible device name or translation were outside that sample. Long library titles still use ellipses with full names available on hover. Use Editor Focus for a larger design surface.

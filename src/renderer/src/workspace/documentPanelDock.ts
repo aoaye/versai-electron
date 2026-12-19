@@ -40,9 +40,22 @@ export function revealDocumentPanel(
     minimumWidth: def.minWidthPx,
     minimumHeight: def.minHeightPx,
     ...(referencePanel
-      ? { position: { referencePanel: referencePanel.id, direction: 'right' } }
+      ? { position: { referencePanel: referencePanel.id, direction: 'within' } }
       : {})
   })
+}
+
+// Reveal the preview tab only if a document covers it. Leave keyboard focus
+// in the library so typing and arrow navigation remain uninterrupted.
+export function revealViewerTab(): void {
+  const viewer = dockApi?.getPanel('editor-viewer')
+  if (viewer && !viewer.api.isVisible) {
+    viewer.group.model.openPanel(viewer, { skipSetGroupActive: true })
+  }
+}
+
+export function isDocumentPanelVisible(sessionId: DocumentSessionId): boolean {
+  return dockApi?.getPanel(documentPanelIdForSession(sessionId))?.api.isVisible ?? false
 }
 
 export function focusDocumentPanel(sessionId: DocumentSessionId): void {

@@ -509,7 +509,7 @@ export function InteractiveBoxCanvas<TItem extends InteractiveBoxItem>({
         </Button>
       </div>
 
-      <div className="flex w-full gap-md items-start">
+      <div className="flex w-full flex-wrap gap-md items-start">
         <div
           ref={hostRef}
           data-testid={canvasTestId}

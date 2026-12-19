@@ -49,7 +49,8 @@ import {
 import { diagLog } from '../diagnostics/log'
 import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
 import { bindDocumentPanelDock } from './documentPanelDock'
-import { isDocumentPanelId } from '../../../shared/documentSession'
+import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
+import { isDocumentPanelId, parseDocumentPanelId } from '../../../shared/documentSession'
 import { DOCUMENT_PANEL_DEFINITIONS } from '../../../shared/documentPanels'
 import { DocumentPanelHost } from './DocumentPanelHost'
 
@@ -461,6 +462,11 @@ export function DockviewWorkspace({
       api.onDidActivePanelChange((ev) => {
         publishPresence(api)
         const panel = ev.panel
+        const sessionId = panel && parseDocumentPanelId(panel.id)
+        if (sessionId) {
+          const store = useDocumentWorkspaceStore.getState()
+          if (store.activeSessionId !== sessionId) store.focusSession(sessionId)
+        }
         const panelId =
           panel && isWorkspacePanelId(panel.id) ? (panel.id as WorkspacePanelId) : null
         onActivePanelChange?.(panelId)

@@ -8,11 +8,11 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.2</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.3</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
-<ol><li>Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.</li>
+<ol><li>Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab. A new editor tab opens. You can switch back to it after previewing another song.</li>
 <li>Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.</li>
 <li>Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda.</li></ol></article>
 <article id="import-song" data-terms="import song upload load file existing lyrics chordpro opensong openlyrics xml txt json">
@@ -21,10 +21,15 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <li>Choose one or more files. VersAI reads plain text, song JSON, ChordPro, OpenSong XML and OpenLyrics XML.</li>
 <li>In Review import, check for skipped files and formatting changes. Matching titles start unchecked. Select one only if you want another copy. Cancel before importing to leave your library unchanged.</li>
 <li>A single imported song opens in Preview. For a multi-song file, search the Library for each imported title.</li></ol></article>
+<article id="slide-deck" data-terms="new deck presentation media slides design properties">
+<h2>Create a slide deck</h2><p>Media Browser › Slides › New Deck</p>
+<ol><li>Open Media Browser and choose Slides, then New Deck. Enter a title and choose Create.</li>
+<li>The deck opens in an editor tab. In a narrow editor, switch between Slides to add or reorder slides, Design to edit the slide, and Properties for presentation settings.</li>
+<li>Choose Save to keep your edits. Creating and editing the deck leave Live unchanged.</li></ol></article>
 <article id="agenda" data-terms="add to agenda flow schedule plan setlist queue playlist service order">
 <h2>Add an existing song to the Agenda</h2><p>Library › Songs › Add to Agenda</p>
 <ol><li>Open a service plan or start with a temporary agenda. In Library › Songs, search for the title and select the song once.</li>
-<li>Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.</li>
+<li>Choose Add to Agenda beside the Songs and Scriptures tabs. In a narrow Library, look for + Agenda. The song’s More options menu also offers Add to Agenda.</li>
 <li>Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it.</li></ol></article>
 <article id="preview" data-terms="preview inspect live present project audience screen stage">
 <h2>Preview a song before presenting it</h2><p>Workspace › Output Preview</p>

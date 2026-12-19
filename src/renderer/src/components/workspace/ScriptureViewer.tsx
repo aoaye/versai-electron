@@ -530,9 +530,13 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs"
       >
         <BookOpen size={32} className="text-text-muted/40 mb-xs" />
-        <span className="text-xs font-semibold text-text-primary">No scripture selected</span>
+        <span className="text-xs font-semibold text-text-primary">
+          {installed.length ? 'No scripture selected' : 'Set up Scripture'}
+        </span>
         <span className="text-xs text-text-muted max-w-[280px]">
-          Select a book, chapter, and optional verse range in the lookup panel to load it here.
+          {installed.length
+            ? 'Choose a book and chapter in Library → Scriptures, or enter a reference such as John 3:16.'
+            : 'Choose Install Translation in Library → Scriptures to open a Bible file.'}
         </span>
       </div>
     )

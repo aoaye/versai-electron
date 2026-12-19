@@ -1,5 +1,5 @@
 {
-  "edition": "1.2",
+  "edition": "1.3",
   "topics": [
     {
       "id": "new-song",
@@ -18,7 +18,7 @@
       ],
       "path": "Library › Songs › New Song",
       "steps": [
-        "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.",
+        "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab. A new editor tab opens. You can switch back to it after previewing another song.",
         "Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.",
         "Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda."
       ],
@@ -53,6 +53,20 @@
       "actionLabel": "Show Import Song"
     },
     {
+      "id": "slide-deck",
+      "title": "Create a slide deck",
+      "contexts": ["media-browser", "editor-viewer"],
+      "keywords": ["new deck", "presentation", "media", "slides", "design", "properties"],
+      "path": "Media Browser › Slides › New Deck",
+      "steps": [
+        "Open Media Browser and choose Slides, then New Deck. Enter a title and choose Create.",
+        "The deck opens in an editor tab. In a narrow editor, switch between Slides to add or reorder slides, Design to edit the slide, and Properties for presentation settings.",
+        "Choose Save to keep your edits. Creating and editing the deck leave Live unchanged."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Show Media Browser"
+    },
+    {
       "id": "agenda",
       "title": "Add an existing song to the Agenda",
       "contexts": ["songs", "service-flow"],
@@ -69,7 +83,7 @@
       "path": "Library › Songs › Add to Agenda",
       "steps": [
         "Open a service plan or start with a temporary agenda. In Library › Songs, search for the title and select the song once.",
-        "Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.",
+        "Choose Add to Agenda beside the Songs and Scriptures tabs. In a narrow Library, look for + Agenda. The song’s More options menu also offers Add to Agenda.",
         "Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it."
       ],
       "action": "songs",

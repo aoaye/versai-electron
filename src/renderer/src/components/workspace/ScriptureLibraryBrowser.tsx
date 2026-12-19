@@ -155,7 +155,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     installedIds: installedBibles.map((bible) => bible.id)
   }).join(', ')
   const lookupRailsRef = useRef<HTMLDivElement>(null)
-  const lookupWidth = useElementWidth(lookupRailsRef, subTab)
+  const lookupWidth = useElementWidth(lookupRailsRef, installed.length ? subTab : 'empty')
   const pickerDensity = getScripturePickerDensity(lookupWidth)
   const [bookRailWidth, setBookRailWidth] = useState<number>(BOOK_RAIL_DEFAULT_PX)
   const effectiveBookWidth = clampBookRailWidth(bookRailWidth, lookupWidth)
@@ -643,7 +643,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       onChange={handleRefSearchChange}
       onFocus={handleRefInputFocus}
       onBlur={handleRefInputBlur}
-      placeholder="John 3:16 or 1 Kings 11:2-4,7,12-18"
+      placeholder="John 3:16"
+      title="Enter a reference such as John 3:16 or 1 Kings 11:2-4,7,12-18"
       aria-label="Composed scripture reference"
       className="flex-1 w-full min-w-0 h-7 bg-background-field px-xs text-xs text-text-primary placeholder:text-text-muted"
     />

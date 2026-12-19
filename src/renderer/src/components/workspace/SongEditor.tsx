@@ -604,9 +604,13 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               className="shrink-0 max-h-[50%] overflow-y-auto border-b border-border-subtle bg-background px-md py-sm flex flex-col gap-xs"
             >
               <div className="flex flex-wrap items-end justify-between gap-sm">
-                <div className="flex-1 min-w-[180px]">
+                <div className="flex-1 min-w-[min(100%,180px)]">
                   <Input
                     label="Title *"
+                    autoFocus={!song}
+                    onFocus={(event) => {
+                      if (!song && event.target.value === 'Untitled Song') event.target.select()
+                    }}
                     inputSize="sm"
                     value={doc.title}
                     onChange={(e) => history.dispatch({ type: 'set_title', title: e.target.value })}
@@ -679,7 +683,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 <summary className="cursor-pointer py-xs hover:text-text-primary truncate">
                   Artist, composer &amp; tags{doc.artist ? ' · ' + doc.artist : ''}
                 </summary>
-                <div className="grid grid-cols-1 @[420px]:grid-cols-3 items-end gap-xs py-xs">
+                <div className="grid grid-cols-1 @[630px]:grid-cols-3 items-end gap-xs py-xs">
                   <Input
                     label="Artist"
                     inputSize="sm"
@@ -713,7 +717,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                           .filter(Boolean)
                       })
                     }}
-                    placeholder="e.g. Hymn, Worship, Grace"
+                    placeholder="Hymn, Worship"
                   />
                 </div>
               </details>
@@ -772,6 +776,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     variant="secondary"
                     size="sm"
                     disabled={hasDraft}
+                    className="max-w-full h-auto py-xs whitespace-normal"
                     title="Prepare lyrics from audio, video, captions or YouTube"
                     leftIcon={<Waveform size={16} />}
                     onClick={() => setPrepareOpen(true)}

@@ -116,6 +116,15 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(document.activeElement).toBe(input)
   })
 
+  it('leaves a portalled menu in control when panel focus runs a frame later', () => {
+    document.body.innerHTML =
+      '<div data-workspace-panel="media-browser"></div><div role="menu"><button>Rename</button></div>'
+    const button = document.querySelector('button')!
+    button.focus()
+    expect(focusWorkspacePanelContent('media-browser')).toBe(false)
+    expect(document.activeElement).toBe(button)
+  })
+
   it('tracks active-panel action enablement when Dockview focus changes', () => {
     expect(workspaceActivePanelActions('editor-viewer')).toEqual({
       canMaximize: true,

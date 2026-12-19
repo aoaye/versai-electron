@@ -82,7 +82,7 @@ export const BOOK_RAIL_DEFAULT_PX = 120
 export const BOOK_TWO_COLUMN_MIN_PX = 96
 export const BOOK_ABBREVIATE_MAX_PX = 104
 export const BOOK_HANDLE_WIDTH_PX = 6
-export const MIN_NUMERIC_RAIL_PX = 36
+export const MIN_NUMERIC_RAIL_PX = 46
 
 /**
  * Returns 2 columns at standard sidebar widths (>= 96px) and collapses to 1 column
@@ -129,7 +129,7 @@ export function formatBookRailLabel(
  * Maps an individual numeric rail width (chapters or verses) to 1, 2, or 3 columns.
  */
 export function getAdaptiveChipColumns(railWidthPx: number): 1 | 2 | 3 {
-  if (!Number.isFinite(railWidthPx) || railWidthPx < 60) return 1
-  if (railWidthPx < 104) return 2
+  if (!Number.isFinite(railWidthPx) || railWidthPx < 76) return 1
+  if (railWidthPx < 108) return 2
   return 3
 }

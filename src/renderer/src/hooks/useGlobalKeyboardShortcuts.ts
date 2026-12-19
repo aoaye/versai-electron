@@ -18,6 +18,7 @@ import {
   type KeyboardScopeId
 } from '../keyboard/scope'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
+import { isDocumentPanelVisible } from '../workspace/documentPanelDock'
 import { routeDocumentCommand } from '../documents/commandRouter'
 import { operatorCommandBus, type OperatorCommandId } from '../commands/operatorCommandBus'
 
@@ -211,7 +212,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     const activeDocument = useDocumentWorkspaceStore.getState().getActiveSession()
     if (
       (activeDocument?.kind === 'song' || activeDocument?.kind === 'slide-deck') &&
-      activeDocument.commands.canSave
+      activeDocument.commands.canSave &&
+      isDocumentPanelVisible(activeDocument.id)
     ) {
       e.preventDefault()
       void routeDocumentCommand('save')

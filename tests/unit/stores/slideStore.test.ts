@@ -81,10 +81,27 @@ describe('slideStore — Categories, Search & Deck Cloning', () => {
     expect(window.api.slides.getAll).toHaveBeenCalled()
   })
 
+  it('reports failed deletes and clones without refreshing the library', async () => {
+    ;(window.api.slides.delete as jest.Mock).mockResolvedValueOnce({ success: false })
+    const store = useSlideStore.getState()
+    expect(await store.deleteSlideDeck('deck-1')).toBe(false)
+    expect(await store.cloneSlideDeck('missing')).toBe(false)
+    expect(window.api.slides.getAll).not.toHaveBeenCalled()
+  })
+
   it('fetches slides list successfully', async () => {
     await act(async () => {
       await useSlideStore.getState().fetchSlides()
     })
     expect(useSlideStore.getState().slidesList).toEqual(mockDecks)
   })
+})
+
+it('returns only a successfully created deck to the editor', async () => {
+  const { createSlideDeck } = useSlideStore.getState()
+  const create = window.api.slides.create as jest.Mock
+  create.mockResolvedValueOnce({ success: false, error: { message: 'No space' } })
+  expect(await createSlideDeck('Retry me', '[]')).toBeNull()
+  const created = await createSlideDeck('Saved', '[]')
+  expect(created).toEqual(create.mock.calls[1][0])
 })

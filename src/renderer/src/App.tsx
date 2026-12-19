@@ -96,6 +96,7 @@ import {
   flushPendingEditorFocusOnReady,
   requestEditorFocusOnProjectOpen
 } from './workspace/workspacePanelActions'
+import { revealViewerTab } from './workspace/documentPanelDock'
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
 import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/songDocumentActions'
@@ -850,6 +851,7 @@ function App(): React.JSX.Element {
 
   const handleSelectService = useCallback(
     (id: string): void => {
+      revealViewerTab()
       const item = items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
@@ -1039,6 +1041,7 @@ function App(): React.JSX.Element {
   const songPreviewRequest = useRef(0)
   const handlePreviewLibrarySong = useCallback(
     async (song: SongWithTags, takeLive = false): Promise<void> => {
+      revealViewerTab()
       const request = ++songPreviewRequest.current
       const original = usePresentationStore.getState()
       const agenda = useServiceFlowStore.getState().activeId
@@ -1213,6 +1216,7 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
 
+      revealViewerTab()
       previewLibrarySlideDeck(deck)
       setActiveLibraryTab('songs')
       setCenterPaneTab('slides')
@@ -2205,8 +2209,10 @@ function App(): React.JSX.Element {
 
   function selectLibrary(tab: 'songs' | 'scriptures'): void {
     setActiveLibraryTab(tab)
-    if (tab === 'scriptures') setCenterPaneTab('scriptures')
-    else if (centerPaneTab === 'scriptures') setCenterPaneTab('slides')
+    if (tab === 'scriptures') {
+      revealViewerTab()
+      setCenterPaneTab('scriptures')
+    } else if (centerPaneTab === 'scriptures') setCenterPaneTab('slides')
   }
 
   function browseLibrary(tab: 'songs' | 'scriptures'): void {
@@ -2223,7 +2229,7 @@ function App(): React.JSX.Element {
       setIsSettingsModalOpen(true)
       return
     }
-    if (action === 'output-preview' || action === 'live-transcript') {
+    if (action === 'media-browser' || action === 'output-preview' || action === 'live-transcript') {
       handleSelectWorkspacePanel(action)
       return
     }

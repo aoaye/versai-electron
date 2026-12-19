@@ -211,7 +211,7 @@ export function DesignResourcesPanel({
           <Input
             value={styleName}
             onChange={(event) => setStyleName(event.target.value)}
-            className="h-7 w-28 text-[11px]"
+            className="h-7 w-36 max-w-full text-xs"
             aria-label="New style name"
           />
           {/* eslint-disable-next-line no-restricted-syntax -- compact colour pick for style create */}
@@ -284,7 +284,7 @@ export function DesignResourcesPanel({
           <Input
             value={themeName}
             onChange={(event) => setThemeName(event.target.value)}
-            className="h-7 w-28 text-[11px]"
+            className="h-7 w-36 max-w-full text-xs"
             aria-label="New theme name"
           />
           <Button
@@ -329,7 +329,7 @@ export function DesignResourcesPanel({
           <Input
             value={layoutName}
             onChange={(event) => setLayoutName(event.target.value)}
-            className="h-7 w-28 text-[11px]"
+            className="h-7 w-36 max-w-full text-xs"
             aria-label="New layout name"
           />
           <Button

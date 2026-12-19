@@ -547,6 +547,11 @@ export function focusWorkspacePanelContent(
     `[data-workspace-panel="${panelId}"]`
   ) as HTMLElement | null
   if (!host) return false
+  // A deferred panel activation can run after its menu or dialog has taken focus in a portal.
+  if (
+    activeElement?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')
+  )
+    return false
   if (activeElement && host.contains(activeElement) && activeElement !== host) {
     return false
   }

@@ -115,6 +115,7 @@ const SongRow = function SongRow({
           variant="ghost"
           size="sm"
           className="flex flex-col items-start justify-center gap-0 min-w-0 flex-1 p-0 h-full hover:bg-transparent"
+          title={[song.title, song.artist].filter(Boolean).join(' — ')}
           aria-pressed={isSelected}
           onClick={() => onSelectSong(song)}
           onDoubleClick={() => onDoubleClickSong(song)}
@@ -393,9 +394,9 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           }
           className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
-          <Plus className="hidden @[240px]:block" size={13} weight="bold" />
-          <span className="hidden @[300px]:inline">Add to Agenda</span>
-          <span className="@[300px]:hidden">Add</span>
+          <Plus className="hidden @[260px]:block" size={13} weight="bold" />
+          <span className="hidden @[260px]:inline">Add to Agenda</span>
+          <span className="@[260px]:hidden">+ Agenda</span>
         </Button>
       </div>
 

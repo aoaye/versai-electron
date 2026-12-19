@@ -39,24 +39,29 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
   return (
     <div className="flex flex-col h-full bg-background select-none">
       <div className="px-md py-xs border-b border-border-subtle bg-background-elevated flex flex-wrap gap-2 items-center justify-between">
-        <span className="min-w-0 truncate text-sm font-semibold text-text-primary">
+        <span
+          title={serviceTitle}
+          className="min-w-0 truncate text-sm font-semibold text-text-primary"
+        >
           {serviceTitle}
         </span>
-        <div className="flex flex-wrap items-center gap-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-sm">
           <SlidePageCarousel
             slides={slides}
             activeSlideId={activeSlideId}
             onSelectPage={onSelectSlide}
           />
-          <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
+          <span className="text-[11px] text-text-muted font-mono">
+            {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
+          </span>
           {isImported ? (
-            <div className="flex items-center gap-xs">
+            <div className="flex flex-wrap items-center gap-xs">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 disabled
-                className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-background-elevated border border-border-subtle text-text-muted px-sm py-[2px] rounded-md flex items-center select-none cursor-not-allowed opacity-60"
+                className="h-auto min-h-0 [&_svg]:size-[unset] text-[11px] font-bold bg-background-elevated border border-border-subtle text-text-muted px-sm py-[2px] rounded-md flex items-center select-none cursor-not-allowed opacity-60"
                 title={
                   isPdf
                     ? 'PDF presentations cannot be edited'
@@ -71,7 +76,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={onConvertToNative}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] text-[11px] font-bold bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
                 >
                   <span>Convert to Native</span>
                 </Button>
@@ -84,7 +89,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={onEditSlideDeck}
-                className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+                className="h-auto min-h-0 [&_svg]:size-[unset] text-[11px] font-bold bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
               >
                 <span>Edit Deck</span>
               </Button>

@@ -48,7 +48,7 @@ export const DiagnosticsSection: React.FC<DiagnosticsSectionProps> = ({
         <span className="text-xs font-semibold text-text-secondary">
           System status & diagnostics
         </span>
-        <p className="text-[10px] text-text-muted">
+        <p className="text-xs text-text-muted">
           Pre-service checks for displays, database, media folders, FFmpeg, and logs. Export a zip
           for support without including your full library or media files.
         </p>
@@ -67,19 +67,22 @@ export const DiagnosticsSection: React.FC<DiagnosticsSectionProps> = ({
             return (
               <div
                 key={check.id}
-                className="flex items-start gap-xs text-[10px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field"
+                className="flex items-start gap-xs text-xs border border-border-subtle rounded-md px-sm py-2xs bg-background-field"
                 data-testid={`diagnostics-check-${check.id}`}
                 data-level={check.level}
               >
                 <span
-                  className={`font-bold uppercase tracking-wide w-10 shrink-0 ${levelStyles[check.level]}`}
+                  className={`font-bold uppercase tracking-wide w-12 shrink-0 ${levelStyles[check.level]}`}
                 >
                   {levelLabel[check.level]}
                 </span>
                 <div className="flex flex-col gap-3xs min-w-0">
                   <span className="font-semibold text-text-primary">{check.label}</span>
                   {check.detail ? (
-                    <span className="text-text-muted font-mono truncate" title={check.detail}>
+                    <span
+                      className="text-text-muted font-mono select-text [overflow-wrap:anywhere]"
+                      title={check.detail}
+                    >
                       {check.detail}
                     </span>
                   ) : null}
@@ -88,7 +91,7 @@ export const DiagnosticsSection: React.FC<DiagnosticsSectionProps> = ({
             )
           })}
           {!diagnosticStatus && (
-            <span className="text-[10px] text-text-muted">
+            <span className="text-xs text-text-muted">
               {diagnosticsBusy ? 'Checking system status…' : 'No status yet — click Refresh.'}
             </span>
           )}

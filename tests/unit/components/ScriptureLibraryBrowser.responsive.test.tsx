@@ -92,7 +92,7 @@ describe('ScriptureLibraryBrowser responsive layout (UI-04)', () => {
   })
 
   it('supports pointer drag resizing and adapts chip columns across 1, 2, and 3 columns', () => {
-    mockedUseElementWidth.mockReturnValue(210)
+    mockedUseElementWidth.mockReturnValue(220)
     const { rerender } = render(
       <ToastProvider>
         <ScriptureLibraryBrowser />

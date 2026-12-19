@@ -50,9 +50,9 @@ export interface MediaState {
   fetchUsageLists: (limit?: number) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   logUsage: (id: string) => Promise<void>
-  createFolder: (name: string) => Promise<void>
+  createFolder: (name: string) => Promise<boolean>
   deleteFolder: (id: string) => Promise<boolean>
-  renameFolder: (id: string, name: string) => Promise<void>
+  renameFolder: (id: string, name: string) => Promise<boolean>
   importFiles: (toastApi: {
     toast: (message: string, type?: ToastType, duration?: number) => string
     updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
@@ -65,9 +65,13 @@ export interface MediaState {
     }
   ) => Promise<void>
   deleteItem: (id: string) => Promise<boolean>
-  renameItem: (id: string, title: string) => Promise<void>
-  reprocessMetadata: (id: string) => Promise<void>
-  updateOptions: (id: string, loop: boolean, preload: 'auto' | 'metadata' | 'none') => Promise<void>
+  renameItem: (id: string, title: string) => Promise<boolean>
+  reprocessMetadata: (id: string) => Promise<boolean>
+  updateOptions: (
+    id: string,
+    loop: boolean,
+    preload: 'auto' | 'metadata' | 'none'
+  ) => Promise<boolean>
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
@@ -104,6 +108,20 @@ function initialPlayback(state: MediaState, path: string, preview: boolean): Med
     ...createDefaultPlayback(),
     isLooping: item?.loop != null ? Boolean(item.loop) : background,
     isMuted: preview || background
+  }
+}
+
+async function commitMediaChange(
+  write: () => Promise<{ success: boolean }>,
+  refresh: () => Promise<void>
+): Promise<boolean> {
+  try {
+    if (!(await write()).success) return false
+    await refresh()
+    return true
+  } catch (error) {
+    console.error('Media change failed:', error)
+    return false
   }
 }
 
@@ -283,86 +301,36 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     else if (activeCategory === 'images') mediaType = 'image'
     else if (activeCategory === 'audio') mediaType = 'audio'
 
-    if (!mediaType) return
-
-    try {
-      const res = await window.api.media.createFolder(name, mediaType, currentFolderId)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to create folder:', e)
-    }
+    if (!mediaType) return false
+    return commitMediaChange(
+      () => window.api.media.createFolder(name, mediaType, currentFolderId),
+      get().fetchCategoryContents
+    )
   },
 
-  deleteFolder: async (id) => {
-    try {
-      const res = await window.api.media.deleteFolder(id)
-      if (res.success) {
-        await get().fetchCategoryContents()
-        return true
-      }
-    } catch (e) {
-      console.error('Failed to delete folder:', e)
-    }
-    return false
-  },
+  deleteFolder: (id) =>
+    commitMediaChange(() => window.api.media.deleteFolder(id), get().fetchCategoryContents),
 
-  renameFolder: async (id, name) => {
-    try {
-      const res = await window.api.media.renameFolder(id, name)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to rename folder:', e)
-    }
-  },
+  renameFolder: (id, name) =>
+    commitMediaChange(() => window.api.media.renameFolder(id, name), get().fetchCategoryContents),
 
   importFiles: async (toasts) => importMedia(get(), toasts),
   importFromPaths: async (paths, toasts) => importMedia(get(), toasts, paths),
 
-  deleteItem: async (id) => {
-    try {
-      const res = await window.api.media.deleteItem(id)
-      if (res.success) {
-        await get().fetchCategoryContents()
-        return true
-      }
-    } catch (e) {
-      console.error('Failed to delete item:', e)
-    }
-    return false
-  },
+  deleteItem: (id) =>
+    commitMediaChange(() => window.api.media.deleteItem(id), get().fetchCategoryContents),
 
-  renameItem: async (id, title) => {
-    try {
-      const res = await window.api.media.renameItem(id, title)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to rename item:', e)
-    }
-  },
+  renameItem: (id, title) =>
+    commitMediaChange(() => window.api.media.renameItem(id, title), get().fetchCategoryContents),
 
-  reprocessMetadata: async (id) => {
-    try {
-      await window.api.media.reprocessMetadata(id)
-      await get().fetchCategoryContents()
-    } catch (e) {
-      console.error('Failed to reprocess metadata:', e)
-    }
-  },
+  reprocessMetadata: (id) =>
+    commitMediaChange(() => window.api.media.reprocessMetadata(id), get().fetchCategoryContents),
 
-  updateOptions: async (id, loop, preload) => {
-    try {
-      await window.api.media.updateOptions(id, loop, preload)
-      await get().fetchCategoryContents()
-    } catch (e) {
-      console.error('Failed to update media options:', e)
-    }
-  },
+  updateOptions: (id, loop, preload) =>
+    commitMediaChange(
+      () => window.api.media.updateOptions(id, loop, preload),
+      get().fetchCategoryContents
+    ),
 
   setPreviewBackgroundMedia: (previewBackgroundMedia) => {
     const prev = get().previewBackgroundMedia
