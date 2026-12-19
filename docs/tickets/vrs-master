@@ -1138,6 +1138,11 @@ diagnostics, guarded test tones, and fail-silent device-loss behaviour. Multiple
 Check Stage, NDI, audio, recording, time code, entitlement, storage, and load before Start Service;
 record proceed-with-warnings on the VRS-188 run snapshot. Packaged marathon verification → VRS-326.
 
+### VRS-369 — Rehearse a service plan without touching outputs
+
+Step through a read-only plan offline and flag missing media, unavailable translations, slide overflow
+and missing inputs by cue. Complement the VRS-182 output checks without starting a service.
+
 ### VRS-183 — Add the Deferred Chord-Aware Musician Stage Widget
 
 After VRS-172/173, render current/look-ahead chords from canonical anchors with key/capo/notation preferences and
