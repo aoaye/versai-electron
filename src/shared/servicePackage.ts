@@ -53,7 +53,7 @@ const slide = z.strictObject({
   transitionDuration: time.optional(),
   transition: z.enum(['cut', 'fade']).optional()
 })
-const asset = z.strictObject({
+export const portableAssetSchema = z.strictObject({
   sha256: digest,
   bytes: z.number().int().positive().max(packageLimits.asset),
   extension: z.enum([
@@ -108,7 +108,7 @@ export const serviceManifest = z
     title: label,
     serviceDate: z.string().date().optional(),
     cues: z.array(cue).max(packageLimits.entries),
-    assets: z.array(asset).max(packageLimits.entries)
+    assets: z.array(portableAssetSchema).max(packageLimits.entries)
   })
   .superRefine((manifest, ctx) => {
     const fail = (message: string): void => ctx.addIssue({ code: 'custom', message })
@@ -160,3 +160,9 @@ export const serviceManifest = z
 export type ServiceManifest = z.infer<typeof serviceManifest>
 export type PortableCue = ServiceManifest['cues'][number]
 export type PortableAsset = ServiceManifest['assets'][number]
+
+export interface ExportReview {
+  bytes: number
+  assets: number
+  cues: (Pick<PortableCue, 'title' | 'rights' | 'dependencies'> & { files: string[] })[]
+}

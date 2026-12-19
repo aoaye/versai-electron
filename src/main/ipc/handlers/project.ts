@@ -1,3 +1,4 @@
+import { registerServiceExport } from '../../servicePackage/handlers'
 import { randomUUID } from 'node:crypto'
 import { saveRevision, listRevisions, previewRevision } from '../../planCheckpoints'
 import { isValidProjectData } from '../../planValidation'
@@ -101,6 +102,7 @@ export function resolveDefaultProjectDirectory(
 }
 
 export function registerProjectHandlers(): void {
+  registerServiceExport()
   ipcMain.handle('project:checkpoint', wrapHandler(saveRevision))
   ipcMain.handle('project:history', wrapHandler(listRevisions))
   ipcMain.handle('project:previewCheckpoint', wrapHandler(previewRevision))

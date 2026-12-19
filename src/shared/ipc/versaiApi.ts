@@ -806,6 +806,10 @@ export interface VersaiRecordingApi {
 }
 
 export interface VersaiProjectApi {
+  reviewExport: (id: string, plan: ProjectData) => Promise<import('../servicePackage').ExportReview>
+  publishExport: (id: string, confirmed: boolean) => Promise<boolean>
+  cancelExport: (id: string) => Promise<void>
+  onExportProgress: (callback: (id: string, done: number, total: number) => void) => () => void
   duplicate: (plan: ProjectData, name: string, date: string) => Promise<IpcResponse<ProjectData>>
   checkpoint: (plan: ProjectData, name: string) => Promise<IpcResponse<RevisionInfo>>
   history: (plan: ProjectMetadata) => Promise<IpcResponse<RevisionInfo[]>>
