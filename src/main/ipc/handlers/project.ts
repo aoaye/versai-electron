@@ -1,3 +1,4 @@
+import { isValidProjectData } from '../../planValidation'
 import { ipcMain, dialog, app } from 'electron'
 import fs from 'fs/promises'
 import { writeTextFile } from '../../writeTextFile'
@@ -30,30 +31,7 @@ function formatFilename(date: Date): string {
   return `plan_${dd}-${mm}-${yy}_${hh}_${MM}.json`
 }
 
-const planSchema = z.object({
-  metadata: z.object({ id: z.string().min(1), name: z.string().min(1) }),
-  items: z.array(
-    z.object({
-      id: z.string().min(1),
-      title: z.string(),
-      type: z.enum(['song', 'scripture', 'presentation', 'media', 'other'])
-    })
-  ),
-  slidesData: z
-    .record(z.string(), z.array(z.object({ id: z.string().min(1), text: z.string() })))
-    .optional()
-})
-
-export function isValidProjectData(data: unknown): boolean {
-  const validated = planSchema.safeParse(data)
-  if (!validated.success) return false
-  const ids = new Set<string>()
-  for (const item of validated.data.items) {
-    if (ids.has(item.id) || Object.hasOwn(Object.prototype, item.id)) return false
-    ids.add(item.id)
-  }
-  return true
-}
+export { isValidProjectData } from '../../planValidation'
 
 async function createPlanFile(filePath: string, data: ProjectData): Promise<void> {
   if (!isValidProjectData(data)) throw new Error('Invalid plan contents.')

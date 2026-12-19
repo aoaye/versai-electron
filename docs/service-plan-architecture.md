@@ -1,0 +1,23 @@
+# Service plans, revisions and recovery
+
+[Web proposal](web-architecture.md) · [Epic 51](tickets/vrs-master) · [Desktop roadmap](non-ai-roadmap.md)
+
+## Current ownership verified on the redesign branch
+
+| State         | Owner and boundary                                                                                                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Saved plan    | [ProjectData](../src/shared/types.ts) contains metadata, ordered items and slide arrays keyed by occurrence ID. [Project handlers](../src/main/ipc/handlers/project.ts) own JSON files and use the opened path. [Migration 0037](../src/db/migrations/0037_drop_unused_services.sql) removed the old SQLite service tables. Library records and archived runs remain separate. |
+| Working draft | The [Agenda store](../src/renderer/src/stores/serviceFlowStore.ts) owns items and slide data. Undo stores only items. [Adding content](../src/renderer/src/agenda/commitAgendaPlan.ts) currently updates the maps and order separately. VRS-384 must make those one edit.                                                                                                      |
+| Recovery      | [Autosave](../src/renderer/src/autosave/useAutosaveSession.ts) includes session state and dirty editors. [Recovery](../src/main/autosaveService.ts) checks four rotating slots. VRS-383 shares core item and slide checks with file saves. Legacy plans can omit slides. Autosaves must supply their slide map. No file migration is required.                                 |
+| Resources     | Songs carry optional library and version IDs. Decks and media can reference local records and files. [Reconciliation](../src/renderer/src/agenda/reconcileAgendaWithLibrary.ts) can replace active slides on updates and relinks. A saved JSON document alone cannot guarantee playback on another device.                                                                     |
+| Live          | The [presentation store](../src/renderer/src/stores/presentationStore.ts) holds live slides. Choosing a plan or recovering a draft, publishing a shared revision and changing Live are distinct decisions in the proposed design.                                                                                                                                              |
+
+## Proposed behaviour for the remaining tickets
+
+- Give each plan, revision, resource and occurrence its own identity. Preserve existing IDs on open. Duplicating a plan creates a new lineage. Repeating the same song creates another occurrence. Use stable IDs across devices, never absolute paths or titles as identity.
+- Keep the prepared content and optional source link together. Default to pinned content. Compare newer library versions on request. Deleting a source preserves prepared slides. Missing files and restricted editions require explicit resolution. Preserve a plan-only edit when updating a source.
+- Save working changes to JSON. Use a separate, versioned transfer package with a manifest and deduplicated permitted assets. Treat unresolved dependencies as visible exceptions. Opening a package does not import content into the library. Do not embed credentials, private recovery sessions or device settings.
+- Let operators edit this occurrence, matching occurrences in this service or the source. Undo changes the draft and its slides together. Hold the running revision until an explicit take. A remote conflict creates reviewable alternatives and cannot move Live.
+- Preserve the last good revision on interrupted writes, invalid imports or unavailable storage. Checkpoint restore is a draft operation. Do not confuse an autosave slot, a named revision, a backup and an archive of an actual service.
+
+**Review case.** Add one song twice, edit the second chorus, remove the original from the library, then open the service on a disconnected computer. Both occurrences should retain their intended words and order. The operator should see any missing background before presentation and be able to replace it without modifying the source library.

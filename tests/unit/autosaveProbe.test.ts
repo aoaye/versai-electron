@@ -85,6 +85,48 @@ describe('probeAutosaveRecovery', () => {
     expect(result.autosaveDir).toBe(autosaveDir)
   })
 
+  it.each([
+    ['duplicate occurrence', { items: [...sampleSnapshot().items, ...sampleSnapshot().items] }],
+    ['empty ID', { items: [{ id: '', title: 'Blank', type: 'song' }] }],
+    ['invalid item type', { items: [{ id: 'a', title: 'Blank', type: 'bad' }] }],
+    ['missing slides map', { slidesByItemId: undefined }],
+    ['array as slides map', { slidesByItemId: [] }],
+    ['malformed slide', { slidesByItemId: { song1: [{ id: 's1', text: null }] } }],
+    ['invalid session', { session: [] }]
+  ])('skips valid JSON with %s and protects the last good save', async (_, patch) => {
+    const good = sampleSnapshot({ savedAt: 1 })
+    const { dir, currentPath } = await writeAutosaveSnapshot(good)
+    const broken = { ...good, savedAt: 2, ...patch }
+    await expect(writeAutosaveSnapshot(broken as AutosaveSnapshot)).rejects.toThrow(
+      'Invalid autosave'
+    )
+    expect(JSON.parse(fs.readFileSync(currentPath, 'utf8'))).toEqual(good)
+    await writeAutosaveSnapshot(sampleSnapshot({ savedAt: 3 }))
+    fs.writeFileSync(currentPath, JSON.stringify(broken))
+    expect((await probeAutosaveRecovery()).snapshot).toEqual(good)
+    expect(fs.existsSync(autosaveSlotPath(dir, 'backup1'))).toBe(false)
+  })
+
+  it('preserves independent occurrences, pinned versions and rich slide fields without a saved plan', async () => {
+    const items = ['first', 'repeat'].map((id) => ({
+      ...sampleSnapshot().items[0],
+      id,
+      librarySongId: 'song1',
+      songVersionId: 'v1',
+      songVersionPolicy: 'pinned' as const
+    }))
+    const snapshot = sampleSnapshot({
+      project: null,
+      items,
+      slidesByItemId: {
+        first: [{ id: 'one', text: 'Verse', roleContent: { title: 'Opening' } }],
+        repeat: [{ id: 'two', text: 'Chorus', notes: 'Repeat twice' }]
+      }
+    })
+    await writeAutosaveSnapshot(snapshot)
+    expect((await probeAutosaveRecovery()).snapshot).toEqual(snapshot)
+  })
+
   it('falls back to previous.json when current is corrupt', async () => {
     const previous = sampleSnapshot({
       savedAt: 99,
