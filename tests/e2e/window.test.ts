@@ -12,38 +12,31 @@ test('Main window persists state and splash works', async () => {
   const userDataDir = createE2eUserDataDir('versai-e2e-window-')
   const electronApp = await launchVersai({ userDataDir })
 
-  const windows = electronApp.windows()
-  const splashWindow = windows.find((w) => w.url().includes('splash.html'))
-  expect(splashWindow).toBeDefined()
+  try {
+    // launch() can resolve before the first BrowserWindow has navigated.
+    const splash = await electronApp.firstWindow()
+    await splash.waitForURL('**/splash.html', { waitUntil: 'commit', timeout: 5000 })
+    const mainWindow = await waitForMainWindow(electronApp)
+    await expect.poll(() => splash.isClosed(), { timeout: 15000 }).toBe(true)
+    await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
+  } finally {
+    await electronApp.close()
+  }
 
-  const mainWindow = await waitForMainWindow(electronApp)
-  expect(mainWindow).toBeDefined()
-  await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
-
-  await expect
-    .poll(
-      async () => {
-        const currentWindows = electronApp.windows()
-        return currentWindows.find((w) => w.url().includes('splash.html'))
-      },
-      { timeout: 15000 }
-    )
-    .toBeUndefined()
-
-  await electronApp.close()
-
-  const electronApp2 = await launchVersai({ userDataDir })
-
-  const mainWindow2 = await waitForMainWindow(electronApp2)
-
-  const size = await mainWindow2.evaluate(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight
-  }))
-
-  expect(size).toEqual({ width: 1200, height: 800 })
-
-  await electronApp2.close()
+  const restarted = await launchVersai({ userDataDir })
+  try {
+    const mainWindow = await waitForMainWindow(restarted)
+    await expect
+      .poll(() =>
+        mainWindow.evaluate(() => ({
+          width: window.innerWidth,
+          height: window.innerHeight
+        }))
+      )
+      .toEqual({ width: 1200, height: 800 })
+  } finally {
+    await restarted.close()
+  }
 })
 
 test('startup recovers a missing monitor without cropping the operator controls', async () => {
