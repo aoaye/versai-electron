@@ -10,7 +10,7 @@ interface SettingsSectionChromeProps {
 
 const InsideSection = React.createContext(false)
 
-/** Shared section header: title + one-line blurb, then grouped full-width settings rows. */
+/** Shared section header: title + description, then grouped full-width settings rows. */
 export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
   title,
   description,
@@ -72,7 +72,10 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
 }) => {
   if (!visible) return null
   return (
-    <div data-settings-row={id} className={`w-full flex flex-col gap-2xs ${className}`.trim()}>
+    <div
+      data-settings-row={id}
+      className={`w-full min-w-0 flex flex-col gap-2xs [overflow-wrap:anywhere] ${className}`.trim()}
+    >
       {children}
     </div>
   )
@@ -105,7 +108,10 @@ export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
         : `inline-flex items-center gap-1.5 min-w-0 ${className}`.trim()
     }
   >
-    <Label htmlFor={htmlFor} className="text-[13px] font-medium text-text-primary">
+    <Label
+      htmlFor={htmlFor}
+      className="min-w-0 text-[13px] leading-snug font-medium text-text-primary"
+    >
       {label}
     </Label>
     {tooltip ? (
@@ -147,7 +153,10 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
 }) => (
   <SettingsRow id={id} visible={visible}>
     <div className="flex w-full min-h-8 justify-between items-center gap-md">
-      <Label htmlFor={htmlFor} className="text-[13px] font-medium text-text-primary">
+      <Label
+        htmlFor={htmlFor}
+        className="min-w-0 text-[13px] leading-snug font-medium text-text-primary"
+      >
         {label}
       </Label>
       <div className="flex items-center gap-xs shrink-0">
@@ -186,7 +195,8 @@ export function SettingsDisclosure({
   return (
     <Button
       variant="ghost"
-      className="justify-between border-t border-border-subtle rounded-none py-sm"
+      wrapLabel
+      className="text-left justify-between border-t border-border-subtle rounded-none py-sm"
       aria-expanded={expanded}
       onClick={onToggle}
       data-testid={testId}

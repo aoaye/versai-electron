@@ -335,14 +335,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-xs py-0.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-1 shrink-0">
+      <div className="px-2xs py-0.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-1 shrink-0">
         <div className="flex items-center shrink-0">
           <Tabs
             size="sm"
             variant="underline"
             activeId={activeTab}
             onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
-            className="border-b-0 gap-0 [&_[role=tab]]:px-xs [&_[role=tab]>span]:hidden @[326px]:[&_[role=tab]>span]:flex"
+            className="border-b-0 gap-0 [&_[role=tab]]:px-2xs [&_[role=tab]>span]:hidden @[344px]:[&_[role=tab]>span]:flex"
             items={[
               {
                 id: 'songs',
@@ -392,11 +392,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 ? 'Select a song to add it to Agenda'
                 : 'Select verses to add them to Agenda'
           }
-          className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
+          className="h-7 px-1 gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
-          <Plus className="hidden @[260px]:block" size={13} weight="bold" />
-          <span className="hidden @[260px]:inline">Add to Agenda</span>
-          <span className="@[260px]:hidden">+ Agenda</span>
+          <Plus className="hidden @[280px]:block" size={13} weight="bold" />
+          <span className="hidden @[280px]:inline">Add to Agenda</span>
+          <span className="@[280px]:hidden">+ Agenda</span>
         </Button>
       </div>
 
@@ -406,7 +406,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             <div
               aria-label="Song actions"
               role="group"
-              className="flex items-center gap-xs px-xs pt-1"
+              className="flex flex-wrap shrink-0 items-center gap-1 px-1 pt-1"
             >
               {(Object.keys(songActions) as SongAction[]).map((id) => (
                 <Button
@@ -417,7 +417,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   type="button"
                   size="xs"
                   variant="ghost"
-                  className="h-6 gap-1 px-xs text-[11px] text-text-secondary hover:text-action-primary focus:ring-2 focus:ring-action-primary"
+                  className="h-6 gap-1 px-1 text-[11px] text-text-secondary hover:text-action-primary focus:ring-2 focus:ring-action-primary"
                   onClick={() => onSongAction(id)}
                 >
                   {id === 'new-song' ? <Plus size={13} /> : <UploadSimple size={13} />}

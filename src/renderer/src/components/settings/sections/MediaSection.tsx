@@ -190,13 +190,10 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
                 {installedBibles.map((bible) => (
                   <li key={bible.id} className="flex items-center gap-md py-xs">
                     <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate text-sm font-medium text-text-primary"
-                        title={bible.name}
-                      >
+                      <p className="text-sm font-medium text-text-primary" title={bible.name}>
                         {bible.name}
                       </p>
-                      <p className="text-xs text-text-secondary truncate">
+                      <p className="text-xs text-text-secondary">
                         {bible.language} · {bible.id}
                       </p>
                     </div>

@@ -67,7 +67,9 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
           )}
         >
           {item.icon}
-          {!iconOnly && <span>{item.label}</span>}
+          {!iconOnly && (
+            <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{item.label}</span>
+          )}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

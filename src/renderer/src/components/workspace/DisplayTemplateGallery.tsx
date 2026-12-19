@@ -60,11 +60,12 @@ export function DisplayTemplateGallery(): React.JSX.Element {
             key={template.id}
             type="button"
             variant="ghost"
-            className="h-auto min-w-0 flex-col justify-start gap-1 border border-border-subtle bg-background p-1 text-xs whitespace-normal hover:border-action-primary"
+            wrapLabel
+            className="flex-col justify-start gap-1 border border-border-subtle bg-background p-1 text-xs hover:border-action-primary"
             onClick={() => setEditing(template.id)}
           >
             <LayoutDiagram template={template} />
-            <span className="w-full [overflow-wrap:anywhere] leading-snug">{template.name}</span>
+            <span className="w-full leading-snug">{template.name}</span>
           </Button>
         ))}
       </div>

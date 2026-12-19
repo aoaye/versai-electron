@@ -70,3 +70,9 @@ The clearest difference was starting and ending the service. At 1024 px the oper
 ### Remaining usability and performance checks
 
 The minimum layout still has a dense toolbar, and several controls depend on icon recognition. Deck miniatures can be hard to read at that size. Evaluate first clicks and error recovery with new operators before treating scripted timings as evidence of intuitiveness. Compare real projector output, mixed scaling, keyboard-only navigation, a populated media library and sustained playback on production hardware. Include a physical phone for remote control and an independent receiver for NDI.
+
+## Library width and label visibility
+
+The CI restart test exposed a narrow Library header. The restored pane can be narrower than its nominal 220 px width. At 260 px, the longer Agenda action could force a second row. The compact header now reserves space for the action, keeps both tab names visible and adds the full action label and tab icons at wider breakpoints. The restart test checks both row alignment and clipping across the breakpoints. All 18 settings pages are checked for horizontal overflow and control text clipping at Large text and Spacious spacing.
+
+The [overflow guidance](../../ui-primitives.md#text-overflow-and-narrow-panes) describes the shared controls and test expectations. The [desktop roadmap](../../non-ai-roadmap.md) distinguishes remaining backlog items from new proposals and hardware checks.

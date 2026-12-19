@@ -77,6 +77,8 @@ test('settings separates setup tasks and finds advanced controls without changin
     await help.getByRole('button', { name: 'Open Appearance' }).click()
     await expect(nav('appearance')).toHaveAttribute('aria-current', 'page')
     await expect(row('operator-theme')).toBeVisible()
+    for (const name of ['Large', 'Spacious'])
+      await content.getByRole('radio', { name, exact: true }).click()
     for (const id of [
       'general',
       'appearance',
@@ -105,6 +107,25 @@ test('settings separates setup tasks and finds advanced controls without changin
           message: 'Settings overflow on ' + id
         })
         .toBeLessThanOrEqual(1)
+      await expect
+        .poll(
+          () =>
+            content
+              .locator('button, label, [data-settings-row] p')
+              .evaluateAll((elements) =>
+                elements
+                  .filter(
+                    (el) =>
+                      el.clientWidth &&
+                      el.textContent?.trim() &&
+                      !el.hasAttribute('title') &&
+                      (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+                  )
+                  .map((el) => el.textContent?.trim().slice(0, 60))
+              ),
+          { message: 'Clipped settings labels on ' + id }
+        )
+        .toEqual([])
       await page.screenshot({ path: test.info().outputPath(id + '.png') })
     }
   } finally {

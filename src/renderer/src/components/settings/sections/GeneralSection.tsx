@@ -281,13 +281,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                   key={template.id}
                   className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
                 >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
-                    <span className="font-semibold text-text-primary truncate">
-                      {template.name}
-                    </span>
-                    <span className="text-[10px] text-text-muted truncate">
-                      {template.description}
-                    </span>
+                  <div className="flex flex-col min-w-0 flex-1 pr-sm">
+                    <span className="font-semibold text-text-primary">{template.name}</span>
+                    <span className="text-xs text-text-muted">{template.description}</span>
                   </div>
                   <Button
                     variant="ghost"

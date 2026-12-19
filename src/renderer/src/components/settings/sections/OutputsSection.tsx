@@ -391,7 +391,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                       {outputType.icon}
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+                      <span className="text-2xs font-bold text-text-primary leading-tight">
                         {outputType.label}
                       </span>
                       <span className="text-2xs text-text-muted leading-tight">

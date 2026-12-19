@@ -77,7 +77,8 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
               key={id}
               variant="ghost"
               aria-pressed={current === id}
-              className="h-auto min-w-0 whitespace-normal p-1 flex-col justify-start items-stretch gap-xs rounded-lg text-xs border border-border-subtle aria-pressed:border-text-link aria-pressed:text-text-link"
+              wrapLabel
+              className="p-1 flex-col justify-start items-stretch gap-xs rounded-lg text-xs border border-border-subtle aria-pressed:border-text-link aria-pressed:text-text-link"
               onClick={() =>
                 change(
                   { [mode]: id },

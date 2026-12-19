@@ -38,11 +38,55 @@ test('operator palettes, accessibility and density persist without changing live
         }
         const library = page.getByTestId('song-library-browser')
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
-        const tab = await library.getByTestId('library-tab-scriptures').boundingBox()
-        const add = await library
-          .getByRole('button', { name: 'Add to Agenda', exact: true })
-          .boundingBox()
-        expect(tab && add && tab.x + tab.width <= add.x).toBe(true)
+        await expect(library).toBeVisible()
+        const actions = library.getByRole('group', { name: 'Song actions' })
+        await expect(actions.getByRole('button')).toHaveCount(2)
+        // The restored pane can be narrower than its nominal 220px Dockview minimum.
+        // Include both sides of the breakpoints for the full label and tab icons.
+        for (const width of ['', '205px', '214px', '260px', '279px', '280px', '343px', '344px']) {
+          if (width)
+            await library.evaluate((el, w) => {
+              el.style.width = w
+            }, width)
+          await expect
+            .poll(
+              () =>
+                library.evaluate((el) => {
+                  const pane = el.getBoundingClientRect()
+                  const tabs = el.querySelectorAll<HTMLElement>('[role="tab"]')
+                  const add = el.querySelector<HTMLElement>('[aria-label="Add to Agenda"]')
+                  const songs = el.querySelectorAll<HTMLElement>(
+                    '[aria-label="Song actions"] button'
+                  )
+                  const controls = [...tabs, add, ...songs]
+                  if (tabs.length !== 2 || !add || songs.length !== 2) return 'Missing controls'
+                  for (const button of controls) {
+                    if (!button) return 'Missing button'
+                    const box = button.getBoundingClientRect()
+                    if (
+                      !box.width ||
+                      box.left < pane.left - 1 ||
+                      box.right > pane.right + 1 ||
+                      button.scrollWidth > button.clientWidth + 1 ||
+                      button.scrollHeight > button.clientHeight + 1
+                    )
+                      return 'Clipped ' + button.textContent + ' at ' + pane.width
+                  }
+                  const lastTab = tabs[1].getBoundingClientRect()
+                  const action = add.getBoundingClientRect()
+                  if (
+                    lastTab.right > action.left ||
+                    lastTab.bottom <= action.top ||
+                    lastTab.top >= action.bottom
+                  )
+                    return 'Tabs and action do not share a row at ' + pane.width
+                  return 'fits'
+                }),
+              { message: 'Library width ' + (width || 'after relaunch') }
+            )
+            .toBe('fits')
+        }
+        await library.evaluate((el) => el.style.removeProperty('width'))
         await page.screenshot({ path: info.outputPath('compact-midnight.png') })
       }
       await settings.click()
