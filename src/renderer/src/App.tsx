@@ -38,6 +38,7 @@ import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
 import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
+import { ServiceExport } from './components/workspace/ServiceExport'
 import { PlanHistoryDialog } from './components/workspace/PlanHistoryDialog'
 import { AgendaSongDialog } from './components/workspace/AgendaSongDialog'
 import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
@@ -218,6 +219,7 @@ function App(): React.JSX.Element {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
   const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
 
@@ -2278,6 +2280,10 @@ function App(): React.JSX.Element {
           onNewPlan={() => setIsNewProjectModalOpen(true)}
           onOpenPlan={handleOpenPlan}
           onSavePlan={handleSavePlan}
+          onExportService={() => {
+            if (activeProject) setExportOpen(true)
+            else toast('Save your plan before exporting.', 'info')
+          }}
           onPlanHistory={(mode) => {
             if (!activeProject) {
               toast('Save the plan first using File → Save Plan.', 'info')
@@ -2833,6 +2839,13 @@ function App(): React.JSX.Element {
         onOpenRecent={handleOpenRecent}
       />
 
+      {exportOpen && activeProject && (
+        <ServiceExport
+          project={activeProject}
+          onClose={() => setExportOpen(false)}
+          onSaved={() => toast('Portable service exported.', 'success')}
+        />
+      )}
       {historyMode && activeProject && (
         <PlanHistoryDialog
           mode={historyMode}

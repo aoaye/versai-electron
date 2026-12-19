@@ -362,6 +362,19 @@ const api: VersaiAPI = {
     pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
   },
   project: {
+    reviewExport: (id, plan) => ipcRenderer.invoke('project:reviewExport', id, plan),
+    publishExport: (id, confirmed) => ipcRenderer.invoke('project:publishExport', id, confirmed),
+    cancelExport: (id) => ipcRenderer.invoke('project:cancelExport', id),
+    onExportProgress: (callback) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        id: string,
+        done: number,
+        total: number
+      ): void => callback(id, done, total)
+      ipcRenderer.on('project:exportProgress', handler)
+      return () => ipcRenderer.removeListener('project:exportProgress', handler)
+    },
     duplicate: (plan, name, date) => ipcRenderer.invoke('project:duplicate', plan, name, date),
     checkpoint: (plan, name) => ipcRenderer.invoke('project:checkpoint', plan, name),
     history: (plan) => ipcRenderer.invoke('project:history', plan),
