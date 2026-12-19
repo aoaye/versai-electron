@@ -41,27 +41,24 @@ test('operator palettes, accessibility and density persist without changing live
         await expect(library).toBeVisible()
         const actions = library.getByRole('group', { name: 'Song actions' })
         await expect(actions.getByRole('button')).toHaveCount(2)
-        // The restored pane can be narrower than its nominal 220px Dockview minimum.
-        // Include both sides of the breakpoints for the full label and tab icons.
-        for (const width of ['', '205px', '214px', '260px', '279px', '280px', '343px', '344px']) {
-          if (width)
-            await library.evaluate((el, w) => {
-              el.style.width = w
-            }, width)
-          await expect
-            .poll(
-              () =>
-                library.evaluate((el) => {
+        // Exercise the real restored pane before overriding widths. DejaVu Sans
+        // reproduces the wider Linux fallback when Inter isn't installed.
+        const checkHeader = (): Promise<string[]> =>
+          library.evaluate((el) => {
+            const errors: string[] = []
+            const tabs = el.querySelectorAll<HTMLElement>('[role="tab"]')
+            const add = el.querySelector<HTMLElement>('[aria-label="Add to Agenda"]')
+            const songs = el.querySelectorAll<HTMLElement>('[aria-label="Song actions"] button')
+            if (tabs.length !== 2 || !add || songs.length !== 2) return ['Missing Library controls']
+            const original = el.style.cssText
+            try {
+              for (const font of ['', 'DejaVu Sans']) {
+                el.style.fontFamily = font
+                for (const width of [0, 205, 214, 239, 240, 260, 279, 280, 343, 344]) {
+                  el.style.width = width ? width + 'px' : ''
                   const pane = el.getBoundingClientRect()
-                  const tabs = el.querySelectorAll<HTMLElement>('[role="tab"]')
-                  const add = el.querySelector<HTMLElement>('[aria-label="Add to Agenda"]')
-                  const songs = el.querySelectorAll<HTMLElement>(
-                    '[aria-label="Song actions"] button'
-                  )
-                  const controls = [...tabs, add, ...songs]
-                  if (tabs.length !== 2 || !add || songs.length !== 2) return 'Missing controls'
-                  for (const button of controls) {
-                    if (!button) return 'Missing button'
+                  const context = (font || 'default') + ' at ' + pane.width + 'px'
+                  for (const button of [...tabs, add, ...songs]) {
                     const box = button.getBoundingClientRect()
                     if (
                       !box.width ||
@@ -70,7 +67,7 @@ test('operator palettes, accessibility and density persist without changing live
                       button.scrollWidth > button.clientWidth + 1 ||
                       button.scrollHeight > button.clientHeight + 1
                     )
-                      return 'Clipped ' + button.textContent + ' at ' + pane.width
+                      errors.push(context + ' clipped ' + button.innerText)
                   }
                   const lastTab = tabs[1].getBoundingClientRect()
                   const action = add.getBoundingClientRect()
@@ -79,14 +76,17 @@ test('operator palettes, accessibility and density persist without changing live
                     lastTab.bottom <= action.top ||
                     lastTab.top >= action.bottom
                   )
-                    return 'Tabs and action do not share a row at ' + pane.width
-                  return 'fits'
-                }),
-              { message: 'Library width ' + (width || 'after relaunch') }
-            )
-            .toBe('fits')
-        }
-        await library.evaluate((el) => el.style.removeProperty('width'))
+                    errors.push(
+                      context + ' tabs and Agenda action must share one row without overlap'
+                    )
+                }
+              }
+            } finally {
+              el.style.cssText = original
+            }
+            return errors
+          })
+        await expect.poll(checkHeader).toEqual([])
         await page.screenshot({ path: info.outputPath('compact-midnight.png') })
       }
       await settings.click()

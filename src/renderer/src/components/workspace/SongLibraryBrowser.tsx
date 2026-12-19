@@ -335,14 +335,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-2xs py-0.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-1 shrink-0">
+      <div className="px-0.5 @[240px]:px-2xs py-0.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-0.5 shrink-0">
         <div className="flex items-center shrink-0">
           <Tabs
             size="sm"
             variant="underline"
             activeId={activeTab}
             onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
-            className="border-b-0 gap-0 [&_[role=tab]]:px-2xs [&_[role=tab]>span]:hidden @[344px]:[&_[role=tab]>span]:flex"
+            className="border-b-0 !gap-0 [&_[role=tab]]:px-0.5 @[240px]:[&_[role=tab]]:px-xs [&_[role=tab]>span]:hidden @[344px]:[&_[role=tab]>span]:flex"
             items={[
               {
                 id: 'songs',
@@ -392,7 +392,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 ? 'Select a song to add it to Agenda'
                 : 'Select verses to add them to Agenda'
           }
-          className="h-7 px-1 gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
+          className="h-7 px-0.5 @[240px]:px-1 gap-1 text-[11px] font-semibold text-action-primary hover:bg-action-primary/10 disabled:text-text-muted disabled:opacity-70"
         >
           <Plus className="hidden @[280px]:block" size={13} weight="bold" />
           <span className="hidden @[280px]:inline">Add to Agenda</span>
