@@ -70,7 +70,7 @@ describe('reconcileAgendaWithLibrary', () => {
     ).toBe(true)
   })
 
-  it('reconciles song edits into referencing Agenda items and active live output', async () => {
+  it('reconciles song edits into referencing Agenda items without changing active live output', async () => {
     useServiceFlowStore.setState({
       items: [
         {
@@ -101,6 +101,7 @@ describe('reconcileAgendaWithLibrary', () => {
       liveSlideId: 'song-s1-100-1'
     })
 
+    useOutputStore.setState({ liveOutputText: 'Old lyric' })
     await reconcileAgendaSongUpdate(
       {
         id: 's1',
@@ -122,15 +123,12 @@ describe('reconcileAgendaWithLibrary', () => {
     expect(flow.items[0]?.title).toBe('New Title')
     expect(flow.items[0]?.songVersionId).toBe('v2')
     expect(flow.slidesByItemId['song-s1-100']?.[0]?.text).toContain('Amazing new verse')
-    expect(usePresentationStore.getState().liveSlides[0]?.text).toContain('Amazing new verse')
-    expect(useOutputStore.getState().liveOutputText).toContain('Amazing new verse')
+    expect(usePresentationStore.getState().liveSlides[0]?.text).toBe('Old lyric')
+    expect(useOutputStore.getState().liveOutputText).toBe('Old lyric')
     const { syncLyricTrackingForLiveItem } = jest.requireMock(
       '../../../src/renderer/src/live/lyricTrackingLiveBind'
     )
-    expect(syncLyricTrackingForLiveItem).toHaveBeenCalledWith(
-      expect.objectContaining({ runId: 'run-1' })
-    )
-
+    expect(syncLyricTrackingForLiveItem).not.toHaveBeenCalled()
     // Pinned item keeps its frozen version and slides on version bump while title updates
     expect(flow.items[1]?.title).toBe('New Title')
     expect(flow.items[1]?.songVersionId).toBe('v1')
@@ -161,6 +159,7 @@ describe('reconcileAgendaWithLibrary', () => {
       }
     })
 
+    usePresentationStore.setState({ liveSlides: [{ id: 's1', text: 'Before' }], liveSlideId: 's1' })
     reconcileAgendaDeckUpdate({
       id: 'deck-1',
       title: 'Updated Deck',
@@ -177,7 +176,7 @@ describe('reconcileAgendaWithLibrary', () => {
     expect(flow.items[0]?.title).toBe('Updated Deck')
     expect(flow.items[0]?.loop).toBe(true)
     expect(flow.slidesByItemId['pres-1']?.[0]?.text).toBe('After')
-    expect(usePresentationStore.getState().liveSlides[0]?.text).toBe('After')
+    expect(usePresentationStore.getState().liveSlides[0]?.text).toBe('Before')
     expect(flow.slidesByItemId['pres-unlinked']?.[0]?.text).toBe('Keep me')
   })
 
@@ -225,7 +224,7 @@ describe('reconcileAgendaWithLibrary', () => {
     )
     expect(slide.elements?.[0]?.imagePath).toBe('D:\\Relinked\\loop.mp4')
     expect(useMediaStore.getState().previewBackgroundMedia).toBe('D:\\Relinked\\loop.mp4')
-    expect(useMediaStore.getState().liveBackgroundMedia).toBe('D:\\Relinked\\loop.mp4')
+    expect(useMediaStore.getState().liveBackgroundMedia).toBe('c:/missing/loop.mp4')
   })
 
   it('prevents song id prefix collisions and handles oldPath: null + videoPath/posterPath + live loop sync', async () => {
@@ -321,9 +320,9 @@ describe('reconcileAgendaWithLibrary', () => {
       createdAt: new Date(),
       updatedAt: new Date()
     })
-    expect(usePresentationStore.getState().loop).toBe(true)
-    expect(usePresentationStore.getState().liveSlideId).toBe('new-slide-1')
-    expect(useOutputStore.getState().liveOutputText).toBe('Updated slide text')
+    expect(usePresentationStore.getState().loop).toBe(false)
+    expect(usePresentationStore.getState().liveSlideId).toBe('old-slide-id')
+    expect(useOutputStore.getState().liveOutputText).toBe('')
   })
 
   it('wires songDocumentSave, slideDeckDocumentSave, and convertSlideDeckToNative to agenda reconciliation', async () => {

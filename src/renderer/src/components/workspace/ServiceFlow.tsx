@@ -64,6 +64,7 @@ export interface ServiceFlowProps {
   onRenameItem?: (id: string, newTitle: string) => void
   onMoveUp?: (id: string) => void
   onMoveDown?: (id: string) => void
+  onEditSong?: (id: string) => void
   onEditNotes?: (id: string) => void
   onClearAll?: () => void
   onApplyTemplate?: () => void
@@ -100,6 +101,7 @@ interface SortableItemProps {
   onRenameItem?: (id: string, newTitle: string) => void
   onMoveUp?: (id: string) => void
   onMoveDown?: (id: string) => void
+  onEditSong?: (id: string) => void
   onEditNotes?: (id: string) => void
 }
 
@@ -116,6 +118,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
   onRenameItem,
   onMoveUp,
   onMoveDown,
+  onEditSong,
   onEditNotes
 }) => {
   const [isEditing, setIsEditing] = useState(false)
@@ -189,6 +192,13 @@ const SortableItem: React.FC<SortableItemProps> = ({
     })
   }
 
+  if (item.type === 'song' && onEditSong)
+    dropdownItems.push({
+      id: 'lyrics',
+      label: 'Edit lyrics',
+      icon: <FileText size={12} />,
+      onClick: () => onEditSong(item.id)
+    })
   dropdownItems.push({
     id: 'notes',
     label: 'Edit Notes',
@@ -332,6 +342,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onRenameItem,
   onMoveUp,
   onMoveDown,
+  onEditSong,
   onEditNotes,
   onClearAll,
   onApplyTemplate,
@@ -582,6 +593,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                   onRenameItem={onRenameItem}
                   onMoveUp={onMoveUp}
                   onMoveDown={onMoveDown}
+                  onEditSong={onEditSong}
                   onEditNotes={onEditNotes}
                 />
               ))}

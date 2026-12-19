@@ -7,14 +7,8 @@ import type {
 } from '../../../shared/types'
 import { mediaPathsMatch, normalizeMediaPathForMatch } from '../../../shared/mediaPath'
 import { isLocalFileUrl, toLocalFileUrl } from '../../../shared/utils'
-import { syncLiveOutputText } from '../live/liveOutputSync'
-import {
-  parseLibrarySongIdFromAgendaItemId,
-  syncLyricTrackingForLiveItem
-} from '../live/lyricTrackingLiveBind'
+import { parseLibrarySongIdFromAgendaItemId } from '../live/lyricTrackingLiveBind'
 import { useMediaStore } from '../stores/mediaStore'
-import { usePresentationStore } from '../stores/presentationStore'
-import { useServiceEventStore } from '../stores/serviceEventStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { lyricsToSlidesWithDisplayFit } from '../utils/lyricsSlidesWithDisplayFit'
@@ -34,29 +28,6 @@ function matchesLibrarySong(item: ProjectItem, songId: string): boolean {
   return parseLibrarySongIdFromAgendaItemId(item.id) === songId
 }
 
-function syncActiveLivePresentation(
-  itemId: string,
-  nextSlides: ProjectSlide[],
-  loop?: boolean
-): void {
-  if (useServiceFlowStore.getState().liveId !== itemId) return
-  const pres = usePresentationStore.getState()
-  if (typeof loop === 'boolean') {
-    pres.setLoop(loop)
-  }
-  pres.setLiveSlides(nextSlides)
-  const matched = nextSlides.find((s) => s.id === pres.liveSlideId) ?? nextSlides[0] ?? null
-  if (matched) {
-    if (pres.liveSlideId !== matched.id) {
-      pres.setLiveSlideId(matched.id)
-    }
-    syncLiveOutputText(matched.text || '')
-  } else {
-    pres.setLiveSlideId('')
-    syncLiveOutputText('')
-  }
-}
-
 export async function reconcileAgendaSongUpdate(
   song: SongWithTags,
   options?: { respectPinnedPolicy?: boolean }
@@ -70,7 +41,7 @@ export async function reconcileAgendaSongUpdate(
   const itemsToReproject: ProjectItem[] = []
 
   const nextItems = flow.items.map((item) => {
-    if (!matchesLibrarySong(item, song.id)) {
+    if (item.serviceLyrics !== undefined || !matchesLibrarySong(item, song.id)) {
       return item
     }
     const isPinnedAtDifferentVersion =
@@ -128,22 +99,6 @@ export async function reconcileAgendaSongUpdate(
   })
   if (!items.some((item, i) => item !== latestFlow.items[i])) return
   latestFlow.commitDraft({ items, slidesByItemId, activeId: latestFlow.activeId })
-  for (const item of itemsToReproject) {
-    const newSlides = projected.get(item.id)
-    if (!newSlides || slidesByItemId[item.id] !== newSlides) continue
-    syncActiveLivePresentation(item.id, newSlides)
-    const openRun = useServiceEventStore.getState().openRun
-    if (latestFlow.liveId === item.id && openRun?.status === 'ACTIVE') {
-      const updatedItem = items.find((candidate) => candidate.id === item.id) ?? item
-      const activeSlideId = usePresentationStore.getState().liveSlideId || newSlides[0]?.id
-      void syncLyricTrackingForLiveItem({
-        runId: openRun.id,
-        nextItem: updatedItem,
-        initialSlideId: activeSlideId,
-        slides: newSlides
-      })
-    }
-  }
 }
 
 export function reconcileAgendaDeckUpdate(deck: SlideInfo): void {
@@ -176,11 +131,6 @@ export function reconcileAgendaDeckUpdate(deck: SlideInfo): void {
   const slidesByItemId = { ...flow.slidesByItemId }
   for (const [id, parsed] of parsedByItem) slidesByItemId[id] = parsed.slides
   flow.commitDraft({ items: nextItems, slidesByItemId, activeId: flow.activeId })
-
-  for (const item of matching) {
-    const parsed = parsedByItem.get(item.id)!
-    syncActiveLivePresentation(item.id, parsed.slides, parsed.loop)
-  }
 }
 
 function rewriteMatchingPath(
@@ -291,20 +241,10 @@ export function reconcileAgendaMediaRelink(relinks: readonly MediaRelinkEntry[])
       slidesByItemId: slidesChanged ? nextSlidesByItemId : flow.slidesByItemId,
       activeId: flow.activeId
     })
-  if (slidesChanged) {
-    if (flow.liveId && nextSlidesByItemId[flow.liveId]) {
-      syncActiveLivePresentation(flow.liveId, nextSlidesByItemId[flow.liveId])
-    }
-  }
-
   const mediaState = useMediaStore.getState()
   const nextPreview = rewriteMatchingPath(mediaState.previewBackgroundMedia, effectiveRelinks)
   if (nextPreview !== undefined && nextPreview !== mediaState.previewBackgroundMedia) {
     mediaState.setPreviewBackgroundMedia(nextPreview)
-  }
-  const nextLiveBg = rewriteMatchingPath(mediaState.liveBackgroundMedia, effectiveRelinks)
-  if (nextLiveBg !== undefined && nextLiveBg !== mediaState.liveBackgroundMedia) {
-    mediaState.setLiveBackgroundMedia(nextLiveBg)
   }
 }
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import {
   closeRehearsal,
+  createE2eUserDataDir,
   dismissLaunchOverlay,
   launchVersai,
   waitForMainWindow
@@ -135,6 +136,73 @@ test('Shift+Enter presents the searched song instead of the previous preview', a
     await input.press('Shift+Enter')
     await expect(page.getByTestId('live-monitor-box')).toContainText(/Be Thou/i)
     await expect(page.getByTestId('live-monitor-box')).not.toContainText('How sweet')
+  } finally {
+    await closeRehearsal(app)
+  }
+})
+
+test('editing a song in the agenda keeps the last take on air', async () => {
+  test.setTimeout(60000)
+  const userDataDir = createE2eUserDataDir()
+  const planPath = join(userDataDir, 'Reprise.json')
+  let app = await launchVersai({ userDataDir })
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    const library = page.getByTestId('song-library-browser')
+    await library.getByText('Amazing Grace', { exact: true }).first().click()
+    await library.getByRole('button', { name: 'Add to Agenda' }).click()
+    const agenda = page.getByTestId('service-flow')
+    const song = agenda.getByText('Amazing Grace', { exact: true }).last()
+    await song.dblclick()
+    const live = page.getByTestId('live-monitor-box')
+    await expect(live).toContainText('How sweet')
+    await page
+      .getByRole('dialog', { name: 'Start service?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click({ timeout: 4000 })
+    async function edit(): Promise<void> {
+      await song.hover()
+      await agenda.getByLabel('Item options').last().click()
+      await page.getByText('Edit lyrics', { exact: true }).click()
+    }
+    await edit()
+    await page.getByLabel('Service lyrics').fill('Special closing chorus')
+    await page.getByText('Save to service', { exact: true }).click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('Special closing chorus')
+    await expect(live).toContainText('How sweet')
+    await edit()
+    await page.getByText('Compare with library').click()
+    await expect(page.getByLabel('Library lyrics')).toHaveValue(/How sweet/)
+    await page.getByText('Use library version in service').click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('How sweet')
+    await agenda.getByLabel('Undo', { exact: true }).click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('Special closing chorus')
+    await expect(live).toContainText('How sweet')
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
+    }, planPath)
+    const warning = page.getByTestId('no-plan-banner')
+    await warning.getByRole('button', { name: 'Save Plan' }).click()
+    await expect(warning).toHaveCount(0)
+    await closeRehearsal(app)
+    app = await launchVersai({ userDataDir })
+    const reopened = await waitForMainWindow(app)
+    await dismissLaunchOverlay(reopened)
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, planPath)
+    await reopened
+      .getByRole('button', { name: 'File', exact: true })
+      .first()
+      .click({ timeout: 5000 })
+    await reopened.getByRole('menuitem', { name: /Open Plan/ }).click({ timeout: 5000 })
+    await expect(reopened.getByText('Opened plan: Reprise', { exact: true })).toBeVisible()
+    const restored = reopened.getByTestId('service-flow')
+    await restored.getByText('Amazing Grace', { exact: true }).last().hover()
+    await restored.getByLabel('Item options').last().click()
+    await reopened.getByText('Edit lyrics', { exact: true }).click()
+    await expect(reopened.getByLabel('Service lyrics')).toHaveValue('Special closing chorus')
   } finally {
     await closeRehearsal(app)
   }

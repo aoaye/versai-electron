@@ -48,6 +48,7 @@ export const OutputPreview: React.FC = () => {
   const isTimerActive = countdownDisplay.isActive
   const countdownTimeLeft = countdownDisplay.secondsLeft
   const activeId = useServiceFlowStore((s) => s.activeId)
+  const captured = useServiceFlowStore((s) => s.liveItem)
   const liveId = useServiceFlowStore((s) => s.liveId)
   const items = useServiceFlowStore((s) => s.items)
   const slidesByItemId = useServiceFlowStore((s) => s.slidesByItemId)
@@ -224,7 +225,12 @@ export const OutputPreview: React.FC = () => {
     Boolean(secondaryTranslationId)
   )
   const previewItem = activeId ? items.find((item) => item.id === activeId) : undefined
-  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const liveItem =
+    captured?.id === liveId
+      ? captured
+      : liveId
+        ? items.find((item) => item.id === liveId)
+        : undefined
   const previewContentType: DisplayContentType = resolveContentTypeForCue({
     itemType: previewItem?.type,
     slide: activePreviewSlide

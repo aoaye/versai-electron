@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import type { DisplayContentType } from '../../../shared/displayTemplates'
 import type { StageSelectorContext } from '../../../shared/stageProfiles'
-import type { OpenOutputWindowsState, OutputMode, ProjectSlide } from '../../../shared/types'
+import type {
+  OpenOutputWindowsState,
+  OutputMode,
+  ProjectItem,
+  ProjectSlide
+} from '../../../shared/types'
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
 export interface FrozenOutputSnapshot {
@@ -10,6 +15,7 @@ export interface FrozenOutputSnapshot {
   liveOutputText: string
   liveBackgroundMedia: string
   previewMediaAtFreeze?: string
+  liveItem?: ProjectItem
   liveId: string
   liveContentType?: DisplayContentType
   itemNotes: string | null

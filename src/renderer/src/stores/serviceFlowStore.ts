@@ -56,6 +56,7 @@ function snapshot({ items, slidesByItemId, activeId }: AgendaSnapshot): AgendaSn
 }
 
 export interface ServiceFlowState extends AgendaSnapshot {
+  liveItem?: ProjectItem
   liveId: string
   past: AgendaSnapshot[]
   future: AgendaSnapshot[]
@@ -63,7 +64,7 @@ export interface ServiceFlowState extends AgendaSnapshot {
   loadDraft: (next: AgendaSnapshot) => void
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
-  setLiveId: (id: string) => void
+  setLiveId: (id: string, captured?: ProjectItem) => void
   setSlidesForItem: (itemId: string, slides: ProjectSlide[]) => void
   patchSlidesForItem: (itemId: string, updater: (prev: ProjectSlide[]) => ProjectSlide[]) => void
   replaceAllSlides: (record: SlidesByItemId) => void
@@ -116,7 +117,8 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
     state.commitDraft({ items, slidesByItemId, activeId })
   },
   setActiveId: (activeId) => set({ activeId }),
-  setLiveId: (liveId) => set({ liveId }),
+  setLiveId: (liveId, captured) =>
+    set((state) => ({ liveId, liveItem: captured ?? state.items.find((i) => i.id === liveId) })),
   setSlidesForItem: (id, slides) => {
     const state = get()
     if (state.slidesByItemId[id] === slides) return

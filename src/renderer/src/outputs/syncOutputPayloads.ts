@@ -61,8 +61,13 @@ export function syncOutputPayloads(): void {
     audioRoutingEnabled: Boolean(activeRoutingProfile?.enabled),
     streamBackgroundMode: outputs?.stream?.backgroundMode
   })
-  const { liveId, items } = useServiceFlowStore.getState()
-  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const { liveId, items, liveItem: captured } = useServiceFlowStore.getState()
+  const liveItem =
+    captured?.id === liveId
+      ? captured
+      : liveId
+        ? items.find((item) => item.id === liveId)
+        : undefined
   const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
   const chordCtx = getStageChordContextCache()
 
