@@ -67,12 +67,58 @@ describe('serviceFlowStore — plan slides helpers (VRS-062)', () => {
     expect(getSlidesForItem('opening')).toEqual([])
   })
 
-  it('does not push slides into undo history when items change', () => {
-    act(() => {
-      useServiceFlowStore.getState().setSlidesForItem('x', [{ id: 'x1', text: 'Keep' }])
-      useServiceFlowStore.getState().setItems([{ id: 'x', title: 'X', type: 'song' }])
-      useServiceFlowStore.getState().undo()
+  it('restores repeated songs, slides, notes and selection without changing Live', () => {
+    const store = useServiceFlowStore.getState()
+    const first = { id: 'a', title: 'Hymn', type: 'song' as const, librarySongId: 'shared' }
+    const repeat = { ...first, id: 'b', notes: 'Chorus twice' }
+    const slides = { a: [{ id: 'one', text: 'Verse' }], b: [{ id: 'two', text: 'Chorus' }] }
+    store.loadDraft({ items: [first, repeat], slidesByItemId: slides, activeId: 'b' })
+    store.setItems([first])
+    expect(useServiceFlowStore.getState()).toMatchObject({
+      activeId: 'a',
+      slidesByItemId: { a: slides.a }
     })
-    expect(getSlidesForItem('x')).toEqual([{ id: 'x1', text: 'Keep' }])
+    expect(getSlidesForItem('b')).toEqual([])
+    store.setLiveId('on-air')
+    store.undo()
+    expect(useServiceFlowStore.getState()).toMatchObject({
+      items: [first, repeat],
+      activeId: 'b',
+      liveId: 'on-air'
+    })
+    expect(getSlidesForItem('b')).toBe(slides.b)
+    store.redo()
+    expect(getSlidesForItem('b')).toEqual([])
+    expect(useServiceFlowStore.getState().liveId).toBe('on-air')
+    store.undo()
+    store.patchSlidesForItem('b', (prev) => [...prev, { id: 'three', text: 'Amen' }])
+    expect(store.canRedo()).toBe(false)
+    store.undo()
+    expect(getSlidesForItem('b')).toBe(slides.b)
+    store.redo()
+    expect(getSlidesForItem('b')).toHaveLength(2)
+    store.loadDraft({ items: [], slidesByItemId: {}, activeId: '' })
+    expect(store.canRedo() || store.canUndo()).toBe(false)
+  })
+
+  it('bounds history and shares slide arrays across reorders and note edits', () => {
+    const store = useServiceFlowStore.getState()
+    const items = Array.from({ length: 1000 }, (_, i) => ({
+      id: String(i),
+      type: 'song' as const,
+      title: 'Song'
+    }))
+    const slidesByItemId = Object.fromEntries(
+      items.map((item) => [item.id, [{ id: item.id, text: 'Verse' }]])
+    )
+    store.loadDraft({ items, slidesByItemId, activeId: '1' })
+    for (let i = 0; i < 110; i++)
+      store.setItems([{ ...items[0], notes: String(i) }, ...items.slice(1)])
+    store.setItems([...items].reverse())
+    store.undo()
+    const current = useServiceFlowStore.getState()
+    expect(current.items[0].notes).toBe('109')
+    expect(current.past.length + current.future.length).toBe(100)
+    expect(current.past.every((frame) => frame.slidesByItemId === slidesByItemId)).toBe(true)
   })
 })

@@ -1,3 +1,4 @@
+import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
@@ -60,4 +61,29 @@ it('rejects malformed or duplicate agenda entries and preserves the previous sav
   expect((await save({}, data!.metadata, [item], { a: [null] })).success).toBe(false)
   expect((await open(data!.metadata.path)).data?.items).toEqual([item])
   expect(await fs.readdir(dir)).toEqual(['Sunday.json'])
+})
+
+it('saves and reopens the pre-template Agenda after undo', async () => {
+  const { data } = await create()
+  const draft = {
+    items: [{ id: 'a', title: 'Reading', type: 'scripture' as const, notes: 'Read slowly' }],
+    slidesByItemId: { a: [{ id: 'one', text: 'Opening' }] },
+    activeId: 'a'
+  }
+  const store = useServiceFlowStore.getState()
+  store.loadDraft(draft)
+  store.commitDraft({
+    items: [{ id: 'b', title: 'Title', type: 'other' }],
+    slidesByItemId: { b: [{ id: 'two', text: 'Template' }] },
+    activeId: 'b'
+  })
+  store.undo()
+  const current = useServiceFlowStore.getState()
+  expect(
+    (await handlers.get('project:save')!({}, data!.metadata, current.items, current.slidesByItemId))
+      .success
+  ).toBe(true)
+  const reopened = (await open(data!.metadata.path)).data!
+  expect(reopened.items).toEqual(draft.items)
+  expect(reopened.slidesData).toEqual(draft.slidesByItemId)
 })

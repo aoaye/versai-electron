@@ -10,12 +10,13 @@ export interface CommitAgendaPlanDeps {
 }
 
 export function commitAgendaPlan(plan: AgendaAddPlan, deps: CommitAgendaPlanDeps): void {
-  useServiceFlowStore.getState().setSlidesForItem(plan.item.id, plan.slides)
-  useServiceFlowStore
-    .getState()
-    .setItems(insertAgendaItems(deps.items, deps.activeId, plan.item, plan.insert))
+  const flow = useServiceFlowStore.getState()
+  const select = plan.select === 'always' || deps.items.length === 0
+  flow.commitDraft({
+    items: insertAgendaItems(deps.items, deps.activeId, plan.item, plan.insert),
+    slidesByItemId: { ...flow.slidesByItemId, [plan.item.id]: plan.slides },
+    activeId: select ? plan.item.id : flow.activeId
+  })
   deps.markDirty()
-  if (plan.select === 'always' || deps.items.length === 0) {
-    deps.selectItem(plan.item.id)
-  }
+  if (select) deps.selectItem(plan.item.id)
 }

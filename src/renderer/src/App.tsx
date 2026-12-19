@@ -379,14 +379,10 @@ function App(): React.JSX.Element {
     slidesByItemId,
     setActiveId: setActiveServiceId,
     setItems,
-    setSlidesForItem,
-    replaceAllSlides,
-    clearAllSlides,
-    undo,
-    redo,
+    commitDraft,
+    loadDraft,
     canUndo,
-    canRedo,
-    clearHistory
+    canRedo
   } = useServiceFlowStore()
   const mostUsedSongs = useSongStore((s) => s.mostUsedSongs)
   const {
@@ -1353,6 +1349,26 @@ function App(): React.JSX.Element {
     [toast]
   )
 
+  const navigateHistory = useCallback(
+    (direction: 'undo' | 'redo'): void => {
+      const before = useServiceFlowStore.getState()
+      before[direction]()
+      const after = useServiceFlowStore.getState()
+      if (before === after) return
+      setHasUnsavedChanges(true)
+      if (before.activeId !== after.activeId) {
+        clearTransientPreviewSlides()
+        setActiveSlideId(after.slidesByItemId[after.activeId]?.[0]?.id ?? '')
+        const selected = after.items.find((item) => item.id === after.activeId)
+        if (selected?.type === 'media') setPreviewBackgroundMedia(selected.filePath ?? '')
+        else clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+      }
+    },
+    [clearTransientPreviewSlides, setActiveSlideId, setPreviewBackgroundMedia]
+  )
+  const undo = useCallback(() => navigateHistory('undo'), [navigateHistory])
+  const redo = useCallback(() => navigateHistory('redo'), [navigateHistory])
+
   const handleRemoveItem = (id: string): void => {
     const itemToRemove = items.find((item) => item.id === id)
     if (!itemToRemove) return
@@ -1387,19 +1403,20 @@ function App(): React.JSX.Element {
     }
 
     const targetSlides = getSlidesForItem(id)
-    setSlidesForItem(
-      newId,
-      targetSlides.map((slide, index) => ({
-        ...slide,
-        id: `${newId}-${index + 1}`
-      }))
-    )
+    const copies = targetSlides.map((slide, index) => ({
+      ...slide,
+      id: `${newId}-${index + 1}`
+    }))
 
     const index = items.findIndex((item) => item.id === id)
     const newItems = [...items]
     newItems.splice(index + 1, 0, newItem)
 
-    setItems(newItems)
+    commitDraft({
+      items: newItems,
+      slidesByItemId: { ...slidesByItemId, [newId]: copies },
+      activeId: activeServiceId
+    })
     setHasUnsavedChanges(true)
     toast(`Duplicated "${targetItem.title}"`, 'success')
   }
@@ -1473,11 +1490,11 @@ function App(): React.JSX.Element {
     (projectData: ProjectData): void => {
       setActiveProject(projectData.metadata)
       addRecentProject(projectData.metadata)
-      clearHistory()
-
-      replaceAllSlides(projectData.slidesData)
-
-      setItems(migrateScriptureProjectItems(projectData.items), true)
+      loadDraft({
+        items: migrateScriptureProjectItems(projectData.items),
+        slidesByItemId: projectData.slidesData,
+        activeId: projectData.items[0]?.id ?? ''
+      })
 
       if (projectData.items.length > 0) {
         const firstItemId = projectData.items[0].id
@@ -1500,15 +1517,7 @@ function App(): React.JSX.Element {
         setWorkspaceActivePanelId
       )
     },
-    [
-      addRecentProject,
-      clearHistory,
-      replaceAllSlides,
-      setItems,
-      setActiveServiceId,
-      clearTransientPreviewSlides,
-      setActiveSlideId
-    ]
+    [addRecentProject, loadDraft, setActiveServiceId, clearTransientPreviewSlides, setActiveSlideId]
   )
 
   const openPlanFile = useCallback(
@@ -1691,10 +1700,7 @@ function App(): React.JSX.Element {
         )
         if (!selectedTemplate) return
 
-        // 1. Wipe existing timeline items and slide contents
-        clearAllSlides()
-
-        // 2. Generate template items and slides (fit+paginate generated plain text)
+        const before = useServiceFlowStore.getState()
         const settings = useSettingsStore.getState()
         const { items: newItems, slidesByItemId: newSlidesByItemId } =
           await expandServiceTemplateWithDisplayFit(selectedTemplate, {
@@ -1702,13 +1708,17 @@ function App(): React.JSX.Element {
             assignments: settings.displayTemplateAssignments,
             defaultPresentationFont: settings.defaultPresentationFont
           })
-        replaceAllSlides(newSlidesByItemId)
+        const current = useServiceFlowStore.getState()
+        if (current.items !== before.items || current.slidesByItemId !== before.slidesByItemId) {
+          toast('Agenda changed while preparing the template. Try again.', 'warning')
+          return
+        }
+        commitDraft({
+          items: newItems,
+          slidesByItemId: newSlidesByItemId,
+          activeId: newItems[0]?.id ?? ''
+        })
 
-        // 3. Update store timeline
-        setItems(newItems, true)
-        clearHistory()
-
-        // 4. Update selections
         if (newItems.length > 0) {
           const firstItemId = newItems[0].id
           setActiveServiceId(firstItemId)
@@ -1728,10 +1738,7 @@ function App(): React.JSX.Element {
     },
     [
       customTemplates,
-      clearAllSlides,
-      replaceAllSlides,
-      setItems,
-      clearHistory,
+      commitDraft,
       setActiveServiceId,
       clearTransientPreviewSlides,
       setActiveSlideId,

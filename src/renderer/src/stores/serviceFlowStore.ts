@@ -42,14 +42,25 @@ export const INITIAL_SLIDES_BY_ITEM_ID: Record<string, ProjectSlide[]> = {
 
 export type SlidesByItemId = Record<string, ProjectSlide[]>
 
-export interface ServiceFlowState {
+export interface AgendaSnapshot {
   items: ProjectItem[]
-  activeId: string
-  liveId: string
-  past: ProjectItem[][]
-  future: ProjectItem[][]
-  /** Per-agenda-item slides — shared model for UI, save, and autosave. Not in undo (VRS-085). */
   slidesByItemId: SlidesByItemId
+  activeId: string
+}
+
+// Draft edits replace arrays rather than modifying them. History shares unchanged
+// payloads. Live identity and the on-air presentation stay outside this history.
+const HISTORY_LIMIT = 100
+function snapshot({ items, slidesByItemId, activeId }: AgendaSnapshot): AgendaSnapshot {
+  return { items, slidesByItemId, activeId }
+}
+
+export interface ServiceFlowState extends AgendaSnapshot {
+  liveId: string
+  past: AgendaSnapshot[]
+  future: AgendaSnapshot[]
+  commitDraft: (next: AgendaSnapshot) => void
+  loadDraft: (next: AgendaSnapshot) => void
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
   setLiveId: (id: string) => void
@@ -71,64 +82,64 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
   past: [],
   future: [],
   slidesByItemId: { ...INITIAL_SLIDES_BY_ITEM_ID },
+  loadDraft: (next) => set({ ...snapshot(next), past: [], future: [] }),
+  commitDraft: (next) =>
+    set((state) => {
+      if (
+        state.items === next.items &&
+        state.slidesByItemId === next.slidesByItemId &&
+        state.activeId === next.activeId
+      )
+        return state
+      return {
+        ...snapshot(next),
+        past: [...state.past.slice(1 - HISTORY_LIMIT), snapshot(state)],
+        future: []
+      }
+    }),
   setItems: (items, skipHistory = false) => {
-    const currentItems = get().items
+    const state = get()
     if (skipHistory) {
-      set({ items })
+      state.loadDraft({ ...state, items })
       return
     }
-    // Only push if items are actually different to prevent duplicate undo entries
-    if (currentItems !== items) {
-      set({
-        past: [...get().past, currentItems],
-        future: [],
-        items
-      })
-    }
+    if (items === state.items) return
+    const ids = new Set(items.map((item) => item.id))
+    const slidesByItemId = Object.keys(state.slidesByItemId).some((id) => !ids.has(id))
+      ? Object.fromEntries(Object.entries(state.slidesByItemId).filter(([id]) => ids.has(id)))
+      : state.slidesByItemId
+    const oldIndex = state.items.findIndex((item) => item.id === state.activeId)
+    const activeId =
+      oldIndex >= 0 && !ids.has(state.activeId)
+        ? (items[Math.min(oldIndex, items.length - 1)]?.id ?? '')
+        : state.activeId
+    state.commitDraft({ items, slidesByItemId, activeId })
   },
   setActiveId: (activeId) => set({ activeId }),
   setLiveId: (liveId) => set({ liveId }),
-  setSlidesForItem: (itemId, slides) => {
-    set({
-      slidesByItemId: {
-        ...get().slidesByItemId,
-        [itemId]: slides
-      }
-    })
+  setSlidesForItem: (id, slides) => {
+    const state = get()
+    if (state.slidesByItemId[id] === slides) return
+    state.commitDraft({ ...state, slidesByItemId: { ...state.slidesByItemId, [id]: slides } })
   },
-  patchSlidesForItem: (itemId, updater) => {
-    const prev = get().slidesByItemId[itemId] || []
-    set({
-      slidesByItemId: {
-        ...get().slidesByItemId,
-        [itemId]: updater(prev)
-      }
-    })
-  },
-  replaceAllSlides: (record) => set({ slidesByItemId: { ...record } }),
-  clearAllSlides: () => set({ slidesByItemId: {} }),
-  undo: () => {
-    const { past, items, future } = get()
-    if (past.length === 0) return
-    const previous = past[past.length - 1]
-    const remainingPast = past.slice(0, past.length - 1)
-    set({
-      past: remainingPast,
-      future: [items, ...future],
-      items: previous
-    })
-  },
-  redo: () => {
-    const { past, items, future } = get()
-    if (future.length === 0) return
-    const next = future[0]
-    const remainingFuture = future.slice(1)
-    set({
-      past: [...past, items],
-      future: remainingFuture,
-      items: next
-    })
-  },
+  patchSlidesForItem: (id, updater) =>
+    get().setSlidesForItem(id, updater(get().slidesByItemId[id] ?? [])),
+  replaceAllSlides: (record) => get().commitDraft({ ...get(), slidesByItemId: record }),
+  clearAllSlides: () => get().replaceAllSlides({}),
+  undo: () =>
+    set((state) => {
+      const previous = state.past.at(-1)
+      return previous
+        ? { ...previous, past: state.past.slice(0, -1), future: [snapshot(state), ...state.future] }
+        : state
+    }),
+  redo: () =>
+    set((state) => {
+      const next = state.future[0]
+      return next
+        ? { ...next, past: [...state.past, snapshot(state)], future: state.future.slice(1) }
+        : state
+    }),
   canUndo: () => get().past.length > 0,
   canRedo: () => get().future.length > 0,
   clearHistory: () => set({ past: [], future: [] })
