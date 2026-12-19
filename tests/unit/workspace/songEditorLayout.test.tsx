@@ -59,7 +59,7 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     const editor = createRef<SongEditorRef>()
     render(<SongEditor ref={editor} song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
     await waitFor(() => expect(listModels).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics from a recording' }))
     fireEvent.change(screen.getByLabelText('Song name'), { target: { value: 'Rehearsal' } })
     fireEvent.change(screen.getByLabelText(/Split marker/), { target: { value: 'xxx' } })
     fireEvent.change(screen.getByLabelText('Lyric draft'), {
@@ -76,7 +76,7 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     })
     expect((screen.getByLabelText('Title *') as HTMLInputElement).value).toBe('Untitled Song')
     expect((screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement).value).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics from a recording' }))
     expect((screen.getByLabelText(/Split marker/) as HTMLInputElement).value).toBe('xxx')
     localStorage.clear()
   })
@@ -278,6 +278,59 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
       ['Hymn', 'Classic'],
       expect.objectContaining({ usedContentVersion: true, versionId: 'ver-99' })
     )
+  })
+
+  it('tracks a pasted draft as unsaved and persists it directly with typed comma-separated tags', async () => {
+    const editor = createRef<SongEditorRef>()
+    const onSave = jest.fn()
+    const user = userEvent.setup()
+    render(<SongEditor ref={editor} song={null} onSave={onSave} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText('Bulk lyrics paste field'), {
+      target: { value: '[verse]\nMorning light' }
+    })
+    expect(editor.current?.getCommandState().canSave).toBe(true)
+    expect(editor.current?.isDirty()).toBe(true)
+    await user.click(screen.getByText('Artist, composer & tags'))
+    await user.type(screen.getByLabelText('Tags (comma-separated)'), 'Hymn, Praise')
+    await user.click(screen.getByRole('button', { name: 'Save Song' }))
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ lyrics: expect.stringContaining('Morning light') }),
+        ['Hymn', 'Praise'],
+        expect.objectContaining({ usedContentVersion: true })
+      )
+    )
+    expect(editor.current?.isDirty()).toBe(false)
+  })
+
+  it('reflects structured edits in the paste field and restores them on discard', async () => {
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+    const field = screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: '[verse]\nFirst' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply lyrics' }))
+    fireEvent.change(screen.getByLabelText('Lyric line 1'), { target: { value: 'Revised' } })
+    expect(field.value).toContain('Revised')
+    fireEvent.change(field, { target: { value: 'Unfinished' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    expect(field.value).toContain('Revised')
+  })
+
+  it('anchors chords at the selected word even after the music button takes focus', async () => {
+    const user = userEvent.setup()
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText('Bulk lyrics paste field'), {
+      target: { value: '[verse]\nMorning light' }
+    })
+    await user.click(screen.getByRole('button', { name: 'Apply lyrics' }))
+    const line = screen.getByLabelText('Lyric line 1') as HTMLInputElement
+    await user.click(line)
+    line.setSelectionRange(8, 8)
+    await user.click(screen.getByLabelText('Add chord at caret'))
+    await user.type(screen.getByLabelText('New chord symbol'), 'Am{Enter}')
+    expect(screen.getByRole('button', { name: /Edit chord Am/ }).textContent).toContain('light')
   })
 
   it('supports header and imperative ref undo/redo while keeping bulkLyricsDraft in sync', async () => {

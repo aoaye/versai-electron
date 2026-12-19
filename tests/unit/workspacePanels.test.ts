@@ -10,7 +10,7 @@ import {
 
 describe('workspace panel registry (VRS-191 / VRS-192)', () => {
   it('registers all singleton panels including live transcript, service review, archive, and diagnostics', () => {
-    expect(WORKSPACE_PANEL_IDS).toHaveLength(9)
+    expect(WORKSPACE_PANEL_IDS).toHaveLength(10)
     expect(WORKSPACE_PANEL_DEFINITIONS.map((d) => d.id)).toEqual([...WORKSPACE_PANEL_IDS])
     expect(getWorkspacePanelDefinition('live-transcript').defaultCollapsed).toBe(true)
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
@@ -32,7 +32,7 @@ describe('workspace panel registry (VRS-191 / VRS-192)', () => {
       expect(def.floatable).toBe(true)
       expect(def.maximizable).toBe(true)
       expect(def.singleton).toBe(true)
-      if (def.id === 'live-transcript') {
+      if (def.id === 'live-transcript' || def.id === 'scripture-suggestions') {
         expect(def.popOutEligible).toBe(false)
       } else {
         expect(def.popOutEligible).toBe(true)

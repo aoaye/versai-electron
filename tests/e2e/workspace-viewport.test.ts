@@ -3,6 +3,7 @@ import { MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../../src/shared/
 import {
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow,
   createE2eUserDataDir
 } from './helpers/launchElectron'
@@ -16,34 +17,8 @@ const REQUIRED_PANEL_TEST_IDS = [
   'workspace-panel-service-flow',
   'workspace-panel-library-browser',
   'workspace-panel-editor-viewer',
-  'workspace-panel-output-preview',
-  'workspace-panel-media-browser'
+  'workspace-panel-output-preview'
 ] as const
-
-async function setMainWindowSize(
-  page: Page,
-  app: Awaited<ReturnType<typeof launchVersai>>,
-  size: { width: number; height: number }
-): Promise<{ width: number; height: number }> {
-  const browserWindow = await app.browserWindow(page)
-  await browserWindow.evaluate((win, next) => {
-    win.setSize(next.width, next.height)
-  }, size)
-
-  let bounds = { width: 0, height: 0 }
-  await expect
-    .poll(
-      async () => {
-        bounds = await browserWindow.evaluate((win) => win.getBounds())
-        const innerWidth = await page.evaluate(() => window.innerWidth)
-        return innerWidth > 0 && Math.abs(innerWidth - bounds.width) <= 80
-      },
-      { timeout: 10_000 }
-    )
-    .toBe(true)
-
-  return bounds
-}
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
   await expect
@@ -82,6 +57,11 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await dismissLaunchOverlay(page)
         await assertNoHorizontalOverflow(page)
         await assertDockviewShellVisible(page)
+        const media = page.getByTestId('workspace-panel-media-browser')
+        await expect(media).toHaveCount(0)
+        await page.getByRole('button', { name: 'Show Media', exact: true }).click()
+        await expect(media).toBeVisible()
+        await assertNoHorizontalOverflow(page)
 
         if (size.width === MAIN_WINDOW_MIN_WIDTH) {
           expect(bounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
@@ -104,7 +84,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         1024, 1039, 1040, 1041, 1139, 1140, 1141, 1259, 1260, 1261, 1399, 1400, 1401, 1920
       ]
       for (const width of widths) {
-        await page.setViewportSize({ width, height: MAIN_WINDOW_MIN_HEIGHT })
+        await setMainWindowSize(page, app, { width, height: MAIN_WINDOW_MIN_HEIGHT })
         await expect.poll(() => header.evaluate((el) => el.clientWidth)).toBe(width)
         if (width < 1140) {
           const trigger = header.getByRole('button', { name: 'Search', exact: true })
@@ -115,9 +95,11 @@ test.describe('workspace viewport matrix (Dockview)', () => {
           await input.press('Escape')
           await expect(trigger).toBeVisible()
         }
-        for (const category of ['slides', 'style', 'view']) {
-          await header.getByTestId('toolbar-category-' + category).click()
-          await expect(header.getByTestId('toolbar-context-' + category)).toBeVisible()
+        const transitions = header.getByRole('button', { name: 'Slide transitions' })
+        for (const open of [true, false]) {
+          await transitions.click()
+          await expect(transitions).toHaveAttribute('aria-expanded', String(open))
+          await expect(header.getByTestId('workspace-tools')).toBeVisible()
           await expect
             .poll(
               () =>
@@ -142,7 +124,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
                         action.tagName
                     )
                 }),
-              { message: 'Occluded header actions at ' + width + 'px in ' + category }
+              { message: 'Occluded header actions at ' + width + 'px, transitions open ' + open }
             )
             .toEqual([])
         }
@@ -190,13 +172,13 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertDockviewShellVisible(page)
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
+      await page.getByRole('menuitem', { name: /^Hide Output Preview/ }).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
       await assertNoHorizontalOverflow(page)
 
       await page.getByTestId('workspace-menu').click()
       await expect(page.getByRole('menu')).toBeVisible()
-      await page.getByRole('menuitem', {name:/^Show Output Preview/}).click()
+      await page.getByRole('menuitem', { name: /^Show Output Preview/ }).click()
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
@@ -217,7 +199,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await assertDockviewShellVisible(page)
 
         await page.getByTestId('workspace-menu').click()
-        await page.getByRole('menuitem', {name: /^Hide Output Preview/}).click()
+        await page.getByRole('menuitem', { name: /^Hide Output Preview/ }).click()
         await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
         await page.waitForTimeout(800)
       } finally {
@@ -287,11 +269,46 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await assertScripturePanesFit()
 
       await page.getByTestId('workspace-menu').click()
-      await page.getByRole('menuitem',{name:/^Library/}).click()
+      await page.getByRole('menuitem', { name: /^Library/ }).click()
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {
       await app.close()
     }
   })
+})
+
+test('Editor Focus hides Output Preview temporarily and showing it restores the workspace', async () => {
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    const output = page.getByRole('button', { name: 'Toggle Output Preview panel visibility' })
+    const editor = page.getByRole('button', { name: 'Toggle Editor Focus' })
+    const preview = page.getByTestId('live-monitor-box')
+    const check = async (focused: boolean, visible: boolean): Promise<void> => {
+      await expect(editor).toHaveAttribute('aria-pressed', String(focused))
+      await expect(output).toHaveAttribute('aria-pressed', String(visible))
+      if (visible) await expect(preview).toBeInViewport()
+      else await expect(preview).not.toBeInViewport()
+    }
+    await check(false, true)
+    await editor.click()
+    await check(true, false)
+    await editor.click()
+    await check(false, true)
+    await output.click()
+    await check(false, false)
+    await editor.click()
+    await editor.click()
+    await check(false, false)
+    await editor.click()
+    await output.click()
+    await check(false, true)
+    await editor.click()
+    await output.click()
+    await check(false, true)
+  } finally {
+    await app.close()
+  }
 })

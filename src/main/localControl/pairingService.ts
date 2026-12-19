@@ -51,7 +51,10 @@ export class PairingService {
     if (scopes.length === 0) {
       throw new Error('pairing requires at least one scope')
     }
-    const ttl = Math.min(Math.max(input.ttlMs ?? DEFAULT_TTL_MS, 15_000), 300_000)
+    const requested = input.ttlMs ?? DEFAULT_TTL_MS
+    const ttl = Number.isFinite(requested)
+      ? Math.min(Math.max(requested, 15_000), 300_000)
+      : DEFAULT_TTL_MS
     const code = randomBytes(5).toString('hex').slice(0, 8).toUpperCase()
     const expiresAtMs = this.nowMs() + ttl
     this.active = {

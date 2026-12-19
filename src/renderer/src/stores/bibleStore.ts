@@ -25,9 +25,6 @@ export interface BibleState {
   ) => Promise<void>
 }
 
-// Track active task toast IDs
-const activeTasksToasts = new Map<string, string>()
-
 export const useBibleStore = create<BibleState>((set, get) => {
   // Register the background installation progress listener
   if (typeof window !== 'undefined' && window.api && window.api.bible) {
@@ -67,7 +64,6 @@ export const useBibleStore = create<BibleState>((set, get) => {
       const taskId = `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
       // Spawn persistent starting toast
       const toastId = toastApi.toast('Starting installation...', 'info', 0)
-      activeTasksToasts.set(taskId, toastId)
 
       // Set up local callback for this specific task BEFORE starting install
       const removeListener = window.api.bible.onInstallProgress((progressData) => {
@@ -85,7 +81,6 @@ export const useBibleStore = create<BibleState>((set, get) => {
             progress: 100,
             duration: 3000
           })
-          get().fetchInstalled()
           removeListener()
         } else if (progressData.status === 'failed') {
           toastApi.updateToast(toastId, {
@@ -105,7 +100,7 @@ export const useBibleStore = create<BibleState>((set, get) => {
           if (res.error?.message === 'Canceled') {
             toastApi.updateToast(toastId, {
               message: 'Installation canceled',
-              type: 'warning',
+              type: 'info',
               progress: undefined,
               duration: 2000
             })

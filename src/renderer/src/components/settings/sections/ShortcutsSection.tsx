@@ -174,7 +174,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
                         className="flex justify-between items-center gap-sm py-2xs border-b border-border-subtle/50 last:border-b-0"
                         data-testid={`shortcut-row-${action.id}`}
                       >
-                        <span className="text-xs text-text-secondary font-medium flex-1 min-w-0 truncate">
+                        <span className="text-xs text-text-secondary font-medium flex-1 min-w-0">
                           {action.label}
                         </span>
                         <div className="flex items-center gap-2xs shrink-0">

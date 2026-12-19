@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useDynamicRowHeight, type DynamicRowHeight } from 'react-window'
 import type { ListImperativeAPI } from '../components/ui/VirtualList'
 import { usePrimaryTranslationId } from './useTranslationSelection'
 import { useScriptureStore, useSettingsStore } from '../stores'
@@ -8,7 +9,6 @@ import {
   browseRowIndexForVerse,
   buildScriptureBrowseRows,
   chapterAtBrowseRow,
-  scriptureBrowseRowHeight,
   type ScriptureBrowseRow
 } from '../utils/scriptureBrowseRows'
 
@@ -25,7 +25,7 @@ export function useScriptureBrowse(listWidthPx = 0): {
   stickyChapter: number | null
   bookVersesLoading: boolean
   onRowsRendered: (visibleRows: { startIndex: number; stopIndex: number }) => void
-  rowHeight: (index: number) => number
+  rowHeight: DynamicRowHeight
   scrollToVerse: (chapter: number, verse: number) => void
 } {
   const scriptureBrowseMode = useSettingsStore((s) => s.scriptureBrowseMode)
@@ -113,10 +113,11 @@ export function useScriptureBrowse(listWidthPx = 0): {
     [consumePendingBrowseChapter, rows, setBrowseChapter]
   )
 
-  const rowHeight = useCallback(
-    (index: number) => scriptureBrowseRowHeight(rows[index], listWidthPx),
-    [listWidthPx, rows]
-  )
+  // Actual line wrapping depends on font, language, verse number and available width.
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: 64,
+    key: [primaryTranslationId, bookNumber, listWidthPx].join('/')
+  })
 
   const scrollToVerse = useCallback(
     (chapter: number, verse: number) => {

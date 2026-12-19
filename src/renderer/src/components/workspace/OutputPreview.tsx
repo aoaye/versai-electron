@@ -7,19 +7,13 @@ import {
   useServiceFlowStore
 } from '../../stores'
 import { selectPreviewSlides } from '../../stores/previewSlides'
-import {
-  Play,
-  Pause,
-  Repeat,
-  SpeakerSimpleHigh,
-  SpeakerSimpleSlash,
-  ArrowClockwise
-} from '@phosphor-icons/react'
+import { GoLiveButton, MediaTransport } from './MonitorControls'
+import { useMonitorSize } from './useMonitorSize'
+import { ArrowClockwise } from '@phosphor-icons/react'
 import { Button, SegmentedControl } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { computeOutputMonitorLayout } from './outputMonitorLayout'
-import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
   getCurrentPreviewRevision,
@@ -42,11 +36,8 @@ import {
   unfreezeAndGoLive,
   unfreezeReturnToOnAir
 } from '../../outputs/freezeOutput'
-import { classifyMediaPath } from '../../../../shared/mediaPath'
-import { formatDurationSeconds } from '../../../../shared/timeFormat'
+import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
-
-const formatTime = (seconds: number): string => formatDurationSeconds(seconds, { padMinutes: true })
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, isFrozen, frozenSnapshot, liveOutputText } =
@@ -106,80 +97,43 @@ export const OutputPreview: React.FC = () => {
     void refreshPreviewFromSource().finally(() => setIsRefreshingPreview(false))
   }
 
-  // Release preview follower decoders on path clear/change / unmount (VRS-068)
-  React.useEffect(() => {
-    const video = previewVideoRef.current
-    const audio = previewAudioRef.current
-    return () => {
-      releaseMediaElement(video)
-      releaseMediaElement(audio)
-    }
-  }, [previewBackgroundMedia])
-
+  // LiveRenderer owns decoder cleanup. A staging monitor must stay on the
+  // preview clock, even when it occupies the usual live monitor slot.
   const handleFollowerLoadedMetadata = (
     e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>,
     role: 'preview' | 'live'
   ): void => {
     const el = e.currentTarget
-
-    if (role === 'live') {
-      el.loop = livePlayback.isLooping
-      el.muted = Boolean(muteLiveMonitor || livePlayback.isMuted)
-      try {
-        el.currentTime = livePlayback.currentTime
-      } catch {
-        /* ignore */
-      }
-      if (el.duration && !Number.isNaN(el.duration)) {
-        setLivePlayback({ duration: el.duration })
-      }
-      if (livePlayback.isPlaying) {
-        el.play().catch(console.error)
-      } else {
-        el.pause()
-      }
-      return
-    }
-
-    el.loop = playback.isLooping
-    el.muted = true
-
-    // Resume from shared clock instead of restarting at 0
+    const live = role === 'live'
+    const clock = live ? livePlayback : playback
+    el.loop = clock.isLooping
+    el.muted = !live || muteLiveMonitor || clock.isMuted
     try {
-      el.currentTime = playback.currentTime
+      el.currentTime = clock.currentTime
     } catch {
-      /* ignore */
+      /* Media without a seekable range. */
     }
-
-    if (el.duration && !Number.isNaN(el.duration)) {
-      setPlayback({ duration: el.duration })
+    if (Number.isFinite(el.duration) && el.duration > 0 && clock.duration !== el.duration) {
+      const update = live ? setLivePlayback : setPlayback
+      update({ duration: el.duration })
     }
-
-    if (playback.isPlaying) {
-      el.play().catch(console.error)
-    } else {
-      el.pause()
-    }
+    if (clock.isPlaying && el.paused) void el.play().catch(() => {})
+    else if (!clock.isPlaying && !el.paused) el.pause()
   }
 
-  const handleLivePlayPause = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    toggleLivePlaybackPlaying()
-  }
-
-  const handleLiveMuteToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    toggleLivePlaybackMuted()
-  }
-
-  const handleLiveLoopToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    toggleLivePlaybackLooping()
-  }
-
-  const handleLiveSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const val = parseFloat(e.target.value)
-    seekLivePlayback(val)
+  const handleLiveTime = (event: React.SyntheticEvent<HTMLMediaElement>): void => {
+    // When the preview moves on to another clip there is no longer a shared master.
+    const el = event.currentTarget
+    const state = useMediaStore.getState()
+    if (
+      !mediaPathsMatch(state.liveBackgroundMedia, effectiveLiveBackgroundMedia) ||
+      mediaPathsMatch(state.previewBackgroundMedia, state.liveBackgroundMedia) ||
+      el.seeking
+    )
+      return
+    if (el.ended) setLivePlayback({ currentTime: el.currentTime, isPlaying: false })
+    else if (state.livePlayback.isPlaying && !el.paused && Number.isFinite(el.currentTime))
+      setLivePlayback({ currentTime: el.currentTime })
   }
 
   const {
@@ -250,7 +204,7 @@ export const OutputPreview: React.FC = () => {
         ? 'bg-status-warning'
         : isFrozen
           ? 'bg-sky-400'
-          : 'bg-status-live animate-pulse'
+          : 'bg-status-live'
 
   const handleGoLive = (): void => {
     if (isFrozen) {
@@ -310,29 +264,7 @@ export const OutputPreview: React.FC = () => {
   const isPreviewAudio = previewMediaKind === 'audio'
   const isPreviewMediaActive = previewBackgroundMedia && (isPreviewVideo || isPreviewAudio)
 
-  const stageRef = React.useRef<HTMLDivElement | null>(null)
-  const [stageSize, setStageSize] = React.useState<{ width: number; height: number }>({
-    width: 0,
-    height: 0
-  })
-
-  React.useEffect(() => {
-    const el = stageRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const update = (): void => {
-      const rect = el.getBoundingClientRect()
-      const w = Math.round(rect.width)
-      const h = Math.round(rect.height)
-      setStageSize((prev) =>
-        prev.width === w && prev.height === h ? prev : { width: w, height: h }
-      )
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
+  const { ref: stageRef, size: stageSize } = useMonitorSize()
   const resolvedAspectRatio = resolveOutputAspectRatio(outputAspectRatio)
   const monitorLayout = computeOutputMonitorLayout({
     width: stageSize.width,
@@ -356,9 +288,19 @@ export const OutputPreview: React.FC = () => {
         height: fallbackBox.height,
         aspectRatio: resolvedAspectRatio.cssAspectRatio
       }
-  const monitorBoxSizeClass = monitorLayout
-    ? 'transition-[width,height] duration-150 ease-out'
-    : 'max-w-full'
+  const monitorClass =
+    'relative flex max-w-full items-center justify-center overflow-hidden rounded-md border bg-black text-center'
+  const commonPayload = {
+    isTimerActive,
+    countdownTimeLeft,
+    defaultTransition,
+    defaultTransitionDuration,
+    scriptureVerseLayout,
+    churchLogoPath,
+    defaultPresentationFont,
+    translationDisplay: resolvedTranslationDisplay,
+    profile: audienceProfile
+  }
 
   const showDirectStaging = isDirectLive && isFrozen
   const singleMonitorSlide = showDirectStaging ? activePreviewSlide : activeLiveSlide
@@ -370,12 +312,11 @@ export const OutputPreview: React.FC = () => {
   const singleMonitorTemplate = showDirectStaging ? previewTemplate : liveTemplate
 
   return (
-    <div className="flex flex-col h-full bg-background select-none animate-fade-in">
-      <div className="px-sm py-2xs border-b border-border-subtle flex items-center justify-between gap-xs shrink-0">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-          Output Mode
-        </span>
+    <div className="flex h-full flex-col select-none bg-background-elevated">
+      <div className="flex shrink-0 justify-center border-b border-border-subtle px-2 py-1.5">
         <SegmentedControl
+          fullWidth
+          className="max-w-[320px] [&_button]:px-1"
           aria-label="Presentation mode quick toggle"
           size="sm"
           value={presentationMode}
@@ -394,7 +335,7 @@ export const OutputPreview: React.FC = () => {
         ref={stageRef}
         data-testid="output-monitors-stage"
         data-layout-mode={monitorLayout?.mode ?? 'stacked'}
-        className={`flex-1 p-sm flex ${isSideBySide ? 'flex-row items-center justify-center' : 'flex-col items-center justify-center'} bg-background-secondary/40 gap-sm overflow-y-auto min-h-0`}
+        className={`flex-1 p-2 flex ${isSideBySide ? 'flex-row items-center justify-center-safe' : 'flex-col items-center justify-center-safe'} bg-background-secondary/40 gap-2 overflow-auto min-h-0`}
       >
         {/* Top / Left: Preview Display (hidden in Direct Live single-monitor mode) */}
         {!isDirectLive && (
@@ -403,9 +344,7 @@ export const OutputPreview: React.FC = () => {
               className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
             >
               <div className="w-full text-center mb-2xs flex flex-col items-center gap-2xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                  Preview
-                </span>
+                <span className="text-xs font-semibold text-text-primary">Preview</span>
                 {showPreviewAlignmentChip && previewAlignmentStatus ? (
                   <AlignmentStatusChip status={previewAlignmentStatus} />
                 ) : null}
@@ -432,7 +371,7 @@ export const OutputPreview: React.FC = () => {
               <div
                 data-testid="preview-monitor-box"
                 style={monitorBoxStyle}
-                className={`${monitorBoxSizeClass} bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden`}
+                className={`${monitorClass} border-border`}
               >
                 {/* Same compositor as Live / Audience — only the cue bus differs */}
                 <LiveRenderer
@@ -444,16 +383,8 @@ export const OutputPreview: React.FC = () => {
                     liveOutputText: activePreviewText,
                     isLiveScripture: isPreviewScripture,
                     liveBackgroundMedia: previewBackgroundMedia,
-                    isTimerActive,
-                    countdownTimeLeft,
-                    defaultTransition,
-                    defaultTransitionDuration,
-                    scriptureVerseLayout,
-                    churchLogoPath,
-                    defaultPresentationFont,
-                    translationDisplay: resolvedTranslationDisplay,
+                    ...commonPayload,
                     template: previewTemplate,
-                    profile: audienceProfile,
                     playback: { ...playback, isMuted: true }
                   }}
                   liveVideoRef={previewVideoRef}
@@ -461,25 +392,20 @@ export const OutputPreview: React.FC = () => {
                   compact
                   onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'preview')}
                 />
-                <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20 pointer-events-none">
-                  {isPreviewMediaActive ? 'MIRROR · CONTROLS IN MEDIA PREVIEW' : 'PREVIEW ONLY'}
-                </div>
+                {isPreviewMediaActive && (
+                  <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/80 px-1.5 text-[10px] text-white">
+                    Media Preview controls playback
+                  </span>
+                )}
               </div>
             </div>
 
             {/* Center: Transition Action (hidden in Direct Live single-monitor mode) */}
             <div className={`${isSideBySide ? 'shrink-0' : 'w-full shrink-0'} flex justify-center`}>
-              <Button
-                variant={
-                  activePreviewSlide || previewBackgroundMedia || isFrozen ? 'primary' : 'secondary'
-                }
-                size="sm"
+              <GoLiveButton
                 onClick={handleGoLive}
-                className="flex items-center gap-xs px-md py-xs text-[10px] font-bold h-auto shadow-md hover:shadow-lg active:scale-95"
-              >
-                <Play size={12} weight="fill" />
-                <span>Go Live</span>
-              </Button>
+                ready={Boolean(activePreviewSlide || previewBackgroundMedia || isFrozen)}
+              />
             </div>
           </>
         )}
@@ -490,13 +416,18 @@ export const OutputPreview: React.FC = () => {
         >
           <div className="w-full text-center mb-2xs flex items-center justify-center gap-2xs">
             <span className={`h-1.5 w-1.5 rounded-full ${liveDotClass}`} />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+            <span className="text-xs font-semibold text-text-primary">
               {showDirectStaging ? 'Staging' : 'Live'}
             </span>
+            {!showDirectStaging && (isBlackout || isLogoOnly || isFrozen) && (
+              <span className="text-[11px] font-medium text-text-secondary">
+                {isBlackout ? 'Blackout' : isLogoOnly ? 'Logo' : 'On hold'}
+              </span>
+            )}
             {showDirectStaging && (
               <span
                 data-testid="live-staging-badge"
-                className="text-[9px] font-semibold text-sky-300/90"
+                className="text-[11px] font-semibold text-text-secondary"
               >
                 Audience Frozen
               </span>
@@ -505,7 +436,7 @@ export const OutputPreview: React.FC = () => {
           <div
             data-testid="live-monitor-box"
             style={monitorBoxStyle}
-            className={`${monitorBoxSizeClass} bg-black border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
+            className={`${monitorClass} @container/monitor group/monitor ${liveRingClass}`}
           >
             <LiveRenderer
               payload={{
@@ -516,103 +447,37 @@ export const OutputPreview: React.FC = () => {
                 liveOutputText: singleMonitorText,
                 isLiveScripture: singleMonitorIsScripture,
                 liveBackgroundMedia: singleMonitorBgMedia,
-                isTimerActive,
-                countdownTimeLeft,
-                defaultTransition,
-                defaultTransitionDuration,
-                scriptureVerseLayout,
-                churchLogoPath,
-                defaultPresentationFont,
-                translationDisplay: resolvedTranslationDisplay,
+                ...commonPayload,
                 template: singleMonitorTemplate,
-                profile: audienceProfile,
                 playback: showDirectStaging ? { ...playback, isMuted: true } : livePlayback
               }}
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}
               compact
-              muteProgramAudio={muteLiveMonitor}
-              onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'live')}
+              muteProgramAudio={showDirectStaging || muteLiveMonitor}
+              onMediaLoadedMetadata={(e) =>
+                handleFollowerLoadedMetadata(e, showDirectStaging ? 'preview' : 'live')
+              }
+              onMediaTimeUpdate={showDirectStaging ? undefined : handleLiveTime}
             />
 
             {/* Clear mode — blank live area indicator (local only, not on audience display) */}
-            {isClear && !isBlackout && !isLogoOnly && (
-              <span className="absolute z-40 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
+            {!showDirectStaging && isClear && !isBlackout && !isLogoOnly && (
+              <span className="absolute z-20 rounded bg-black/80 px-2 py-1 text-[11px] font-medium text-white">
                 Output Cleared
               </span>
             )}
 
             {!showDirectStaging && isLiveMediaActive && (
-              <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLivePlayPause}
-                  className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
-                  aria-label={livePlayback.isPlaying ? 'Pause' : 'Play'}
-                >
-                  {livePlayback.isPlaying ? (
-                    <Pause size={10} weight="fill" />
-                  ) : (
-                    <Play size={10} weight="fill" />
-                  )}
-                </Button>
-
-                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input has no primitive */}
-                <input
-                  type="range"
-                  min={0}
-                  max={livePlayback.duration || 100}
-                  value={livePlayback.currentTime}
-                  onChange={handleLiveSeek}
-                  className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/20 accent-action-primary focus:outline-none"
-                  style={{
-                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${livePlayback.duration ? (livePlayback.currentTime / livePlayback.duration) * 100 : 0}%, rgba(255,255,255,0.2) ${livePlayback.duration ? (livePlayback.currentTime / livePlayback.duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
-                  }}
-                />
-
-                <span className="text-[7px] font-mono text-white/70 select-none">
-                  {formatTime(Math.round(livePlayback.currentTime))}/
-                  {formatTime(Math.round(livePlayback.duration))}
-                </span>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLiveMuteToggle}
-                  className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
-                  aria-label={livePlayback.isMuted ? 'Unmute' : 'Mute'}
-                >
-                  {livePlayback.isMuted ? (
-                    <SpeakerSimpleSlash size={10} weight="bold" />
-                  ) : (
-                    <SpeakerSimpleHigh size={10} weight="bold" />
-                  )}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLiveLoopToggle}
-                  className={`h-auto p-0 hover:bg-transparent ${
-                    livePlayback.isLooping
-                      ? 'text-action-primary'
-                      : 'text-white/40 hover:text-white'
-                  }`}
-                  aria-label={livePlayback.isLooping ? 'Disable loop' : 'Enable loop'}
-                >
-                  <Repeat size={10} weight="bold" />
-                </Button>
-              </div>
+              <MediaTransport
+                compact
+                playback={livePlayback}
+                onPlayPause={toggleLivePlaybackPlaying}
+                onSeek={seekLivePlayback}
+                onMute={toggleLivePlaybackMuted}
+                onLoop={toggleLivePlaybackLooping}
+              />
             )}
-
-            {/* Resolution tag */}
-            <div className="absolute bottom-[2px] right-[4px] text-[7px] text-text-muted/40 font-mono z-20">
-              {showDirectStaging ? 'STAGING' : 'LIVE'}
-            </div>
           </div>
           {navigatedAwayWhileFrozen && (
             <div

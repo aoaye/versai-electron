@@ -5,7 +5,7 @@ import { getStoredWindowState, setStoredWindowState } from './store'
 import {
   MAIN_WINDOW_MIN_HEIGHT,
   MAIN_WINDOW_MIN_WIDTH,
-  clampWindowState
+  fitOperatorWindow
 } from '@shared/windowBounds'
 import icon from '../../resources/icon.png?asset'
 import { getRendererIndexUrl } from './rendererOrigin'
@@ -54,16 +54,44 @@ export function createSplashWindow(): BrowserWindow {
   return splashWindow
 }
 
+// Renderer pages stay on their entry document. Navigation initiated by the
+// main process (loadFile/loadURL) is separate from renderer navigation.
+function protectWindow(win: BrowserWindow, operator = false): void {
+  const contents = win.webContents
+  contents.on('will-navigate', (event) => event.preventDefault())
+  contents.on('will-redirect', (event) => event.preventDefault())
+  if (!operator) contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+}
+
 export function createMainWindow(): BrowserWindow {
-  const windowState = clampWindowState(getStoredWindowState())
+  const saved = getStoredWindowState()
+  const primary = screen.getPrimaryDisplay()
+  const { x, y } = saved
+  const display =
+    typeof x === 'number' && typeof y === 'number'
+      ? screen
+          .getAllDisplays()
+          .find(
+            ({ bounds }) =>
+              x >= bounds.x &&
+              x < bounds.x + bounds.width &&
+              y >= bounds.y &&
+              y < bounds.y + bounds.height
+          )
+      : undefined
+  const area = (display ?? primary).workArea
+  const windowState = fitOperatorWindow(
+    display ? saved : { ...saved, x: undefined, y: undefined },
+    area
+  )
 
   mainWindow = new BrowserWindow({
     width: windowState.width,
     height: windowState.height,
     x: windowState.x,
     y: windowState.y,
-    minWidth: MAIN_WINDOW_MIN_WIDTH,
-    minHeight: MAIN_WINDOW_MIN_HEIGHT,
+    minWidth: Math.min(MAIN_WINDOW_MIN_WIDTH, area.width),
+    minHeight: Math.min(MAIN_WINDOW_MIN_HEIGHT, area.height),
     show: false,
     frame: false,
     titleBarStyle: 'hidden',
@@ -71,10 +99,11 @@ export function createMainWindow(): BrowserWindow {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true
     }
   })
 
+  protectWindow(mainWindow, true)
   setMainWindowRef(mainWindow)
 
   if (windowState.isMaximized) {
@@ -87,7 +116,7 @@ export function createMainWindow(): BrowserWindow {
 
   const saveState = (): void => {
     if (!mainWindow) return
-    const bounds = mainWindow.getBounds()
+    const bounds = mainWindow.getNormalBounds()
     setStoredWindowState({
       x: bounds.x,
       y: bounds.y,
@@ -256,9 +285,11 @@ export function createAudienceWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=audience'],
+      sandbox: true
     }
   })
+  protectWindow(audienceWindow)
 
   audienceDisplayId = displayId
   audienceFullscreen = wantFullscreen
@@ -332,9 +363,11 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=stage'],
+      sandbox: true
     }
   })
+  protectWindow(stageWindow)
 
   stageRouteDisplays.set(routeId, displayId)
   stageWindows.set(routeId, stageWindow)
@@ -447,9 +480,11 @@ export function createStreamWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      additionalArguments: ['--versai-output=stream'],
+      sandbox: true
     }
   })
+  protectWindow(streamWindow)
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     streamWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/stream.html`)

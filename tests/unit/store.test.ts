@@ -481,6 +481,7 @@ describe('Store Logic', () => {
     })
     const migrated = getAppSettings()
     expect(migrated.performanceMode).toBe('high')
+    expect(migrated.transcriptDisplayPolish).toBe(true)
     expect(migrated.spokenLanguage).toEqual({ mode: 'fixed', language: 'en' })
     expect(migrated.asrTierMigrated).toBe(true)
 

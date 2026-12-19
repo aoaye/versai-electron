@@ -26,9 +26,6 @@ jobs:
       - name: Verify the bundled embedding model offline
         run: node scripts/verify-bundled-embeddings.mjs
 
-      - name: Rebuild native modules for Jest
-        run: npm rebuild better-sqlite3
-
       - name: Run Linter
         run: npm run lint
 
@@ -60,7 +57,7 @@ jobs:
           npx playwright install --with-deps chromium
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run test:e2e -- --workers=1 --reporter=line
+          xvfb-run --auto-servernum --server-args="-screen 0 2048x1200x24" npm run test:e2e -- --workers=1 --reporter=line
 
       - name: Keep operator audit evidence
         if: always()

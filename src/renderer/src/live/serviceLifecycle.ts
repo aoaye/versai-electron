@@ -7,9 +7,16 @@ const STOP_RECORDING_TIMEOUT_MS = 5000
 let endInFlightPromise: Promise<ServiceRun | null> | null = null
 let discardInFlightPromise: Promise<boolean> | null = null
 
-async function stopActiveRecordingBestEffort(): Promise<void> {
+function recordingBelongsToRun(runId?: string): boolean {
+  const { active, status } = useServiceRecordingStore.getState()
+  return Boolean(
+    (active || status?.active) && (!runId || !status?.serviceRunId || status.serviceRunId === runId)
+  )
+}
+
+async function stopActiveRecordingBestEffort(runId?: string): Promise<void> {
   const recStore = useServiceRecordingStore.getState()
-  if (!recStore.active && !recStore.status?.active) return
+  if (!recordingBelongsToRun(runId)) return
   let timer: ReturnType<typeof setTimeout> | null = null
   try {
     await Promise.race([
@@ -49,9 +56,9 @@ export async function endServiceSession(runId?: string): Promise<ServiceRun | nu
   if (endInFlightPromise) return endInFlightPromise
   endInFlightPromise = (async () => {
     try {
-      await stopActiveRecordingBestEffort()
+      await stopActiveRecordingBestEffort(runId)
       const ended = await useServiceEventStore.getState().endRun(runId)
-      if (ended && useServiceRecordingStore.getState().active) {
+      if (ended && recordingBelongsToRun(runId)) {
         await useServiceRecordingStore.getState().hydrateStatus()
       }
       return ended
@@ -70,9 +77,9 @@ export async function discardServiceSession(runId?: string): Promise<boolean> {
   if (discardInFlightPromise) return discardInFlightPromise
   discardInFlightPromise = (async () => {
     try {
-      await stopActiveRecordingBestEffort()
+      await stopActiveRecordingBestEffort(runId)
       const discarded = await useServiceEventStore.getState().discardRun(runId)
-      if (discarded && useServiceRecordingStore.getState().active) {
+      if (discarded && recordingBelongsToRun(runId)) {
         await useServiceRecordingStore.getState().hydrateStatus()
       }
       return discarded

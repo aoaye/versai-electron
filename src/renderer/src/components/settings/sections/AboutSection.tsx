@@ -1,3 +1,4 @@
+import { version } from '../../../../../../package.json'
 import React, { useState } from 'react'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
@@ -42,7 +43,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ matchingIds }) => {
             </span>
           </div>
           <div className="flex flex-col gap-2xs text-[11px] text-text-secondary font-mono">
-            <span>App version: 1.0.0</span>
+            <span>App version: {version}</span>
             {runtimeVersions.electron ? <span>Electron: {runtimeVersions.electron}</span> : null}
             {runtimeVersions.chrome ? <span>Chromium: {runtimeVersions.chrome}</span> : null}
             {runtimeVersions.node ? <span>Node: {runtimeVersions.node}</span> : null}

@@ -99,14 +99,18 @@ function renderElementContent(
     .map((block) => block.spans.map((span) => span.text).join(''))
     .join('\n')
   return (
-    <div className="relative h-full w-full overflow-hidden text-[11px] font-semibold leading-tight">
+    <div className="relative h-full w-full overflow-hidden font-semibold leading-[1.2]">
       {renderRichTextDocument(element.content, {
         textStyle: textStyle ?? { color: '#ffffff' },
         boxStyle,
         withBox: true,
+        referenceWidth,
         fontScale: overflow.scale,
         className: 'h-full w-full text-center',
-        style: { color: textStyle?.color || '#ffffff' }
+        style: {
+          fontSize: `${((textStyle?.fontSize ?? 18) / referenceWidth) * 100}cqw`,
+          color: textStyle?.color || '#ffffff'
+        }
       })}
       {!text.trim() ? (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/50">
@@ -148,6 +152,7 @@ export function DesignCanvas({
 
   const background = slide.background
   const stageStyle: React.CSSProperties = {
+    containerType: 'size',
     backgroundColor:
       background?.kind === 'color'
         ? background.color
@@ -169,7 +174,7 @@ export function DesignCanvas({
       guides={guides}
       safeArea={safeArea}
       className={className}
-      hostClassName="relative h-[360px] w-full max-w-[640px] flex-1 overflow-hidden rounded border border-border bg-background-secondary touch-none select-none"
+      hostClassName="relative aspect-video min-w-0 w-full max-w-[640px] max-h-[max(120px,calc(100cqh-4rem))] flex-[1_1_400px] overflow-hidden rounded border border-border bg-background-secondary touch-none select-none"
       stageStyle={stageStyle}
       selectionRef={selectionRef}
       gestureCancelRef={gestureCancelRef}
@@ -200,7 +205,7 @@ export function DesignCanvas({
         })
       }
       renderInspector={({ primaryId, primaryTransform, commitTransform }) => (
-        <div className="w-[180px] shrink-0">
+        <div className="min-w-0 flex-[1_1_180px]">
           <TransformInspector
             transform={primaryTransform}
             onChange={commitTransform}

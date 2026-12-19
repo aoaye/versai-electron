@@ -1,3 +1,4 @@
+import { updateIntegration } from './updateIntegration'
 import React, { useMemo, useState } from 'react'
 import {
   Badge,
@@ -54,10 +55,8 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
     [status?.ports]
   )
 
-  const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api?.settings?.update?.({ midiControl: { enabled } })
-    await refresh()
-  }
+  const setAppEnabled = (enabled: boolean): Promise<void> =>
+    updateIntegration({ midiControl: { enabled } }, refresh, setError)
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
     const res = await window.api?.midiControl?.setEnabled?.(enabled)
@@ -78,7 +77,12 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   }
 
   const cancelLearn = async (): Promise<void> => {
-    await window.api?.midiControl?.cancelLearn?.()
+    const result = await window.api?.midiControl?.cancelLearn?.()
+    if (!result?.success) {
+      setError(result?.error?.message ?? 'Unable to cancel MIDI learn.')
+      return
+    }
+    setError(null)
     await refresh()
   }
 
@@ -108,7 +112,12 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   }
 
   const removeMapping = async (mappingId: string): Promise<void> => {
-    await window.api?.midiControl?.removeMapping?.(mappingId)
+    const result = await window.api?.midiControl?.removeMapping?.(mappingId)
+    if (!result?.success) {
+      setError(result?.error?.message ?? 'Unable to remove MIDI mapping.')
+      return
+    }
+    setError(null)
     await refresh()
   }
 
@@ -137,6 +146,11 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
 
   return (
     <>
+      {error && (
+        <p role="alert" className="text-xs text-status-danger break-words">
+          {error}
+        </p>
+      )}
       <SettingsRow id="midi-control-enable" visible={show('midi-control-enable')}>
         <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
@@ -403,11 +417,6 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
               ))}
             </ul>
           )}
-          {error ? (
-            <p className="text-xs text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
     </>

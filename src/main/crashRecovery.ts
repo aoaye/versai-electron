@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { writeTextFile } from './writeTextFile'
 import fsPromises from 'fs/promises'
 import path from 'path'
 import { app } from 'electron'
@@ -73,7 +74,7 @@ export function writeCrashRecoveryIndexSync(index: CrashRecoveryIndex): void {
 export async function writeCrashRecoveryIndex(index: CrashRecoveryIndex): Promise<void> {
   const filePath = getCrashRecoveryPath()
   await fsPromises.mkdir(path.dirname(filePath), { recursive: true })
-  await fsPromises.writeFile(filePath, JSON.stringify(index, null, 2), 'utf-8')
+  await writeTextFile(filePath, JSON.stringify(index, null, 2))
 }
 
 export async function markDirtyExit(meta: {
@@ -93,6 +94,7 @@ export async function markDirtyExit(meta: {
     savedAt: meta.savedAt,
     projectId: meta.projectId
   })
+  if (appIsQuitting) markCleanExitSync()
 }
 
 export function markCleanExitSync(): void {

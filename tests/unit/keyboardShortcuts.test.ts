@@ -80,6 +80,16 @@ describe('matchShortcut', () => {
     shiftKey: false
   }
 
+  it('round-trips the plus key without dropping it as a chord separator', () => {
+    expect(normalizeChord('+')).toBe('Plus')
+    const binding = normalizeChord('Ctrl+Shift++')
+    expect(binding).toBe('Ctrl+Shift+Plus')
+    expect(matchShortcut({ ...base, key: '+', code: 'Equal', shiftKey: true }, binding)).toBe(true)
+    expect(
+      matchShortcut({ ...base, key: 'Shift', code: 'ShiftLeft', shiftKey: true }, binding)
+    ).toBe(false)
+  })
+
   it('matches Ctrl+B', () => {
     expect(matchShortcut(base, 'Ctrl+B')).toBe(true)
     expect(matchShortcut({ ...base, ctrlKey: false }, 'Ctrl+B')).toBe(false)

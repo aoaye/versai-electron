@@ -25,25 +25,25 @@
 :root {
   color-scheme: dark;
   /* Default: Dark Theme variables */
-  --background: #0b0d10;
-  --background-elevated: #11151a;
+  --background: #101117;
+  --background-elevated: #191b24;
   /* Soft control wells — between elevated and secondary (not as heavy as chrome). */
-  --background-field: #141a22;
-  --background-secondary: #161b22;
-  --background-tertiary: #1c2330;
+  --background-field: #14161e;
+  --background-secondary: #232632;
+  --background-tertiary: #303443;
 
   --text-primary: #ffffff;
-  --text-secondary: #c8d2e3;
-  --text-muted: #95aaca;
-  --text-link: #5c7cff;
+  --text-secondary: #c9ccdc;
+  --text-muted: #a1a6bb;
+  --text-link: #b6afff;
 
-  --border: #2a3442;
-  --border-subtle: #222b36;
-  --border-strong: #49586e;
+  --border: #404458;
+  --border-subtle: #303344;
+  --border-strong: #636884;
 
-  --action-primary: #5c7cff;
-  --action-primary-hover: #8a9dff;
-  --action-primary-active: #b3bdff;
+  --action-primary: #6156d9;
+  --action-primary-hover: #5348ca;
+  --action-primary-active: #4439b3;
   --action-accent: #8a7cff;
   --action-accent-hover: #a096ff;
   --action-success: #66bb6a;
@@ -77,7 +77,7 @@
   /* Accessible notice banner tokens (dark theme) */
   --banner-info-bg: rgba(92, 124, 255, 0.12);
   --banner-info-border: rgba(92, 124, 255, 0.3);
-  --banner-info-fg: #b3bdff;
+  --banner-info-fg: #4439b3;
   --banner-warning-bg: rgba(245, 127, 23, 0.16);
   --banner-warning-border: rgba(255, 179, 0, 0.35);
   --banner-warning-fg: #ffe082;
@@ -92,25 +92,25 @@
 .light {
   color-scheme: light;
   /* Overrides for Light Theme variables */
-  --background: #f0f2f5;
+  --background: #f1f2f7;
   --background-elevated: #ffffff;
   /* Soft control wells — barely below white; lighter than secondary chrome. */
-  --background-field: #f6f8fb;
-  --background-secondary: #e0e5eb;
-  --background-tertiary: #cfd6e3;
+  --background-field: #f8f9fc;
+  --background-secondary: #eceef6;
+  --background-tertiary: #e0e3ef;
 
-  --text-primary: #000000;
-  --text-secondary: #282828;
-  --text-muted: #6f6f6f;
-  --text-link: #005bfc;
+  --text-primary: #191b30;
+  --text-secondary: #414660;
+  --text-muted: #5d637b;
+  --text-link: #5446ce;
 
-  --border: #c4c4c4;
-  --border-subtle: #dfdfdf;
-  --border-strong: #8b8b8b;
+  --border: #ccd0df;
+  --border-subtle: #e1e4ee;
+  --border-strong: #858da9;
 
-  --action-primary: #005bfc;
-  --action-primary-hover: #0048cc;
-  --action-primary-active: #00369e;
+  --action-primary: #5446ce;
+  --action-primary-hover: #4536bb;
+  --action-primary-active: #392aa5;
   --action-accent: #6950ff;
   --action-accent-hover: #4800fd;
   --action-success: #2e7d32;

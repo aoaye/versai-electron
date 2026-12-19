@@ -4,6 +4,7 @@ import {
   createE2eUserDataDir,
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 
@@ -15,7 +16,7 @@ test('Planning & Editing dedicates the widest pane to the editor', async () => {
     await dismissLaunchOverlay(page)
     const panel = (id: string): Locator => page.getByTestId('workspace-panel-' + id)
     for (const width of [1440, 1024]) {
-      await page.setViewportSize({ width, height: 800 })
+      await setMainWindowSize(page, app, { width, height: 800 })
       await page.getByRole('button', { name: 'Workspace', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Planning & Editing', exact: true }).click()
       await expect(panel('media-browser')).toHaveCount(0)

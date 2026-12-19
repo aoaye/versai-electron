@@ -22,6 +22,10 @@ describe('ndi capability', () => {
 })
 
 describe('ndi normalize', () => {
+  it('reports the silent clock even if a legacy profile requests program audio', () => {
+    expect(normalizeNdiOutputSettings({ audioSource: 'program' }).audioSource).toBe('silence')
+  })
+
   it('returns defaults for empty input', () => {
     const s = normalizeNdiOutputSettings(undefined)
     expect(s.enabled).toBe(false)

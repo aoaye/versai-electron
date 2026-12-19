@@ -50,6 +50,7 @@ describe('workspace panel actions (VRS-192)', () => {
       'Agenda',
       'Library',
       'Live transcript',
+      'Scripture suggestions',
       'Editor / Viewer',
       'Output Preview',
       'Media Browser',
@@ -113,6 +114,15 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(document.activeElement).toBe(input)
     expect(focusWorkspacePanelContent('editor-viewer', document, input)).toBe(false)
     expect(document.activeElement).toBe(input)
+  })
+
+  it('leaves a portalled menu in control when panel focus runs a frame later', () => {
+    document.body.innerHTML =
+      '<div data-workspace-panel="media-browser"></div><div role="menu"><button>Rename</button></div>'
+    const button = document.querySelector('button')!
+    button.focus()
+    expect(focusWorkspacePanelContent('media-browser')).toBe(false)
+    expect(document.activeElement).toBe(button)
   })
 
   it('tracks active-panel action enablement when Dockview focus changes', () => {

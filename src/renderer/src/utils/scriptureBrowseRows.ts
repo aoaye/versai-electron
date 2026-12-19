@@ -1,12 +1,5 @@
 import type { ScriptureVerseInfo } from '../../../shared/types'
 
-export const SCRIPTURE_BROWSE_HEADER_HEIGHT = 28
-export const SCRIPTURE_BROWSE_VERSE_HEIGHT = 40
-const VERSE_CHARS_PER_LINE = 36
-const VERSE_LINE_HEIGHT = 18
-const VERSE_ROW_PADDING = 12
-const VERSE_ROW_MAX_HEIGHT = 240
-
 export type ScriptureBrowseRow =
   | { type: 'header'; chapter: number }
   | { type: 'verse'; verse: ScriptureVerseInfo }
@@ -48,21 +41,6 @@ export function browseRowIndexForVerse(
   return rows.findIndex(
     (row) => row.type === 'verse' && row.verse.chapter === chapter && row.verse.verse === verse
   )
-}
-
-export function scriptureBrowseVerseHeight(text: string, widthPx = 0): number {
-  const charsPerLine = Math.max(
-    24,
-    widthPx > 0 ? Math.floor((widthPx - 40) / 7) : VERSE_CHARS_PER_LINE
-  )
-  const lines = Math.max(1, Math.ceil(text.length / charsPerLine))
-  return Math.min(VERSE_ROW_MAX_HEIGHT, VERSE_ROW_PADDING + lines * VERSE_LINE_HEIGHT)
-}
-
-export function scriptureBrowseRowHeight(row: ScriptureBrowseRow | undefined, widthPx = 0): number {
-  if (!row) return SCRIPTURE_BROWSE_VERSE_HEIGHT
-  if (row.type === 'header') return SCRIPTURE_BROWSE_HEADER_HEIGHT
-  return scriptureBrowseVerseHeight(row.verse.text, widthPx)
 }
 
 export function browseSequenceOriginIndex(

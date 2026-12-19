@@ -40,7 +40,7 @@ export function RegionVisibilityInspector({
     return (
       <div
         data-testid="region-visibility-inspector-empty"
-        className="rounded border border-border-subtle bg-background p-sm text-[10px] text-text-muted"
+        className="rounded border border-border-subtle bg-background p-sm text-xs text-text-muted"
       >
         Select a region to edit visibility.
       </div>
@@ -53,14 +53,14 @@ export function RegionVisibilityInspector({
       data-capability-gate="none"
       className="rounded border border-border-subtle bg-background p-sm flex flex-col gap-sm"
     >
-      <div className="text-[10px] font-bold uppercase text-text-secondary">Visibility / layer</div>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <div className="text-xs font-semibold text-text-secondary">Visibility / layer</div>
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Role
         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact role picker */}
         <select
           data-testid="region-role"
           disabled={disabled || !onChangeRole}
-          className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
+          className="h-7 rounded border border-border bg-background-elevated px-1 text-xs text-text-primary"
           value={region.role}
           onChange={(event) => onChangeRole?.(event.target.value as DisplayTemplateRegionRole)}
         >
@@ -71,7 +71,7 @@ export function RegionVisibilityInspector({
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-2xs text-[11px] text-text-primary">
+      <label className="flex items-center gap-2xs text-xs text-text-primary">
         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact visibility checkbox */}
         <input
           type="checkbox"
@@ -82,7 +82,7 @@ export function RegionVisibilityInspector({
         />
         Visible
       </label>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Z-index
         <Input
           data-testid="region-z-index"
@@ -98,7 +98,7 @@ export function RegionVisibilityInspector({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-6 text-[9px]"
+          className="h-7 text-xs"
           data-testid="region-bring-forward"
           disabled={disabled || !onBringForward}
           onClick={onBringForward}
@@ -109,7 +109,7 @@ export function RegionVisibilityInspector({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-6 text-[9px]"
+          className="h-7 text-xs"
           data-testid="region-send-backward"
           disabled={disabled || !onSendBackward}
           onClick={onSendBackward}
@@ -154,8 +154,8 @@ export function SplitRulesInspector({
       data-capability-gate="none"
       className="rounded border border-border-subtle bg-background p-sm flex flex-col gap-sm"
     >
-      <div className="text-[10px] font-bold uppercase text-text-secondary">Split rules</div>
-      <p className="text-[9px] text-text-muted">
+      <div className="text-xs font-semibold text-text-secondary">Split rules</div>
+      <p className="text-xs text-text-muted">
         Active upper bounds before auto-fit and overflow pagination. Leave blank for
         measurement-only splitting.
       </p>
@@ -167,7 +167,7 @@ export function SplitRulesInspector({
           ['linesPerSlide', 'Lines per slide']
         ] as const
       ).map(([key, label]) => (
-        <label key={key} className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+        <label key={key} className="flex flex-col gap-2xs text-xs text-text-muted">
           {label}
           <Input
             data-testid={`split-rule-${key}`}

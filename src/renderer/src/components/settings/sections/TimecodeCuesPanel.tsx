@@ -1,3 +1,4 @@
+import { updateIntegration } from './updateIntegration'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, InfoTooltip, Label, Switch } from '../../ui'
 import { SettingsFieldLabel, SettingsRow } from './SettingsSectionChrome'
@@ -47,10 +48,8 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   const firstSequenceId = profile?.sequences[0]?.sequenceId ?? null
   const activeRunId = status?.activeServiceRunId ?? null
 
-  const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api?.settings?.update?.({ timecodeCues: { enabled } })
-    await refresh()
-  }
+  const setAppEnabled = (enabled: boolean): Promise<void> =>
+    updateIntegration({ timecodeCues: { enabled } }, refresh, setError)
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
     const res = await window.api?.timecodeCues?.setEnabled?.(enabled)
@@ -123,6 +122,11 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
 
   return (
     <>
+      {error && (
+        <p role="alert" className="text-xs text-status-danger break-words">
+          {error}
+        </p>
+      )}
       <SettingsRow id="timecode-cues-enable" visible={show('timecode-cues-enable')}>
         <div className="flex items-center justify-between gap-sm">
           <div className="flex items-center gap-xs flex-wrap">
@@ -236,11 +240,6 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
               <li className="text-text-muted">No sequences yet.</li>
             ) : null}
           </ul>
-          {error ? (
-            <p className="text-xs text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
     </>

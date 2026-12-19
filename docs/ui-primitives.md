@@ -25,3 +25,13 @@ All workspace, modal, and settings UI must compose from `src/renderer/src/compon
 1. **Never use raw `<button>`, `<input>`, `<select>`, or `<textarea>`** outside `src/renderer/src/components/ui/**` (enforced by ESLint `no-restricted-syntax`).
 2. **Never override floating surface borders/shadows inline** on `SelectContent`, `Dropdown`, or `Popover` — rely on `FLOATING_SURFACE_CLASSES`.
 3. **Never use `text-action-warning` directly on light-mode surfaces** — use `<Banner variant="warning">` or `bg-banner-warning-bg text-banner-warning-fg`.
+
+## Text overflow and narrow panes
+
+- Let buttons fit their labels. Use `wrapLabel` on a shared Button in a constrained card or settings row and let the parent grow vertically. Avoid fixed heights or no-wrap overrides on those buttons. Keep touch targets and the operator’s chosen text size.
+- Reflow grids at the pane width. Wrap card names, settings descriptions, warnings and error details. Allow long unbroken names to break inside the available space.
+- Keep primary actions visible. Wrap toolbar groups when height allows. In a fixed-height toolbar, move secondary actions to an accessible More menu as the workspace header does. Give compact actions an unambiguous name, keyboard access and a full accessible label.
+- Reserve ellipses for variable content such as filenames and song titles in fixed-height lists. Keep the complete value available through a tooltip and accessible name. Never rely on a tooltip to explain a clipped primary action.
+- Exercise the restored layout at 1024 × 768 with Large text and Spacious spacing. Check both sides of each container breakpoint, long names and keyboard navigation. Test individual control bounds, label clipping and overlap as well as overall page width.
+
+See the [Library restart](../tests/e2e/operator-appearance.test.ts), [settings](../tests/e2e/settings-navigation.test.ts), [theme gallery](../tests/e2e/theme-gallery.test.ts) and [header](../tests/e2e/workspace-viewport.test.ts) regressions.

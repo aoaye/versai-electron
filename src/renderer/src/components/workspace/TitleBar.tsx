@@ -35,6 +35,7 @@ interface TitleBarProps {
   onSongAction: (action: SongAction) => void
   onOpenHelp: () => void
   onOpenSettings: () => void
+  onOpenAbout?: () => void
   onOpenAudioSettings?: () => void
   onCheckUpdates?: () => void
 }
@@ -71,6 +72,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onSongAction,
   onOpenHelp,
   onOpenSettings,
+  onOpenAbout,
   onOpenAudioSettings,
   onCheckUpdates
 }) => {
@@ -106,12 +108,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     window.api.window.close()
   }
 
-  const showAbout = (): void => {
-    alert(
-      'VersAI\nVersion 1.0.0\nA modern intelligent worship presentation system built with Electron.'
-    )
-  }
-
   const fileItems = [
     {
       id: 'new-plan',
@@ -131,7 +127,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       id: 'save-plan',
       label: 'Save Plan',
       icon: <FloppyDisk size={12} />,
-      shortcut: 'Ctrl+S',
       onClick: onSavePlan
     },
     ...Object.entries(songActions).map(([id, label], index) => ({
@@ -197,13 +192,13 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       id: 'about',
       label: 'About VersAI',
       icon: <Info size={12} />,
-      onClick: showAbout
+      onClick: onOpenAbout ?? onOpenSettings
     }
   ]
 
   return (
     <header
-      className="h-8 bg-background-secondary border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full min-w-0 animate-fade-in"
+      className="h-9 bg-background-elevated border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full min-w-0 animate-fade-in"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
       {/* Left: Logo & Dropdown Menu & Quick Action Buttons */}
@@ -222,7 +217,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <img
             src={isDark ? versaiTextWhite : versaiTextBlack}
             alt="VersAI"
-            className="h-[10px] w-auto max-w-[72px] object-contain object-left opacity-70 hover:opacity-100 transition-opacity overflow-hidden"
+            className="h-[13px] w-auto max-w-[72px] object-contain object-left opacity-70 hover:opacity-100 transition-opacity overflow-hidden"
             draggable={false}
           />
         </div>
@@ -309,7 +304,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             size="xs"
             onClick={onSavePlan}
             className={TITLE_BAR_ACTION_BUTTON_CLASS}
-            title="Save Plan (Ctrl+S)"
+            title="Save Plan"
             aria-label="Save Plan"
           >
             <FloppyDisk size={14} />

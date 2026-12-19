@@ -9,11 +9,6 @@ import type {
   StructuredGenerationResult,
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
-import {
-  isHighOrUltraPerformanceMode,
-  normalizePerformanceMode,
-  type SystemPerformanceMode
-} from '../../shared/transcription'
 import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabilization'
 import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
 import { getAppSettings } from '../store'
@@ -24,7 +19,7 @@ import {
 import { getTranscriptStabilizer, type TranscriptStabilizer } from './transcriptStabilizer'
 
 export interface TranscriptDisplayPolisherOptions {
-  getPerformanceMode?: () => SystemPerformanceMode
+  isEnabled?: () => boolean
   listModels?: () => Promise<StructuredGenerationModelSnapshot>
   runTask?: (
     taskId: StructuredTaskId,
@@ -52,7 +47,7 @@ export function extractCommittedDelta(previousCommitted: string, committedText: 
 }
 
 export class TranscriptDisplayPolisher {
-  private readonly getPerformanceMode: () => SystemPerformanceMode
+  private readonly isEnabled: () => boolean
   private readonly listModels: () => Promise<StructuredGenerationModelSnapshot>
   private readonly runTask: (
     taskId: StructuredTaskId,
@@ -63,9 +58,7 @@ export class TranscriptDisplayPolisher {
   private onPolishedSnapshot?: (snapshot: StabilizedTranscriptSnapshot) => void
 
   constructor(options: TranscriptDisplayPolisherOptions = {}) {
-    this.getPerformanceMode =
-      options.getPerformanceMode ??
-      (() => normalizePerformanceMode(getAppSettings().performanceMode, 'basic'))
+    this.isEnabled = options.isEnabled ?? (() => getAppSettings().transcriptDisplayPolish === true)
     this.listModels = options.listModels ?? listStructuredGenerationModels
     this.runTask = options.runTask ?? runStructuredGenerationTask
     this.getStabilizer = () => options.stabilizer ?? getTranscriptStabilizer()
@@ -80,7 +73,7 @@ export class TranscriptDisplayPolisher {
     snapshot: StabilizedTranscriptSnapshot
   ): Promise<StabilizedTranscriptSnapshot | null> {
     if (!snapshot.revision) return null
-    if (!isHighOrUltraPerformanceMode(normalizePerformanceMode(this.getPerformanceMode()))) {
+    if (!this.isEnabled()) {
       return null
     }
 
@@ -105,7 +98,7 @@ export class TranscriptDisplayPolisher {
         'live-advisory'
       )) as StructuredGenerationResult<TranscriptDisplayPolishProposal>
 
-      if (!result.ok || !result.output?.polishedText) {
+      if (!this.isEnabled() || !result.ok || !result.output?.polishedText) {
         return null
       }
 

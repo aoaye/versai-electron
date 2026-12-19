@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ai' | 'ghost' | 'danger' | 'warning'
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'icon'
+  /** Let labelled controls grow vertically in narrow panes. */
+  wrapLabel?: boolean
   isLoading?: boolean
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
@@ -34,6 +36,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       variant = 'secondary',
       size = 'md',
       isLoading = false,
+      wrapLabel = false,
       leftIcon,
       rightIcon,
       className = '',
@@ -48,6 +51,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         variant={variantMap[variant]}
         size={sizeMap[size]}
         className={cn(
+          wrapLabel && 'h-auto min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]',
           variant === 'ai' &&
             'bg-violet-600 text-white hover:bg-violet-700 active:bg-violet-800 disabled:bg-violet-200',
           className

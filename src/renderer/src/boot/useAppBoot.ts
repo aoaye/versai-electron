@@ -135,6 +135,18 @@ export function useAppBoot(opts: {
       await useSettingsStore.getState().loadSettings()
       await fetchInstalled()
       const currentSettings = useSettingsStore.getState()
+      if (currentSettings.autoUpdate) {
+        void window.api.app
+          .checkForUpdates()
+          .then((result) => {
+            if (result.success && result.data?.status === 'available')
+              toast(
+                'VersAI ' + result.data.version + ' is available. Open Help to review updates.',
+                'info'
+              )
+          })
+          .catch(() => diagLog.info('system', 'startup_update_check_unavailable', {}))
+      }
       const settingsMs = startupTiming.mark('boot_settings_ms')
       const operatorReadyMs = startupTiming.mark('operator_ready_ms')
       const mem = await sampleMemoryUsage()
@@ -197,7 +209,7 @@ export function useAppBoot(opts: {
         const lastProject = currentSettings.recentProjects?.[0]
         if (lastProject) {
           setIsOpeningProject(true)
-          toast('Opening project…', 'info')
+          toast('Opening plan…', 'info')
           await new Promise<void>((resolve) => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
           })
@@ -208,16 +220,16 @@ export function useAppBoot(opts: {
             diagLog.info('system', 'last_project_ms', { last_project_ms: lastProjectMs })
             if (res.success && res.data) {
               onProjectOpenSuccess(res.data)
-              toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
+              toast(`Opened last plan: ${res.data.metadata.name}`, 'success')
             } else {
-              toast(res.error?.message || 'Failed to auto-load last project', 'danger')
+              toast(res.error?.message || 'Could not open the last plan', 'danger')
               setIsLaunchModalOpen(true)
             }
           } finally {
             setIsOpeningProject(false)
           }
         } else {
-          toast('No recent project found. Showing Launch Dashboard.', 'info')
+          toast('No recent plan found.', 'info')
           setIsLaunchModalOpen(true)
         }
       } else if (currentSettings.startupBehavior === 'new-project') {

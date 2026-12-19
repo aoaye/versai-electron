@@ -11,6 +11,28 @@ describe('mediaStore playback & livePlayback sync (CLN-16)', () => {
     })
   })
 
+  it('reopens the current live clip without resetting position, pause or mute', () => {
+    const store = useMediaStore.getState()
+    store.setLiveBackgroundMedia('C:/Videos/hymn.mp4')
+    store.setLivePlayback({ currentTime: 42, isPlaying: false, isMuted: false })
+    store.setPreviewBackgroundMedia('C:/Videos/next.mp4')
+    store.setPreviewBackgroundMedia('c:/videos/Hymn.mp4')
+    expect(useMediaStore.getState().playback).toEqual(useMediaStore.getState().livePlayback)
+    expect(useMediaStore.getState().playback).toMatchObject({
+      currentTime: 42,
+      isPlaying: false,
+      isMuted: false
+    })
+  })
+
+  it('keeps distinct case-sensitive paths on separate clocks', () => {
+    const store = useMediaStore.getState()
+    store.setLiveBackgroundMedia('/media/song.mp4')
+    store.setPreviewBackgroundMedia('/media/Song.mp4')
+    store.seekPlayback(42)
+    expect(useMediaStore.getState().livePlayback.currentTime).toBe(0)
+  })
+
   it('syncs togglePlaybackMuted, togglePlaybackPlaying, and togglePlaybackLooping to livePlayback when preview and live match', () => {
     useMediaStore.setState({
       previewBackgroundMedia: 'C:\\Media\\Loops\\worship.mp4',

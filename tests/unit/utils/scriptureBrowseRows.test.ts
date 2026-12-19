@@ -3,10 +3,7 @@ import {
   browseRowIndexForChapter,
   browseRowIndexForVerse,
   browseSequenceOriginIndex,
-  chapterAtBrowseRow,
-  scriptureBrowseRowHeight,
-  scriptureBrowseVerseHeight,
-  SCRIPTURE_BROWSE_HEADER_HEIGHT
+  chapterAtBrowseRow
 } from '../../../src/renderer/src/utils/scriptureBrowseRows'
 import type { ScriptureVerseInfo } from '../../../src/shared/types'
 
@@ -40,17 +37,6 @@ describe('scriptureBrowseRows', () => {
     expect(browseRowIndexForChapter(rows, 12)).toBe(3)
     expect(browseRowIndexForVerse(rows, 12, 3)).toBe(6)
     expect(chapterAtBrowseRow(rows, 4)).toBe(12)
-    expect(scriptureBrowseRowHeight(rows[0])).toBe(SCRIPTURE_BROWSE_HEADER_HEIGHT)
-    expect(scriptureBrowseRowHeight(rows[1])).toBe(scriptureBrowseVerseHeight(verses[0].text))
-  })
-
-  it('sizes verse rows from text length so long passages get more height', () => {
-    expect(scriptureBrowseVerseHeight('short')).toBeLessThan(
-      scriptureBrowseVerseHeight('a'.repeat(200))
-    )
-    expect(scriptureBrowseVerseHeight('a'.repeat(80), 400)).toBeLessThan(
-      scriptureBrowseVerseHeight('a'.repeat(80), 120)
-    )
   })
 
   it('starts arrow movement from the active chapter when there is no focus', () => {

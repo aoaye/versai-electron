@@ -1,15 +1,33 @@
-import { mkdtempSync } from 'fs'
-import { tmpdir } from 'os'
+import { mkdtempSync, rmSync } from 'fs'
 import { join } from 'path'
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
 
 export function electronExecutable(): string {
   const bin = process.platform === 'win32' ? 'electron.cmd' : 'electron'
   return join(__dirname, '../../../node_modules/.bin', bin)
 }
 
+// A test may restart Electron with the same profile. Retire only directories
+// created here, once the worker has finished all relaunches. Playwright scopes afterEach
+// to the first file importing this shared module, so it misses later files.
+const profiles = new Set<string>()
+process.once('exit', () => {
+  for (const dir of profiles) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+    profiles.delete(dir)
+  }
+})
+
 export function createE2eUserDataDir(prefix = 'versai-e2e-'): string {
-  return mkdtempSync(join(tmpdir(), prefix))
+  const dir = mkdtempSync(test.info().outputPath(prefix))
+  profiles.add(dir)
+  return dir
 }
 
 export async function launchVersai(options?: {
@@ -61,15 +79,25 @@ export async function dismissLaunchOverlay(page: Page): Promise<void> {
   } catch {
     return
   }
-  // Prefer the dialog dismiss control; title-bar also exposes aria-label="Close".
-  const dialogClose = page
-    .getByRole('heading', { name: 'Welcome to VersAI' })
-    .locator('..')
-    .getByRole('button', { name: 'Close' })
-  if (await dialogClose.count()) {
-    await dialogClose.click()
-  } else {
-    await page.getByRole('button', { name: 'Close' }).last().click()
-  }
+  await page
+    .getByRole('dialog', { name: 'Welcome to VersAI' })
+    .getByRole('button', { name: 'Continue without a plan' })
+    .click()
   await welcome.waitFor({ state: 'hidden' })
+}
+
+/** Resize the native host so Electron and its renderer agree on the available space. */
+export async function setMainWindowSize(
+  page: Page,
+  app: ElectronApplication,
+  size: { width: number; height: number }
+): Promise<{ width: number; height: number }> {
+  const win = await app.browserWindow(page)
+  await win.evaluate((host, next) => host.setContentSize(next.width, next.height), size)
+  // The frameless operator window has no native title bar or border.
+  // Read both sizes in one frame, including after the splash window closes.
+  await expect
+    .poll(() => page.evaluate(() => [outerWidth, outerHeight, innerWidth, innerHeight]))
+    .toEqual([size.width, size.height, size.width, size.height])
+  return page.evaluate(() => ({ width: outerWidth, height: outerHeight }))
 }

@@ -42,7 +42,7 @@ export function AspectSwitcher({
       role="group"
       aria-label="Preview aspect ratio"
     >
-      <span className="text-[9px] uppercase text-text-muted">Aspect</span>
+      <span className="text-xs text-text-muted">Aspect</span>
       {NAMED_FAMILIES.map((family) => {
         const dims = ASPECT_FAMILY_DIMENSIONS[family]
         const pressed = active.family === family
@@ -53,7 +53,7 @@ export function AspectSwitcher({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 text-[9px]"
+            className="h-7 text-xs"
             data-testid={`aspect-${family}`}
             data-has-variant={hasVariant ? 'true' : 'false'}
             aria-pressed={pressed}
@@ -70,7 +70,7 @@ export function AspectSwitcher({
         type="button"
         size="sm"
         variant="ghost"
-        className="h-6 text-[9px]"
+        className="h-7 text-xs"
         data-testid="aspect-custom"
         data-has-variant={variantFamilies?.has('custom') ? 'true' : 'false'}
         aria-pressed={active.family === 'custom'}
@@ -84,7 +84,7 @@ export function AspectSwitcher({
           <Input
             type="number"
             min={1}
-            className="h-6 w-16 text-[10px]"
+            className="h-6 w-16 text-xs"
             aria-label="Custom width"
             data-testid="aspect-custom-width"
             value={customWidth}
@@ -94,11 +94,11 @@ export function AspectSwitcher({
               onChange({ family: 'custom', width, height: customHeight })
             }}
           />
-          <span className="text-[9px] text-text-muted">×</span>
+          <span className="text-xs text-text-muted">×</span>
           <Input
             type="number"
             min={1}
-            className="h-6 w-16 text-[10px]"
+            className="h-6 w-16 text-xs"
             aria-label="Custom height"
             data-testid="aspect-custom-height"
             value={customHeight}
@@ -110,7 +110,7 @@ export function AspectSwitcher({
           />
         </div>
       ) : null}
-      <span className="text-[9px] text-text-secondary" data-testid="aspect-active-label">
+      <span className="text-xs text-text-secondary" data-testid="aspect-active-label">
         {aspectTargetLabel(active)}
       </span>
     </div>

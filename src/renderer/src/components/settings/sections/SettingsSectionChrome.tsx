@@ -1,5 +1,6 @@
 import React from 'react'
-import { InfoTooltip, Label, Switch } from '../../ui'
+import { CaretDown } from '@phosphor-icons/react'
+import { Button, InfoTooltip, Label, Switch } from '../../ui'
 
 interface SettingsSectionChromeProps {
   title: string
@@ -7,20 +8,27 @@ interface SettingsSectionChromeProps {
   children: React.ReactNode
 }
 
-/** Shared section header: title + one-line blurb, then grouped full-width settings rows. */
+const InsideSection = React.createContext(false)
+
+/** Shared section header: title + description, then grouped full-width settings rows. */
 export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
   title,
   description,
   children
-}) => (
-  <div className="w-full flex flex-col gap-md">
-    <div className="flex flex-col gap-2xs">
-      <h3 className="text-sm font-bold text-text-primary">{title}</h3>
-      <p className="text-xs text-text-muted leading-relaxed">{description}</p>
+}) =>
+  React.useContext(InsideSection) ? (
+    <>{children}</>
+  ) : (
+    <div className="w-full flex flex-col gap-md">
+      <div className="flex flex-col gap-2xs">
+        <h3 className="text-lg font-semibold tracking-tight text-text-primary">{title}</h3>
+        <p className="text-[13px] text-text-secondary leading-relaxed">{description}</p>
+      </div>
+      <InsideSection.Provider value={true}>
+        <div className="w-full flex flex-col gap-xl">{children}</div>
+      </InsideSection.Provider>
     </div>
-    <div className="w-full flex flex-col gap-xl">{children}</div>
-  </div>
-)
+  )
 
 export interface SettingsGroupProps {
   visible?: boolean
@@ -40,7 +48,7 @@ export const SettingsGroup: React.FC<SettingsGroupProps> = ({
   return (
     <div className={`w-full flex flex-col gap-md empty:hidden ${className}`.trim()}>
       {title ? (
-        <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted pt-xs border-t border-border-subtle">
+        <h4 className="text-sm font-semibold text-text-primary pt-md border-t border-border-subtle">
           {title}
         </h4>
       ) : null}
@@ -56,9 +64,21 @@ interface SettingsRowProps {
   className?: string
 }
 
-export const SettingsRow: React.FC<SettingsRowProps> = ({ visible, children, className = '' }) => {
+export const SettingsRow: React.FC<SettingsRowProps> = ({
+  id,
+  visible,
+  children,
+  className = ''
+}) => {
   if (!visible) return null
-  return <div className={`w-full flex flex-col gap-2xs ${className}`.trim()}>{children}</div>
+  return (
+    <div
+      data-settings-row={id}
+      className={`w-full min-w-0 flex flex-col gap-2xs [overflow-wrap:anywhere] ${className}`.trim()}
+    >
+      {children}
+    </div>
+  )
 }
 
 export interface SettingsFieldLabelProps {
@@ -88,7 +108,10 @@ export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
         : `inline-flex items-center gap-1.5 min-w-0 ${className}`.trim()
     }
   >
-    <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
+    <Label
+      htmlFor={htmlFor}
+      className="min-w-0 text-[13px] leading-snug font-medium text-text-primary"
+    >
       {label}
     </Label>
     {tooltip ? (
@@ -129,8 +152,11 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
   testId
 }) => (
   <SettingsRow id={id} visible={visible}>
-    <div className="flex w-fit max-w-full items-center gap-sm">
-      <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
+    <div className="flex w-full min-h-8 justify-between items-center gap-md">
+      <Label
+        htmlFor={htmlFor}
+        className="min-w-0 text-[13px] leading-snug font-medium text-text-primary"
+      >
         {label}
       </Label>
       <div className="flex items-center gap-xs shrink-0">
@@ -138,7 +164,7 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
           <InfoTooltip
             content={tooltip}
             label={tooltipLabel ?? `${label} information`}
-            side="right"
+            side="left"
           />
         ) : null}
         <Switch
@@ -154,3 +180,29 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
     </div>
   </SettingsRow>
 )
+
+export function SettingsDisclosure({
+  label,
+  expanded,
+  onToggle,
+  testId
+}: {
+  label: string
+  expanded: boolean
+  onToggle: () => void
+  testId?: string
+}): React.JSX.Element {
+  return (
+    <Button
+      variant="ghost"
+      wrapLabel
+      className="text-left justify-between border-t border-border-subtle rounded-none py-sm"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      data-testid={testId}
+    >
+      {label}
+      <CaretDown aria-hidden size={16} className={expanded ? 'rotate-180' : ''} />
+    </Button>
+  )
+}

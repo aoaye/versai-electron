@@ -121,6 +121,8 @@ export function normalizeChord(binding: string): string {
   if (!raw && /\s/.test(binding)) raw = 'Space'
   if (!raw) return ''
 
+  // A literal plus is also the chord delimiter. Persist an unambiguous key name.
+  if (raw === '+' || raw.endsWith('++')) raw = raw.slice(0, -1) + 'Plus'
   const parts = raw
     .split('+')
     .map((p) => p.trim())
@@ -244,6 +246,7 @@ export function matchShortcut(
 
   let eventKey = e.key
   if (eventKey === ' ') eventKey = 'Space'
+  if (eventKey === '+') eventKey = 'Plus'
 
   if (eventKey.toLowerCase() === baseKey.toLowerCase()) return true
   if (e.code.toLowerCase() === baseKey.toLowerCase()) return true

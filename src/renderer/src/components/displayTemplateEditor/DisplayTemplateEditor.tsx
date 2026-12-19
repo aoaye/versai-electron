@@ -13,6 +13,7 @@ import {
   transformToRegionPatch,
   validateRegionGeometry,
   type DisplayAspectTarget,
+  type DisplayTemplate,
   type DisplayTemplateRegion,
   type DisplayTemplateRegionRole
 } from '@shared/displayTemplates'
@@ -160,25 +161,18 @@ function DisplayTemplateEditorSession({
     return errors
   }, [working.regions])
 
-  const openTemplate = useCallback(
-    (templateId: string): void => {
-      if (history.isDirty) {
-        const discard = window.confirm(
-          'You have unsaved changes. Discard them and switch templates?'
-        )
-        if (!discard) return
-      }
-      const template = library.templates.find((candidate) => candidate.id === templateId)
-      if (!template) return
-      setActiveId(templateId)
-      history.reset(template)
-      setSelectedIds([])
-      setPrimaryId(null)
-      setMessage(null)
-      setPreviewAspect(baseAspectTarget(template))
-    },
-    [history, library.templates]
-  )
+  const canSwitchTemplate = (): boolean =>
+    !history.isDirty ||
+    window.confirm('You have unsaved changes. Discard them and switch templates?')
+
+  function openTemplate(template: DisplayTemplate, notice: string | null = null): void {
+    setActiveId(template.id)
+    history.reset(template)
+    setSelectedIds([])
+    setPrimaryId(null)
+    setMessage(notice)
+    setPreviewAspect(baseAspectTarget(template))
+  }
 
   const commitTransforms = useCallback(
     (transforms: ReadonlyMap<string, Transform>): void => {
@@ -379,8 +373,7 @@ function DisplayTemplateEditorSession({
     >
       <div className="flex max-h-[82vh] flex-col gap-sm outline-none">
         <div className="flex flex-wrap items-center justify-between gap-xs">
-          <div className="flex items-center gap-sm">
-            <span className="text-[9px] text-text-secondary">Core Free</span>
+          <div className="min-w-0 overflow-x-auto">
             <div data-testid="display-template-editor-tabs">
               <Tabs
                 variant="underline"
@@ -402,7 +395,7 @@ function DisplayTemplateEditorSession({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 text-[10px] gap-1"
+                  className="h-7 text-xs gap-1"
                   data-testid="template-actions-menu"
                 >
                   <span>Import / Export</span>
@@ -436,7 +429,7 @@ function DisplayTemplateEditorSession({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               data-testid="template-undo"
               disabled={!history.canUndo}
               onClick={() => history.undo()}
@@ -447,7 +440,7 @@ function DisplayTemplateEditorSession({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               data-testid="template-redo"
               disabled={!history.canRedo}
               onClick={() => history.redo()}
@@ -457,7 +450,7 @@ function DisplayTemplateEditorSession({
             <Button
               type="button"
               size="sm"
-              className="h-7 text-[10px]"
+              className="h-7 text-xs"
               data-testid="template-save"
               data-capability-gate="none"
               disabled={readOnly || !history.isDirty}
@@ -466,7 +459,7 @@ function DisplayTemplateEditorSession({
               Save
             </Button>
             {history.isDirty ? (
-              <span data-testid="template-dirty" className="text-[9px] text-warning">
+              <span data-testid="template-dirty" className="text-xs text-warning">
                 Unsaved
               </span>
             ) : null}
@@ -475,7 +468,7 @@ function DisplayTemplateEditorSession({
 
         {message ? (
           <p
-            className="text-[10px] text-text-secondary"
+            className="text-xs text-text-secondary [overflow-wrap:anywhere]"
             role="status"
             data-testid="template-message"
           >
@@ -483,25 +476,17 @@ function DisplayTemplateEditorSession({
           </p>
         ) : null}
         {readOnly ? (
-          <p
-            className="text-[10px] text-warning"
-            data-testid="builtin-readonly-banner"
-            role="status"
-          >
+          <p className="text-xs text-warning" data-testid="builtin-readonly-banner" role="status">
             Built-in templates are read-only. Duplicate before editing.
           </p>
         ) : null}
         {missingFonts.length > 0 ? (
-          <p className="text-[10px] text-warning" data-testid="missing-font-warning" role="status">
+          <p className="text-xs text-warning" data-testid="missing-font-warning" role="status">
             Missing or unknown fonts: {missingFonts.join(', ')}
           </p>
         ) : null}
         {geometryErrors.length > 0 ? (
-          <p
-            className="text-[10px] text-danger"
-            data-testid="invalid-geometry-warning"
-            role="status"
-          >
+          <p className="text-xs text-danger" data-testid="invalid-geometry-warning" role="status">
             {geometryErrors[0]}
           </p>
         ) : null}
@@ -509,7 +494,7 @@ function DisplayTemplateEditorSession({
         <div
           className={
             editorTab === 'canvas'
-              ? 'grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_240px] gap-sm overflow-hidden'
+              ? 'grid min-h-0 flex-1 grid-cols-[188px_minmax(300px,1fr)_240px] gap-sm overflow-auto'
               : 'hidden'
           }
         >
@@ -523,14 +508,13 @@ function DisplayTemplateEditorSession({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 text-[9px]"
+                className="h-7 text-xs"
                 data-testid="template-create"
                 data-capability-gate="none"
                 onClick={() => {
+                  if (!canSwitchTemplate()) return
                   void library.createBlank().then((created) => {
-                    setActiveId(created.id)
-                    history.reset(created)
-                    setMessage(`Created “${created.name}”`)
+                    openTemplate(created, `Created “${created.name}”`)
                   })
                 }}
               >
@@ -540,24 +524,22 @@ function DisplayTemplateEditorSession({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 text-[9px]"
+                className="h-7 text-xs"
                 data-testid="template-duplicate"
                 data-capability-gate="none"
                 disabled={!activeId}
                 onClick={() => {
-                  if (!activeId) return
+                  if (!activeId || !canSwitchTemplate()) return
                   void library.duplicate(activeId).then((copy) => {
                     if (!copy) return
-                    setActiveId(copy.id)
-                    history.reset(copy)
-                    setMessage(`Duplicated “${copy.name}”`)
+                    openTemplate(copy, `Duplicated “${copy.name}”`)
                   })
                 }}
               >
                 Duplicate
               </Button>
             </div>
-            <ul className="flex flex-col gap-3xs text-[10px]">
+            <ul className="flex flex-col gap-3xs text-xs">
               {library.templates.map((template) => (
                 <li key={template.id}>
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact library list hit target */}
@@ -565,10 +547,13 @@ function DisplayTemplateEditorSession({
                     type="button"
                     data-testid={`template-list-${template.id}`}
                     data-builtin={template.isBuiltIn ? 'true' : 'false'}
-                    className={`w-full rounded px-1 py-0.5 text-left hover:bg-background-secondary ${
+                    className={`w-full rounded px-xs py-xs text-left [overflow-wrap:anywhere] hover:bg-background-secondary ${
                       template.id === working.id ? 'bg-action-primary/15 font-semibold' : ''
                     }`}
-                    onClick={() => openTemplate(template.id)}
+                    aria-current={template.id === working.id ? 'true' : undefined}
+                    onClick={() => {
+                      if (template.id !== working.id && canSwitchTemplate()) openTemplate(template)
+                    }}
                   >
                     {template.name}
                     {template.isBuiltIn ? ' · built-in' : ''}
@@ -577,27 +562,28 @@ function DisplayTemplateEditorSession({
               ))}
             </ul>
             <div className="mt-2xs flex flex-col gap-2xs border-t border-border-subtle pt-2xs">
-              <Input
-                value={working.name}
-                disabled={readOnly}
-                data-testid="template-rename"
-                aria-label="Template name"
-                className="h-7 text-[11px]"
-                onChange={(event) => {
-                  if (readOnly) return
-                  history.dispatch({
-                    type: 'patchMeta',
-                    fields: { name: event.target.value }
-                  })
-                }}
-              />
-              <label className="flex flex-col gap-3xs text-[9px] uppercase text-text-muted">
+              {!readOnly && (
+                <Input
+                  value={working.name}
+                  title={working.name}
+                  label="Template name"
+                  data-testid="template-rename"
+                  className="h-7 text-xs"
+                  onChange={(event) => {
+                    history.dispatch({
+                      type: 'patchMeta',
+                      fields: { name: event.target.value }
+                    })
+                  }}
+                />
+              )}
+              <label className="flex flex-col gap-3xs text-xs text-text-muted">
                 Aspect policy
                 {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact policy select */}
                 <select
                   data-testid="template-aspect-policy"
                   disabled={readOnly}
-                  className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
+                  className="h-7 rounded border border-border bg-background-elevated px-1 text-xs text-text-primary"
                   value={working.aspectPolicy}
                   onChange={(event) => {
                     if (readOnly) return
@@ -617,10 +603,10 @@ function DisplayTemplateEditorSession({
               </label>
               <div
                 data-testid="template-safe-area"
-                className="grid grid-cols-2 gap-xs text-[9px] text-text-muted"
+                className="grid grid-cols-2 gap-xs text-xs text-text-muted"
               >
                 {(['top', 'right', 'bottom', 'left'] as const).map((edge) => (
-                  <label key={edge} className="flex flex-col gap-3xs uppercase">
+                  <label key={edge} className="flex flex-col gap-3xs">
                     <span className="flex items-center justify-between">
                       <span>Safe {edge}</span>
                       <span className="tabular-nums text-text-secondary">
@@ -655,7 +641,7 @@ function DisplayTemplateEditorSession({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 text-[9px] text-danger"
+                  className="h-7 text-xs text-danger"
                   data-testid="template-delete"
                   data-capability-gate="none"
                   onClick={() => {
@@ -684,7 +670,7 @@ function DisplayTemplateEditorSession({
             />
             {!editingBase ? (
               <p
-                className="text-[9px] text-text-secondary"
+                className="text-xs text-text-secondary"
                 data-testid="aspect-edit-mode"
                 role="status"
               >
@@ -693,7 +679,7 @@ function DisplayTemplateEditorSession({
                 property changes still flow into non-overridden fields.
               </p>
             ) : (
-              <p className="text-[9px] text-text-muted" data-testid="aspect-edit-mode">
+              <p className="text-xs text-text-muted" data-testid="aspect-edit-mode">
                 Editing base template ({baseTarget.family})
               </p>
             )}
@@ -719,7 +705,7 @@ function DisplayTemplateEditorSession({
                 data-testid="region-override-indicators"
                 className="rounded border border-action-primary/30 bg-action-primary/5 p-2xs"
               >
-                <div className="mb-3xs text-[10px] font-bold uppercase text-text-secondary">
+                <div className="mb-3xs text-xs font-semibold text-text-secondary">
                   Variant overrides
                 </div>
                 <ul className="flex flex-wrap gap-3xs">
@@ -727,7 +713,7 @@ function DisplayTemplateEditorSession({
                     <li key={key}>
                       <span
                         data-testid={`override-badge-${key}`}
-                        className="rounded bg-action-primary/20 px-1 py-0.5 text-[9px] text-text-primary"
+                        className="rounded bg-action-primary/20 px-1 py-0.5 text-xs text-text-primary"
                       >
                         {key}
                       </span>
@@ -739,7 +725,7 @@ function DisplayTemplateEditorSession({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="mt-2xs h-6 text-[9px]"
+                    className="mt-2xs h-7 text-xs"
                     data-testid="clear-region-overrides"
                     onClick={() => {
                       history.dispatch({
@@ -754,7 +740,7 @@ function DisplayTemplateEditorSession({
                 ) : null}
               </div>
             ) : !editingBase && primaryId ? (
-              <p className="text-[9px] text-text-muted" data-testid="region-override-indicators">
+              <p className="text-xs text-text-muted" data-testid="region-override-indicators">
                 Region inherits all properties from base
               </p>
             ) : null}
@@ -785,12 +771,10 @@ function DisplayTemplateEditorSession({
             />
             <div
               data-testid="region-layers-list"
-              className="rounded border border-border-subtle p-2xs"
+              className="rounded-md border border-border-subtle p-sm"
             >
-              <div className="mb-2xs text-[10px] font-bold uppercase text-text-secondary">
-                Layers
-              </div>
-              <ul className="flex flex-col gap-3xs text-[10px]">
+              <div className="mb-2xs text-xs font-semibold text-text-secondary">Layers</div>
+              <ul className="flex flex-col gap-3xs text-xs">
                 {[...working.regions]
                   .sort((a, b) => b.zIndex - a.zIndex)
                   .map((region) => (
@@ -798,8 +782,9 @@ function DisplayTemplateEditorSession({
                       {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact layer list hit target */}
                       <button
                         type="button"
+                        aria-pressed={selectedIds.includes(region.id)}
                         data-testid={`layer-${region.id}`}
-                        className={`w-full rounded px-1 py-0.5 text-left ${
+                        className={`w-full rounded px-xs py-xs text-left break-words ${
                           selectedIds.includes(region.id) ? 'bg-action-primary/15' : ''
                         }`}
                         onClick={() => selectionRef.current?.select(region.id)}
@@ -815,7 +800,7 @@ function DisplayTemplateEditorSession({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="mt-2xs h-6 text-[9px]"
+                  className="mt-2xs h-7 text-xs"
                   data-testid="add-custom-region"
                   data-capability-gate="none"
                   onClick={() => {
@@ -848,17 +833,17 @@ function DisplayTemplateEditorSession({
           </aside>
         </div>
         {editorTab === 'style' ? (
-          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] gap-md overflow-hidden">
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,1fr)_320px] gap-md overflow-auto">
             <div className="flex min-h-0 flex-col gap-sm overflow-y-auto">
               <div className="flex flex-wrap items-center gap-2xs">
-                <span className="text-[9px] uppercase text-text-muted">Preview fixture</span>
+                <span className="text-xs text-text-muted">Sample content</span>
                 {(['scripture', 'song', 'caption', 'presentation'] as const).map((kind) => (
                   <Button
                     key={kind}
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className={`h-6 text-[9px] ${
+                    className={`h-7 text-xs ${
                       fixture === kind ? 'bg-action-primary/15 text-action-primary' : ''
                     }`}
                     data-testid={`preview-fixture-${kind}`}
@@ -873,16 +858,17 @@ function DisplayTemplateEditorSession({
             </div>
             <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
               <div className="flex flex-wrap items-center gap-2xs">
-                <span className="text-[9px] uppercase text-text-muted">Region</span>
+                <span className="text-xs text-text-muted">Region</span>
                 {working.regions.map((region) => (
                   <Button
                     key={region.id}
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className={`h-6 text-[9px] ${
+                    className={`h-7 text-xs ${
                       primaryId === region.id ? 'bg-action-primary/15 text-action-primary' : ''
                     }`}
+                    aria-pressed={primaryId === region.id}
                     onClick={() => {
                       selectionRef.current?.select(region.id)
                       setSelectedIds([region.id])
@@ -931,15 +917,15 @@ function DisplayTemplateEditorSession({
             />
             <section className="flex flex-col gap-2xs border-t border-border-subtle pt-sm">
               <div className="flex flex-wrap items-center justify-between gap-2xs">
-                <h3 className="text-[10px] font-bold uppercase text-text-secondary">
+                <h3 className="text-xs font-semibold text-text-secondary">
                   Content × output assignment
                 </h3>
-                <label className="flex items-center gap-2xs text-[10px] text-text-secondary">
+                <label className="flex items-center gap-2xs text-xs text-text-secondary">
                   Pagination authority
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact authority select */}
                   <select
                     data-testid="pagination-authority-select"
-                    className="h-7 rounded border border-border bg-background-elevated px-1 text-[10px]"
+                    className="h-7 rounded border border-border bg-background-elevated px-1 text-xs"
                     value={resolvePaginationAuthority(library.assignments)}
                     onChange={(event) => {
                       void library.setPaginationAuthorityOutput(
@@ -973,13 +959,13 @@ function DisplayTemplateEditorSession({
             data-testid="template-delete-dialog"
             className="rounded border border-danger/40 bg-background p-sm flex flex-col gap-2xs"
           >
-            <p className="text-[11px] text-text-primary">
+            <p className="text-xs text-text-primary">
               Delete this template? Choose a replacement for any assignments that still point at it.
             </p>
             {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact delete-replacement select */}
             <select
               data-testid="template-delete-replacement"
-              className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+              className="h-7 rounded border border-border bg-background-elevated px-1 text-xs"
               value={replacementId}
               onChange={(event) => setReplacementId(event.target.value)}
             >
@@ -995,7 +981,7 @@ function DisplayTemplateEditorSession({
               <Button
                 type="button"
                 size="sm"
-                className="h-7 text-[10px]"
+                className="h-7 text-xs"
                 data-testid="template-delete-confirm"
                 disabled={!replacementId}
                 onClick={() => {
@@ -1007,8 +993,7 @@ function DisplayTemplateEditorSession({
                         library.templates.find((template) => template.id === replacementId) ??
                         library.templates[0]
                       if (next) {
-                        setActiveId(next.id)
-                        history.reset(next)
+                        openTemplate(next)
                       }
                       setMessage('Template deleted')
                     })
@@ -1023,7 +1008,7 @@ function DisplayTemplateEditorSession({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 text-[10px]"
+                className="h-7 text-xs"
                 onClick={() => setDeleteTargetId(null)}
               >
                 Cancel
@@ -1056,12 +1041,11 @@ function DisplayTemplateEditorSession({
                 data-testid="template-import"
                 data-capability-gate="none"
                 onClick={() => {
+                  if (!canSwitchTemplate()) return
                   void library
                     .importJson(importJson)
                     .then((imported) => {
-                      setActiveId(imported.id)
-                      history.reset(imported)
-                      setMessage(`Imported “${imported.name}”`)
+                      openTemplate(imported, `Imported “${imported.name}”`)
                       setTransferDialogOpen(false)
                     })
                     .catch((error: unknown) => {
@@ -1079,7 +1063,7 @@ function DisplayTemplateEditorSession({
           {/* eslint-disable-next-line no-restricted-syntax -- JSON transfer textarea */}
           <textarea
             data-testid="template-import-json"
-            className="h-48 w-full rounded border border-border bg-background-elevated p-xs font-mono text-[11px]"
+            className="h-48 w-full rounded border border-border bg-background-elevated p-xs font-mono text-xs"
             value={importJson}
             onChange={(event) => setImportJson(event.target.value)}
             aria-label="Template JSON"

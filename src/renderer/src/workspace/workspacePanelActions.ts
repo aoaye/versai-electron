@@ -519,7 +519,7 @@ export function focusOrRevealWorkspacePanel(
   }
   const def = getWorkspacePanelDefinition(id)
   const position = revealPositionForPanel(api, id)
-  return api.addPanel({
+  const added = api.addPanel({
     id: def.id,
     component: def.componentKey,
     title: def.title,
@@ -527,6 +527,11 @@ export function focusOrRevealWorkspacePanel(
     minimumHeight: def.minHeightPx,
     position
   })
+  if (id === 'media-browser' && position?.direction === 'below') {
+    // Show one complete row of decks even when the file toolbar wraps.
+    added.api.setSize({ height: Math.max(292, Math.round(api.height * 0.32)) })
+  }
+  return added
 }
 
 /**
@@ -542,6 +547,11 @@ export function focusWorkspacePanelContent(
     `[data-workspace-panel="${panelId}"]`
   ) as HTMLElement | null
   if (!host) return false
+  // A deferred panel activation can run after its menu or dialog has taken focus in a portal.
+  if (
+    activeElement?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')
+  )
+    return false
   if (activeElement && host.contains(activeElement) && activeElement !== host) {
     return false
   }

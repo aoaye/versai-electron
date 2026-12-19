@@ -1,42 +1,71 @@
 import { test, expect } from '@playwright/test'
-import { createE2eUserDataDir, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  setMainWindowSize,
+  createE2eUserDataDir,
+  launchVersai,
+  waitForMainWindow
+} from './helpers/launchElectron'
 
 test('Main window persists state and splash works', async () => {
   const userDataDir = createE2eUserDataDir('versai-e2e-window-')
   const electronApp = await launchVersai({ userDataDir })
 
-  const windows = electronApp.windows()
-  const splashWindow = windows.find((w) => w.url().includes('splash.html'))
-  expect(splashWindow).toBeDefined()
+  try {
+    // launch() can resolve before the first BrowserWindow has navigated.
+    const splash = await electronApp.firstWindow()
+    await splash.waitForURL('**/splash.html', { waitUntil: 'commit', timeout: 5000 })
+    const mainWindow = await waitForMainWindow(electronApp)
+    await expect.poll(() => splash.isClosed(), { timeout: 15000 }).toBe(true)
+    await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
+  } finally {
+    await electronApp.close()
+  }
 
-  const mainWindow = await waitForMainWindow(electronApp)
-  expect(mainWindow).toBeDefined()
+  const restarted = await launchVersai({ userDataDir })
+  try {
+    const mainWindow = await waitForMainWindow(restarted)
+    await expect
+      .poll(() =>
+        mainWindow.evaluate(() => ({
+          width: window.innerWidth,
+          height: window.innerHeight
+        }))
+      )
+      .toEqual({ width: 1200, height: 800 })
+  } finally {
+    await restarted.close()
+  }
+})
 
-  await expect
-    .poll(
-      async () => {
-        const currentWindows = electronApp.windows()
-        return currentWindows.find((w) => w.url().includes('splash.html'))
-      },
-      { timeout: 15000 }
-    )
-    .toBeUndefined()
-
-  await mainWindow!.setViewportSize({ width: 850, height: 650 })
-
-  await electronApp.close()
-
-  const electronApp2 = await launchVersai({ userDataDir })
-
-  const mainWindow2 = await waitForMainWindow(electronApp2)
-
-  const size = await mainWindow2.evaluate(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight
-  }))
-
-  expect(size.width).toBeGreaterThan(800)
-  expect(size.height).toBeGreaterThan(600)
-
-  await electronApp2.close()
+test('startup recovers a missing monitor without cropping the operator controls', async () => {
+  const userDataDir = createE2eUserDataDir('versai-e2e-monitor-')
+  writeFileSync(
+    join(userDataDir, 'window-state.json'),
+    JSON.stringify({ windowState: { x: 20000, y: -9000, width: 5000, height: 3000 } })
+  )
+  const app = await launchVersai({ userDataDir })
+  try {
+    const page = await waitForMainWindow(app)
+    await expect(page.getByTestId('live-monitor-box')).toBeAttached()
+    const area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea)
+    const win = await app.browserWindow(page)
+    const bounds = await win.evaluate((host) => host.getContentBounds())
+    expect(bounds.x).toBeGreaterThanOrEqual(area.x)
+    expect(bounds.y).toBeGreaterThanOrEqual(area.y)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(area.x + area.width)
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(area.y + area.height)
+    await expect
+      .poll(() =>
+        page.evaluate(() => [
+          innerWidth,
+          innerHeight,
+          document.querySelector('footer')?.getBoundingClientRect().bottom
+        ])
+      )
+      .toEqual([bounds.width, bounds.height, bounds.height])
+  } finally {
+    await app.close()
+  }
 })

@@ -53,13 +53,13 @@ export const Banner: React.FC<BannerProps> = ({
       )}
       {...props}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-xs">
+      <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-xs [overflow-wrap:anywhere]">
         <span className="shrink-0">{icon ?? DEFAULT_ICONS[variant]}</span>
-        {title ? <span className="shrink-0 font-semibold">{title}</span> : null}
-        <div className="min-w-0 truncate">{children}</div>
+        {title ? <span className="min-w-0 font-semibold">{title}</span> : null}
+        <div className="min-w-0">{children}</div>
       </div>
       {(action || onDismiss) && (
-        <div className="flex shrink-0 items-center gap-xs">
+        <div className="flex max-w-full flex-wrap items-center gap-xs">
           {action}
           {onDismiss && (
             <Button

@@ -44,10 +44,10 @@ function maybeApplyVadSettings(settings: Partial<AppSettings>): void {
   })
 }
 
-function maybeApplyLocalControl(settings: Partial<AppSettings>): void {
+async function maybeApplyLocalControl(settings: Partial<AppSettings>): Promise<void> {
   if (settings.localControl === undefined) return
   const current = getAppSettings()
-  getLocalControlService().applySettingsSync(current.localControl)
+  await getLocalControlService().applySettings(current.localControl)
 }
 
 function maybeApplyMidiControl(settings: Partial<AppSettings>): void {
@@ -150,11 +150,11 @@ export function registerSettingsHandlers(): void {
       updateAppSettings(patch)
       syncAudioCaptureEnabledFromSettings()
       maybeApplyVadSettings(patch)
-      maybeApplyLocalControl(patch)
       maybeApplyMidiControl(patch)
       maybeApplyLightingControl(patch)
       maybeApplyTimecodeCues(patch)
       maybeApplyPerformanceMode(patch)
+      await maybeApplyLocalControl(patch)
     })
   )
 }

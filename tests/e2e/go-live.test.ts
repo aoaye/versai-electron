@@ -66,6 +66,7 @@ test('agenda add, preview, and take-live end to end', async () => {
     )
     expect(created.success).toBe(true)
 
+    await page.getByRole('button', { name: 'Show Media', exact: true }).click()
     await page.getByRole('button', { name: 'Slides' }).click()
     await expect(page.getByText(deckTitle, { exact: true })).toBeVisible({ timeout: 15_000 })
     await page.getByText(deckTitle, { exact: true }).dblclick()
@@ -100,5 +101,28 @@ test('agenda add, preview, and take-live end to end', async () => {
   } finally {
     await closeRehearsal(app)
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {})
+  }
+})
+
+test('Shift+Enter presents the searched song instead of the previous preview', async () => {
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    await page
+      .getByTestId('song-library-browser')
+      .getByText('Amazing Grace', { exact: true })
+      .first()
+      .click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('How sweet')
+    await page.keyboard.press('Control+k')
+    const input = page.getByLabel('Search workspace', { exact: true })
+    await input.fill('song: Be Thou')
+    await expect(page.getByText('Song · Eleanor Hull').first()).toBeVisible()
+    await input.press('Shift+Enter')
+    await expect(page.getByTestId('live-monitor-box')).toContainText(/Be Thou/i)
+    await expect(page.getByTestId('live-monitor-box')).not.toContainText('How sweet')
+  } finally {
+    await closeRehearsal(app)
   }
 })

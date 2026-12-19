@@ -53,7 +53,15 @@ export async function importDocumentToAgenda(
 
   if (['pptx', 'ppsx', 'ppt', 'odp'].includes(ext)) {
     const toastId = toast(`Importing "${baseName}" into Agenda…`, 'info', 0)
-    const parsed = await window.api.slides.parseForAgenda(filePath)
+    const parsed = await window.api.slides.parseForAgenda(filePath).catch((error: unknown) => {
+      updateToast(toastId, {
+        type: 'danger',
+        duration: 5500,
+        message: error instanceof Error ? error.message : 'Could not open presentation.'
+      })
+      return null
+    })
+    if (!parsed) return { ok: false }
     if (!parsed.success || !parsed.data) {
       updateToast(toastId, {
         message: parsed.error?.message || 'Failed to import presentation',
@@ -112,6 +120,27 @@ export async function importDocumentToAgenda(
       }
     }
 
+    if (!slides.length) {
+      updateToast(toastId, {
+        type: 'danger',
+        duration: 5000,
+        message: 'No slides found in this presentation.'
+      })
+      return { ok: false }
+    }
+    if (
+      visualSource === 'text-only' &&
+      !window.confirm(
+        `Only text could be read from "${title}". Add ${slides.length} slides to Agenda without their original visuals?`
+      )
+    ) {
+      updateToast(toastId, {
+        type: 'info',
+        duration: 1800,
+        message: 'Import cancelled. Agenda unchanged.'
+      })
+      return { ok: false }
+    }
     const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
     const newItemId = `agenda-${importType}-${nextDocSuffix()}`
     const item: ProjectItem = {
@@ -181,8 +210,8 @@ export async function importDocumentToAgenda(
   }
 
   const readRes = await window.api.fs.readFile(filePath)
-  if (!readRes.success || !readRes.data) {
-    toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+  if (!readRes.success || !readRes.data?.trim()) {
+    toast(`Failed to read file: ${readRes.error?.message || 'The document is empty.'}`, 'danger')
     return { ok: false }
   }
 

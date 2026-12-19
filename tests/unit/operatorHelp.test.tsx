@@ -8,6 +8,9 @@ it('ranks a task above the current context and rejects out-of-catalog actions', 
     'import-song'
   )
   expect(searchManual('', 'scriptures')[0].id).toBe('scriptures')
+  expect(searchManual('webgl backgrounds', '')[0].id).toBe('motion-backgrounds')
+  expect(searchManual('display templates', '')[0].id).toBe('display-templates')
+  expect(searchManual('deck themes', '')[0].id).toBe('deck-themes')
   expect(searchManual('zzzz', 'songs')).toEqual([])
   expect(searchManual('', '').every((topic) => isHelpAction(topic.action))).toBe(true)
   expect(isHelpAction('go-live')).toBe(false)

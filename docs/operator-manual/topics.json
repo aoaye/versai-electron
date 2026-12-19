@@ -1,5 +1,5 @@
 {
-  "edition": "1.1",
+  "edition": "1.4",
   "topics": [
     {
       "id": "new-song",
@@ -18,8 +18,8 @@
       ],
       "path": "Library › Songs › New Song",
       "steps": [
-        "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab.",
-        "Enter a title. Paste your words into Bulk lyrics and choose Apply lyrics. Check the sections and slide breaks in the editor.",
+        "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab. A new editor tab opens. You can switch back to it after previewing another song.",
+        "Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.",
         "Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda."
       ],
       "action": "new-song",
@@ -45,12 +45,74 @@
       "path": "Library › Songs › Import Song",
       "steps": [
         "Choose Import Song in the Songs tab of the Library. File › Import Song also opens the file picker from any tab.",
-        "Select a text, VersAI song JSON, ChordPro, OpenSong XML, or OpenLyrics XML file.",
-        "If Review import opens, check which elements will be retained or discarded. Choose Import to continue or Cancel to leave the library as it was.",
+        "Choose one or more files. VersAI reads plain text, song JSON, ChordPro, OpenSong XML and OpenLyrics XML.",
+        "In Review import, check for skipped files and formatting changes. Matching titles start unchecked. Select one only if you want another copy. Cancel before importing to leave your library unchanged.",
         "A single imported song opens in Preview. For a multi-song file, search the Library for each imported title."
       ],
       "action": "import-song",
       "actionLabel": "Show Import Song"
+    },
+    {
+      "id": "slide-deck",
+      "title": "Create a slide deck",
+      "contexts": ["media-browser", "editor-viewer"],
+      "keywords": ["new deck", "presentation", "media", "slides", "design", "properties"],
+      "path": "Media Browser › Slides › New Deck",
+      "steps": [
+        "Open Media Browser and choose Slides, then New Deck. Enter a title and choose Create.",
+        "The deck opens in an editor tab. In a narrow editor, switch between Slides to add or reorder slides, Design to edit the slide, and Properties for presentation settings.",
+        "Choose Save to keep your edits. Creating and editing the deck leave Live unchanged."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Show Media Browser"
+    },
+    {
+      "id": "display-templates",
+      "title": "Create or import display templates",
+      "contexts": ["media-browser"],
+      "keywords": [
+        "themes",
+        "lower third",
+        "scripture layout",
+        "duplicate",
+        "output assignment",
+        "template editor"
+      ],
+      "path": "Media Browser › Themes › Open editor",
+      "steps": [
+        "Choose a template to open it in the editor. Opening it leaves Preview and Live unchanged.",
+        "Choose Duplicate to customise a built-in template, or New to start from scratch. To load a saved template, choose Import / Export › Import JSON…",
+        "Name the template, edit the layout and choose Save. Check Output Assignment before changing an active feed. Saving changes to an assigned template can affect Live."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for templates"
+    },
+    {
+      "id": "deck-themes",
+      "title": "Create a slide deck theme",
+      "contexts": ["editor-viewer"],
+      "keywords": ["deck themes", "named styles", "design resources", "slide design"],
+      "path": "Slide editor › Design resources › Themes",
+      "steps": [
+        "Open a VersAI slide deck or create one in Media Browser › Slides › New Deck. In a narrow editor, choose Design.",
+        "In Design resources, choose Themes, enter a name and choose Create theme. This groups the deck’s named styles. Save the deck to keep the theme.",
+        "To reuse resources in another deck, choose Export under Import / export. Copy the JSON into the other deck’s Design resources field and choose Import."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for decks"
+    },
+    {
+      "id": "motion-backgrounds",
+      "title": "Preview a motion background or import a loop",
+      "contexts": ["media-browser"],
+      "keywords": ["webgl backgrounds", "animation", "video loop", "image", "motion presets"],
+      "path": "Media Browser › Background Media",
+      "steps": [
+        "At the top level of Background Media, select a built-in motion preset once to see it in Preview. Double-clicking can send it to Live.",
+        "To add a background of your own, choose Import File and select an image or a video loop. The built-in WebGL presets cannot be edited or imported in the app."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for backgrounds"
     },
     {
       "id": "agenda",
@@ -69,7 +131,7 @@
       "path": "Library › Songs › Add to Agenda",
       "steps": [
         "Open a service plan or start with a temporary agenda. In Library › Songs, search for the title and select the song once.",
-        "Choose Add to Agenda beside the Songs and Scriptures tabs. The song’s More options menu also offers Add to Agenda.",
+        "Choose Add to Agenda beside the Songs and Scriptures tabs. In a narrow Library, look for + Agenda. The song’s More options menu also offers Add to Agenda.",
         "Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it."
       ],
       "action": "songs",
@@ -91,7 +153,7 @@
       ],
       "path": "Workspace › Output Preview",
       "steps": [
-        "Open Workspace › Output Preview. In the Library, click a song once to preview it.",
+        "Choose Workspace › Output Preview to inspect the feeds. It replaces Editor Focus. Select the active mode again to restore your previous layout. In the Library, click a song once to preview it.",
         "In Preview/Live mode, check the selected slide in Preview and check what is currently on air in Live. Direct Live mode has different staging controls.",
         "When you are ready in Preview/Live mode, choose Go Live yourself. Double-clicking a slide or Agenda item can also send it live."
       ],
@@ -144,10 +206,146 @@
       "path": "Workspace › Live transcript",
       "steps": [
         "Choose Workspace › Live transcript to reveal the transcript panel.",
-        "To check the input device or choose Transcription quality (Basic, Standard, High, or Ultra) and Spoken language, open Edit › Settings and choose Audio."
+        "Choose Start transcription to follow speech. Stop transcription pauses live suggestions and audio timecode. Service recording continues independently. Hiding the panel leaves transcription unchanged.",
+        "Choose Suggestions to dock scripture matches separately. Hide the Suggestions panel to return matches to Transcript.",
+        "Open Settings and choose Audio & recording to check the input device. Choose AI & intelligence for transcription quality and spoken language."
       ],
       "action": "live-transcript",
       "actionLabel": "Open Live transcript"
+    },
+    {
+      "id": "appearance",
+      "title": "Change workspace colours and text size",
+      "contexts": [],
+      "keywords": [
+        "theme",
+        "appearance",
+        "midnight",
+        "contrast",
+        "accent",
+        "spacing",
+        "sidebar",
+        "labels",
+        "motion",
+        "light",
+        "dark"
+      ],
+      "path": "Settings › Appearance",
+      "steps": [
+        "Choose a palette to preview it immediately. System remembers separate light and dark palettes. Your presentation backgrounds stay unchanged.",
+        "Choose an accent colour from the available options. Workspace themes use built-in palettes. You cannot import a custom palette.",
+        "Adjust spacing, text size and sidebar labels. Choose Reduce motion to limit animation. Reset appearance restores the defaults."
+      ],
+      "action": "appearance",
+      "actionLabel": "Open Appearance"
+    },
+    {
+      "id": "scripture",
+      "title": "Install a Bible translation",
+      "contexts": [],
+      "keywords": [
+        "install",
+        "import bible",
+        "translation",
+        "osis",
+        "usx",
+        "usfm",
+        "zefania",
+        "opensong"
+      ],
+      "path": "Settings › Scripture",
+      "steps": [
+        "Choose Install Translation and select an OpenSong, Zefania, OSIS, USX or USFM file.",
+        "If the translation is already installed, check which version will be replaced before confirming. Open Scripture in the workspace and choose a passage to verify the text."
+      ],
+      "action": "scripture",
+      "actionLabel": "Open Bible settings"
+    },
+    {
+      "id": "ai",
+      "title": "Adjust transcription and scripture suggestions",
+      "contexts": [],
+      "keywords": [
+        "language",
+        "transcription quality",
+        "scripture search",
+        "ai",
+        "models",
+        "lyrics",
+        "recognition"
+      ],
+      "path": "Settings › AI & intelligence",
+      "steps": [
+        "Choose the transcription quality and spoken language for the service. Check the input under Audio & recording if the transcript stays empty.",
+        "Review scripture search quality and decide whether accepted suggestions should enter the Agenda."
+      ],
+      "action": "ai",
+      "actionLabel": "Open AI settings"
+    },
+    {
+      "id": "branding",
+      "title": "Change the church logo",
+      "contexts": [],
+      "keywords": ["logo", "branding", "template"],
+      "path": "Settings › Branding & templates",
+      "steps": [
+        "Choose Upload or Replace and check the logo preview. Choose Remove to restore the VersAI logo.",
+        "The Logo control in the workspace changes what the audience sees. Use it only when ready."
+      ],
+      "action": "branding",
+      "actionLabel": "Open Branding"
+    },
+    {
+      "id": "storage",
+      "title": "Manage recordings and transcript retention",
+      "contexts": [],
+      "keywords": ["privacy", "delete", "recordings", "storage", "retention", "archive"],
+      "path": "Settings › Storage & privacy",
+      "steps": [
+        "Review the storage limit and retention period before changing either one.",
+        "Keep a copy of recordings and transcripts you need before using any deletion controls."
+      ],
+      "action": "storage",
+      "actionLabel": "Open Storage"
+    },
+    {
+      "id": "backup",
+      "title": "Back up or restore the library",
+      "contexts": [],
+      "keywords": ["backup", "restore", "export", "migrate", "database"],
+      "path": "Settings › Backup & restore",
+      "steps": [
+        "Choose Export backup and save the .versai file. Copy your original media and plan files separately.",
+        "Between services, save your work before choosing a backup to restore. Confirm the file only if you intend to replace the current database and preferences."
+      ],
+      "action": "backup",
+      "actionLabel": "Open Backup"
+    },
+    {
+      "id": "shortcuts",
+      "title": "Find a keyboard shortcut",
+      "contexts": [],
+      "keywords": ["keyboard", "shortcut", "key", "hotkey"],
+      "path": "Settings › Keyboard shortcuts",
+      "steps": [
+        "Open Shortcuts at the bottom of the workspace to see the key assignments.",
+        "Check for conflicts before changing a shortcut you use during a service."
+      ],
+      "action": "shortcuts",
+      "actionLabel": "Open Shortcuts"
+    },
+    {
+      "id": "outputs",
+      "title": "Check display routing",
+      "contexts": [],
+      "keywords": ["audience", "stage", "monitor", "displays", "ndi", "stream", "routing"],
+      "path": "Settings › Outputs & displays",
+      "steps": [
+        "Identify the audience, stage and stream destinations. Check their assigned displays before connecting an audience screen.",
+        "Test routing during rehearsal. Changes to active destinations can be visible immediately."
+      ],
+      "action": "outputs",
+      "actionLabel": "Open Outputs"
     }
   ]
 }

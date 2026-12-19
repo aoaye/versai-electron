@@ -66,7 +66,17 @@ export class LocalControlService {
   private stopping = false
   private outboundFlushPausedForTests = false
 
-  private listenReady: Promise<void> | null = null
+  // Keep the entire close/rebind operation atomic across rapid settings changes.
+  private lifecycle = Promise.resolve()
+
+  private enqueueLifecycle<T>(operation: () => Promise<T>): Promise<T> {
+    const pending = this.lifecycle.then(operation)
+    this.lifecycle = pending.then(
+      () => undefined,
+      () => undefined
+    )
+    return pending
+  }
 
   getStatus(): LocalControlServiceStatus {
     return {
@@ -78,8 +88,12 @@ export class LocalControlService {
     }
   }
 
-  async applySettings(raw: unknown): Promise<LocalControlServiceStatus> {
+  applySettings(raw: unknown): Promise<LocalControlServiceStatus> {
     const next = normalizeLocalControlSettings(raw)
+    return this.enqueueLifecycle(() => this.reconfigure(next))
+  }
+
+  private async reconfigure(next: LocalControlSettings): Promise<LocalControlServiceStatus> {
     const changed =
       next.enabled !== this.settings.enabled ||
       next.bindMode !== this.settings.bindMode ||
@@ -91,19 +105,25 @@ export class LocalControlService {
     if (!changed && this.server != null && this.server.listening) {
       return this.getStatus()
     }
-    await this.stopAsync()
+    await this.closeListener()
     if (this.settings.enabled) {
-      await this.startAsync()
+      await this.openListener()
     }
     return this.getStatus()
   }
 
   /** Sync helper for app lifecycle — fire and forget listen. Prefer applySettings in tests. */
   applySettingsSync(raw: unknown): void {
-    void this.applySettings(raw)
+    void this.applySettings(raw).catch((error) =>
+      console.error('Local control could not start', error)
+    )
   }
 
-  async startAsync(): Promise<void> {
+  startAsync(): Promise<void> {
+    return this.enqueueLifecycle(() => this.openListener())
+  }
+
+  private async openListener(): Promise<void> {
     if (this.server || !this.settings.enabled) return
     this.stopping = false
     const host = localControlBindHost(this.settings.bindMode)
@@ -139,20 +159,24 @@ export class LocalControlService {
       })
     })
 
-    this.listenReady = new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       server.once('error', reject)
       server.listen(this.settings.port, host, () => resolve())
     })
-    await this.listenReady
     this.server = server
     this.wss = wss
   }
 
   start(): void {
-    void this.startAsync()
+    void this.startAsync().catch((error) => console.error('Local control could not start', error))
   }
 
-  async stopAsync(): Promise<void> {
+  stopAsync(): Promise<void> {
+    return this.enqueueLifecycle(() => this.closeListener())
+  }
+
+  private async closeListener(): Promise<void> {
+    this.cancelPairing()
     this.stopping = true
     for (const session of [...this.sessions]) {
       this.closeSession(session)
@@ -162,7 +186,6 @@ export class LocalControlService {
     const server = this.server
     this.wss = null
     this.server = null
-    this.listenReady = null
     await new Promise<void>((resolve) => {
       if (wss) {
         wss.close(() => resolve())
@@ -255,6 +278,9 @@ export class LocalControlService {
     displayNameHint?: string
     credentialExpiresAtMs?: number | null
   }): Promise<{ code: string; expiresAtMs: number; scopes: LocalControlPermissionScope[] }> {
+    if (!this.server?.listening || this.stopping || !this.settings.enabled) {
+      throw new Error('Enable local control before pairing a controller.')
+    }
     return getLocalControlSecurityRuntime().pairing.startPairing(input)
   }
 
@@ -281,6 +307,7 @@ export class LocalControlService {
   }
 
   async revokeAllClients(): Promise<number> {
+    this.cancelPairing()
     const count = await getLocalControlSecurityRuntime().credentials.revokeAll()
     this.dropAllAuthenticatedSessions()
     await getLocalControlSecurityRuntime().audit.append({

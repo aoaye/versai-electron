@@ -46,10 +46,16 @@ import { normalizeMidiControlSettings } from '../shared/midiControl'
 import { normalizeLightingControlSettings } from '../shared/lightingControl'
 import { normalizeTimecodeCuesSettings } from '../shared/timecodeCues'
 
+// Keep Electron's existing versai-electron profile directory when branding the app.
+if (app.isPackaged) {
+  const profilePath = app.getPath('userData')
+  app.setName('VersAI')
+  app.setPath('userData', profilePath)
+}
+
 // Must be registered before app ready
 registerLocalFileScheme()
 app.commandLine.appendSwitch('enable-transparent-visuals')
-app.commandLine.appendSwitch('disable-gpu')
 
 let rendererReadyListenerRegistered = false
 
@@ -88,7 +94,7 @@ function createWindow(): void {
 
 function formatDatabaseInitFailure(message: string): string {
   if (message.includes('NODE_MODULE_VERSION') || message.includes('native binding missing')) {
-    return `${message}\n\nKeep Node and Electron copies in native/better-sqlite3. Run npm test or npm run dev once so the missing ABI is built; later runs reuse those files instead of overwriting one another.`
+    return `${message}\n\nReinstall VersAI to restore its SQLite component. Keep your library and backups.`
   }
   return message
 }

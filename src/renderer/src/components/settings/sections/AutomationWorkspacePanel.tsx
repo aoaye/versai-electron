@@ -32,6 +32,15 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
   const [acceptedDiffIds, setAcceptedDiffIds] = useState<Set<string>>(new Set())
   const [importMessage, setImportMessage] = useState<string | null>(null)
 
+  const revision = React.useRef(0)
+  const replaceImport = (value: string): void => {
+    revision.current++
+    setImportJson(value)
+    setPreview(null)
+    setAcceptedDiffIds(new Set())
+    setImportMessage(null)
+  }
+
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const res = await window.api?.automationWorkspace?.getSnapshot?.()
@@ -96,7 +105,11 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
       setPreview(null)
       return
     }
+    const request = ++revision.current
+    setPreview(null)
+    setAcceptedDiffIds(new Set())
     const res = await window.api?.automationWorkspace?.previewImport?.(raw)
+    if (request !== revision.current) return
     if (res?.success && res.data) {
       const p = res.data as AutomationImportPreview
       setPreview(p)
@@ -157,7 +170,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
         data-testid="automation-advanced-mode-hint"
       >
         Automation Workspace (live inspection, dry-run simulation, and JSON import/export) is
-        available when Advanced / Production Mode is enabled in General settings.
+        available when Advanced / Production Mode is enabled in Workspace settings.
       </p>
     )
   }
@@ -168,6 +181,11 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
 
   return (
     <>
+      {error && (
+        <p role="alert" className="text-xs text-status-danger break-words">
+          {error}
+        </p>
+      )}
       <SettingsRow
         id="automation-workspace-inspect"
         visible={showAdvancedRow('automation-workspace-inspect')}
@@ -354,11 +372,6 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
           ) : (
             <p className="text-xs text-text-muted">Loading snapshot…</p>
           )}
-          {error ? (
-            <p className="text-xs text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
 
@@ -406,7 +419,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
               onClick={async () => {
                 const res = await window.api?.automationWorkspace?.exportBundle?.()
                 if (res?.success && res.data) {
-                  setImportJson(JSON.stringify(res.data, null, 2))
+                  replaceImport(JSON.stringify(res.data, null, 2))
                   setImportMessage('Exported current profiles into the editor (secrets excluded).')
                 } else {
                   setImportMessage(res?.error?.message ?? 'Export failed')
@@ -428,7 +441,10 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
               size="sm"
               variant="secondary"
               data-testid="automation-workspace-apply"
-              disabled={!preview?.ok}
+              disabled={
+                !preview?.ok ||
+                preview.diffs.some((d) => d.requiresAcceptance && !acceptedDiffIds.has(d.id))
+              }
               onClick={() => void runApplyImport()}
             >
               Apply with accepted diffs
@@ -438,7 +454,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
             className="min-h-[120px] w-full font-mono text-xs"
             data-testid="automation-workspace-import-json"
             value={importJson}
-            onChange={(e) => setImportJson(e.target.value)}
+            onChange={(e) => replaceImport(e.target.value)}
             placeholder='{"version":1,"midi":{...},"lighting":{...},"timecodeCues":{...}}'
           />
           {preview?.diffs.length ? (

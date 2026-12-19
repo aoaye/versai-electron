@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { DotsThree, Gear, Monitor, Plus, Sliders, TextT, UploadSimple } from '@phosphor-icons/react'
+import { DotsThree, Gear, Monitor, Sliders, TextT, Swatches } from '@phosphor-icons/react'
 import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
@@ -9,6 +8,7 @@ import {
   Banner,
   Button,
   Dropdown,
+  Popover,
   SegmentedControl,
   SplitButton,
   THEME_CONTROL_ITEMS,
@@ -33,14 +33,6 @@ const TRANSITION_ITEMS = [
   { id: 'dissolve', label: 'Dissolve' }
 ]
 
-export type WorkspaceToolbarCategory = 'slides' | 'style' | 'view'
-
-const TOOLBAR_CATEGORIES: { id: WorkspaceToolbarCategory; label: string }[] = [
-  { id: 'slides', label: 'Slides' },
-  { id: 'style', label: 'Style' },
-  { id: 'view', label: 'View' }
-]
-
 export interface WorkspaceHeaderProps {
   hasActiveProject: boolean
   autosaveStatus: AutosaveStatus
@@ -53,10 +45,6 @@ export interface WorkspaceHeaderProps {
   onSelectResult: (result: GlobalSearchResult) => void
   onResultAction: (result: GlobalSearchResult, action: SearchResultAction) => void
   activeLibraryTab: 'songs' | 'scriptures'
-  isNewSong: boolean
-  isImportingSong: boolean
-  onNewSong: () => void
-  onImportSong: () => void
   onOpenScriptureStyle: () => void
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
@@ -138,10 +126,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onSelectResult,
   onResultAction,
   activeLibraryTab,
-  isNewSong,
-  isImportingSong,
-  onNewSong,
-  onImportSong,
   onOpenScriptureStyle,
   defaultTransition,
   defaultTransitionDuration,
@@ -207,8 +191,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   const density = headerDensityFromWidth(headerWidth)
   const { iconOnly, timerCollapsed, searchCollapsed, overflowMenu } = density
 
-  const [toolbarCategory, setToolbarCategory] = useState<WorkspaceToolbarCategory>('slides')
-  const prefersReducedMotion = useReducedMotion()
+  const [transitionsOpen, setTransitionsOpen] = useState(false)
 
   const saveStatus =
     autosaveStatus === 'saving'
@@ -266,18 +249,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   ]
 
   const overflowItems = [
-    ...(activeLibraryTab === 'songs'
-      ? [
-          { id: 'new-song', label: 'New Song', onClick: onNewSong },
-          { id: 'import-song', label: 'Import Song', onClick: onImportSong }
-        ]
-      : [
-          {
-            id: 'scripture-style',
-            label: 'Style Settings',
-            onClick: onOpenScriptureStyle
-          }
-        ]),
     ...(serviceRunStatus === 'ACTIVE'
       ? [
           {
@@ -306,26 +277,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               onClick: () => onStartService?.()
             }
           ]),
-    ...serviceMenuItems,
-    { id: 'theme-dark', label: 'Theme: Dark', onClick: () => onThemeChange('dark') },
-    { id: 'theme-light', label: 'Theme: Light', onClick: () => onThemeChange('light') },
-    { id: 'theme-system', label: 'Theme: System', onClick: () => onThemeChange('system') },
-    { id: 'tr-cut', label: 'Transition: Cut', onClick: () => onTransitionChange('cut') },
-    { id: 'tr-fade', label: 'Transition: Fade', onClick: () => onTransitionChange('fade') },
-    {
-      id: 'tr-dissolve',
-      label: 'Transition: Dissolve',
-      onClick: () => onTransitionChange('dissolve')
-    }
+    ...serviceMenuItems
   ]
 
   const slideControls = (
     <ToolbarGroup data-testid="toolbar-context-slides" className="gap-xs px-xs">
-      {!iconOnly && (
-        <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
-          Transition
-        </span>
-      )}
       <SegmentedControl
         aria-label="Transition"
         size="xs"
@@ -336,9 +292,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
       />
       <ToolbarGroupDivider />
       {!iconOnly && (
-        <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
-          Duration
-        </span>
+        <span className="text-[11px] font-medium text-text-muted shrink-0">Duration</span>
       )}
       {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
       <input
@@ -348,7 +302,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         step="50"
         value={defaultTransitionDuration}
         onChange={(e) => onDurationChange(parseInt(e.target.value))}
-        className="w-16 accent-action-primary cursor-pointer animate-fade-in"
+        className="w-16 accent-action-primary cursor-pointer"
         title="Transition duration"
         aria-label="Transition duration"
       />
@@ -358,64 +312,8 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
     </ToolbarGroup>
   )
 
-  const styleControls = (
-    <div className="flex items-center min-w-0" data-testid="toolbar-context-style">
-      {activeLibraryTab === 'songs' ? (
-        <ToolbarGroup divided>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onNewSong}
-            title="New Song"
-            aria-label="New Song"
-            className={`rounded-pill ${
-              isNewSong && !isImportingSong
-                ? 'bg-action-primary text-white hover:bg-action-primary hover:text-white'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <Plus size={11} weight="bold" />
-            {!iconOnly && 'New Song'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onImportSong}
-            title="Import Song"
-            aria-label="Import Song"
-            className={`rounded-pill ${
-              isImportingSong
-                ? 'bg-action-primary text-white hover:bg-action-primary hover:text-white'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <UploadSimple size={11} weight="bold" />
-            {!iconOnly && 'Import Song'}
-          </Button>
-        </ToolbarGroup>
-      ) : (
-        <ToolbarGroup>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onOpenScriptureStyle}
-            title="Style Settings"
-            aria-label="Style Settings"
-            className="rounded-pill text-text-secondary hover:text-text-primary"
-          >
-            <Sliders size={11} weight="bold" />
-            {!iconOnly && 'Style Settings'}
-          </Button>
-        </ToolbarGroup>
-      )}
-    </div>
-  )
-
   const viewControls = (
-    <ToolbarGroup divided data-testid="toolbar-context-view">
+    <ToolbarGroup divided data-testid="workspace-tools">
       {onApplyBuiltinWorkflowPreset && onSaveWorkflowPreset ? (
         <WorkspaceLayoutsMenu
           activePresetId={activeWorkflowPresetId}
@@ -451,17 +349,18 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         title={
           layoutViewControlsEnabled
             ? 'Toggle Output Preview panel visibility'
-            : 'Output panel toggle remaps in VRS-194'
+            : 'Output panel unavailable in this layout'
         }
         aria-label="Toggle Output Preview panel visibility"
+        aria-pressed={isOutputVisible}
         className={`rounded-pill font-semibold flex items-center gap-xs ${
           isOutputVisible
-            ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
+            ? 'text-text-link bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
         }`}
       >
         <Monitor size={13} weight="bold" />
-        {!iconOnly && <span>Monitor</span>}
+        {!iconOnly && <span>Output Preview</span>}
       </Button>
 
       <Button
@@ -472,9 +371,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         title={
           layoutViewControlsEnabled
             ? 'Toggle Editor Focus (maximize Editor / Viewer)'
-            : 'Editor focus remaps in VRS-194'
+            : 'Editor focus unavailable in this layout'
         }
         aria-label="Toggle Editor Focus"
+        aria-pressed={isEditorFocused}
         className={`rounded-pill font-semibold flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
@@ -507,13 +407,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
       <StageMessagePopover collapsed={timerCollapsed} onNotify={onNotify} />
     </ToolbarGroup>
   )
-
-  const contextualMiddle =
-    toolbarCategory === 'style'
-      ? styleControls
-      : toolbarCategory === 'view'
-        ? viewControls
-        : slideControls
 
   return (
     <>
@@ -574,11 +467,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         </Banner>
       ) : null}
 
-      {/* Primary toolbar: save + search | inline mode + contextual | service + settings + theme */}
+      {/* Primary toolbar: search | workspace and stage | service and preferences */}
       <header
         ref={headerRef}
         data-testid="workspace-header"
-        className="relative z-50 h-11 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
+        className="relative z-50 h-11 border-b border-border-subtle bg-background-elevated px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
       >
         <div className="flex items-center gap-sm min-w-0">
           {hasActiveProject ? (
@@ -624,49 +517,40 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         </div>
 
         <div className="flex items-center justify-center flex-1 min-w-0 px-xs gap-xs overflow-visible">
-          <motion.div
-            layout={prefersReducedMotion ? false : 'position'}
-            transition={
-              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.2, 0, 0, 1] }
+          {viewControls}
+          <Popover
+            isOpen={transitionsOpen}
+            onClose={() => setTransitionsOpen(false)}
+            aria-label="Slide transitions"
+            contentClassName="w-max"
+            trigger={
+              <Button
+                size="xs"
+                variant="ghost"
+                title="Slide transitions"
+                aria-label="Slide transitions"
+                aria-expanded={transitionsOpen}
+                onClick={() => setTransitionsOpen((open) => !open)}
+              >
+                <Swatches size={15} />
+                {!iconOnly && 'Transitions'}
+              </Button>
             }
-            className="inline-flex items-center gap-xs shrink-0"
           >
-            <SegmentedControl
-              aria-label="Toolbar categories"
+            {slideControls}
+          </Popover>
+          {activeLibraryTab === 'scriptures' && (
+            <Button
+              variant="ghost"
               size="xs"
-              value={toolbarCategory}
-              onChange={(value) => setToolbarCategory(value as WorkspaceToolbarCategory)}
-              items={TOOLBAR_CATEGORIES.map((category) => ({
-                id: category.id,
-                label:
-                  category.id === 'style' && activeLibraryTab === 'songs'
-                    ? 'Songs'
-                    : category.label,
-                'data-testid': `toolbar-category-${category.id}`
-              }))}
-              className="shrink-0"
-            />
-            <ToolbarGroupDivider />
-          </motion.div>
-          <motion.div
-            layout={prefersReducedMotion ? false : 'position'}
-            transition={
-              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.2, 0, 0, 1] }
-            }
-            className="inline-flex items-center overflow-visible"
-          >
-            <motion.div
-              key={toolbarCategory}
-              initial={prefersReducedMotion ? false : { opacity: 0, x: 6, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              transition={
-                prefersReducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.2, 0, 0, 1] }
-              }
-              className="inline-flex items-center overflow-visible"
+              onClick={onOpenScriptureStyle}
+              title="Scripture style"
+              aria-label="Scripture style"
             >
-              {contextualMiddle}
-            </motion.div>
-          </motion.div>
+              <Sliders size={15} />
+              {!iconOnly && 'Scripture style'}
+            </Button>
+          )}
         </div>
 
         <div className="flex items-center gap-xs shrink-0 min-w-0">
@@ -816,14 +700,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   <DotsThree size={16} weight="bold" aria-hidden />
                 </Button>
               }
-              items={overflowItems.filter(
-                (item) =>
-                  !item.id.startsWith('theme-') &&
-                  !item.id.startsWith('tr-') &&
-                  item.id !== 'new-song' &&
-                  item.id !== 'import-song' &&
-                  item.id !== 'scripture-style'
-              )}
+              items={overflowItems}
             />
           ) : null}
         </div>

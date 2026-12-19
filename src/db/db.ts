@@ -13,7 +13,6 @@ import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
 import { finalizeCanonicalBibleVersesCleanup } from './finalizeCanonicalMigration'
 import { ensureSongsCanonicalMigrated } from './migrateSongsCanonical'
-import { sqliteDatabaseOptions } from './sqliteNativeBinding'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
 let sqliteInstance: Database.Database | null = null
@@ -154,11 +153,17 @@ export function runDeferredDatabaseMaintenanceSync(): void {
   }
 }
 
+export function databaseMigrationsFolder(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'migrations')
+    : path.join(__dirname, '../../src/db/migrations')
+}
+
 export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Database<typeof schema> {
   if (dbInstance) return dbInstance
 
   const dbPath = path.join(app.getPath('userData'), 'database.db')
-  const sqlite = new Database(dbPath, sqliteDatabaseOptions({ packaged: app.isPackaged }))
+  const sqlite = new Database(dbPath)
 
   try {
     // Enable foreign keys
@@ -168,11 +173,7 @@ export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Databa
     const db = drizzle(sqlite, { schema })
 
     // Run programmatic migrations before publishing dbInstance
-    const migrationsFolder = app.isPackaged
-      ? path.join(process.resourcesPath, 'migrations')
-      : path.join(__dirname, '../../src/db/migrations')
-
-    migrate(db, { migrationsFolder })
+    migrate(db, { migrationsFolder: databaseMigrationsFolder() })
 
     sqliteInstance = sqlite
     dbInstance = db

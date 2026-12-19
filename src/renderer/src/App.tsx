@@ -1,3 +1,7 @@
+import { helpSettings } from './help/operatorManual'
+import { useSongImport } from './hooks/useSongImport'
+import { WorkspaceNavigation } from './workspace/WorkspaceNavigation'
+import { FolderOpen, FilePlus, MusicNotes, BookOpen, FilmStrip } from '@phosphor-icons/react'
 import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { OperatorHelp } from './help/OperatorHelp'
 import type { HelpAction, SongAction } from './help/operatorManual'
@@ -5,19 +9,14 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import {
   exportSong,
   formatFromExtension,
-  importSongs,
-  reportRequiresReview,
-  type ExportDegradationReport,
-  type ImportCapabilityReport,
-  type ImportedSong,
-  type InterchangeFormat
+  type ExportDegradationReport
 } from '../../shared/songModel'
 import { usePresentLive } from './live/usePresentLive'
 import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
 import { toggleOutputFreeze } from './outputs/freezeOutput'
 import { formatElapsedMs } from '../../shared/timeFormat'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
-import { useTheme } from './hooks/useTheme'
+import { useApplyTheme, useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useAudioCaptureToast } from './hooks/useAudioCaptureToast'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
@@ -37,7 +36,7 @@ import type { SettingsSectionId } from './components/settings/settingsSearch'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
-import { LaunchBackdrop, LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
+import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
 import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
 import { ClearAgendaDialog } from './components/workspace/dialogs/ClearAgendaDialog'
@@ -49,7 +48,6 @@ import { SongImportReviewDialog } from './components/workspace/dialogs/SongImpor
 import { SongExportDegradationDialog } from './components/workspace/dialogs/SongExportDegradationDialog'
 import { ScriptureStyleDialog } from './components/workspace/dialogs/ScriptureStyleDialog'
 import { PRESET_TEMPLATES, expandServiceTemplateWithDisplayFit } from './templates/presetTemplates'
-import { TextT } from '@phosphor-icons/react'
 import {
   ProjectData,
   ProjectItem,
@@ -73,14 +71,23 @@ import { SlideEditor } from './components/workspace/SlideEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
 import {
   isForegroundMediaPath,
+  isBuiltInBackground,
   isNeatConfigName,
   isPlayableMediaPath
 } from './components/workspace/neatConfigs'
-import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
+import {
+  GlobalSearchResult,
+  parseSearchQuery,
+  runGlobalSearch,
+  buildUsageSignals
+} from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar, TITLE_BAR_MENU_TRIGGER_CLASS } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
-import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
+import {
+  LiveTranscriptPanel,
+  ScriptureSuggestionsPanel
+} from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
 import { ArchiveWorkspace } from './components/archive'
 import { DiagnosticsWorkspacePanel } from './components/workspace/DiagnosticsWorkspacePanel'
@@ -89,6 +96,7 @@ import {
   flushPendingEditorFocusOnReady,
   requestEditorFocusOnProjectOpen
 } from './workspace/workspacePanelActions'
+import { revealViewerTab } from './workspace/documentPanelDock'
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
 import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/songDocumentActions'
@@ -179,7 +187,8 @@ function clearForegroundPreviewBackgroundIfNeeded(
 // Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
 function App(): React.JSX.Element {
-  const { theme, isDark, setTheme } = useTheme()
+  useApplyTheme()
+  const { theme, setTheme } = useTheme()
   const { toast } = useToast()
   useLiveAudioCapture()
   useAudioCaptureToast(toast)
@@ -225,10 +234,9 @@ function App(): React.JSX.Element {
   const [previewTitle, setPreviewTitle] = useState<string>('')
 
   // Song Editing States
-  const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
   const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
-  const [focusSongAction, setFocusSongAction] = useState<SongAction | null>(null)
+  const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
   const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
   const [centerPaneTab, setCenterPaneTab] = useState<
@@ -253,12 +261,6 @@ function App(): React.JSX.Element {
     onRestore?: () => void
     onDiscard?: () => void
   }>({ isOpen: false })
-  const [importReviewDialog, setImportReviewDialog] = useState<{
-    isOpen: boolean
-    reports: ImportCapabilityReport[]
-    songs: ImportedSong[]
-    onConfirm?: () => void | Promise<void>
-  }>({ isOpen: false, reports: [], songs: [] })
   const [exportDegradationDialog, setExportDegradationDialog] = useState<{
     isOpen: boolean
     report: ExportDegradationReport | null
@@ -362,6 +364,7 @@ function App(): React.JSX.Element {
     const controller = dockviewControllerRef.current
     if (controller) {
       setOutputPreviewVisible(controller.isOutputPreviewVisible())
+      setEditorFocusActive(controller.isEditorFocusActive())
     }
   }, [])
   const handleWorkspaceActivePanelChange = useCallback((id: WorkspacePanelId | null) => {
@@ -620,6 +623,7 @@ function App(): React.JSX.Element {
     if (!controller) return
     const active = controller.toggleEditorFocus()
     setEditorFocusActive(active)
+    setOutputPreviewVisible(controller.isOutputPreviewVisible())
   }, [])
 
   const serviceOpenRun = useServiceEventStore((s) => s.openRun)
@@ -820,7 +824,8 @@ function App(): React.JSX.Element {
     presentClickedSlide,
     presentAgendaItem,
     presentAgendaMedia,
-    presentMediaHotTake
+    presentMediaHotTake,
+    presentMediaBackgroundOnly
   } = usePresentLive()
 
   const isSongActive = useMemo(() => {
@@ -846,6 +851,7 @@ function App(): React.JSX.Element {
 
   const handleSelectService = useCallback(
     (id: string): void => {
+      revealViewerTab()
       const item = items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
@@ -1014,7 +1020,6 @@ function App(): React.JSX.Element {
       setActiveSlideId,
       setActiveServiceId,
       setLoop,
-      setPreviewBackgroundMedia,
       toast,
       presentAgendaItem,
       presentAgendaMedia
@@ -1033,22 +1038,66 @@ function App(): React.JSX.Element {
     return song
   }, [])
 
+  const songPreviewRequest = useRef(0)
   const handlePreviewLibrarySong = useCallback(
-    (song: SongWithTags): void => {
-      void (async () => {
+    async (song: SongWithTags, takeLive = false): Promise<void> => {
+      revealViewerTab()
+      const request = ++songPreviewRequest.current
+      const original = usePresentationStore.getState()
+      const agenda = useServiceFlowStore.getState().activeId
+      const background = useMediaStore.getState().previewBackgroundMedia
+      const current = (): boolean => {
+        const state = usePresentationStore.getState()
+        return (
+          request === songPreviewRequest.current &&
+          state.activeSlideId === original.activeSlideId &&
+          state.transientPreviewSlides === original.transientPreviewSlides &&
+          state.liveTakenFrom === original.liveTakenFrom &&
+          state.liveSlides === original.liveSlides &&
+          state.liveSlideId === original.liveSlideId &&
+          useServiceFlowStore.getState().activeId === agenda &&
+          useMediaStore.getState().previewBackgroundMedia === background
+        )
+      }
+      try {
         const full = await loadFullSong(song)
+        if (!current()) return
+        if (!full.lyrics?.trim()) {
+          toast('No lyrics available for this song.', 'warning')
+          return
+        }
+        const prepared = await previewLibrarySong(full, current)
+        if (!prepared.length) {
+          if (current()) toast('No slides available for this song.', 'warning')
+          return
+        }
+        const state = usePresentationStore.getState()
+        if (
+          request !== songPreviewRequest.current ||
+          state.transientPreviewSlides !== prepared ||
+          state.activeSlideId !== prepared[0].id
+        )
+          return
         setActiveLibraryTab('songs')
         setCenterPaneTab('slides')
-
         clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
         setPreviewSong(full)
         setPreviewSlideDeck(null)
         setPreviewTitle('')
+        if (takeLive) presentPreview()
         void window.api.songs.logRecentUsage(full.id)
-        await previewLibrarySong(full)
-      })()
+      } catch {
+        if (current()) toast('Could not prepare this song. Try again.', 'danger')
+      }
     },
-    [loadFullSong, setCenterPaneTab, setPreviewBackgroundMedia, setActiveLibraryTab]
+    [
+      loadFullSong,
+      setCenterPaneTab,
+      setPreviewBackgroundMedia,
+      setActiveLibraryTab,
+      toast,
+      presentPreview
+    ]
   )
 
   const handlePreviewScripture = useCallback(
@@ -1111,13 +1160,17 @@ function App(): React.JSX.Element {
 
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
+      // A preview click must never become a live take while the verse is loading.
+      const requestedLive =
+        useSettingsStore.getState().presentationMode === 'direct-live' &&
+        !useOutputStore.getState().isFrozen
       void useLiveSuggestionStore.getState().acceptCard(
         card,
         (title, slides) => {
           handlePreviewScripture(title, slides)
           const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
           const isFrozen = useOutputStore.getState().isFrozen
-          if (isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
+          if (requestedLive && isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
             presentClickedSlide(slides, slides[0].id, '')
           }
         },
@@ -1163,6 +1216,7 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
 
+      revealViewerTab()
       previewLibrarySlideDeck(deck)
       setActiveLibraryTab('songs')
       setCenterPaneTab('slides')
@@ -1172,6 +1226,14 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickMedia = useCallback(
     (filePath: string): void => {
+      if (
+        isBuiltInBackground(filePath) ||
+        resolveMediaTypeForBackgroundPath(filePath) === 'background'
+      ) {
+        presentMediaBackgroundOnly(filePath)
+        toast('Live background updated', 'success')
+        return
+      }
       // Align preview + live so one shared clock drives program (no dual playback)
       setActiveLibraryTab('songs')
       setPreviewSong(null)
@@ -1179,7 +1241,7 @@ function App(): React.JSX.Element {
       presentMediaHotTake(filePath)
       toast(`Presenting media live`, 'success')
     },
-    [setActiveLibraryTab, toast, presentMediaHotTake]
+    [setActiveLibraryTab, toast, presentMediaHotTake, presentMediaBackgroundOnly]
   )
 
   const handleDeleteSong = useCallback(
@@ -1207,123 +1269,11 @@ function App(): React.JSX.Element {
   )
 
   const handleNewSongAction = useCallback((): void => {
-    setIsImportingSong(false)
     void openNewSongDocument()
   }, [])
 
-  const persistImportedSong = useCallback(
-    async (imported: ImportedSong): Promise<{ songId: string; success: boolean }> => {
-      const songId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-      const res = await window.api.songs.saveContentVersion({
-        songId,
-        title: imported.title,
-        artist: imported.artist,
-        composer: imported.composer,
-        isFavorite: imported.isFavorite,
-        tags: imported.tagNames,
-        structure: imported.structure,
-        projectedLyrics: imported.projectedLyrics,
-        projectedVerseArrangement: imported.projectedVerseArrangement,
-        createIfMissing: true
-      })
-      return { songId, success: Boolean(res.success) }
-    },
-    []
-  )
-
-  const handleImportSongAction = useCallback(async (): Promise<void> => {
-    const filters = [
-      {
-        name: 'All Supported Formats',
-        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
-      },
-      { name: 'JSON Song Files', extensions: ['json'] },
-      { name: 'Text Lyrics Files', extensions: ['txt'] },
-      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
-      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
-    ]
-
-    const selectRes = await window.api.fs.selectFile(filters)
-    if (!selectRes.success || !selectRes.data) {
-      return
-    }
-
-    const filePath = selectRes.data
-    const readRes = await window.api.fs.readFile(filePath)
-    if (!readRes.success || !readRes.data) {
-      toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
-      return
-    }
-
-    const parts = filePath.split(/[/\\]/)
-    const fileName = parts[parts.length - 1]
-
-    let result
-    try {
-      result = importSongs(readRes.data, fileName)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      toast(`Failed to parse file: ${message}`, 'danger')
-      return
-    }
-
-    if (result.songs.length === 0) {
-      toast('No songs found in the selected file.', 'warning')
-      return
-    }
-
-    const commit = async (): Promise<void> => {
-      setImportReviewDialog({ isOpen: false, reports: [], songs: [] })
-      if (result.songs.length === 1) {
-        const imported = result.songs[0]
-        const { songId, success } = await persistImportedSong(imported)
-        if (!success) {
-          toast('Failed to import song', 'danger')
-          return
-        }
-        const { fetchSongs } = useSongStore.getState()
-        await fetchSongs()
-        void window.api.songs.rebuildFts()
-        const persisted = (await window.api.songs.getById(songId)).data
-        if (persisted) {
-          handlePreviewLibrarySong(persisted)
-        }
-        toast(`Imported song "${imported.title}".`, 'success')
-      } else {
-        const { fetchSongs } = useSongStore.getState()
-        let successCount = 0
-        for (const imported of result.songs) {
-          const { success } = await persistImportedSong(imported)
-          if (success) successCount++
-        }
-        await fetchSongs()
-        void window.api.songs.rebuildFts()
-        toast(`Bulk imported ${successCount} songs to library.`, 'success')
-      }
-    }
-
-    const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
-    const forceReview =
-      chordfulFormats.includes(result.report.format) ||
-      result.songs.some(
-        (s) =>
-          s.structure.chords.length > 0 ||
-          s.meta.originalKey !== null ||
-          s.meta.defaultKey !== null ||
-          s.meta.tempoBpm !== null ||
-          s.meta.timeSignature !== null
-      )
-    if (reportRequiresReview(result.report) || forceReview) {
-      setImportReviewDialog({
-        isOpen: true,
-        reports: [result.report],
-        songs: result.songs,
-        onConfirm: commit
-      })
-    } else {
-      await commit()
-    }
-  }, [toast, persistImportedSong, handlePreviewLibrarySong])
+  const { startImport: handleImportSongAction, reviewProps } =
+    useSongImport(handlePreviewLibrarySong)
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
@@ -1561,21 +1511,29 @@ function App(): React.JSX.Element {
     ]
   )
 
-  const handleOpenPlan = useCallback((): void => {
-    window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
-      if (res.success && res.data) {
-        window.api.project.open(res.data).then((pRes) => {
-          if (pRes.success && pRes.data) {
-            handleProjectOpenSuccess(pRes.data)
-            toast(`Opened plan: ${pRes.data.metadata.name}`, 'success')
-            setIsLaunchModalOpen(false)
-          } else {
-            toast(pRes.error?.message || 'Failed to open plan', 'danger')
-          }
-        })
+  const openPlanFile = useCallback(
+    async (path: string): Promise<boolean> => {
+      const result = await window.api.project.open(path)
+      if (!result.success || !result.data) {
+        toast(result.error?.message || 'Failed to open plan', 'danger')
+        return false
       }
+      handleProjectOpenSuccess(result.data)
+      toast(`Opened plan: ${result.data.metadata.name}`, 'success', {
+        replacementKey: 'plan-status'
+      })
+      setIsLaunchModalOpen(false)
+      return true
+    },
+    [handleProjectOpenSuccess, toast]
+  )
+
+  const handleOpenPlan = useCallback((): void => {
+    void window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
+      if (res.success && res.data) return openPlanFile(res.data)
+      return false
     })
-  }, [handleProjectOpenSuccess, toast])
+  }, [openPlanFile])
 
   useEffect(() => {
     if (!isNewProjectModalOpen) return
@@ -1649,7 +1607,9 @@ function App(): React.JSX.Element {
       )
       if (res.success && res.data) {
         handleProjectOpenSuccess(res.data)
-        toast(`Created plan: ${res.data.metadata.name}`, 'success')
+        toast(`Created plan: ${res.data.metadata.name}`, 'success', {
+          replacementKey: 'plan-status'
+        })
         setIsNewProjectModalOpen(false)
         setIsLaunchModalOpen(false)
         setNewProjectName('')
@@ -1676,37 +1636,52 @@ function App(): React.JSX.Element {
     setNewProjectError('')
   }, [])
 
-  const handleOpenRecentFromLaunch = useCallback(
-    (project: ProjectMetadata): void => {
-      void (async () => {
-        const res = await window.api.project.open(project.path)
-        if (res.success && res.data) {
-          handleProjectOpenSuccess(res.data)
-          toast(`Opened plan: ${res.data.metadata.name}`, 'success')
-          setIsLaunchModalOpen(false)
-        } else {
-          toast(res.error?.message || 'Failed to open plan', 'danger')
-          const updated = recentProjects.filter((p) => p.path !== project.path)
-          void updateSettings({ recentProjects: updated })
-        }
-      })()
+  const handleOpenRecent = useCallback(
+    async (project: ProjectMetadata): Promise<boolean> => {
+      if (await openPlanFile(project.path)) return true
+      void updateSettings({ recentProjects: recentProjects.filter((p) => p.path !== project.path) })
+      return false
     },
-    [handleProjectOpenSuccess, toast, recentProjects, updateSettings]
+    [openPlanFile, recentProjects, updateSettings]
   )
 
+  const savingPlan = useRef(false)
+  const currentPlan = useRef(activeProject)
+  useEffect(() => {
+    currentPlan.current = activeProject
+  }, [activeProject])
   const handleSavePlan = useCallback((): void => {
-    const currentSlides = useServiceFlowStore.getState().slidesByItemId
-    window.api.project.save(activeProject, items, currentSlides).then((res) => {
-      if (res.success && res.data) {
-        setActiveProject(res.data)
-        addRecentProject(res.data)
-        setHasUnsavedChanges(false)
-        toast('Plan saved', 'success')
-      } else if (res.error?.message !== 'Save canceled') {
-        toast(res.error?.message || 'Failed to save plan', 'danger')
-      }
-    })
-  }, [activeProject, items, addRecentProject, toast])
+    if (savingPlan.current) {
+      toast('Saving the current plan…', 'info', { replacementKey: 'plan-status' })
+      return
+    }
+    const snapshot = useServiceFlowStore.getState()
+    savingPlan.current = true
+    void window.api.project
+      .save(activeProject, snapshot.items, snapshot.slidesByItemId)
+      .then((res) => {
+        if (res.success && res.data) {
+          addRecentProject(res.data)
+          if (currentPlan.current !== activeProject) return
+          setActiveProject(res.data)
+          const latest = useServiceFlowStore.getState()
+          const edited =
+            latest.items !== snapshot.items || latest.slidesByItemId !== snapshot.slidesByItemId
+          setHasUnsavedChanges(edited)
+          toast(
+            edited ? 'Plan saved. Save again to include newer edits.' : 'Plan saved',
+            edited ? 'info' : 'success',
+            { replacementKey: 'plan-status' }
+          )
+        } else if (res.error?.message !== 'Save canceled') {
+          toast(res.error?.message || 'Failed to save plan', 'danger')
+        }
+      })
+      .catch(() => toast('Could not save this plan. Your edits are still open.', 'danger'))
+      .finally(() => {
+        savingPlan.current = false
+      })
+  }, [activeProject, addRecentProject, toast])
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -1814,14 +1789,15 @@ function App(): React.JSX.Element {
   // Global search — songs, media, decks, agenda, recents (scripture has its own bar)
   const runWorkspaceSearch = useCallback(
     async (query: string): Promise<GlobalSearchResult[]> => {
+      // Indexed song/media hits carry the matched record, including files
+      // outside the current folder. Only deck searches need a warm library.
+      const { filter } = parseSearchQuery(query)
+      const decks = useSlideStore.getState()
+      if ((filter === 'all' || filter === 'slide') && !decks.slidesList.length)
+        await decks.fetchSlides()
       const songState = useSongStore.getState()
       const slideState = useSlideStore.getState()
       const mediaState = useMediaStore.getState()
-
-      // Warm caches if empty (non-blocking best-effort)
-      if (songState.songs.length === 0) void songState.fetchSongs()
-      if (slideState.slidesList.length === 0) void slideState.fetchSlides()
-      if (mediaState.recentUploads.length === 0) void mediaState.fetchRecentUploads(20)
 
       const timer = startPerfTimer()
       const results = await runGlobalSearch(
@@ -1865,37 +1841,9 @@ function App(): React.JSX.Element {
     [items]
   )
 
-  const openSongFromSearch = useCallback(
-    (songId: string) => {
-      const song = useSongStore.getState().songs.find((s) => s.id === songId)
-      if (!song) {
-        toast('Song not found in library', 'warning')
-        return
-      }
-      handlePreviewLibrarySong(song)
-    },
-    [handlePreviewLibrarySong, toast]
-  )
-
-  const resolveMediaTypeForPath = useCallback(
-    (filePath: string): string | null => {
-      const norm = filePath.replace(/\\/g, '/').toLowerCase()
-      const { mediaList, recentUploads } = useMediaStore.getState()
-      const fromLibrary = [...mediaList, ...recentUploads].find(
-        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      if (fromLibrary) return fromLibrary.mediaType
-      const fromService = items.find(
-        (it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      return fromService?.mediaType || null
-    },
-    [items]
-  )
-
   const openMediaFromSearch = useCallback(
     (filePath: string) => {
-      const mediaType = resolveMediaTypeForPath(filePath)
+      const mediaType = resolveMediaTypeForBackgroundPath(filePath)
       const asBackground =
         mediaType === 'background' || isNeatConfigName(filePath) || !isPlayableMediaPath(filePath)
 
@@ -1925,7 +1873,6 @@ function App(): React.JSX.Element {
       setCenterPaneTab('slides')
     },
     [
-      resolveMediaTypeForPath,
       setActiveLibraryTab,
       setPreviewBackgroundMedia,
       clearTransientPreviewSlides,
@@ -1941,13 +1888,17 @@ function App(): React.JSX.Element {
       const resolveSong = (): SongWithTags | null => {
         const id = result.songId
         if (!id) return null
-        return useSongStore.getState().songs.find((s) => s.id === id) || null
+        return useSongStore.getState().songs.find((s) => s.id === id) ?? result.song ?? null
       }
 
       const resolveMedia = (): MediaInfo | null => {
         if (result.mediaId) {
           const { mediaList, recentUploads } = useMediaStore.getState()
-          return [...mediaList, ...recentUploads].find((m) => m.id === result.mediaId) || null
+          return (
+            [...mediaList, ...recentUploads].find((m) => m.id === result.mediaId) ??
+            result.media ??
+            null
+          )
         }
         if (result.mediaPath) {
           const { mediaList, recentUploads } = useMediaStore.getState()
@@ -1966,23 +1917,39 @@ function App(): React.JSX.Element {
         return useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId) || null
       }
 
-      const previewContent = (): void => {
-        if (result.type === 'song' && result.songId) openSongFromSearch(result.songId)
-        else if (result.type === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
-        else if (result.type === 'slideDeck') {
-          const deck = resolveDeck()
-          if (deck) handlePreviewSlideDeck(deck)
-          else toast('Slide deck not found', 'warning')
-        } else if (result.type === 'agenda' || result.type === 'agendaSlide') {
-          if (result.itemId) {
-            handleSelectService(result.itemId)
-            if (result.slideId) setActiveSlideId(result.slideId)
-          }
-        } else if (result.type === 'recent') {
-          if (result.recentKind === 'song' && result.songId) openSongFromSearch(result.songId)
-          else if (result.recentKind === 'media' && result.mediaPath)
-            openMediaFromSearch(result.mediaPath)
+      const previewContent = (takeLive = false): void => {
+        if (result.songId && (result.type === 'song' || result.recentKind === 'song')) {
+          const song = resolveSong()
+          if (song) void handlePreviewLibrarySong(song, takeLive)
+          else toast('Song not found in library', 'warning')
+          return
         }
+        ++songPreviewRequest.current
+        if ((result.type === 'media' || result.recentKind === 'media') && result.mediaPath) {
+          openMediaFromSearch(result.mediaPath)
+        } else if (result.type === 'slideDeck') {
+          const deck = resolveDeck()
+          if (!deck) {
+            toast('Slide deck not found', 'warning')
+            return
+          }
+          handlePreviewSlideDeck(deck)
+        } else if ((result.type === 'agenda' || result.type === 'agendaSlide') && result.itemId) {
+          const item = items.find((item) => item.id === result.itemId)
+          const slides = getSlidesForItem(result.itemId)
+          if (
+            !item ||
+            (item.type === 'media' && !item.filePath) ||
+            (result.slideId && !slides.some((s) => s.id === result.slideId)) ||
+            (takeLive && item.type !== 'media' && !slides.length)
+          ) {
+            toast('This agenda selection is no longer available.', 'warning')
+            return
+          }
+          handleSelectService(result.itemId)
+          if (result.slideId) setActiveSlideId(result.slideId)
+        } else return
+        if (takeLive) presentPreview()
       }
 
       const addContent = (): void => {
@@ -2032,36 +1999,20 @@ function App(): React.JSX.Element {
           return
         }
         if (result.type === 'slideDeck') {
-          toast('Presentation decks are import-only — edit outside VersAI, then re-import.', 'info')
+          const deck = resolveDeck()
+          if (deck) handleEditSlideDeck(deck)
+          else toast('Slide deck not found', 'warning')
           return
         }
         toast('Nothing to edit for this result', 'info')
       }
 
-      const goLiveNow = (): void => {
-        presentPreview()
-        toast('Went live with current preview!', 'success')
-      }
-
-      // Standalone action: rows from `action:` prefix
+      // A command row has no content target. Only an explicit live chord can take the preview.
       if (result.type === 'action') {
-        const id = result.actionId
-        if (id === 'preview' || action === 'preview') {
-          toast('Select a content result to preview', 'info')
-          return
-        }
-        if (id === 'go-live' || action === 'goLive') {
-          goLiveNow()
-          return
-        }
-        if (id === 'add-to-flow' || action === 'add') {
-          toast('Select a song, media, or slide result to add', 'info')
-          return
-        }
-        if (id === 'edit' || action === 'edit') {
-          toast('Select a song result to edit', 'info')
-          return
-        }
+        if (result.actionId === 'go-live' && action === 'goLive') presentPreview()
+        else if (result.actionId === 'go-live')
+          toast('Press Shift+Enter on Go Live to present the current preview.', 'info')
+        else toast('Choose a content result and use the shortcut shown.', 'info')
         return
       }
 
@@ -2070,9 +2021,7 @@ function App(): React.JSX.Element {
           previewContent()
           break
         case 'goLive':
-          previewContent()
-          // Zustand preview updates are sync — go live immediately after
-          goLiveNow()
+          previewContent(true)
           break
         case 'add':
           addContent()
@@ -2085,7 +2034,9 @@ function App(): React.JSX.Element {
       }
     },
     [
-      openSongFromSearch,
+      items,
+      handleEditSlideDeck,
+      handlePreviewLibrarySong,
       openMediaFromSearch,
       handlePreviewSlideDeck,
       handleSelectService,
@@ -2156,7 +2107,41 @@ function App(): React.JSX.Element {
     toast
   })
 
+  const checkingUpdate = useRef(false)
+  const checkUpdates = async (): Promise<void> => {
+    if (checkingUpdate.current) return
+    checkingUpdate.current = true
+    try {
+      toast('Checking for updates…', 'info')
+      const result = await window.api.app.checkForUpdates()
+      if (!result.success || !result.data)
+        throw new Error('Could not check for updates. Check your connection and try again.')
+      if (result.data.status !== 'available') {
+        toast(result.data.releaseNotes ?? 'VersAI is up to date.', 'info')
+        return
+      }
+      if (!window.confirm('Download VersAI ' + result.data.version + '?')) return
+      const download = await window.api.app.downloadUpdate()
+      if (!download.success) throw new Error('Download failed. Try again later.')
+      if (
+        !window.confirm(
+          'Save your work before restarting. Install the update and restart VersAI now?'
+        )
+      )
+        return
+      const install = await window.api.app.installUpdate()
+      if (!install.success)
+        throw new Error(install.error?.message || 'Could not install this update.')
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not check for updates.', 'danger')
+    } finally {
+      checkingUpdate.current = false
+    }
+  }
+
   useAppMenuActions({
+    onCheckUpdates: checkUpdates,
+    onOpenHelp: () => setHelpOpen(true),
     onOpenSettings: () => setIsSettingsModalOpen(true),
     onNewProject: () => setIsNewProjectModalOpen(true),
     onOpenProject: handleOpenPlan,
@@ -2222,17 +2207,33 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, slidesByItemId, transientPreviewSlides.length, setActiveSlideId])
 
+  function selectLibrary(tab: 'songs' | 'scriptures'): void {
+    setActiveLibraryTab(tab)
+    if (tab === 'scriptures') {
+      revealViewerTab()
+      setCenterPaneTab('scriptures')
+    } else if (centerPaneTab === 'scriptures') setCenterPaneTab('slides')
+  }
+
+  function browseLibrary(tab: 'songs' | 'scriptures'): void {
+    setFocusSongAction(tab === 'songs' ? 'search' : null)
+    selectLibrary(tab)
+    handleSelectWorkspacePanel('library-browser')
+  }
+
   function navigateHelp(action: HelpAction): void {
     setHelpOpen(false)
-    if (action === 'output-preview' || action === 'live-transcript') {
+    const page = helpSettings.find((id) => id === action)
+    if (page) {
+      setSettingsSection(page)
+      setIsSettingsModalOpen(true)
+      return
+    }
+    if (action === 'media-browser' || action === 'output-preview' || action === 'live-transcript') {
       handleSelectWorkspacePanel(action)
       return
     }
-    const tab = action === 'scriptures' ? 'scriptures' : 'songs'
-    setActiveLibraryTab(tab)
-    if (tab === 'scriptures') setCenterPaneTab('scriptures')
-    else if (centerPaneTab === 'scriptures') setCenterPaneTab('slides')
-    handleSelectWorkspacePanel('library-browser')
+    browseLibrary(action === 'scriptures' ? 'scriptures' : 'songs')
     if (action === 'new-song' || action === 'import-song') setFocusSongAction(action)
   }
 
@@ -2297,9 +2298,12 @@ function App(): React.JSX.Element {
             setSettingsSection('audio')
             setIsSettingsModalOpen(true)
           }}
-          onCheckUpdates={() => toast('Checking for updates...', 'info')}
+          onOpenAbout={() => {
+            setSettingsSection('about')
+            setIsSettingsModalOpen(true)
+          }}
+          onCheckUpdates={checkUpdates}
         />
-        {isLaunchModalOpen && <LaunchBackdrop isDark={isDark} />}
         <WorkspaceHeader
           hasActiveProject={!!activeProject}
           autosaveStatus={autosaveStatus}
@@ -2312,10 +2316,6 @@ function App(): React.JSX.Element {
           onSelectResult={onSearchSelect}
           onResultAction={handleGlobalSearchAction}
           activeLibraryTab={activeLibraryTab}
-          isNewSong={false}
-          isImportingSong={isImportingSong}
-          onNewSong={handleNewSongAction}
-          onImportSong={handleImportSongAction}
           onOpenScriptureStyle={() => setIsScriptureStyleModalOpen(true)}
           defaultTransition={defaultTransition}
           defaultTransitionDuration={defaultTransitionDuration}
@@ -2388,329 +2388,356 @@ function App(): React.JSX.Element {
         <ProductionPreflightDialog />
 
         {/* 2. Main Workspace Layout */}
-        <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
-          {temporaryPlanHasWork && (
-            <Banner
-              variant="warning"
-              title="Temporary plan"
-              data-testid="no-plan-banner"
-              className="mb-xs rounded-md border"
-              action={
-                <Button type="button" variant="secondary" size="xs" onClick={handleSavePlan}>
-                  Save Plan
-                </Button>
-              }
-            >
-              Agenda changes will be lost when you close this workspace.
-            </Banner>
-          )}
-          {settingsHydrated ? (
-            <DockviewWorkspace
-              liveTranscriptVisible={liveTranscriptVisible}
-              layoutSnapshot={workspaceLayout}
-              onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}
-              onControllerReady={handleDockviewControllerReady}
-              onPresenceChange={handleWorkspacePresenceChange}
-              onActivePanelChange={handleWorkspaceActivePanelChange}
-              onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
-              panels={{
-                'service-flow': (
-                  <PanelErrorBoundary
-                    area="service"
-                    onError={logPanelError}
-                    onRemoveItem={
-                      activeServiceId
-                        ? () => {
-                            handleRemoveItem(activeServiceId)
-                          }
-                        : undefined
-                    }
-                  >
-                    <ServiceFlow
-                      items={items}
-                      activeId={activeServiceId}
-                      liveId={liveId}
-                      onSelect={handleSelectService}
-                      onDoubleClickItem={handleDoubleClickItem}
-                      onUndo={undo}
-                      onRedo={redo}
-                      canUndo={canUndo()}
-                      canRedo={canRedo()}
-                      onAddItem={addFromToolbar}
-                      onDropFiles={addDroppedFiles}
-                      onDropUnresolved={() =>
-                        toast(
-                          'Could not resolve dropped file paths. Try Add Media File… or Add Presentation / Document… instead.',
-                          'warning'
-                        )
+        <div className="flex flex-1 min-h-0">
+          <WorkspaceNavigation
+            activePanel={workspaceActivePanelId}
+            libraryTab={activeLibraryTab}
+            onPanel={handleSelectWorkspacePanel}
+            onLibrary={browseLibrary}
+            onHelp={() => setHelpOpen(true)}
+          />
+          <main className="isolate flex-1 min-w-0 min-h-0 flex flex-col p-1 overflow-hidden relative">
+            {temporaryPlanHasWork && (
+              <Banner
+                variant="warning"
+                title="Temporary plan"
+                data-testid="no-plan-banner"
+                className="mb-xs rounded-md border"
+                action={
+                  <Button type="button" variant="secondary" size="xs" onClick={handleSavePlan}>
+                    Save Plan
+                  </Button>
+                }
+              >
+                Agenda changes will be lost when you close this workspace.
+              </Banner>
+            )}
+            {settingsHydrated ? (
+              <DockviewWorkspace
+                liveTranscriptVisible={liveTranscriptVisible}
+                layoutSnapshot={workspaceLayout}
+                onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}
+                onControllerReady={handleDockviewControllerReady}
+                onPresenceChange={handleWorkspacePresenceChange}
+                onActivePanelChange={handleWorkspaceActivePanelChange}
+                onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
+                panels={{
+                  'service-flow': (
+                    <PanelErrorBoundary
+                      area="service"
+                      onError={logPanelError}
+                      onRemoveItem={
+                        activeServiceId
+                          ? () => {
+                              handleRemoveItem(activeServiceId)
+                            }
+                          : undefined
                       }
-                      onRemoveItem={handleRemoveItem}
-                      onReorder={setItems}
-                      onDuplicateItem={handleDuplicateItem}
-                      onRenameItem={handleRenameItem}
-                      onMoveUp={handleMoveUp}
-                      onMoveDown={handleMoveDown}
-                      onEditNotes={handleOpenEditNotes}
-                      onClearAll={() => setIsClearAllModalOpen(true)}
-                      onApplyTemplate={() => setIsTemplateModalOpen(true)}
-                      onSaveTemplate={() => {
-                        setNewTemplateName('')
-                        setNewTemplateDesc('')
-                        setIsSaveTemplateModalOpen(true)
-                      }}
-                      suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
-                      onAddSuggestedSong={(id) => {
-                        const song = useSongStore.getState().songs.find((s) => s.id === id)
-                        if (song) handleAddSongToFlow(song)
-                      }}
-                      isOpeningProject={isOpeningProject}
-                    />
-                  </PanelErrorBoundary>
-                ),
-                'library-browser': (
-                  <PanelErrorBoundary
-                    area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
-                    onError={logPanelError}
-                  >
-                    <SongLibraryBrowser
-                      onSongAction={runSongAction}
-                      focusSongAction={focusSongAction}
-                      onActionFocused={clearSongFocus}
-                      onSelectSong={handlePreviewLibrarySong}
-                      onDoubleClickSong={handleAddSongToFlow}
-                      onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
-                      onAddSongToFlow={handleAddSongToFlow}
-                      onDeleteSong={handleDeleteSong}
-                      onEditSong={(song) => {
-                        setIsImportingSong(false)
-                        void openSongDocumentFromLibrary(song)
-                      }}
-                      onExportSong={handleExportSong}
-                      activeTab={activeLibraryTab}
-                      onTabChange={(tab) => {
-                        if (tab === 'scriptures') {
-                          setActiveLibraryTab(tab)
-                          setCenterPaneTab('scriptures')
-                        } else {
-                          setActiveLibraryTab(tab)
-                          if (centerPaneTab === 'scriptures') {
-                            setCenterPaneTab('slides')
-                          }
+                    >
+                      <ServiceFlow
+                        onBrowseLibrary={browseLibrary}
+                        items={items}
+                        activeId={activeServiceId}
+                        liveId={liveId}
+                        onSelect={handleSelectService}
+                        onDoubleClickItem={handleDoubleClickItem}
+                        onUndo={undo}
+                        onRedo={redo}
+                        canUndo={canUndo()}
+                        canRedo={canRedo()}
+                        onAddItem={addFromToolbar}
+                        onDropFiles={addDroppedFiles}
+                        onDropUnresolved={() =>
+                          toast(
+                            'Could not resolve dropped file paths. Try Add Media File… or Add Presentation / Document… instead.',
+                            'warning'
+                          )
                         }
-                      }}
-                      selectedSongId={previewSong?.id}
-                      onPreviewScripture={handlePreviewScripture}
-                      onAddScriptureToFlow={handleAddScriptureToFlow}
-                      projectId={activeProject?.id}
-                    />
-                  </PanelErrorBoundary>
-                ),
-                'live-transcript': (
-                  <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                    <LiveTranscriptPanel
-                      onAcceptSuggestion={handleAcceptSuggestion}
-                      onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
-                    />
-                  </PanelErrorBoundary>
-                ),
-                'service-review': (
-                  <PanelErrorBoundary area="service" onError={logPanelError}>
-                    <ServiceReviewWorkspace
-                      onClose={() => dockviewControllerRef.current?.hideActive()}
-                    />
-                  </PanelErrorBoundary>
-                ),
-                archive: (
-                  <PanelErrorBoundary area="service" onError={logPanelError}>
-                    <ArchiveWorkspace onClose={() => dockviewControllerRef.current?.hideActive()} />
-                  </PanelErrorBoundary>
-                ),
-                diagnostics: (
-                  <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                    <DiagnosticsWorkspacePanel />
-                  </PanelErrorBoundary>
-                ),
-                'output-preview': (
-                  <PanelErrorBoundary area="displays" onError={logPanelError}>
-                    <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
-                  </PanelErrorBoundary>
-                ),
-                'editor-viewer': (
-                  <PanelErrorBoundary area="editors" onError={logPanelError}>
-                    {activeLibraryTab === 'scriptures' ? (
-                      <ScriptureViewer
-                        key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                        onRemoveItem={handleRemoveItem}
+                        onReorder={setItems}
+                        onDuplicateItem={handleDuplicateItem}
+                        onRenameItem={handleRenameItem}
+                        onMoveUp={handleMoveUp}
+                        onMoveDown={handleMoveDown}
+                        onEditNotes={handleOpenEditNotes}
+                        onClearAll={() => setIsClearAllModalOpen(true)}
+                        onApplyTemplate={() => setIsTemplateModalOpen(true)}
+                        onSaveTemplate={() => {
+                          setNewTemplateName('')
+                          setNewTemplateDesc('')
+                          setIsSaveTemplateModalOpen(true)
+                        }}
+                        suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
+                        onAddSuggestedSong={(id) => {
+                          const song = useSongStore.getState().songs.find((s) => s.id === id)
+                          if (song) handleAddSongToFlow(song)
+                        }}
+                        isOpeningProject={isOpeningProject}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  'library-browser': (
+                    <PanelErrorBoundary
+                      area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
+                      onError={logPanelError}
+                    >
+                      <SongLibraryBrowser
+                        onSongAction={runSongAction}
+                        focusSongAction={focusSongAction}
+                        onActionFocused={clearSongFocus}
+                        onSelectSong={handlePreviewLibrarySong}
+                        onDoubleClickSong={handleAddSongToFlow}
+                        onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
+                        onAddSongToFlow={handleAddSongToFlow}
+                        onDeleteSong={handleDeleteSong}
+                        onEditSong={(song) => {
+                          void openSongDocumentFromLibrary(song)
+                        }}
+                        onExportSong={handleExportSong}
+                        activeTab={activeLibraryTab}
+                        onTabChange={selectLibrary}
+                        selectedSongId={previewSong?.id}
                         onPreviewScripture={handlePreviewScripture}
-                        onDoubleClickVerse={(slides, slideId) =>
-                          presentClickedSlide(slides, slideId, activeServiceId)
-                        }
                         onAddScriptureToFlow={handleAddScriptureToFlow}
                         projectId={activeProject?.id}
                       />
-                    ) : isPlayableMediaPath(previewBackgroundMedia) &&
-                      isForegroundMediaPath(
-                        previewBackgroundMedia,
-                        resolveMediaTypeForPath(previewBackgroundMedia)
-                      ) &&
-                      !previewSong &&
-                      !previewSlideDeck ? (
-                      <MediaPreview
-                        mediaPath={previewBackgroundMedia}
-                        slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
-                        activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
-                        isScripture={activeServiceItem?.type === 'scripture'}
-                        contentType={
-                          activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
+                    </PanelErrorBoundary>
+                  ),
+                  'live-transcript': (
+                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                      <LiveTranscriptPanel
+                        separateSuggestions={workspacePresentPanelIds.includes(
+                          'scripture-suggestions'
+                        )}
+                        onShowSuggestions={() =>
+                          handleSelectWorkspacePanel('scripture-suggestions')
                         }
-                        onGoLive={() => {
-                          presentPreview()
-                          toast('Sent media live!', 'success')
-                        }}
-                        onClose={() => {
-                          setPreviewBackgroundMedia('')
-                          const activeItem = items.find((it) => it.id === activeServiceId)
-                          if (!activeItem || activeItem.type !== 'media') {
-                            clearTransientPreviewSlides()
-                            setActiveSlideId('')
+                        onAcceptSuggestion={handleAcceptSuggestion}
+                        onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  'scripture-suggestions': (
+                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                      <ScriptureSuggestionsPanel
+                        onShowTranscript={() => handleSelectWorkspacePanel('live-transcript')}
+                        onAcceptSuggestion={handleAcceptSuggestion}
+                        onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  'service-review': (
+                    <PanelErrorBoundary area="service" onError={logPanelError}>
+                      <ServiceReviewWorkspace
+                        onClose={() => dockviewControllerRef.current?.hideActive()}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  archive: (
+                    <PanelErrorBoundary area="service" onError={logPanelError}>
+                      <ArchiveWorkspace
+                        onClose={() => dockviewControllerRef.current?.hideActive()}
+                      />
+                    </PanelErrorBoundary>
+                  ),
+                  diagnostics: (
+                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                      <DiagnosticsWorkspacePanel />
+                    </PanelErrorBoundary>
+                  ),
+                  'output-preview': (
+                    <PanelErrorBoundary area="displays" onError={logPanelError}>
+                      <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
+                    </PanelErrorBoundary>
+                  ),
+                  'editor-viewer': (
+                    <PanelErrorBoundary area="editors" onError={logPanelError}>
+                      {activeLibraryTab === 'scriptures' ? (
+                        <ScriptureViewer
+                          key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                          onPreviewScripture={handlePreviewScripture}
+                          onDoubleClickVerse={(slides, slideId) =>
+                            presentClickedSlide(slides, slideId, activeServiceId)
                           }
-                        }}
-                        mediaTitle={
-                          previewBackgroundMedia
-                            .replace(/\\/g, '/')
-                            .split('/')
-                            .pop()
-                            ?.split('.')
-                            .shift() || 'Media File'
-                        }
-                      />
-                    ) : isSongActive || previewSong || previewSlideDeck ? (
-                      <SlideEditor
-                        slides={previewSlides}
-                        activeSlideId={activeSlideId}
-                        liveSlideId={liveSlideId}
-                        onSelectSlide={setActiveSlideId}
-                        onDoubleClickSlide={handleDoubleClickSlide}
-                        serviceTitle={
-                          previewTitle ||
-                          (previewSong
-                            ? `Preview: ${previewSong.title}`
-                            : previewSlideDeck
-                              ? `Preview: ${previewSlideDeck.title}`
-                              : activeServiceItem.title)
-                        }
-                        onEditSlideDeck={
-                          previewSlideDeck && !isImportedSlideDeck(previewSlideDeck)
-                            ? () => handleEditSlideDeck(previewSlideDeck)
-                            : undefined
-                        }
-                        isImported={
-                          previewSlideDeck ? isImportedSlideDeck(previewSlideDeck) : false
-                        }
-                        isPdf={previewSlideDeck ? isPdfSlideDeck(previewSlideDeck) : false}
-                        onConvertToNative={
-                          previewSlideDeck &&
-                          isImportedSlideDeck(previewSlideDeck) &&
-                          !isPdfSlideDeck(previewSlideDeck)
-                            ? () => handleConvertToNative(previewSlideDeck)
-                            : undefined
-                        }
-                      />
-                    ) : !activeProject && !temporaryPlanHasWork ? (
-                      <section
-                        aria-labelledby="plan-start-heading"
-                        className="flex h-full flex-col items-center justify-center gap-sm overflow-auto p-md text-center"
-                      >
-                        <h2
-                          id="plan-start-heading"
-                          className="text-lg font-semibold text-text-primary"
-                        >
-                          Start a service plan
-                        </h2>
-                        <p className="text-xs text-text-secondary">
-                          Save your agenda in a plan, or use the Library for a temporary session.
-                        </p>
-                        <div className="flex flex-wrap justify-center gap-xs">
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => setIsNewProjectModalOpen(true)}
-                          >
-                            Create Plan
-                          </Button>
-                          <Button variant="secondary" size="sm" onClick={handleOpenPlan}>
-                            Open Plan
-                          </Button>
-                        </div>
-                      </section>
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
-                        <TextT size={32} className="text-text-muted/40 mb-xs" />
-                        <span className="text-xs font-semibold text-text-primary">
-                          Select an item to preview
-                        </span>
-                        <span className="text-[10px] text-text-muted max-w-[280px]">
-                          Select a song or slide deck, or an item in the Agenda to view its slides.
-                        </span>
-                      </div>
-                    )}
-                  </PanelErrorBoundary>
-                ),
-                'media-browser': (
-                  <PanelErrorBoundary area="media" onError={logPanelError}>
-                    <MediaBrowser
-                      onSelectMedia={(selection, options) => {
-                        const asBackground =
-                          !!options?.asBackground ||
-                          options?.mediaType === 'background' ||
-                          isNeatConfigName(selection) ||
-                          !isPlayableMediaPath(selection)
+                          onAddScriptureToFlow={handleAddScriptureToFlow}
+                          projectId={activeProject?.id}
+                        />
+                      ) : isPlayableMediaPath(previewBackgroundMedia) &&
+                        isForegroundMediaPath(
+                          previewBackgroundMedia,
+                          resolveMediaTypeForBackgroundPath(previewBackgroundMedia)
+                        ) &&
+                        !previewSong &&
+                        !previewSlideDeck ? (
+                        <MediaPreview
+                          mediaPath={previewBackgroundMedia}
+                          slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
+                          activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
+                          isScripture={activeServiceItem?.type === 'scripture'}
+                          contentType={
+                            activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
+                          }
+                          onGoLive={() => {
+                            presentPreview()
+                            toast('Sent media live!', 'success')
+                          }}
+                          onClose={() => {
+                            setPreviewBackgroundMedia('')
+                            const activeItem = items.find((it) => it.id === activeServiceId)
+                            if (!activeItem || activeItem.type !== 'media') {
+                              clearTransientPreviewSlides()
+                              setActiveSlideId('')
+                            }
+                          }}
+                          mediaTitle={
+                            previewBackgroundMedia
+                              .replace(/\\/g, '/')
+                              .split('/')
+                              .pop()
+                              ?.split('.')
+                              .shift() || 'Media File'
+                          }
+                        />
+                      ) : isSongActive || previewSong || previewSlideDeck ? (
+                        <SlideEditor
+                          slides={previewSlides}
+                          activeSlideId={activeSlideId}
+                          liveSlideId={liveSlideId}
+                          onSelectSlide={setActiveSlideId}
+                          onDoubleClickSlide={handleDoubleClickSlide}
+                          serviceTitle={
+                            previewTitle ||
+                            (previewSong
+                              ? `Preview: ${previewSong.title}`
+                              : previewSlideDeck
+                                ? `Preview: ${previewSlideDeck.title}`
+                                : activeServiceItem.title)
+                          }
+                          onEditSlideDeck={
+                            previewSlideDeck && !isImportedSlideDeck(previewSlideDeck)
+                              ? () => handleEditSlideDeck(previewSlideDeck)
+                              : undefined
+                          }
+                          isImported={
+                            previewSlideDeck ? isImportedSlideDeck(previewSlideDeck) : false
+                          }
+                          isPdf={previewSlideDeck ? isPdfSlideDeck(previewSlideDeck) : false}
+                          onConvertToNative={
+                            previewSlideDeck &&
+                            isImportedSlideDeck(previewSlideDeck) &&
+                            !isPdfSlideDeck(previewSlideDeck)
+                              ? () => handleConvertToNative(previewSlideDeck)
+                              : undefined
+                          }
+                        />
+                      ) : (
+                        <section aria-labelledby="plan-start-heading" className="preparation-desk">
+                          <div>
+                            <h2 id="plan-start-heading">
+                              {activeProject || temporaryPlanHasWork
+                                ? 'Select an item to preview'
+                                : 'Start a service plan'}
+                            </h2>
+                            {!activeProject && !temporaryPlanHasWork && (
+                              <div className="flex gap-2 flex-wrap mt-4">
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => setIsNewProjectModalOpen(true)}
+                                >
+                                  <FilePlus />
+                                  Create Plan
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={handleOpenPlan}>
+                                  <FolderOpen />
+                                  Open Plan
+                                </Button>
+                              </div>
+                            )}
+                            <div className="mt-5 border-t border-border-subtle pt-2">
+                              <Button
+                                variant="ghost"
+                                className="desk-link justify-start"
+                                onClick={() => browseLibrary('songs')}
+                              >
+                                <MusicNotes size={18} />
+                                Browse songs
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                className="desk-link justify-start"
+                                onClick={() => browseLibrary('scriptures')}
+                              >
+                                <BookOpen size={18} />
+                                Find scripture
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                className="desk-link justify-start"
+                                onClick={() => handleSelectWorkspacePanel('media-browser')}
+                              >
+                                <FilmStrip size={18} />
+                                Browse media
+                              </Button>
+                            </div>
+                          </div>
+                        </section>
+                      )}
+                    </PanelErrorBoundary>
+                  ),
+                  'media-browser': (
+                    <PanelErrorBoundary area="media" onError={logPanelError}>
+                      <MediaBrowser
+                        onSelectMedia={(selection, options) => {
+                          const asBackground =
+                            !!options?.asBackground ||
+                            options?.mediaType === 'background' ||
+                            isNeatConfigName(selection) ||
+                            !isPlayableMediaPath(selection)
 
-                        // Motion loops + Background Media tab — Output Preview BG only
-                        if (asBackground) {
+                          // Motion loops + Background Media tab — Output Preview BG only
+                          if (asBackground) {
+                            setPreviewBackgroundMedia(selection)
+                            // The preview and selection ring confirm the change. A toast here can intercept the second click.
+                            return
+                          }
+
+                          // Foreground file media — Media Preview without inventing overlay text
+                          setActiveLibraryTab('songs')
+                          setPreviewSong(null)
+                          setPreviewSlideDeck(null)
+                          setPreviewTitle('')
                           setPreviewBackgroundMedia(selection)
+                          clearTransientPreviewSlides()
+                          setActiveSlideId('')
+                          setActiveServiceId('')
+                          setCenterPaneTab('slides')
                           const label =
                             options?.title ||
                             selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                            selection
-                          toast(`Background set to "${label}"`, 'success')
-                          return
-                        }
-
-                        // Foreground file media — Media Preview without inventing overlay text
-                        setActiveLibraryTab('songs')
-                        setPreviewSong(null)
-                        setPreviewSlideDeck(null)
-                        setPreviewTitle('')
-                        setPreviewBackgroundMedia(selection)
-                        clearTransientPreviewSlides()
-                        setActiveSlideId('')
-                        setActiveServiceId('')
-                        setCenterPaneTab('slides')
-                        const label =
-                          options?.title ||
-                          selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                          'Media File'
-                        toast(`Previewing media "${label}"`, 'success')
-                      }}
-                      onDoubleClickMedia={handleDoubleClickMedia}
-                      onAddMediaToFlow={handleAddMediaToFlow}
-                      onPreviewSlideDeck={handlePreviewSlideDeck}
-                      onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
-                      onEditSlideDeck={handleEditSlideDeck}
-                      onConvertToNative={handleConvertToNative}
-                    />
-                  </PanelErrorBoundary>
-                )
-              }}
-            />
-          ) : (
-            <div
-              className="h-full w-full min-h-0 min-w-0 flex-1"
-              data-testid="dockview-workspace-pending"
-              aria-hidden
-            />
-          )}
-        </main>
+                            'Media File'
+                          toast(`Previewing media "${label}"`, 'success')
+                        }}
+                        onDoubleClickMedia={handleDoubleClickMedia}
+                        onAddMediaToFlow={handleAddMediaToFlow}
+                        onPreviewSlideDeck={handlePreviewSlideDeck}
+                        onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
+                        onEditSlideDeck={handleEditSlideDeck}
+                        onConvertToNative={handleConvertToNative}
+                      />
+                    </PanelErrorBoundary>
+                  )
+                }}
+              />
+            ) : (
+              <div
+                className="h-full w-full min-h-0 min-w-0 flex-1"
+                data-testid="dockview-workspace-pending"
+                aria-hidden
+              />
+            )}
+          </main>
+        </div>
 
         <WorkspaceFooter
           onOpenShortcuts={() => {
@@ -2752,6 +2779,7 @@ function App(): React.JSX.Element {
       />
 
       <SettingsHub
+        onResetWorkspaceLayout={handleResetWorkspaceLayout}
         isOpen={isSettingsModalOpen}
         onClose={() => {
           setIsSettingsModalOpen(false)
@@ -2759,8 +2787,7 @@ function App(): React.JSX.Element {
         }}
         initialSection={settingsSection}
         screens={screens}
-        onProjectOpenSuccess={handleProjectOpenSuccess}
-        onDismissLaunch={() => setIsLaunchModalOpen(false)}
+        onOpenRecent={handleOpenRecent}
       />
 
       <LaunchDialog
@@ -2778,7 +2805,7 @@ function App(): React.JSX.Element {
           setIsNewProjectModalOpen(true)
         }}
         onOpenPlan={handleOpenPlan}
-        onOpenRecent={handleOpenRecentFromLaunch}
+        onOpenRecent={handleOpenRecent}
       />
 
       <EditNotesDialog
@@ -2852,16 +2879,7 @@ function App(): React.JSX.Element {
         onClose={() => setIsScriptureStyleModalOpen(false)}
       />
 
-      <SongImportReviewDialog
-        isOpen={importReviewDialog.isOpen}
-        onClose={() => setImportReviewDialog({ isOpen: false, reports: [], songs: [] })}
-        reports={importReviewDialog.reports}
-        songCount={importReviewDialog.songs.length}
-        onConfirm={() => {
-          if (importReviewDialog.onConfirm) void importReviewDialog.onConfirm()
-        }}
-      />
-
+      <SongImportReviewDialog {...reviewProps} />
       <SongExportDegradationDialog
         isOpen={exportDegradationDialog.isOpen}
         onClose={() => setExportDegradationDialog({ isOpen: false, report: null, targetName: '' })}

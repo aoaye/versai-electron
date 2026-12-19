@@ -64,7 +64,8 @@ export function LiveRenderer({
   liveAudioRef,
   compact = false,
   muteProgramAudio = false,
-  onMediaLoadedMetadata
+  onMediaLoadedMetadata,
+  onMediaTimeUpdate
 }: {
   payload: AudiencePayload
   className?: string
@@ -74,6 +75,7 @@ export function LiveRenderer({
   compact?: boolean
   /** Audience / secondary windows: silence HTML media; operator interface owns program audio. */
   muteProgramAudio?: boolean
+  onMediaTimeUpdate?: (e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>) => void
   onMediaLoadedMetadata?: (e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>) => void
 }): React.JSX.Element {
   const {
@@ -197,7 +199,7 @@ export function LiveRenderer({
       }
 
       if (isNeatConfigName(neatBg)) {
-        return <NeatGradientBg name={neatBg} type="live" />
+        return <NeatGradientBg name={neatBg} type={compact ? 'preview' : 'live'} />
       }
 
       const normalizedPath = neatBg.replace(/\\/g, '/')
@@ -217,6 +219,8 @@ export function LiveRenderer({
             muted={muteProgramAudio || (playback?.isMuted ?? false)}
             playsInline
             onLoadedMetadata={onMediaLoadedMetadata}
+            onTimeUpdate={onMediaTimeUpdate}
+            onEnded={onMediaTimeUpdate}
           />
         )
       }
@@ -230,6 +234,8 @@ export function LiveRenderer({
             loop={playback?.isLooping ?? true}
             muted={muteProgramAudio || (playback?.isMuted ?? false)}
             onLoadedMetadata={onMediaLoadedMetadata}
+            onTimeUpdate={onMediaTimeUpdate}
+            onEnded={onMediaTimeUpdate}
           />
         )
       }
@@ -266,7 +272,7 @@ export function LiveRenderer({
           ? {
               isPlaying: playback.isPlaying,
               currentTime: playback.currentTime,
-              isMuted: playback.isMuted,
+              isMuted: muteProgramAudio || playback.isMuted,
               isLooping: playback.isLooping
             }
           : undefined

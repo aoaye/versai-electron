@@ -1,3 +1,8 @@
+import { useServiceRecordingStore } from '../../stores/serviceRecordingStore'
+import { Button } from '../ui/Button'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { Microphone, MicrophoneSlash, Waveform } from '@phosphor-icons/react'
+import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
@@ -6,9 +11,13 @@ import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { recentCommittedLines } from './liveTranscriptText'
 
+const TranscriptSuggestions = React.memo(SuggestionCardStrip)
+
 export interface LiveTranscriptPanelProps {
   /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
   collapsed?: boolean
+  separateSuggestions?: boolean
+  onShowSuggestions?: () => void
   onAcceptSuggestion?: (card: HydratedSuggestion) => void
   onAddSuggestionToAgenda?: (card: HydratedSuggestion) => void
 }
@@ -22,11 +31,32 @@ function lineFadeClass(index: number, total: number): string {
 
 export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   collapsed = false,
+  separateSuggestions = false,
+  onShowSuggestions,
   onAcceptSuggestion,
   onAddSuggestionToAgenda
 }) => {
   const snapshot = useStabilizedTranscript()
-  const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
+  const recording = useServiceRecordingStore((s) => s.active)
+  const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
+  const updateSettings = useSettingsStore((s) => s.updateSettings)
+  const capturing = useAudioCaptureStore((s) => s.isCapturing)
+  const transcriptionError = useAudioCaptureStore(
+    (s) => s.transcriptionError ?? (enabled ? s.error : null)
+  )
+  const [toggleError, setToggleError] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+  const toggleCapture = async (): Promise<void> => {
+    setPending(true)
+    setToggleError(false)
+    try {
+      await updateSettings({ audioCaptureEnabled: !enabled })
+    } catch {
+      setToggleError(true)
+    } finally {
+      setPending(false)
+    }
+  }
   const provisional = snapshot.display.provisionalTail.trim()
   const maxCommittedLines = provisional.length > 0 ? 7 : 8
   const committedText = snapshot.display.committedText
@@ -47,15 +77,6 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       void useLiveSuggestionStore.getState().acceptCard(card, () => undefined)
     },
     [onAcceptSuggestion]
-  )
-
-  const handleAddToAgenda = useCallback(
-    (card: HydratedSuggestion) => {
-      if (onAddSuggestionToAgenda) {
-        onAddSuggestionToAgenda(card)
-      }
-    },
-    [onAddSuggestionToAgenda]
   )
 
   useEffect(() => {
@@ -79,10 +100,57 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
     >
       {collapsed ? null : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              type="button"
+              disabled={pending}
+              onClick={() => void toggleCapture()}
+              aria-pressed={enabled}
+              aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
+              title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
+            >
+              {enabled ? (
+                <Microphone size={16} aria-hidden />
+              ) : (
+                <MicrophoneSlash size={16} aria-hidden />
+              )}
+              {enabled ? 'Stop' : 'Start'} transcription
+            </Button>
+            <span role="status" className="text-xs text-text-secondary">
+              {!enabled
+                ? recording
+                  ? 'Transcription off · Recording continues'
+                  : 'Off'
+                : transcriptionError
+                  ? 'Check input'
+                  : capturing
+                    ? 'Mic on'
+                    : 'Starting…'}
+            </span>
+            {onShowSuggestions && (
+              <Button
+                variant="ghost"
+                size="xs"
+                type="button"
+                onClick={onShowSuggestions}
+                title="Open scripture suggestions in a separate panel"
+              >
+                Suggestions
+              </Button>
+            )}
+          </div>
+          {toggleError && (
+            <p role="alert" className="px-3 text-xs text-status-danger">
+              Could not save microphone settings. Check Live Audio &amp; AI.
+            </p>
+          )}
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
-            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words p-2xs @[301px]:p-xs"
+            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words px-3 py-2"
             data-testid="live-transcript-body"
           >
             {transcriptionError ? (
@@ -95,7 +163,14 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </p>
             ) : null}
             {!transcriptionError && idle ? (
-              <p className="text-[11px] text-text-muted">Waiting for speech…</p>
+              <p className="flex items-center gap-2 text-xs text-text-secondary">
+                <Waveform size={16} aria-hidden />
+                {!enabled
+                  ? 'Start transcription to follow speech here.'
+                  : capturing
+                    ? 'Waiting for speech…'
+                    : 'Connecting to the microphone…'}
+              </p>
             ) : null}
             {!idle ? (
               <>
@@ -104,7 +179,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     data-kind="committed"
                     data-testid="live-transcript-committed"
                     aria-label="Committed transcript"
-                    className="text-[12px] leading-snug text-text-primary"
+                    className="text-[13px] leading-relaxed text-text-primary"
                   >
                     {lines.map((line, index) => (
                       <p
@@ -122,7 +197,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     data-testid="live-transcript-provisional"
                     aria-label="Provisional transcript"
                     aria-live="polite"
-                    className="mt-2xs text-[12px] italic leading-snug text-text-muted"
+                    className="mt-2xs text-[13px] italic leading-relaxed text-text-secondary"
                   >
                     {provisional}
                   </p>
@@ -130,12 +205,47 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             ) : null}
           </div>
-          <SuggestionCardStrip
-            onAccept={handleAccept}
-            onAddToAgenda={onAddSuggestionToAgenda ? handleAddToAgenda : undefined}
-          />
+          {!separateSuggestions && (
+            <TranscriptSuggestions
+              onAccept={handleAccept}
+              mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisional}`)}
+              onAddToAgenda={onAddSuggestionToAgenda}
+            />
+          )}
         </div>
       )}
     </section>
+  )
+}
+
+export function ScriptureSuggestionsPanel({
+  onAcceptSuggestion,
+  onAddSuggestionToAgenda,
+  onShowTranscript
+}: {
+  onAcceptSuggestion: (card: HydratedSuggestion) => void
+  onAddSuggestionToAgenda: (card: HydratedSuggestion) => void
+  onShowTranscript: () => void
+}): React.JSX.Element {
+  const snapshot = useStabilizedTranscript()
+  const enabled = useLiveSuggestionStore((s) => s.enabled)
+  const { committedText, provisionalTail } = snapshot.display
+  return (
+    <div
+      data-testid="scripture-suggestions-panel"
+      className="flex h-full min-h-0 flex-col overflow-auto"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1 text-xs text-text-secondary">
+        <span>{enabled ? 'Following transcript' : 'Suggestions paused'}</span>
+        <Button variant="ghost" size="xs" type="button" onClick={onShowTranscript}>
+          Show transcript
+        </Button>
+      </div>
+      <TranscriptSuggestions
+        onAccept={onAcceptSuggestion}
+        onAddToAgenda={onAddSuggestionToAgenda}
+        mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisionalTail}`)}
+      />
+    </div>
   )
 }

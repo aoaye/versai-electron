@@ -1,13 +1,8 @@
+import { DownloadSimple, UploadSimple, BookOpen } from '@phosphor-icons/react'
 import React, { useCallback, useState } from 'react'
 import { Button, SegmentedControl, useToast } from '../../ui'
-import { useBibleStore, useScriptureStore, useSettingsStore, useSongStore } from '../../../stores'
-import {
-  importSongs,
-  reportRequiresReview,
-  type ImportCapabilityReport,
-  type ImportedSong,
-  type InterchangeFormat
-} from '../../../../../shared/songModel'
+import { useBibleStore, useScriptureStore, useSettingsStore } from '../../../stores'
+import { useSongImport } from '../../../hooks/useSongImport'
 import { SongImportReviewDialog } from '../../workspace/dialogs/SongImportReviewDialog'
 import {
   SettingsSectionChrome,
@@ -19,14 +14,11 @@ import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface MediaSectionProps {
   matchingIds: Set<string> | null
+  title?: string
+  description?: string
 }
 
-interface PendingBulkImport {
-  song: ImportedSong
-  fileName: string
-}
-
-export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
+export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, description }) => {
   const { toast, updateToast } = useToast()
   const { translationLabelFormat, scriptureViewerColumns, scriptureBrowseMode, updateSettings } =
     useSettingsStore()
@@ -34,175 +26,15 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
   const [showJsonSchema, setShowJsonSchema] = useState(false)
-  const [importReview, setImportReview] = useState<{
-    isOpen: boolean
-    reports: ImportCapabilityReport[]
-    pending: PendingBulkImport[]
-    initialToastId: string | null
-  }>({ isOpen: false, reports: [], pending: [], initialToastId: null })
-
-  const runBulkPersist = useCallback(
-    async (pending: PendingBulkImport[], initialToastId: string | null): Promise<void> => {
-      const { createSong, fetchSongs } = useSongStore.getState()
-      const total = pending.length
-      const CHUNK = 20
-      let successCount = 0
-      let failedCount = 0
-      const toastId = initialToastId ?? toast(`Importing songs (0/${total})…`, 'info', 0)
-
-      for (let i = 0; i < pending.length; i += CHUNK) {
-        const chunk = pending.slice(i, i + CHUNK)
-        for (const item of chunk) {
-          const structure = item.song.structure
-          const meta = item.song.meta
-          const hasStructure =
-            structure.chords.length > 0 ||
-            meta.originalKey !== null ||
-            meta.defaultKey !== null ||
-            meta.tempoBpm !== null ||
-            meta.timeSignature !== null
-          const songId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-          try {
-            if (hasStructure) {
-              const res = await window.api.songs.saveContentVersion({
-                songId,
-                title: item.song.title,
-                artist: item.song.artist,
-                composer: item.song.composer,
-                isFavorite: item.song.isFavorite,
-                tags: item.song.tagNames,
-                structure,
-                projectedLyrics: item.song.projectedLyrics,
-                projectedVerseArrangement: item.song.projectedVerseArrangement,
-                createIfMissing: true
-              })
-              if (res.success) successCount++
-              else failedCount++
-            } else {
-              const ok = await createSong(
-                {
-                  id: songId,
-                  title: item.song.title,
-                  artist: item.song.artist,
-                  composer: item.song.composer,
-                  lyrics: item.song.projectedLyrics,
-                  verseArrangement: item.song.projectedVerseArrangement,
-                  isFavorite: item.song.isFavorite,
-                  createdAt: new Date(),
-                  updatedAt: new Date()
-                },
-                item.song.tagNames || [],
-                { skipRefresh: true }
-              )
-              if (ok) successCount++
-              else failedCount++
-            }
-          } catch {
-            failedCount++
-          }
-        }
-        const done = Math.min(i + CHUNK, total)
-        updateToast(toastId, {
-          message: `Importing songs (${done}/${total})…`,
-          progress: Math.round((done / total) * 100)
-        })
-        await new Promise((r) => setTimeout(r, 0))
-      }
-
-      await fetchSongs()
-      void window.api.songs.rebuildFts()
-
-      if (failedCount === 0) {
-        updateToast(toastId, {
-          message: `Successfully imported ${successCount} songs to library.`,
-          type: 'success',
-          progress: 100,
-          duration: 3500
-        })
-      } else {
-        updateToast(toastId, {
-          message: `Imported ${successCount} songs. ${failedCount} failed.`,
-          type: 'warning',
-          progress: 100,
-          duration: 4500
-        })
-      }
-    },
-    [toast, updateToast]
-  )
-
-  const handleBulkImportSongs = useCallback(async (): Promise<void> => {
-    const filters = [
-      {
-        name: 'All Supported Formats',
-        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
-      },
-      { name: 'JSON Song Files', extensions: ['json'] },
-      { name: 'Text Lyrics Files', extensions: ['txt'] },
-      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
-      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
-    ]
-
-    const selectRes = await window.api.fs.selectFiles(filters)
-    if (!selectRes.success || !selectRes.data || selectRes.data.length === 0) {
-      return
-    }
-
-    const filePaths = selectRes.data
-    const reports: ImportCapabilityReport[] = []
-    const pending: PendingBulkImport[] = []
-    let failedCount = 0
-
-    for (const filePath of filePaths) {
-      try {
-        const readRes = await window.api.fs.readFile(filePath)
-        if (!readRes.success || !readRes.data) {
-          failedCount++
-          continue
-        }
-        const parts = filePath.split(/[/\\]/)
-        const fileName = parts[parts.length - 1]
-        const result = importSongs(readRes.data, fileName)
-        reports.push(result.report)
-        for (const song of result.songs) {
-          pending.push({ song, fileName })
-        }
-      } catch {
-        failedCount++
-      }
-    }
-
-    if (pending.length === 0) {
-      toast('No songs found to import.', 'warning')
-      return
-    }
-
-    const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
-    const forceReview =
-      reports.some((r) => chordfulFormats.includes(r.format)) ||
-      pending.some(
-        ({ song }) =>
-          song.structure.chords.length > 0 ||
-          song.meta.originalKey !== null ||
-          song.meta.defaultKey !== null ||
-          song.meta.tempoBpm !== null ||
-          song.meta.timeSignature !== null
-      )
-    const needsReview = reports.some(reportRequiresReview) || forceReview
-
-    if (needsReview) {
-      setImportReview({ isOpen: true, reports, pending, initialToastId: null })
-      if (failedCount > 0) {
-        toast(`${failedCount} file(s) failed to read`, 'warning')
-      }
-      return
-    }
-
-    await runBulkPersist(pending, null)
-  }, [runBulkPersist, toast])
+  const { startImport: handleBulkImportSongs, reviewProps } = useSongImport()
 
   const handleExportLibrary = useCallback(async (): Promise<void> => {
-    const { songs } = useSongStore.getState()
+    const listed = await window.api.songs.getAll()
+    if (!listed.success || !listed.data) {
+      toast('Could not read the library. Nothing was exported.', 'danger')
+      return
+    }
+    const songs = listed.data
     if (songs.length === 0) {
       toast('No songs in library to export.', 'warning')
       return
@@ -219,16 +51,42 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
     }
 
     const savePath = selectRes.data
-    const exportData = songs.map((song) => ({
-      title: song.title,
-      artist: song.artist,
-      composer: song.composer,
-      lyrics: song.lyrics,
-      verseArrangement: song.verseArrangement,
-      isFavorite: song.isFavorite,
-      tagNames: song.tags.map((t) => t.name)
-    }))
-
+    const exportData: Array<Record<string, unknown>> = []
+    const id = toast('Preparing songbook…', 'info', 0)
+    try {
+      // Library lists intentionally omit lyrics. Load one complete song at a time
+      // and only write after every version has been read successfully.
+      for (const row of songs) {
+        const full = await window.api.songs.getById(row.id)
+        if (!full.success || !full.data) throw new Error(row.title)
+        const song = full.data
+        const structure = await window.api.songs.getStructure(song.id, {
+          versionId: song.latestVersionId
+        })
+        if (!structure.success || (song.latestVersionId && !structure.data))
+          throw new Error(row.title)
+        exportData.push({
+          title: song.title,
+          artist: song.artist,
+          composer: song.composer,
+          lyrics: song.lyrics,
+          verseArrangement: song.verseArrangement,
+          isFavorite: song.isFavorite,
+          tagNames: song.tags.map((tag) => tag.name),
+          structure: structure.data ?? undefined
+        })
+        if (exportData.length % 20 === 0)
+          updateToast(id, { message: `Preparing songbook (${exportData.length}/${songs.length})…` })
+      }
+    } catch (error) {
+      updateToast(id, {
+        message: `Cannot export ${error instanceof Error ? error.message : 'all songs'}. No file written.`,
+        type: 'danger',
+        duration: 5000
+      })
+      return
+    }
+    updateToast(id, { message: 'Writing songbook…', duration: 1500 })
     const content = JSON.stringify(exportData, null, 2)
     const writeRes = await window.api.fs.writeFile(savePath, content)
     if (writeRes.success) {
@@ -239,39 +97,35 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
     } else {
       toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
     }
-  }, [toast])
+  }, [toast, updateToast])
 
   return (
     <>
-      <SongImportReviewDialog
-        isOpen={importReview.isOpen}
-        reports={importReview.reports}
-        songCount={importReview.pending.length}
-        onClose={() =>
-          setImportReview({ isOpen: false, reports: [], pending: [], initialToastId: null })
-        }
-        onConfirm={() => {
-          const pending = importReview.pending
-          setImportReview({ isOpen: false, reports: [], pending: [], initialToastId: null })
-          void runBulkPersist(pending, importReview.initialToastId)
-        }}
-      />
+      <SongImportReviewDialog {...reviewProps} />
       <SettingsSectionChrome
-        title="Media / Library / Import"
-        description="Song library import/export, Bible translations, and scripture version display."
+        title={title ?? 'Library & import'}
+        description={
+          description ??
+          'Song library import/export, Bible translations, and scripture version display.'
+        }
       >
-        <SettingsGroup visible={show('song-library') || show('bible-translations')}>
+        <SettingsGroup visible={show('song-library')}>
           <SettingsRow id="song-library" visible={show('song-library')}>
             <SettingsFieldLabel
-              label="Song Library Data"
+              label="Song library"
               tooltip="Bulk import songs from JSON, TXT, ChordPro, or OpenSong/OpenLyrics XML files, or export your library."
             />
-            <div className="flex flex-col gap-2xs">
+            <div className="flex items-center flex-wrap gap-sm">
+              <Button size="sm" onClick={handleBulkImportSongs} leftIcon={<UploadSimple />}>
+                Import songs or songbook
+              </Button>
+              <Button size="sm" onClick={handleExportLibrary} leftIcon={<DownloadSimple />}>
+                Export Song Library
+              </Button>
               <Button
-                type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 px-xs text-[10px] text-action-primary hover:underline self-start"
+                className="text-action-primary"
                 aria-expanded={showJsonSchema}
                 aria-controls="song-json-format-schema"
                 data-testid="toggle-json-format"
@@ -279,117 +133,89 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
               >
                 {showJsonSchema ? 'Hide JSON format' : 'View JSON format'}
               </Button>
-              {showJsonSchema ? (
-                <p
-                  id="song-json-format-schema"
-                  className="text-[10px] text-text-muted/90 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text"
-                >
-                  <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
-                  <br />
-                  Single song or array of objects with fields:
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    title
-                  </code>{' '}
-                  (required, string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    lyrics
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    text
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    content
-                  </code>{' '}
-                  (lyrics body, string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    artist
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    author
-                  </code>{' '}
-                  (string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    composer
-                  </code>{' '}
-                  (string)
-                  <br />•{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    tagNames
-                  </code>{' '}
-                  /{' '}
-                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                    tags
-                  </code>{' '}
-                  (string array)
-                </p>
-              ) : null}
             </div>
-            <div className="flex gap-sm mt-2xs">
-              <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
-                📥 Import Songs (Bulk)
-              </Button>
-              <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
-                📤 Export Song Library
-              </Button>
-            </div>
+            {showJsonSchema && (
+              <div
+                id="song-json-format-schema"
+                className="rounded-md bg-background-field p-md text-xs leading-relaxed select-text"
+              >
+                <strong>JSON Format Schema:</strong>
+                <p>Use a single song object or an array of songs.</p>
+                <dl className="mt-sm grid grid-cols-[auto_1fr] gap-x-lg gap-y-xs">
+                  <dt>
+                    <code>title</code>
+                  </dt>
+                  <dd>Required text</dd>
+                  <dt>
+                    <code>lyrics</code>, <code>text</code> or <code>content</code>
+                  </dt>
+                  <dd>Lyric text</dd>
+                  <dt>
+                    <code>artist</code> or <code>author</code>
+                  </dt>
+                  <dd>Artist name</dd>
+                  <dt>
+                    <code>composer</code>
+                  </dt>
+                  <dd>Composer name</dd>
+                  <dt>
+                    <code>tagNames</code> or <code>tags</code>
+                  </dt>
+                  <dd>Array of strings</dd>
+                </dl>
+              </div>
+            )}
           </SettingsRow>
+        </SettingsGroup>
 
+        <SettingsGroup visible={show('bible-translations')}>
           <SettingsRow id="bible-translations" visible={show('bible-translations')}>
-            <SettingsFieldLabel
-              label="Bible Translations"
-              tooltip="Install local Bible files (OpenSong, Zefania, OSIS, USX, USFM)."
-            />
-
-            {installedBibles && installedBibles.length > 0 ? (
-              <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs mt-2xs">
+            <div className="flex items-center gap-md justify-between">
+              <div>
+                <SettingsFieldLabel label="Bible Translations" />
+                <p className="text-xs text-text-secondary">
+                  Choose a Bible file in OpenSong, Zefania, OSIS, USX or USFM format.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                leftIcon={<BookOpen />}
+                onClick={() => installTranslation({ toast, updateToast })}
+              >
+                Install Translation
+              </Button>
+            </div>
+            {installedBibles?.length ? (
+              <ul className="divide-y divide-border-subtle max-h-52 overflow-y-auto">
                 {installedBibles.map((bible) => (
-                  <div
-                    key={bible.id}
-                    className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
-                  >
-                    <div className="flex flex-col truncate flex-1 pr-sm">
-                      <span className="font-semibold text-text-primary truncate">{bible.name}</span>
-                      <span className="text-[10px] text-text-muted truncate font-sans">
-                        Language: {bible.language} | ID: {bible.id}
-                      </span>
+                  <li key={bible.id} className="flex items-center gap-md py-xs">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-text-primary" title={bible.name}>
+                        {bible.name}
+                      </p>
+                      <p className="text-xs text-text-secondary">
+                        {bible.language} · {bible.id}
+                      </p>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Uninstall ${bible.name}`}
                       onClick={() => {
                         if (window.confirm(`Are you sure you want to uninstall ${bible.name}?`)) {
                           uninstallTranslation(bible.id, { toast })
                         }
                       }}
-                      className="text-status-danger hover:text-red-400 font-semibold text-[10px] h-7"
+                      className="text-text-secondary hover:text-action-danger"
                     >
                       Uninstall
                     </Button>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-field/60 mt-2xs">
-                No Bible translations installed. Click below to install.
-              </div>
+              <p className="text-xs text-text-muted mt-xs">No Bible translations installed.</p>
             )}
-
-            <div className="flex gap-sm mt-2xs">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => installTranslation({ toast, updateToast })}
-              >
-                📥 Install Translation
-              </Button>
-            </div>
           </SettingsRow>
         </SettingsGroup>
 

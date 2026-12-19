@@ -9,6 +9,7 @@ export interface FrozenOutputSnapshot {
   liveSlideId: string
   liveOutputText: string
   liveBackgroundMedia: string
+  previewMediaAtFreeze?: string
   liveId: string
   liveContentType?: DisplayContentType
   itemNotes: string | null

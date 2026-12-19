@@ -20,10 +20,6 @@ const baseProps = {
   onSelectResult: jest.fn(),
   onResultAction: jest.fn(),
   activeLibraryTab: 'songs' as const,
-  isNewSong: false,
-  isImportingSong: false,
-  onNewSong: jest.fn(),
-  onImportSong: jest.fn(),
   onOpenScriptureStyle: jest.fn(),
   defaultTransition: 'fade' as const,
   defaultTransitionDuration: 500,
@@ -56,54 +52,32 @@ describe('WorkspaceHeader', () => {
     mockedWidth.mockReturnValue(1920)
   })
 
-  it('renders a consolidated 2-bar header with inline mode switcher and slide controls by default', () => {
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.queryByTestId('workspace-toolbar-secondary')).not.toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-category-slides')).toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-context-slides')).toBeInTheDocument()
-    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Settings')).toBeInTheDocument()
-  })
+  it.each([1024, 1920])(
+    'keeps stage tools reachable and reveals transitions on demand at %i',
+    async (width) => {
+      mockedWidth.mockReturnValue(width)
+      const user = userEvent.setup()
+      render(<WorkspaceHeader {...baseProps} />)
+      expect(screen.getByTestId('workspace-tools')).toBeVisible()
+      expect(screen.getByTestId('stage-message-popover-trigger')).toBeVisible()
+      expect(screen.getByLabelText('Settings')).toBeVisible()
+      expect(screen.queryByLabelText('Transition duration')).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Slide transitions' }))
+      expect(screen.getByLabelText('Transition duration')).toBeVisible()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByLabelText('Transition duration')).toBeNull()
+    }
+  )
 
-  it('swaps the primary middle for View tools when that category is selected', async () => {
+  it('keeps scripture styling contextual without duplicating song library actions', async () => {
     const user = userEvent.setup()
-    render(<WorkspaceHeader {...baseProps} />)
-    await user.click(screen.getByTestId('toolbar-category-view'))
-    expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
-    expect(screen.getByText('Monitor')).toBeInTheDocument()
-    expect(screen.getByText('Timer')).toBeInTheDocument()
-    expect(screen.getByTestId('stage-message-popover-trigger')).toBeInTheDocument()
-    expect(screen.queryByTestId('toolbar-context-slides')).not.toBeInTheDocument()
-  })
-
-  it('omits standalone AI toolbar tab and exposes Slides, Style, and View only', () => {
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.queryByTestId('toolbar-category-ai')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('toolbar-context-ai')).not.toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-category-slides')).toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-category-style')).toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-category-view')).toBeInTheDocument()
-  })
-
-  it('keeps Start Service on the primary bar regardless of category', async () => {
-    const user = userEvent.setup()
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.getByTestId('start-service')).toBeInTheDocument()
-    await user.click(screen.getByTestId('toolbar-category-style'))
-    expect(screen.getByTestId('start-service')).toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-context-style')).toBeInTheDocument()
-  })
-
-  it('keeps slide duration under Slide controls at compact widths (not on the general strip)', async () => {
-    const user = userEvent.setup()
-    mockedWidth.mockReturnValue(1024)
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.getByTestId('toolbar-context-slides')).toBeInTheDocument()
-    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
-    await user.click(screen.getByTestId('toolbar-category-view'))
-    expect(screen.queryByLabelText('Transition duration')).not.toBeInTheDocument()
-    expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
+    const { rerender } = render(<WorkspaceHeader {...baseProps} />)
+    expect(screen.queryByLabelText('New Song')).toBeNull()
+    expect(screen.queryByLabelText('Scripture style')).toBeNull()
+    expect(screen.getByTestId('start-service')).toBeVisible()
+    rerender(<WorkspaceHeader {...baseProps} activeLibraryTab="scriptures" />)
+    await user.click(screen.getByLabelText('Scripture style'))
+    expect(baseProps.onOpenScriptureStyle).toHaveBeenCalledTimes(1)
   })
 
   it('keeps theme as an icon-only segmented control with accessible labels and tooltips', async () => {
@@ -239,7 +213,6 @@ describe('WorkspaceHeader', () => {
     const user = userEvent.setup()
     render(<WorkspaceHeader {...baseProps} />)
 
-    await user.click(screen.getByTestId('toolbar-category-view'))
     await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
 
     expect(screen.getByRole('dialog', { name: 'Countdown Timer' })).toBeInTheDocument()
@@ -250,7 +223,6 @@ describe('WorkspaceHeader', () => {
   })
 
   it('applies concentric rounded-pill geometry to View toolbar controls (UI-16)', async () => {
-    const user = userEvent.setup()
     render(
       <WorkspaceHeader
         {...baseProps}
@@ -260,8 +232,6 @@ describe('WorkspaceHeader', () => {
         onSaveWorkflowPreset={jest.fn()}
       />
     )
-
-    await user.click(screen.getByTestId('toolbar-category-view'))
 
     expect(screen.getByTestId('workspace-layouts-menu').className).toContain('rounded-pill')
     expect(screen.getByTestId('workspace-panels-menu').className).toContain('rounded-pill')

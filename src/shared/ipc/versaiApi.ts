@@ -948,7 +948,9 @@ export interface VersaiWorkspacePopoutApi {
   list: () => Promise<
     IpcResponse<Array<{ groupId: string; displayId: number; bounds: WorkspacePopoutBounds }>>
   >
-  broadcastTheme: (theme: 'dark' | 'light' | 'system') => Promise<IpcResponse<void>>
+  broadcastTheme: (
+    theme: import('../operatorAppearance').OperatorTheme
+  ) => Promise<IpcResponse<void>>
   relocateAll: () => Promise<IpcResponse<void>>
   closeAll: (options?: { redock?: boolean }) => Promise<IpcResponse<void>>
   onBoundsChanged: (
@@ -962,7 +964,9 @@ export interface VersaiWorkspacePopoutApi {
     ) => void
   ) => () => void
   onRedockAll: (callback: () => void) => () => void
-  onThemeSync: (callback: (theme: 'dark' | 'light' | 'system') => void) => () => void
+  onThemeSync: (
+    callback: (theme: import('../operatorAppearance').OperatorTheme) => void
+  ) => () => void
 }
 
 export interface VersaiWindowApi {

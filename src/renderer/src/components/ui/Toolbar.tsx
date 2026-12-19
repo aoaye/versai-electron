@@ -19,7 +19,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
   return (
     <div
-      className={`flex items-center gap-sm p-sm bg-background-elevated border border-border-subtle rounded-lg shadow-xs ${alignClasses[align]} ${className}`}
+      className={`flex flex-wrap items-center gap-sm p-sm bg-background-elevated border border-border-subtle rounded-lg shadow-xs ${alignClasses[align]} ${className}`}
       {...props}
     >
       {children}

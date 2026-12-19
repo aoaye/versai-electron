@@ -265,6 +265,19 @@ describe('serviceLifecycle (CLN-20)', () => {
     expect(useServiceRecordingStore.getState().active).toBe(false)
   })
 
+  it('does not stop the current recording while discarding another interrupted run', async () => {
+    const api = installMockApi({
+      recordingStatusImpl: async () => ({
+        success: true,
+        data: { active: true, serviceRunId: 'run-1' }
+      })
+    })
+    await useServiceRecordingStore.getState().startRecording(true)
+    await discardServiceSession('older-run')
+    expect(api.recStop).not.toHaveBeenCalled()
+    expect(api.recStatus).not.toHaveBeenCalled()
+  })
+
   it('discard-service-stops-record: discardServiceSession stops active recording before discarding run', async () => {
     const api = installMockApi()
     useServiceEventStore.setState({ openRun: makeRun({ status: 'INTERRUPTED' }) })

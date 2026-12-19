@@ -4,6 +4,7 @@ import {
   List,
   Grid,
   useListRef,
+  type DynamicRowHeight,
   type ListImperativeAPI,
   type RowComponentProps,
   type CellComponentProps
@@ -13,7 +14,7 @@ const DEFAULT_OVERSCAN = 6
 
 export interface VirtualListProps<T extends object> {
   rowCount: number
-  rowHeight: number | ((index: number, rowProps: T) => number)
+  rowHeight: number | DynamicRowHeight | ((index: number, rowProps: T) => number)
   rowProps: T
   rowComponent: (props: RowComponentProps<T>) => React.ReactElement | null
   className?: string

@@ -131,6 +131,30 @@ describe('MediaBrowser channel topology & compact chrome (UI-19)', () => {
     } as never)
   })
 
+  it('keeps the typed folder name on failure and permits a retry', async () => {
+    const user = userEvent.setup()
+    const createFolder = jest
+      .fn()
+      .mockResolvedValueOnce({ success: false })
+      .mockResolvedValueOnce({ success: true })
+    Object.assign(window.api.media, { createFolder })
+    render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('button', { name: 'New Folder' }))
+    const input = screen.getByPlaceholderText('Folder Name')
+    await user.type(input, 'Rehearsal')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('Could not create the folder. Try again.')).toBeVisible()
+    expect(input).toHaveValue('Rehearsal')
+    expect(screen.queryByText('Created folder "Rehearsal"')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(createFolder).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('Created folder "Rehearsal"')).toBeVisible()
+  })
+
   it('defaults advancedMode to false and does not mount ChannelTopologyInspector inline on selection', async () => {
     const user = userEvent.setup()
     expect(useSettingsStore.getState().advancedMode).toBe(false)

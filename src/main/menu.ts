@@ -1,5 +1,13 @@
-import { app, Menu, MenuItemConstructorOptions, shell, BrowserWindow, dialog } from 'electron'
-import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
+import { app, Menu, MenuItemConstructorOptions } from 'electron'
+import { getMainWindowRef } from './mainWindowRef'
+
+function sendOperatorAction(action: string): void {
+  const operator = getMainWindowRef()
+  if (!operator || operator.isDestroyed()) return
+  if (operator.isMinimized()) operator.restore()
+  operator.focus()
+  operator.webContents.send('menu-action', action)
+}
 
 export function setupAppMenu(): void {
   const isMac = process.platform === 'darwin'
@@ -29,41 +37,25 @@ export function setupAppMenu(): void {
       label: 'File',
       submenu: [
         {
-          label: 'New Project',
+          label: 'New Plan',
           accelerator: 'CmdOrCtrl+N',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'new-project')
-            }
-          }
+          click: () => sendOperatorAction('new-project')
         },
         {
-          label: 'Open Project',
+          label: 'Open Plan',
           accelerator: 'CmdOrCtrl+O',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-project')
-            }
-          }
+          click: () => sendOperatorAction('open-project')
         },
         {
-          label: 'Save',
-          accelerator: 'CmdOrCtrl+S',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'save-project')
-            }
-          }
+          label: 'Save Plan',
+          // The renderer routes the configured Save shortcut to the active editor.
+          click: () => sendOperatorAction('save-project')
         },
         { type: 'separator' },
         {
           label: 'Settings',
           accelerator: 'CmdOrCtrl+,',
-          click: (_item, focusedWindow) => {
-            if (focusedWindow && 'webContents' in focusedWindow) {
-              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-settings')
-            }
-          }
+          click: () => sendOperatorAction('open-settings')
         },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' }
@@ -124,63 +116,11 @@ export function setupAppMenu(): void {
       submenu: [
         {
           label: 'Check for Updates...',
-          click: async () => {
-            const result = await checkForUpdates()
-            if (!result.status || result.status === 'not-available') {
-              await dialog.showMessageBox({
-                type: 'info',
-                title: 'Updates',
-                message:
-                  result.releaseNotes ??
-                  'No update is available right now. Auto updates are available only in packaged builds.'
-              })
-              return
-            }
-
-            const download = await dialog.showMessageBox({
-              type: 'question',
-              buttons: ['Download', 'Later'],
-              defaultId: 0,
-              cancelId: 1,
-              title: 'Update Available',
-              message: `Version ${result.version} is available. Would you like to download it now?`,
-              detail: result.releaseNotes ?? 'A new version is ready to download.'
-            })
-
-            if (download.response === 0) {
-              try {
-                await downloadUpdate()
-                const install = await dialog.showMessageBox({
-                  type: 'question',
-                  buttons: ['Install and Restart', 'Later'],
-                  defaultId: 0,
-                  cancelId: 1,
-                  title: 'Install Update',
-                  message: 'The update has been downloaded.',
-                  detail: 'Restart the app now to install the update.'
-                })
-
-                if (install.response === 0) {
-                  await installUpdate()
-                }
-              } catch (error: unknown) {
-                await dialog.showMessageBox({
-                  type: 'error',
-                  title: 'Update Error',
-                  message:
-                    error instanceof Error
-                      ? error.message
-                      : 'An error occurred while downloading the update.'
-                })
-              }
-            }
-          }
+          click: () => sendOperatorAction('check-updates')
         },
         {
-          label: 'Learn More',
-          click: async () => {
-            await shell.openExternal('https://electronjs.org')
-          }
+          label: 'VersAI Help',
+          click: () => sendOperatorAction('open-help')
         }
       ]
     }

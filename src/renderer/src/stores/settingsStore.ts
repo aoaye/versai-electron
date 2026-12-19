@@ -1,4 +1,9 @@
 import {
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+  type OperatorAppearance
+} from '../../../shared/operatorAppearance'
+import {
   DEFAULT_SPOKEN_LANGUAGE,
   isLiveTranscriptionBackendId,
   migrateLegacyAsrSettings,
@@ -97,6 +102,7 @@ import {
 import { diagLog } from '../diagnostics/log'
 
 export interface SettingsState {
+  operatorAppearance: OperatorAppearance
   theme: 'dark' | 'light' | 'system'
   language: string
   autoUpdate: boolean
@@ -139,6 +145,7 @@ export interface SettingsState {
   audioInputDeviceId: string
   audioProcessingEnabled: boolean
   audioChannelMode: import('../../../shared/audioCapture').InputChannelMode
+  transcriptDisplayPolish: boolean
   audioVadEnabled: boolean
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
@@ -252,6 +259,7 @@ const DEFAULT_OUTPUTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = 
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
+  operatorAppearance: DEFAULT_APPEARANCE,
   language: 'en',
   autoUpdate: false,
   panelStates: DEFAULT_PANEL_STATES,
@@ -292,6 +300,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioInputDeviceId: '',
   audioProcessingEnabled: true,
   audioChannelMode: 'mono-mix',
+  transcriptDisplayPolish: false,
   audioVadEnabled: true,
   audioVadSensitivity: 0.35,
   liveTranscriptVisible: true,
@@ -496,6 +505,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const asrMigrated = migrateLegacyAsrSettings(res.data)
       set({
         theme: res.data.theme,
+        operatorAppearance: normalizeAppearance(res.data.operatorAppearance),
         language: res.data.language,
         autoUpdate: res.data.autoUpdate,
         panelStates: normalizePanelStates(res.data.panelStates),
@@ -551,6 +561,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.audioChannelMode === 'left-only' || res.data.audioChannelMode === 'right-only'
             ? res.data.audioChannelMode
             : 'mono-mix',
+        transcriptDisplayPolish: res.data.transcriptDisplayPolish === true,
         audioVadEnabled: res.data.audioVadEnabled !== false,
         audioVadSensitivity:
           typeof res.data.audioVadSensitivity === 'number'
@@ -698,7 +709,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       }
     }
     set(next)
-    await window.api.settings.update(settings)
+    try {
+      const result = await window.api.settings.update(settings)
+      if (settings.audioCaptureEnabled !== undefined && result?.success === false) {
+        throw new Error(result.error?.message ?? 'Could not save microphone settings')
+      }
+    } catch (error) {
+      // A failed start must not leave the microphone running. Never restart a
+      // microphone the operator stopped just because persistence failed.
+      if (settings.audioCaptureEnabled !== undefined) set({ audioCaptureEnabled: false })
+      throw error
+    }
     if (next.ndi) {
       void window.api.ndi?.applySettings(next.ndi)
     }

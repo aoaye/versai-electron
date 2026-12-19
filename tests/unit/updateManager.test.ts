@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import {
@@ -6,6 +7,8 @@ import {
   downloadUpdate,
   installUpdate
 } from '../../src/main/updateManager'
+
+jest.mock('node:fs', () => ({ ...jest.requireActual('node:fs'), existsSync: jest.fn() }))
 
 jest.mock('electron', () => ({
   app: {
@@ -26,7 +29,13 @@ jest.mock('electron-updater', () => ({
 }))
 
 describe('updateManager', () => {
+  const resources = process.resourcesPath
+  afterAll(() => {
+    process.resourcesPath = resources
+  })
   beforeEach(() => {
+    process.resourcesPath = '/app/resources'
+    jest.mocked(existsSync).mockReturnValue(true)
     jest.clearAllMocks()
     // reset default state
     ;(app as { isPackaged: boolean }).isPackaged = false
@@ -49,6 +58,17 @@ describe('updateManager', () => {
     })
   })
 
+  it('blocks checks, downloads and installs in a packaged build without a feed', async () => {
+    ;(app as { isPackaged: boolean }).isPackaged = true
+    jest.mocked(existsSync).mockReturnValue(false)
+    expect((await checkForUpdates()).releaseNotes).toMatch(/no update feed/)
+    await expect(downloadUpdate()).rejects.toThrow(/no update feed/)
+    await expect(installUpdate()).rejects.toThrow(/no update feed/)
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled()
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled()
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled()
+  })
+
   describe('checkForUpdates', () => {
     it('should return not-available in development', async () => {
       const result = await checkForUpdates()
@@ -62,6 +82,7 @@ describe('updateManager', () => {
     it('should check for updates and return available when a new version exists', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.1.0',
           releaseNotes: 'New feature support'
@@ -77,9 +98,19 @@ describe('updateManager', () => {
       expect(autoUpdater.checkForUpdates).toHaveBeenCalled()
     })
 
+    it('respects the updater decision when a different release is ineligible', async () => {
+      ;(app as { isPackaged: boolean }).isPackaged = true
+      ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: false,
+        updateInfo: { version: '0.9.0' }
+      })
+      expect(await checkForUpdates()).toEqual({ status: 'not-available' })
+    })
+
     it('should return not-available when version matches', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.0.0',
           releaseNotes: 'Some notes'
@@ -95,6 +126,7 @@ describe('updateManager', () => {
     it('should handle formatReleaseNotes with string array and null', async () => {
       ;(app as { isPackaged: boolean }).isPackaged = true
       ;(autoUpdater.checkForUpdates as jest.Mock).mockResolvedValue({
+        isUpdateAvailable: true,
         updateInfo: {
           version: '1.1.0',
           releaseNotes: ['Note 1', 'Note 2', { note: 'Note 3' }, null] as unknown as string[]

@@ -35,6 +35,16 @@ describe('useScriptureBrowse', () => {
     })
   })
 
+  it('measures long verse rows without clipping and resets the cache on resize', () => {
+    const { result, rerender } = renderHook((width: number) => useScriptureBrowse(width), {
+      initialProps: 300
+    })
+    act(() => result.current.rowHeight.setRowHeight(3, 425))
+    expect(result.current.rowHeight.getRowHeight(3)).toBe(425)
+    rerender(640)
+    expect(result.current.rowHeight.getRowHeight(3)).not.toBe(425)
+  })
+
   it('does not query the whole book in chapter mode and keeps two columns', async () => {
     const { result } = renderHook(() => useScriptureBrowse())
     expect(result.current.isContinuous).toBe(false)

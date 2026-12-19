@@ -28,3 +28,26 @@ export function clampWindowState(
     height: clampDimension(state.height, MAIN_WINDOW_MIN_HEIGHT)
   }
 }
+
+type WorkArea = { x: number; y: number; width: number; height: number }
+
+/** Keep the complete operator window reachable after monitor or desktop scale changes. */
+export function fitOperatorWindow(
+  state: WindowState,
+  area: WorkArea
+): WorkArea & { isMaximized?: boolean } {
+  const size = clampWindowState(state)
+  const width = Math.min(size.width, area.width)
+  const height = Math.min(size.height, area.height)
+  function position(value: number | undefined, origin: number, spare: number): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return origin + Math.floor(spare / 2)
+    return Math.max(origin, Math.min(Math.round(value), origin + spare))
+  }
+  return {
+    ...state,
+    width,
+    height,
+    x: position(state.x, area.x, area.width - width),
+    y: position(state.y, area.y, area.height - height)
+  }
+}

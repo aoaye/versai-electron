@@ -160,6 +160,7 @@ export function SlideStageContent({
           textStyle: baseTextStyle,
           boxStyle: slide?.boxStyle,
           withBox: Boolean(slide?.boxStyle),
+          referenceWidth: template.referenceWidth,
           fontScale:
             rt && slide?.boxStyle?.overflow === 'shrink'
               ? measureAuthoredOverflowFromGeometry(
@@ -499,6 +500,7 @@ function renderElements(
                 textStyle: el.textStyle,
                 boxStyle: el.boxStyle,
                 withBox: true,
+                referenceWidth: template.referenceWidth,
                 fontScale:
                   el.richText && el.boxStyle?.overflow === 'shrink'
                     ? measureAuthoredOverflowFromGeometry(

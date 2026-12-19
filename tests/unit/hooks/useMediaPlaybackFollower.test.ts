@@ -53,6 +53,22 @@ describe('useMediaPlaybackFollower', () => {
     expect(video.loop).toBe(false)
   })
 
+  it('does not rewind a playing clip on stale timer updates but honors small explicit seeks', () => {
+    const video = document.createElement('video')
+    Object.defineProperty(video, 'paused', { value: false })
+    const ref = { current: video }
+    const { rerender } = renderHook(
+      ({ time, epoch }) =>
+        useMediaPlaybackFollower(ref, { isPlaying: true, currentTime: time, seekEpoch: epoch }),
+      { initialProps: { time: 2, epoch: 0 } }
+    )
+    video.currentTime = 4
+    rerender({ time: 2, epoch: 0 })
+    expect(video.currentTime).toBe(4)
+    rerender({ time: 4.1, epoch: 1 })
+    expect(video.currentTime).toBe(4.1)
+  })
+
   it('does nothing when disabled or playback is missing', () => {
     const video = document.createElement('video')
     video.play = jest.fn().mockResolvedValue(undefined)

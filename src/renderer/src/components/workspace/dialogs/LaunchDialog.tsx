@@ -1,42 +1,8 @@
 import React from 'react'
 import { Button, Checkbox, Dialog, Label } from '../../ui'
 import type { ProjectMetadata } from '../../../../../shared/types'
-import versaiLogoWhite from '../../../assets/logos/versai-white.png'
-import versaiLogoBlack from '../../../assets/logos/versai-black.png'
-
-export interface LaunchBackdropProps {
-  isDark: boolean
-}
-
-export const LaunchBackdrop: React.FC<LaunchBackdropProps> = ({ isDark }) => {
-  return (
-    <div className="absolute inset-0 z-[45] bg-background flex items-center justify-center overflow-hidden">
-      {/* Subtle animated background grid */}
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage:
-            'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
-          backgroundSize: '48px 48px'
-        }}
-      />
-      {/* Soft radial glow in brand colour */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
-      {/* Brand wordmark — real VersAI logo */}
-      <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
-        <img
-          src={isDark ? versaiLogoWhite : versaiLogoBlack}
-          alt="VersAI"
-          className="h-16 w-auto max-w-xs object-contain drop-shadow-[0_4px_24px_rgba(92,124,255,0.18)]"
-          draggable={false}
-        />
-        <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
-          Worship Presentation System
-        </span>
-      </div>
-    </div>
-  )
-}
+import { FolderOpen, Plus } from '@phosphor-icons/react'
+import { RecentPlans } from '../RecentPlans'
 
 export interface LaunchDialogProps {
   isOpen: boolean
@@ -64,133 +30,53 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Welcome to VersAI"
-      size="xl"
-      bodyClassName="p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated"
+      size="lg"
+      overlayClassName="welcome-overlay"
+      contentProps={{ className: 'max-w-[38rem]' }}
       footer={
-        <div className="flex justify-between items-center w-full">
-          <Label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none font-normal">
+        <>
+          <Label className="flex items-center gap-sm text-xs text-text-secondary cursor-pointer">
             <Checkbox
+              aria-label="Show this dashboard on startup"
               checked={showDashboardOnStartup}
               onCheckedChange={(checked) => onShowDashboardChange(checked === true)}
-              aria-label="Show this dashboard on startup"
             />
             Show this dashboard on startup
           </Label>
-        </div>
+          <Button variant="ghost" onClick={onClose}>
+            Continue without a plan
+          </Button>
+        </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-md py-sm">
-        {/* Left Column: Quick Actions (3/5 width) */}
-        <div className="md:col-span-3 flex flex-col gap-sm pr-md border-r border-border-subtle/50">
-          <div className="flex flex-col gap-sm mt-xs">
-            {/* Create Plan Button */}
-            <Button
-              variant="ghost"
-              onClick={onNewPlan}
-              className="w-full h-auto text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group justify-start"
-            >
-              <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                  Create Plan
-                </h4>
-                <p className="text-[10px] text-text-muted mt-2xs">
-                  Choose a name, folder and order of service.
-                </p>
-              </div>
-            </Button>
-
-            {/* Open Existing Button */}
-            <Button
-              variant="ghost"
-              onClick={onOpenPlan}
-              className="w-full h-auto text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group justify-start"
-            >
-              <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
-                  />
-                </svg>
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                  Open Plan
-                </h4>
-                <p className="text-[10px] text-text-muted mt-2xs">
-                  Choose a saved plan from this computer.
-                </p>
-              </div>
-            </Button>
-          </div>
-        </div>
-
-        {/* Right Column: Recent Projects (2/5 width) */}
-        <div className="md:col-span-2 flex flex-col gap-sm pl-md">
-          <div className="flex flex-col gap-2xs">
-            <h3 className="text-sm font-semibold text-text-primary">Recent plans</h3>
-          </div>
-
-          <div className="flex flex-col gap-xs max-h-[300px] overflow-y-auto mt-xs">
-            {recentProjects && recentProjects.length > 0 ? (
-              recentProjects.map((project, index) => (
-                <Button
-                  key={project.path}
-                  variant="ghost"
-                  onClick={() => {
-                    onOpenRecent(project)
-                  }}
-                  className="w-full h-auto text-left p-sm border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group"
-                >
-                  <div className="flex flex-col truncate flex-1 pr-sm text-left">
-                    <div className="flex items-center gap-2xs">
-                      <span className="text-[11px] font-semibold text-text-secondary group-hover:text-text-primary truncate transition-colors duration-fast">
-                        {project.name}
-                      </span>
-                      {index === 0 && (
-                        <span className="text-[8px] bg-action-success/15 text-action-success font-extrabold px-xs py-[2px] rounded-full border border-action-success/30 flex-shrink-0 animate-pulse">
-                          Most recent
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="text-[9px] text-text-muted truncate font-mono mt-3xs"
-                      title={project.path}
-                    >
-                      {project.path}
-                    </span>
-                  </div>
-                </Button>
-              ))
-            ) : (
-              <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-field/50">
-                <span className="text-xs text-text-muted font-medium">No recent plans</span>
-                <p className="text-[10px] text-text-muted/75 mt-xs">
-                  Your worship plans will list here.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-sm">
+        <Button
+          size="lg"
+          variant="primary"
+          onClick={onNewPlan}
+          leftIcon={<Plus size={18} weight="bold" />}
+        >
+          Create Plan
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={onOpenPlan}
+          leftIcon={<FolderOpen size={18} />}
+        >
+          Open Plan
+        </Button>
       </div>
+      {recentProjects.length > 0 ? (
+        <section className="mt-xl">
+          <h3 className="text-sm text-text-primary font-semibold mb-xs">Recent plans</h3>
+          <div className="max-h-[36vh] overflow-y-auto">
+            <RecentPlans projects={recentProjects} onOpen={onOpenRecent} />
+          </div>
+        </section>
+      ) : (
+        <p className="mt-md text-center text-xs text-text-muted">No recent plans</p>
+      )}
     </Dialog>
   )
 }

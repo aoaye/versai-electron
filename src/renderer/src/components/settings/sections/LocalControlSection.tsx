@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, InfoTooltip, Label } from '../../ui'
 import {
+  SettingsDisclosure,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -34,6 +35,32 @@ type ClientRow = {
   revokedAtMs: number | null
 }
 
+function Integration({
+  title,
+  prefix,
+  matchingIds,
+  children
+}: LocalControlSectionProps & {
+  title: string
+  prefix: string
+  children: React.ReactNode
+}): React.JSX.Element | null {
+  const [expanded, setExpanded] = useState(false)
+  if (matchingIds && !Array.from(matchingIds).some((id) => id.startsWith(prefix))) return null
+  return (
+    <SettingsGroup>
+      {!matchingIds && (
+        <SettingsDisclosure
+          label={title}
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        />
+      )}
+      {matchingIds || expanded ? children : null}
+    </SettingsGroup>
+  )
+}
+
 export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchingIds }) => {
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const [enabled, setEnabled] = useState(false)
@@ -48,6 +75,18 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
   >([])
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (!pairingExpiresAtMs) return
+    const id = window.setTimeout(
+      () => {
+        setPairingCode(null)
+        setPairingExpiresAtMs(null)
+      },
+      Math.max(0, pairingExpiresAtMs - Date.now())
+    )
+    return () => window.clearTimeout(id)
+  }, [pairingExpiresAtMs])
+
   const refresh = useCallback(async (): Promise<void> => {
     setError(null)
     try {
@@ -58,6 +97,10 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
       }
       const lan = await window.api?.localControl?.getLanExposureInfo?.()
       if (lan?.success) setLanInfo(lan.data as LanInfo)
+      else {
+        setLanInfo(null)
+        setError(lan?.error?.message ?? 'Unable to verify network addresses.')
+      }
       const listed = await window.api?.localControl?.listClients?.()
       if (listed?.success) setClients((listed.data as ClientRow[]) ?? [])
       const status = await window.api?.localControl?.getStatus?.()
@@ -87,13 +130,17 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
       const res = await window.api?.settings?.update?.({
         localControl: {
           enabled: next,
-          bindMode
+          bindMode: 'loopback',
+          ...(!next ? { lanExposureAcknowledgedAtMs: null } : {})
         } as import('../../../../../shared/localControl').LocalControlSettings
       })
       if (res && !res.success) {
         setError(res.error?.message ?? 'Failed to update local control setting')
         return
       }
+      setPairingCode(null)
+      setPairingExpiresAtMs(null)
+      setShowLanDetails(false)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update local control setting')
@@ -102,12 +149,13 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
   const acknowledgeAndEnableLan = async (): Promise<void> => {
     try {
-      const ack = await window.api?.localControl?.acknowledgeLanExposure?.()
-      if (ack && !ack.success) {
+      if (!lanInfo || !showLanDetails) return
+      const ack = await window.api.localControl.acknowledgeLanExposure()
+      if (!ack.success) {
         setError(ack.error?.message ?? 'Failed to acknowledge LAN exposure')
         return
       }
-      const res = await window.api?.localControl?.enableLan?.()
+      const res = await window.api.localControl.enableLan()
       if (res && !res.success) {
         setError(res.error?.message ?? 'Failed to enable LAN exposure')
         return
@@ -127,6 +175,9 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
         setError(res.error?.message ?? 'Failed to disable LAN exposure')
         return
       }
+      setPairingCode(null)
+      setPairingExpiresAtMs(null)
+      setShowLanDetails(false)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to disable LAN exposure')
@@ -183,6 +234,9 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
         setError(res.error?.message ?? 'Failed to revoke clients')
         return
       }
+      setPairingCode(null)
+      setPairingExpiresAtMs(null)
+      setShowLanDetails(false)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke clients')
@@ -205,6 +259,11 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
           show('local-control-clients')
         }
       >
+        {error && (
+          <p role="alert" className="text-xs text-status-danger break-words">
+            {error}
+          </p>
+        )}
         <SettingsToggleRow
           id="local-control-enable"
           visible={show('local-control-enable')}
@@ -239,7 +298,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
                     onClick={() => setShowLanDetails((prev) => !prev)}
                     data-testid="local-control-lan-details-toggle"
                   >
-                    {showLanDetails ? 'Hide network details' : 'Show network details'}
+                    {showLanDetails ? 'Hide network details' : 'Review LAN access'}
                   </Button>
                 ) : null}
               </div>
@@ -247,12 +306,18 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
             {lanDetailsVisible && lanInfo ? (
               <div
-                className="flex flex-col gap-2xs text-2xs text-text-secondary font-mono bg-background-secondary/50 border border-border-subtle rounded-md p-sm"
+                className="flex flex-col gap-2xs text-2xs text-text-secondary font-mono break-words bg-background-secondary/50 border border-border-subtle rounded-md p-sm"
                 data-testid="local-control-lan-details"
               >
+                {bindMode !== 'lan' && (
+                  <strong className="font-sans text-text-primary">
+                    Enabling LAN starts local control on all network interfaces. Only continue on a
+                    trusted network.
+                  </strong>
+                )}
                 <span>Mode: {lanInfo.bindMode}</span>
                 <span>
-                  Bind: {lanInfo.host}:{lanInfo.port}
+                  Current bind: {lanInfo.host}:{lanInfo.port}
                 </span>
                 <span>Addresses: {lanInfo.addresses.join(', ')}</span>
                 {lanInfo.firewallGuidance ? (
@@ -273,7 +338,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
                 >
                   Disable LAN (keep loopback)
                 </Button>
-              ) : (
+              ) : lanDetailsVisible && lanInfo ? (
                 <Button
                   type="button"
                   size="sm"
@@ -283,7 +348,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
                 >
                   Confirm addresses & enable LAN
                 </Button>
-              )}
+              ) : null}
             </div>
           </div>
         </SettingsRow>
@@ -295,13 +360,19 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
               tooltip="Generate a temporary pairing code for Companion or a local controller. Full control allows live cues; read-only allows status polling."
             />
             <div className="flex flex-wrap gap-sm">
-              <Button type="button" size="sm" onClick={() => void startPairing('full')}>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!enabled}
+                onClick={() => void startPairing('full')}
+              >
                 Pair full control
               </Button>
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={!enabled}
                 onClick={() => void startPairing('observe')}
               >
                 Pair read-only
@@ -310,6 +381,11 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
                 Cancel
               </Button>
             </div>
+            {!enabled && (
+              <p className="text-xs text-text-muted">
+                Enable the local control API before pairing.
+              </p>
+            )}
             {pairingCode ? (
               <p
                 className="text-sm font-mono text-text-primary"
@@ -374,27 +450,26 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
                 ))}
               </ul>
             )}
-            {error ? (
-              <p className="text-xs text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
           </div>
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup>
+      <Integration title="MIDI controllers" prefix="midi-control-" matchingIds={matchingIds}>
         <MidiControlPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration title="Lighting" prefix="lighting-control-" matchingIds={matchingIds}>
         <LightingControlPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration title="Timecode cues" prefix="timecode-cues-" matchingIds={matchingIds}>
         <TimecodeCuesPanel matchingIds={matchingIds} />
-      </SettingsGroup>
-      <SettingsGroup>
+      </Integration>
+      <Integration
+        title="Automation workspace"
+        prefix="automation-workspace-"
+        matchingIds={matchingIds}
+      >
         <AutomationWorkspacePanel matchingIds={matchingIds} />
-      </SettingsGroup>
+      </Integration>
     </SettingsSectionChrome>
   )
 }

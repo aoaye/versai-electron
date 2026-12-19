@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { OutputPreview } from '../../../src/renderer/src/components/workspace/OutputPreview'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
@@ -9,12 +9,23 @@ import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlo
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 
 jest.mock('../../../src/renderer/src/components/workspace/LiveRenderer', () => ({
-  LiveRenderer: (props: { muteProgramAudio?: boolean; payload?: { liveOutputText?: string } }) => (
+  LiveRenderer: (props: {
+    onMediaTimeUpdate?: React.ReactEventHandler<HTMLVideoElement>
+    onMediaLoadedMetadata?: React.ReactEventHandler<HTMLVideoElement>
+    muteProgramAudio?: boolean
+    payload?: { liveOutputText?: string }
+  }) => (
     <div
       data-testid="mock-live-renderer"
       data-mute-program-audio={String(Boolean(props.muteProgramAudio))}
       data-live-text={props.payload?.liveOutputText ?? ''}
-    />
+    >
+      <video
+        data-testid="mock-media"
+        onTimeUpdate={props.onMediaTimeUpdate}
+        onLoadedMetadata={props.onMediaLoadedMetadata}
+      />
+    </div>
   )
 }))
 
@@ -138,6 +149,31 @@ describe('OutputPreview responsive monitor layout', () => {
     // Go Live button remains interactive
     await user.click(screen.getByRole('button', { name: 'Go Live' }))
     expect(screen.getAllByTestId('mock-live-renderer')).toHaveLength(2)
+  })
+
+  it('tracks live time and completion after preview switches to a different file', () => {
+    useMediaStore.setState({
+      previewBackgroundMedia: '/media/other.mp4',
+      liveBackgroundMedia: '/media/live.mp4',
+      playback: createDefaultPlayback(),
+      livePlayback: { ...createDefaultPlayback(), isLooping: false }
+    })
+    useSettingsStore.setState({ presentationMode: 'preview-live' })
+    useOutputStore.setState({ isFrozen: false })
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+    const live = screen.getAllByTestId('mock-media')[1] as HTMLVideoElement
+    Object.defineProperty(live, 'paused', { value: false })
+    live.currentTime = 41
+    fireEvent.timeUpdate(live)
+    expect(useMediaStore.getState().livePlayback.currentTime).toBe(41)
+    expect(useMediaStore.getState().playback.currentTime).toBe(0)
+    Object.defineProperty(live, 'ended', { value: true })
+    fireEvent.timeUpdate(live)
+    expect(useMediaStore.getState().livePlayback.isPlaying).toBe(false)
   })
 
   it('mutes Live Monitor when Audience window is open, unmutes when closed, and toggles livePlayback mute', async () => {
@@ -358,6 +394,26 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(screen.queryByTestId('live-frozen-badge')).toBeNull()
     expect(screen.queryByText('Frozen')).toBeNull()
     expect(screen.getByTestId('live-monitor-box').className).toContain('border-sky-400/60')
+    act(() => {
+      useMediaStore.setState({
+        playback: { ...createDefaultPlayback(), currentTime: 7, isPlaying: false },
+        livePlayback: {
+          ...createDefaultPlayback(),
+          currentTime: 51,
+          isPlaying: false,
+          isMuted: false
+        },
+        previewBackgroundMedia: '/media/preview.mp4',
+        liveBackgroundMedia: '/media/live.mp4'
+      })
+    })
+    const staging = screen.getByTestId('mock-media') as HTMLVideoElement
+    Object.defineProperty(staging, 'duration', { value: 92 })
+    fireEvent.loadedMetadata(staging)
+    expect(staging.muted).toBe(true)
+    expect(staging.currentTime).toBe(7)
+    expect(useMediaStore.getState().playback.duration).toBe(92)
+    expect(useMediaStore.getState().livePlayback.duration).toBe(0)
     expect(screen.getByTestId('live-staging-badge')).toHaveTextContent('Audience Frozen')
     expect(screen.getByTestId('mock-live-renderer')).toHaveAttribute(
       'data-live-text',

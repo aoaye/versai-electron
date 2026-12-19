@@ -49,6 +49,11 @@ export function CanvasOverlays({
   showRotateHandle = true
 }: CanvasOverlaysProps): React.JSX.Element {
   const stage = canvas.stage
+  // Reserve room at both ends for the origin and the three-digit end label.
+  const rulerTicks = (length: number, spacing: number): number[] => {
+    const divisions = length >= spacing * 11 ? 10 : length >= spacing * 6 ? 5 : 2
+    return Array.from({ length: divisions + 1 }, (_, i) => (100 * i) / divisions)
+  }
   const lines: React.ReactNode[] = []
 
   if (showGrid) {
@@ -161,26 +166,34 @@ export function CanvasOverlays({
       {showRulers ? (
         <>
           <div
-            className="pointer-events-none absolute left-0 right-0 top-0 h-4 bg-background-elevated/80 border-b border-border-subtle text-[8px] text-text-muted overflow-hidden"
+            className="pointer-events-none absolute left-0 right-0 top-0 h-4 bg-background-elevated/80 border-b border-border-subtle text-[10px] leading-none text-text-secondary overflow-hidden"
             aria-hidden
           >
-            {Array.from({ length: 11 }, (_, i) => i * 10).map((pct) => {
+            {rulerTicks(stage.w, 24).map((pct) => {
               const x = canvas.docPercentToViewport({ x: pct, y: 0 }).x
               return (
-                <span key={pct} className="absolute top-0.5" style={{ left: x }}>
-                  {pct}
+                <span
+                  key={pct}
+                  className="absolute top-0.5"
+                  style={{ left: x, transform: pct === 100 ? 'translateX(-100%)' : undefined }}
+                >
+                  {pct === 0 ? '' : pct}
                 </span>
               )
             })}
           </div>
           <div
-            className="pointer-events-none absolute top-0 bottom-0 left-0 w-4 bg-background-elevated/80 border-r border-border-subtle text-[8px] text-text-muted overflow-hidden"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 w-5 bg-background-elevated/80 border-r border-border-subtle text-[10px] leading-none text-text-secondary overflow-hidden"
             aria-hidden
           >
-            {Array.from({ length: 11 }, (_, i) => i * 10).map((pct) => {
+            {rulerTicks(stage.h, 16).map((pct) => {
               const y = canvas.docPercentToViewport({ x: 0, y: pct }).y
               return (
-                <span key={pct} className="absolute left-0.5" style={{ top: y }}>
+                <span
+                  key={pct}
+                  className="absolute left-0"
+                  style={{ top: y, transform: pct === 100 ? 'translateY(-100%)' : undefined }}
+                >
                   {pct}
                 </span>
               )

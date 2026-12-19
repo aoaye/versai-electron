@@ -1,3 +1,4 @@
+import { preferredSizeToCqw } from '@shared/displayTemplates/geometry'
 import React from 'react'
 import type {
   BoxStyle,
@@ -14,6 +15,8 @@ export interface RenderRichTextOptions {
   boxStyle?: BoxStyle
   /** Scale applied by shrink overflow (1 = authored). */
   fontScale?: number
+  /** Slide and canvas text follows the stage width. Editing fields keep CSS points. */
+  referenceWidth?: number
   className?: string
   style?: React.CSSProperties
   /** When true, wrap with box chrome (fill/padding/border). */
@@ -28,12 +31,17 @@ export function textStyleToCss(base?: TextStyle, fontScale = 1): React.CSSProper
 function marksToStyle(
   marks: TextMark[] | undefined,
   base?: TextStyle,
-  fontScale = 1
+  fontScale = 1,
+  referenceWidth?: number
 ): React.CSSProperties {
+  const fontSize = (size: number): string =>
+    referenceWidth
+      ? `${preferredSizeToCqw(size * fontScale, referenceWidth)}cqw`
+      : `${size * fontScale}pt`
   const style: React.CSSProperties = {}
   if (base?.color) style.color = base.color
   if (base?.fontFamily) style.fontFamily = base.fontFamily
-  if (base?.fontSize !== undefined) style.fontSize = `${base.fontSize * fontScale}pt`
+  if (base?.fontSize !== undefined) style.fontSize = fontSize(base.fontSize)
   if (base?.letterSpacing !== undefined) style.letterSpacing = `${base.letterSpacing}px`
   if (base?.lineHeight !== undefined) style.lineHeight = base.lineHeight
   if (base?.bold) style.fontWeight = 700
@@ -77,7 +85,7 @@ function marksToStyle(
         style.backgroundColor = mark.value
         break
       case 'fontSize':
-        style.fontSize = `${mark.value * fontScale}pt`
+        style.fontSize = fontSize(mark.value)
         break
       case 'fontFamily':
         style.fontFamily = mark.value
@@ -114,10 +122,11 @@ function renderSpan(
   span: RichTextSpan,
   key: string,
   textStyle?: TextStyle,
-  fontScale = 1
+  fontScale = 1,
+  referenceWidth?: number
 ): React.ReactNode {
   return (
-    <span key={key} style={marksToStyle(span.marks, textStyle, fontScale)}>
+    <span key={key} style={marksToStyle(span.marks, textStyle, fontScale, referenceWidth)}>
       {span.text}
     </span>
   )
@@ -138,7 +147,8 @@ function renderBlock(
   textStyle?: TextStyle,
   fontScale = 1,
   paragraphSpacing?: number,
-  ordinal?: number
+  ordinal?: number,
+  referenceWidth?: number
 ): React.ReactNode {
   const align = block.align ?? 'left'
   const listMarker =
@@ -155,7 +165,9 @@ function renderBlock(
         whiteSpace: 'pre-wrap'
       }}
     >
-      {block.spans.map((span, index) => renderSpan(span, `${key}-${index}`, textStyle, fontScale))}
+      {block.spans.map((span, index) =>
+        renderSpan(span, `${key}-${index}`, textStyle, fontScale, referenceWidth)
+      )}
     </div>
   )
 }
@@ -181,7 +193,8 @@ export function renderRichTextDocument(
           options.textStyle,
           fontScale,
           options.textStyle?.paragraphSpacing,
-          block.type === 'numbered' ? numberedOrdinal(document.blocks, index) : undefined
+          block.type === 'numbered' ? numberedOrdinal(document.blocks, index) : undefined,
+          options.referenceWidth
         )
       )}
     </div>

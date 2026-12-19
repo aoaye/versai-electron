@@ -1,3 +1,4 @@
+import { Keyboard, Snowflake, Eraser, ImageSquare, Moon } from '@phosphor-icons/react'
 import React from 'react'
 import type { KeyboardShortcuts, OutputProfile } from '../../../../shared/types'
 import { mergeWithDefaults } from '../../../../shared/keyboardShortcuts'
@@ -44,10 +45,45 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
   onToggleFreeze
 }) => {
   const ndiOn = ndiPhase === 'live' || ndiPhase === 'degraded' || ndiPhase === 'starting'
+  const keys = mergeWithDefaults(shortcuts)
+  const controls = [
+    {
+      label: 'Freeze',
+      icon: Snowflake,
+      shortcut: keys.freeze,
+      pressed: isFrozen,
+      toggle: onToggleFreeze,
+      active: 'bg-sky-700 text-white hover:bg-sky-700 hover:text-white'
+    },
+    {
+      label: 'Clear',
+      icon: Eraser,
+      shortcut: keys.clear,
+      pressed: isClear,
+      toggle: onToggleClear,
+      active: 'bg-status-warning text-slate-950 hover:bg-status-warning hover:text-slate-950'
+    },
+    {
+      label: 'Logo',
+      icon: ImageSquare,
+      shortcut: keys.logo,
+      pressed: isLogoOnly,
+      toggle: onToggleLogo,
+      active: 'bg-violet-700 text-white hover:bg-violet-700 hover:text-white'
+    },
+    {
+      label: 'Blackout',
+      icon: Moon,
+      shortcut: keys.blackout,
+      pressed: isBlackout,
+      toggle: onToggleBlackout,
+      active: 'bg-status-recording text-white hover:bg-status-recording hover:text-white'
+    }
+  ]
   return (
-    <footer className="h-7 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
+    <footer className="h-10 border-t border-border-subtle bg-background-elevated px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
       {/* Left: Output status */}
-      <div className="flex items-center gap-sm text-2xs font-semibold text-text-secondary shrink-0">
+      <div className="flex items-center gap-3 text-[11px] font-medium text-text-secondary shrink-0">
         {(
           [
             { id: 'audience' as const, label: 'Audience' },
@@ -75,82 +111,41 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         </div>
       </div>
 
-      {/* Center: Key Reference Guide */}
       <Button
         type="button"
         size="xs"
         variant="ghost"
         aria-label="Keyboard shortcuts"
-        title="Keyboard shortcuts"
+        title={`Keyboard shortcuts · Go Live (${keys.goLive})`}
         onClick={onOpenShortcuts}
-        className="block h-auto px-xs text-2xs text-text-muted font-medium min-w-0 truncate text-center"
+        className="ml-auto h-7 gap-1.5 px-2 text-[11px] text-text-secondary"
       >
-        {(() => {
-          const s = mergeWithDefaults(shortcuts)
-          return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Freeze: ${s.freeze} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
-        })()}
+        <Keyboard size={16} aria-hidden />
+        <span className="hidden lg:inline">Shortcuts</span>
       </Button>
-
-      {/* Right: Quick Output Mode Toggles (exclusive group) */}
-      <div className="flex gap-xs shrink-0">
-        {onToggleFreeze && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-pressed={isFrozen}
-            onClick={() => onToggleFreeze()}
-            className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
-              isFrozen
-                ? 'bg-sky-700 text-white border-transparent hover:bg-sky-700 hover:text-white'
-                : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
-            }`}
-          >
-            {isFrozen ? 'Frozen' : 'Freeze'}
-          </Button>
+      <div
+        role="group"
+        aria-label="Live output controls"
+        className="flex shrink-0 gap-1 border-l border-border-subtle pl-3"
+      >
+        {controls.map(
+          ({ label, icon: Icon, shortcut, pressed, toggle, active }) =>
+            toggle && (
+              <Button
+                key={label}
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-pressed={pressed}
+                title={`${label} (${shortcut})`}
+                onClick={() => toggle()}
+                className={`h-7 gap-1.5 rounded-md px-2.5 text-xs font-semibold ${pressed ? active : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary'}`}
+              >
+                <Icon aria-hidden size={14} weight={pressed ? 'fill' : 'regular'} />
+                {label === 'Freeze' && pressed ? 'Frozen' : label}
+              </Button>
+            )
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          aria-pressed={isClear}
-          onClick={() => onToggleClear()}
-          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
-            isClear
-              ? 'bg-status-warning text-slate-950 border-transparent hover:bg-status-warning hover:text-slate-950'
-              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
-          }`}
-        >
-          Clear
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          aria-pressed={isLogoOnly}
-          onClick={() => onToggleLogo()}
-          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
-            isLogoOnly
-              ? 'bg-violet-700 text-white border-transparent hover:bg-violet-700 hover:text-white'
-              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
-          }`}
-        >
-          Logo
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          aria-pressed={isBlackout}
-          onClick={() => onToggleBlackout()}
-          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
-            isBlackout
-              ? 'bg-status-recording text-white border-transparent hover:bg-status-recording hover:text-white'
-              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
-          }`}
-        >
-          Blackout
-        </Button>
       </div>
     </footer>
   )

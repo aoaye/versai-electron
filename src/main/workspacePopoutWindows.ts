@@ -171,7 +171,7 @@ export function handleWorkspacePopoutWindowOpen(details: HandlerDetails): {
       ...(process.platform === 'linux' ? { icon } : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
-        sandbox: false
+        sandbox: true
       }
     }
   }
@@ -232,7 +232,9 @@ export function relocateWorkspacePopoutsForDisplayChange(): void {
   emitBoundsChanged()
 }
 
-export function broadcastWorkspacePopoutTheme(theme: 'dark' | 'light' | 'system'): void {
+export function broadcastWorkspacePopoutTheme(
+  theme: import('../shared/operatorAppearance').OperatorTheme
+): void {
   for (const rec of listWorkspacePopoutRecords()) {
     if (!rec.window.isDestroyed()) {
       rec.window.webContents.send('workspacePopout:theme-sync', theme)

@@ -391,7 +391,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                       {outputType.icon}
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+                      <span className="text-2xs font-bold text-text-primary leading-tight">
                         {outputType.label}
                       </span>
                       <span className="text-2xs text-text-muted leading-tight">
@@ -726,31 +726,16 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="15">15 fps</SelectItem>
+                    <SelectItem value="24">24 fps</SelectItem>
                     <SelectItem value="30">30 fps</SelectItem>
                     <SelectItem value="60">60 fps</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="flex flex-col gap-2xs">
-                <Label className="text-2xs text-text-secondary">Audio</Label>
-                <Select
-                  value={ndi?.audioSource ?? 'silence'}
-                  onValueChange={(v) =>
-                    void updateSettings({
-                      ndi: { ...ndi, audioSource: v === 'program' ? 'program' : 'silence' }
-                    })
-                  }
-                >
-                  <SelectTrigger size="sm" className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="silence">Silence clock</SelectItem>
-                    <SelectItem value="program" disabled>
-                      Program (coming soon)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <span className="text-2xs text-text-secondary">Audio</span>
+                <span className="text-xs">Silent · route audio separately</span>
               </div>
               <label className="flex items-center gap-xs text-2xs text-text-secondary pb-1">
                 <Switch

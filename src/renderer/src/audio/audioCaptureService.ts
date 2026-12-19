@@ -570,7 +570,7 @@ export class AudioCaptureService {
   }
 
   stopIfGeneration(generation: number): void {
-    if (generation === this.startGeneration) {
+    if (!this.recordingEnabled && generation === this.startGeneration) {
       this.stop()
     }
   }

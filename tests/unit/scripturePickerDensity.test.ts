@@ -67,7 +67,7 @@ describe('UI-04 book rail and adaptive chip column helpers', () => {
   it('clamps book rail width within bounds and preserves space for numeric rails', () => {
     expect(clampBookRailWidth(10, 0)).toBe(BOOK_RAIL_MIN_PX)
     expect(clampBookRailWidth(500, 0)).toBe(BOOK_RAIL_MAX_PX)
-    expect(clampBookRailWidth(180, 220)).toBe(220 - 6 - 36 * 2)
+    expect(clampBookRailWidth(180, 220)).toBe(220 - 6 - 46 * 2)
     expect(clampBookRailWidth(180, 600)).toBe(180)
   })
 

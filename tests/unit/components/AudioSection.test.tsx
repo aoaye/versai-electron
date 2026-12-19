@@ -103,9 +103,12 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
     const select = screen.getByTestId('live-transcription-backend-select')
-    expect(select).toHaveTextContent('Basic · Built-in')
+    expect(select).toHaveTextContent('Built-in streaming')
     expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
-    expect(screen.queryByText(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)).toBeNull()
+    expect(select).not.toHaveTextContent(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)
+    expect(screen.getByText(/Zipformer English/)).not.toBeVisible()
+    fireEvent.click(screen.getByText('Speech model details'))
+    expect(screen.getByText(/Zipformer English/)).toBeVisible()
     expect(screen.getByTestId('live-retrieval-quality-select')).toHaveTextContent(
       'Balanced — Instant Offline (Bundled)'
     )
@@ -134,7 +137,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'Standard · Live Captions' })
+      const option = await screen.findByRole('option', { name: 'Streaming' })
       fireEvent.keyDown(option, { key: 'Enter' })
 
       // Consent modal opens with exact MiB size; cancelling leaves tier unchanged with 0 downloads
@@ -149,7 +152,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      fireEvent.keyDown(await screen.findByRole('option', { name: 'Standard · Live Captions' }), {
+      fireEvent.keyDown(await screen.findByRole('option', { name: 'Streaming' }), {
         key: 'Enter'
       })
       const download = await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
@@ -202,7 +205,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Streaming + second pass'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       expect(await screen.findByText(/CC-BY-4\.0/i)).toBeInTheDocument()
@@ -240,7 +243,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'High · Maximum Accuracy' })
+      const option = await screen.findByRole('option', { name: 'Phrase by phrase' })
       fireEvent.keyDown(option, { key: 'Enter' })
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent('Pack index unreachable')
@@ -278,7 +281,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('spoken-language-select'), { key: 'ArrowDown' })
       const spanish = await screen.findByRole('option', { name: 'Spanish' })
       fireEvent.keyDown(spanish, { key: 'Enter' })
-      expect(await screen.findByText('Enable Standard Transcription')).toBeInTheDocument()
+      expect(await screen.findByText('Enable Streaming')).toBeInTheDocument()
       expect(
         await screen.findByRole('button', { name: 'Download & Enable (651 MiB)' })
       ).toBeInTheDocument()
@@ -289,7 +292,7 @@ describe('AudioSection', () => {
         spokenLanguage: { mode: 'fixed', language: 'es' }
       })
       expect(
-        await screen.findByText(/Pause-level high-accuracy boost is currently English-only/i)
+        await screen.findByText(/Streaming is the only mode for this language/i)
       ).toBeInTheDocument()
     } finally {
       useSettingsStore.setState({
@@ -342,7 +345,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Streaming + second pass'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -398,7 +401,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Ultra · Live + Maximum Accuracy'
+        name: 'Streaming + second pass'
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -488,9 +491,7 @@ describe('AudioSection', () => {
         expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
       )
       expect(
-        await screen.findByText(
-          'Using High pause-level accuracy until live captions model download completes.'
-        )
+        await screen.findByText('Fallback — Phrase by phrase (Parakeet TDT English).')
       ).toBeInTheDocument()
     } finally {
       useSettingsStore.setState({
@@ -583,7 +584,7 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.querySelector('.max-w-lg')).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Transcription quality information' })
+      screen.getByRole('button', { name: 'Transcription mode information' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Scripture search quality information' })

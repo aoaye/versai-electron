@@ -15,11 +15,11 @@ export interface SlideState {
   fetchUsageLists: (limit?: number) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   logUsage: (id: string) => Promise<void>
-  createSlideDeck: (title: string, content: string, category?: string) => Promise<void>
+  createSlideDeck: (title: string, content: string, category?: string) => Promise<SlideInfo | null>
   updateSlideDeck: (id: string, title: string, content: string, category?: string) => Promise<void>
-  cloneSlideDeck: (id: string) => Promise<void>
+  cloneSlideDeck: (id: string) => Promise<boolean>
   importPptxDeck: (filePath?: string) => Promise<SlideInfo | null>
-  deleteSlideDeck: (id: string) => Promise<void>
+  deleteSlideDeck: (id: string) => Promise<boolean>
 }
 
 export const useSlideStore = create<SlideState>((set, get) => ({
@@ -107,10 +107,12 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       const res = await window.api.slides.create(newDeck)
       if (res.success) {
         await get().fetchSlides()
+        return newDeck
       }
     } catch (err) {
       console.error('Failed to create slide deck:', err)
     }
+    return null
   },
 
   updateSlideDeck: async (id: string, title: string, content: string, category?: string) => {
@@ -148,10 +150,12 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       const res = await window.api.slides.clone(id)
       if (res.success) {
         await get().fetchSlides()
+        return true
       }
     } catch (err) {
       console.error('Failed to clone slide deck:', err)
     }
+    return false
   },
 
   importPptxDeck: async (filePath?: string): Promise<SlideInfo | null> => {
@@ -177,9 +181,11 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       const res = await window.api.slides.delete(id)
       if (res.success) {
         await get().fetchSlides()
+        return true
       }
     } catch (err) {
       console.error('Failed to delete slide deck:', err)
     }
+    return false
   }
 }))

@@ -392,6 +392,8 @@ function parseUsx(xmlContent: string, languageTag: string): ParsedVerse[] {
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]
     if (tok === '<book') {
+      currentChapter = 0
+      currentBookInfo = null
       const match = tokens[i + 1]?.match(/code="([^"]+)"/)
       if (match) {
         sequenceBookNumber++
@@ -404,10 +406,20 @@ function parseUsx(xmlContent: string, languageTag: string): ParsedVerse[] {
         currentChapter = parseInt(match[1], 10) || 0
       }
     } else if (tok === '<verse') {
-      const tagMatch = tokens[i + 1]?.match(/number="([0-9]+)" style="v"\s*\/>([\s\S]*?)$/)
-      if (tagMatch && currentBookInfo && currentChapter > 0) {
-        const verseNum = parseInt(tagMatch[1], 10) || 0
-        const rawText = tagMatch[2].replace(/<[^>]*>/g, '').trim()
+      // USX 3 places sid after style, and XML attributes are unordered.
+      // End-of-verse markers have eid but no number.
+      const content = tokens[i + 1] ?? ''
+      const end = content.indexOf('>')
+      if (end < 0) continue
+      const attributes = content.slice(0, end)
+      const verseMatch = attributes.match(/\bnumber=["']([0-9]+)["']/)
+      if (verseMatch && currentBookInfo && currentChapter > 0) {
+        const verseNum = Number(verseMatch[1])
+        const rawText = content
+          .slice(end + 1)
+          .replace(/<note\b[^>]*>[\s\S]*?<\/note>/gi, '')
+          .replace(/<[^>]*>/g, '')
+          .trim()
         const text = decodeHtmlEntities(rawText)
 
         if (currentBookInfo.number > 0 && currentChapter > 0 && verseNum > 0) {
@@ -443,6 +455,7 @@ function parseUsfm(content: string, languageTag: string): ParsedVerse[] {
     if (!line) continue
 
     if (line.startsWith('\\id ')) {
+      currentChapter = 0
       sequenceBookNumber++
       const code = line.split(/\s+/)[1]
       const matched = matchBook(code, languageTag)

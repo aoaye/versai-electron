@@ -18,7 +18,7 @@ import {
   type DragOverEvent,
   type DragStartEvent
 } from '@dnd-kit/core'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, useSortable, rectSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus,
@@ -89,6 +89,7 @@ import { useToast } from '../ui/Toast'
 import {
   Button,
   Checkbox,
+  SegmentedControl,
   Input,
   Select,
   SelectContent,
@@ -218,10 +219,10 @@ const SortableSlideCard: React.FC<SortableSlideCardProps> = ({
         <div className="flex-1 w-full aspect-video relative overflow-hidden rounded-sm bg-black pointer-events-none">
           <SlideStageContent slide={slide} fontClass={getPresentationFontClass('sans')} compact />
         </div>
-        <div className="flex justify-between items-center text-[7px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
+        <div className="flex justify-between items-center text-[11px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
           <span>Slide {index + 1}</span>
           <div
-            className="flex gap-2xs opacity-0 group-hover/card:opacity-100 transition-opacity"
+            className="flex gap-2xs opacity-80 group-hover/card:opacity-100 group-focus-within/card:opacity-100 transition-opacity"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <Button
@@ -277,6 +278,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
   ({ deck, onSave, onClose, onDirtyChange }, ref) => {
     const { toast } = useToast()
 
+    const [pane, setPane] = useState('design')
     const [initialDeck] = useState(() =>
       parseSlideDeckContent(deck.content, {
         emptyFallback: { id: `slide-${Date.now()}-1`, text: 'Slide 1 Content' }
@@ -768,7 +770,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       if (!nativeSlide) return
       history.dispatch({ type: 'insertSlide', slide: nativeSlide, index: slides.length })
       selection.replace(newId)
-      toast('Added new slide', 'success')
+      setPane('design')
     }
 
     const handleDuplicateSlide = (slide: ProjectSlide, e: React.MouseEvent): void => {
@@ -1207,60 +1209,57 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     return (
       <div
         {...deckEditorScope}
-        className="flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
+        className="@container/deck flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
       >
-        {/* Top Header */}
-        <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-md">
-            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-              Slide Deck Editor
-            </span>
-            <div className="w-60">
-              <Input
-                type="text"
-                data-deck-meta="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="h-auto min-h-0 bg-background border border-border-subtle hover:border-border focus:border-action-primary rounded px-sm py-[2px] text-xs font-bold text-text-primary focus:outline-none transition-all"
-                placeholder="Enter deck title..."
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-xs">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleSave}
-              disabled={!isDirty}
-              className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md border-0 cursor-pointer transition-all duration-fast select-none ${
-                isDirty
-                  ? 'bg-action-primary hover:bg-action-primary-hover active:scale-95 text-white shadow-sm'
-                  : 'bg-background-secondary text-text-muted cursor-not-allowed'
-              }`}
-            >
-              <FloppyDisk size={12} weight="bold" />
-              Save
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleClose}
-              className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md bg-background-secondary hover:bg-background border-0 text-text-primary cursor-pointer active:scale-95 transition-all duration-fast select-none border border-border-subtle"
-            >
-              <X size={12} weight="bold" />
-              Close
-            </Button>
-          </div>
+        <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap items-center gap-xs shrink-0">
+          <Input
+            type="text"
+            data-deck-meta="title"
+            aria-label="Deck title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="min-w-[7rem] flex-1 h-8 text-xs font-semibold"
+            placeholder="Deck title"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleSave}
+            disabled={!isDirty}
+          >
+            <FloppyDisk size={14} /> Save
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
+            <X size={14} /> Close
+          </Button>
         </div>
 
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-xs px-sm py-1 border-b border-border-subtle @[900px]/deck:hidden">
+          <SegmentedControl
+            aria-label="Deck editor view"
+            value={pane}
+            onChange={setPane}
+            items={[
+              { id: 'slides', label: 'Slides' },
+              { id: 'design', label: 'Design' },
+              { id: 'properties', label: 'Properties' }
+            ]}
+          />
+          <span className="text-xs text-text-secondary tabular-nums">
+            {selection.cursorId ? orderedIds.indexOf(selection.cursorId) + 1 : 0} / {slides.length}
+          </span>
+        </div>
+        <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Left column: Slide thumbnails */}
-          <div className="w-56 border-r border-border-subtle bg-background-elevated/40 flex flex-col overflow-hidden">
+          <div
+            className={`w-full @[900px]/deck:w-56 shrink-0 border-r border-border-subtle bg-background-elevated/40 ${pane === 'slides' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-hidden`}
+          >
             <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 flex items-center justify-between shrink-0">
-              <span className="text-[10px] font-bold text-text-secondary uppercase">Slides</span>
-              <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
+              <span className="text-[11px] font-bold text-text-secondary uppercase">Slides</span>
+              <span className="text-[11px] text-text-muted font-mono">
+                {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
+              </span>
             </div>
 
             <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -1271,7 +1270,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
             {selectedCount > 1 && (
               <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap gap-2xs shrink-0">
-                <span className="w-full text-[9px] font-semibold text-text-secondary mb-3xs">
+                <span className="w-full text-[11px] font-semibold text-text-secondary mb-3xs">
                   {selectedCount} slides selected
                 </span>
                 <Button
@@ -1279,7 +1278,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                   variant="ghost"
                   size="sm"
                   onClick={handleBulkDuplicate}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
                 >
                   <Copy size={10} className="mr-3xs inline" />
                   Duplicate
@@ -1289,7 +1288,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                   variant="ghost"
                   size="sm"
                   onClick={() => void handleBulkCopy()}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
                 >
                   Copy
                 </Button>
@@ -1298,7 +1297,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                   variant="ghost"
                   size="sm"
                   onClick={handleBulkDelete}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-status-danger cursor-pointer"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-status-danger cursor-pointer"
                 >
                   <Trash size={10} className="mr-3xs inline" />
                   Delete
@@ -1321,7 +1320,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           'style'
                         )
                       }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
                       title="Apply primary slide style to selection"
                     >
                       <PaintBrush size={10} className="mr-3xs inline" />
@@ -1341,7 +1340,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           'background'
                         )
                       }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
                       title="Apply primary slide background to selection"
                     >
                       <Square size={10} className="mr-3xs inline" />
@@ -1353,7 +1352,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             )}
 
             <div
-              className="flex-1 overflow-y-auto p-sm flex flex-col gap-sm scrollbar-thin"
+              className="flex-1 overflow-y-auto p-sm grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-sm content-start scrollbar-thin"
               role="listbox"
               aria-label="Slide thumbnails"
               aria-multiselectable="true"
@@ -1366,7 +1365,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
               >
-                <SortableContext items={orderedIds} strategy={verticalListSortingStrategy}>
+                <SortableContext items={orderedIds} strategy={rectSortingStrategy}>
                   {slides.map((slide, idx) => {
                     const isSelected = selection.isSelected(slide.id)
                     const activeIndex =
@@ -1393,6 +1392,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           // Avoid selecting when the click is on an action button.
                           if ((e.target as HTMLElement).closest('button')) return
                           selection.applyPointerEvent(slide.id, orderedIds, e)
+                          if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setPane('design')
                         }}
                         onMove={(direction, e) => handleMoveSlide(slide.id, direction, e)}
                         onDuplicate={(e) => handleDuplicateSlide(slide, e)}
@@ -1403,7 +1403,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 </SortableContext>
                 <DragOverlay>
                   {activeDragId ? (
-                    <div className="aspect-video w-48 rounded border border-action-primary bg-background shadow-md p-xs text-[9px] font-semibold text-text-secondary flex items-center justify-center">
+                    <div className="aspect-video w-48 rounded border border-action-primary bg-background shadow-md p-xs text-[11px] font-semibold text-text-secondary flex items-center justify-center">
                       {selectedCount > 1 ? `Moving ${selectedCount} slides` : 'Moving slide'}
                     </div>
                   ) : null}
@@ -1417,7 +1417,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 variant="ghost"
                 size="sm"
                 onClick={handleAddSlide}
-                className="h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[10px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
+                className="h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[11px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
               >
                 <Plus size={12} weight="bold" />
                 Add Slide
@@ -1426,7 +1426,9 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           </div>
 
           {/* Center Panel: Design canvas & Content form */}
-          <div className="flex-1 bg-background-secondary/10 overflow-y-auto p-lg flex flex-col items-center gap-lg select-none">
+          <div
+            className={`flex-1 min-w-0 [container-type:size] bg-background-secondary/10 overflow-y-auto p-xs @[900px]/deck:p-md ${pane === 'design' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col items-center gap-md select-none`}
+          >
             {activeSlide && activeNativeSlide ? (
               <>
                 <DesignCanvas
@@ -1448,7 +1450,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                     setCanvasSelectedIds(ids)
                     setLayersSelectionIds(null)
                   }}
-                  className="w-full max-w-[860px]"
+                  className="w-full max-w-[860px] shrink-0"
                 />
 
                 <div className="max-w-[860px] w-full flex flex-col gap-sm">
@@ -1460,7 +1462,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="insert-rect"
                       onClick={() => handleInsertShape('rect')}
                     >
@@ -1470,7 +1472,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="insert-ellipse"
                       onClick={() => handleInsertShape('ellipse')}
                     >
@@ -1480,7 +1482,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="insert-line"
                       onClick={() => handleInsertShape('line')}
                     >
@@ -1490,7 +1492,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="insert-image"
                       onClick={() => {
                         void handleInsertImage()
@@ -1502,7 +1504,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="insert-video"
                       onClick={() => {
                         void handleInsertVideo()
@@ -1514,7 +1516,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="duplicate-element"
                       disabled={selectedElementIds.length === 0}
                       onClick={() => {
@@ -1527,7 +1529,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px]"
+                      className="h-7 text-[11px]"
                       data-testid="delete-element"
                       disabled={
                         selectedElementIds.length === 0 ||
@@ -1668,7 +1670,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                   ) : null}
                   {/* 1. Slide Text */}
                   <div className="flex flex-col gap-2xs">
-                    <label className="text-[10px] font-bold text-text-secondary uppercase">
+                    <label className="text-[11px] font-bold text-text-secondary uppercase">
                       Slide Text
                     </label>
                     <TextFormatToolbar
@@ -1834,7 +1836,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       }}
                     />
                     <div className="flex flex-col gap-2xs mt-2xs">
-                      <label className="text-[10px] font-bold text-text-secondary uppercase">
+                      <label className="text-[11px] font-bold text-text-secondary uppercase">
                         Text Color
                       </label>
                       <div className="flex items-center gap-xs">
@@ -1851,7 +1853,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           }}
                           className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
                         />
-                        <span className="text-[10px] font-mono text-text-secondary">
+                        <span className="text-[11px] font-mono text-text-secondary">
                           {primaryResolvedStyles.textStyle?.color ||
                             activeSlide.textColor ||
                             '#ffffff'}
@@ -1865,7 +1867,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                               textColor: activeSlide.textColor || '#ffffff'
                             })
                           }
-                          className="h-auto min-h-0 [&_svg]:size-[unset] ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                         >
                           Apply to all
                         </Button>
@@ -1891,29 +1893,29 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
                   {/* 2. Layout Selection */}
                   <div className="flex flex-col gap-2xs">
-                    <label className="text-[10px] font-bold text-text-secondary uppercase">
+                    <label className="text-[11px] font-bold text-text-secondary uppercase">
                       Layout Preset
                     </label>
-                    <div className="grid grid-cols-5 gap-2xs">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(86px,1fr))] gap-2xs">
                       {(
                         [
                           { id: 'text-only', label: 'Text Only', icon: <TextT size={12} /> },
                           { id: 'image-only', label: 'Image Only', icon: <Image size={12} /> },
                           {
                             id: 'split-horizontal',
-                            label: 'Split Horiz',
-                            icon: <span className="text-[10px] font-bold font-mono">◧</span>
+                            label: 'Horizontal',
+                            icon: <span className="text-[11px] font-bold font-mono">◧</span>
                           },
                           {
                             id: 'split-vertical',
-                            label: 'Split Vert',
-                            icon: <span className="text-[10px] font-bold font-mono">◰</span>
+                            label: 'Vertical',
+                            icon: <span className="text-[11px] font-bold font-mono">◰</span>
                           },
                           {
                             id: 'lower-third',
                             label: 'Lower 3rd',
                             icon: (
-                              <span className="text-[9px] font-bold border-b border-text-primary px-[1px]">
+                              <span className="text-[11px] font-bold border-b border-text-primary px-[1px]">
                                 L3
                               </span>
                             )
@@ -1926,7 +1928,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           variant="ghost"
                           size="sm"
                           onClick={() => updateActiveSlide({ layout: l.id })}
-                          className={`h-auto min-h-0 [&_svg]:size-[unset] flex flex-col items-center justify-center py-sm gap-3xs border rounded text-[9px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
+                          className={`h-auto min-h-0 [&_svg]:size-[unset] flex flex-col items-center justify-center py-sm px-xs gap-3xs border rounded text-[11px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
                             activeSlide.layout === l.id
                               ? 'border-action-primary bg-action-primary/10 text-action-primary'
                               : 'border-border bg-background-secondary/20 text-text-secondary hover:text-text-primary hover:border-border-strong'
@@ -1943,7 +1945,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                   {activeSlide.layout !== 'text-only' && activeSlide.layout !== 'lower-third' && (
                     <div className="flex flex-col gap-2xs">
                       <div className="flex items-center justify-between gap-xs">
-                        <label className="text-[10px] font-bold text-text-secondary uppercase">
+                        <label className="text-[11px] font-bold text-text-secondary uppercase">
                           Slide Graphic Asset (QR, Flyer)
                         </label>
                         {activeSlide.imagePath && (
@@ -1954,7 +1956,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                             onClick={() =>
                               applyFieldsToAllSlides({ imagePath: activeSlide.imagePath })
                             }
-                            className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                            className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                           >
                             Apply to all
                           </Button>
@@ -1967,7 +1969,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                             value={activeSlide.imagePath || ''}
                             readOnly
                             placeholder="No graphic asset loaded"
-                            className="h-auto min-h-0 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[10px] text-text-muted focus:outline-none truncate"
+                            className="h-auto min-h-0 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[11px] text-text-muted focus:outline-none truncate"
                           />
                         </div>
                         <Button
@@ -1975,7 +1977,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           variant="ghost"
                           size="sm"
                           onClick={handleBrowseImage}
-                          className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[10px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
                         >
                           Browse
                         </Button>
@@ -1985,7 +1987,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                             variant="ghost"
                             size="sm"
                             onClick={() => updateActiveSlide({ imagePath: undefined })}
-                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[10px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
                           >
                             Clear
                           </Button>
@@ -2003,16 +2005,18 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           </div>
 
           {/* Right column: Slide properties sidebar */}
-          <div className="w-56 border-l border-border-subtle bg-background-elevated/40 flex flex-col overflow-y-auto">
+          <div
+            className={`w-full @[900px]/deck:w-56 shrink-0 border-l border-border-subtle bg-background-elevated/40 ${pane === 'properties' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-y-auto`}
+          >
             <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 shrink-0">
-              <span className="text-[10px] font-bold text-text-secondary uppercase">
+              <span className="text-[11px] font-bold text-text-secondary uppercase">
                 Properties
               </span>
             </div>
 
             {/* Deck properties */}
             <div className="p-md border-b border-border-subtle flex flex-col gap-xs shrink-0 bg-background-secondary/10">
-              <span className="text-[10px] font-bold text-text-secondary uppercase">
+              <span className="text-[11px] font-bold text-text-secondary uppercase">
                 Deck Settings
               </span>
               <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
@@ -2023,7 +2027,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 />
                 <span>Loop Presentation</span>
               </label>
-              <span className="text-[8px] text-text-muted leading-tight mt-3xs">
+              <span className="text-[11px] text-text-muted leading-tight mt-3xs">
                 When enabled, the presentation loops back to the first slide automatically.
               </span>
             </div>
@@ -2033,7 +2037,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 {/* Background Color/Image controls */}
                 <div className="flex flex-col gap-xs">
                   <div className="flex items-center justify-between gap-xs">
-                    <span className="text-[10px] font-bold text-text-secondary uppercase">
+                    <span className="text-[11px] font-bold text-text-secondary uppercase">
                       Background
                     </span>
                     <Button
@@ -2047,7 +2051,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           backgroundImage: activeSlide.backgroundImage
                         })
                       }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                     >
                       Apply to all
                     </Button>
@@ -2084,7 +2088,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           onChange={(e) => updateActiveSlide({ backgroundColor: e.target.value })}
                           className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
                         />
-                        <span className="text-[10px] font-mono text-text-secondary">
+                        <span className="text-[11px] font-mono text-text-secondary">
                           {activeSlide.backgroundColor || '#000000'}
                         </span>
                       </div>
@@ -2114,7 +2118,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                         value={activeSlide.backgroundImage || ''}
                         readOnly
                         placeholder="No media file selected"
-                        className="h-auto min-h-0 w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[9px] text-text-muted focus:outline-none truncate"
+                        className="h-auto min-h-0 w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[11px] text-text-muted focus:outline-none truncate"
                       />
                       <div className="flex justify-between items-center gap-xs mt-3xs">
                         <Button
@@ -2122,7 +2126,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           variant="ghost"
                           size="sm"
                           onClick={handleBrowseBackground}
-                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
                         >
                           Browse File
                         </Button>
@@ -2132,7 +2136,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                             variant="ghost"
                             size="sm"
                             onClick={() => updateActiveSlide({ backgroundImage: undefined })}
-                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[9px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
                           >
                             Clear
                           </Button>
@@ -2144,11 +2148,11 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
                 {/* Timing settings */}
                 <div className="flex flex-col gap-xs">
-                  <span className="text-[10px] font-bold text-text-secondary uppercase">
+                  <span className="text-[11px] font-bold text-text-secondary uppercase">
                     Timer / Advanced
                   </span>
                   <div className="flex flex-col gap-3xs">
-                    <label className="text-[9px] text-text-secondary font-semibold">
+                    <label className="text-[11px] text-text-secondary font-semibold">
                       Auto-Advance (seconds)
                     </label>
                     <Input
@@ -2162,7 +2166,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
                       placeholder="0 = manual"
                     />
-                    <span className="text-[8px] text-text-muted leading-tight">
+                    <span className="text-[11px] text-text-muted leading-tight">
                       Set to 0 to advance manually, or set duration to auto-advance during live
                       loops.
                     </span>
@@ -2171,7 +2175,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
                 {/* Transition settings */}
                 <div className="flex flex-col gap-xs">
-                  <span className="text-[10px] font-bold text-text-secondary uppercase">
+                  <span className="text-[11px] font-bold text-text-secondary uppercase">
                     Transition
                   </span>
                   <Select
@@ -2194,7 +2198,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
                   {activeSlide.transition !== 'cut' && (
                     <div className="flex flex-col gap-3xs mt-2xs">
-                      <div className="flex justify-between items-center text-[9px] text-text-secondary font-semibold">
+                      <div className="flex justify-between items-center text-[11px] text-text-secondary font-semibold">
                         <span>Transition Speed (ms)</span>
                         <span className="font-mono text-text-muted">
                           {activeSlide.transitionDuration ?? 300}ms
@@ -2231,7 +2235,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 </div>
               </div>
             ) : (
-              <div className="p-md text-center text-text-muted text-[10px]">
+              <div className="p-md text-center text-text-muted text-[11px]">
                 No slide properties active
               </div>
             )}

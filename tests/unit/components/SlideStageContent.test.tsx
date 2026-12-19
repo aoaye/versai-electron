@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { renderToStaticMarkup } from 'react-dom/server'
 import { render, screen } from '@testing-library/react'
 import { SlideStageContent } from '../../../src/renderer/src/components/workspace/SlideStageContent'
 import { regionFontSize } from '../../../src/renderer/src/utils/slideStageStyles'
@@ -268,7 +269,8 @@ describe('SlideStageContent', () => {
     )
     expect(regionFontSize(body, template, true, 0.75)).toMatch(/cqw$/)
 
-    const scaled = render(
+    // JSDOM drops container units from CSSStyleDeclaration. Assert the emitted CSS.
+    const scaled = renderToStaticMarkup(
       <SlideStageContent
         slide={{
           id: 'fit',
@@ -291,11 +293,8 @@ describe('SlideStageContent', () => {
       />
     )
 
-    const regionEl = scaled.container.querySelector('[data-region-role="body"]') as HTMLElement
-    const spans = regionEl.querySelectorAll('span')
-    expect(spans.length).toBeGreaterThanOrEqual(2)
-    expect((spans[0] as HTMLElement).style.fontSize).toBe('36pt')
-    expect((spans[1] as HTMLElement).style.fontSize).toBe('18pt')
+    expect(scaled).toContain(`font-size:${preferredSizeToCqw(36, template.referenceWidth)}cqw`)
+    expect(scaled).toContain(`font-size:${preferredSizeToCqw(18, template.referenceWidth)}cqw`)
 
     // Preferred-size cqw path: design pt × scale / referenceWidth (same formula as compositor).
     expect(preferredSizeToCqw(48 * 0.75, template.referenceWidth)).toBeCloseTo(

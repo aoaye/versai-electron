@@ -1,3 +1,4 @@
+import { isWorkspaceLayoutBuiltinMarker } from './workspaceBuiltinMarker'
 /**
  * Versioned Dockview workspace layout snapshot (VRS-193).
  * Sole source of truth for operator docking structure once persisted.
@@ -272,6 +273,7 @@ function normalizeFloating(input: unknown): WorkspaceLayoutFloatingMeta[] | unde
 
 function dockviewLooksUsable(dockview: object): boolean {
   if (isLegacyMigrationDockview(dockview)) return true
+  if ('__versaiBuiltinPreset' in dockview) return isWorkspaceLayoutBuiltinMarker(dockview)
   if ('__versaiPendingDefault' in dockview) return true
   const panels = (dockview as { panels?: unknown }).panels
   if (!panels || typeof panels !== 'object') return false

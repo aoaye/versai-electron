@@ -26,7 +26,7 @@ export function RegionFitInspector({
     return (
       <div
         data-testid="region-fit-inspector-empty"
-        className="rounded border border-border-subtle bg-background p-sm text-[10px] text-text-muted"
+        className="rounded border border-border-subtle bg-background p-sm text-xs text-text-muted"
       >
         Select a region to edit fit.
       </div>
@@ -39,14 +39,14 @@ export function RegionFitInspector({
       data-capability-gate="none"
       className="rounded border border-border-subtle bg-background p-sm flex flex-col gap-sm"
     >
-      <div className="text-[10px] font-bold uppercase text-text-secondary">Fit</div>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <div className="text-xs font-semibold text-text-secondary">Fit</div>
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Size mode
         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact fit inspector select */}
         <select
           data-testid="region-size-mode"
           disabled={disabled}
-          className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
+          className="h-7 rounded border border-border bg-background-elevated px-1 text-xs text-text-primary"
           value={region.sizeMode}
           onChange={(event) =>
             onChange({ sizeMode: event.target.value as DisplayTemplateSizeMode })
@@ -56,7 +56,7 @@ export function RegionFitInspector({
           <option value="auto-fit">Auto-fit</option>
         </select>
       </label>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Preferred pt
         <Input
           data-testid="region-preferred-size"
@@ -68,7 +68,7 @@ export function RegionFitInspector({
           className="h-7 text-xs"
         />
       </label>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Min pt
         <Input
           data-testid="region-min-size"
@@ -80,13 +80,13 @@ export function RegionFitInspector({
           className="h-7 text-xs"
         />
       </label>
-      <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
+      <label className="flex flex-col gap-2xs text-xs text-text-muted">
         Fit priority
         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact fit inspector select */}
         <select
           data-testid="region-fit-priority"
           disabled={disabled}
-          className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
+          className="h-7 rounded border border-border bg-background-elevated px-1 text-xs text-text-primary"
           value={region.fitPriority}
           onChange={(event) =>
             onChange({ fitPriority: event.target.value as DisplayTemplateFitPriority })

@@ -4,6 +4,7 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -11,15 +12,6 @@ import {
   setTranscriptStabilizerForTests,
   TranscriptStabilizer
 } from '../../../src/main/transcription/transcriptStabilizer'
-
-jest.mock('../../../src/renderer/src/hooks/useStabilizedTranscript', () => ({
-  useStabilizedTranscript: () => ({
-    display: { committedText: 'Read John 3 16 in the KJV', provisionalTail: '' },
-    retrieval: { committedText: 'Read John 3 16 in the KJV' },
-    revision: null,
-    policyId: 'streaming-direct'
-  })
-}))
 
 describe('SuggestionCardStrip (AI-04)', () => {
   const originalApi = (window as unknown as { api?: unknown }).api
@@ -77,6 +69,19 @@ describe('SuggestionCardStrip (AI-04)', () => {
     ;(window as unknown as { api?: unknown }).api = originalApi
   })
 
+  it('warns when a card can go live and reverts to Preview while frozen', () => {
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    expect(screen.getByText('Select a verse to go live')).toBeVisible()
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toHaveAccessibleName(/Go live with/)
+    act(() => useOutputStore.setState({ isFrozen: true }))
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toHaveAccessibleName(/Preview/)
+    act(() => {
+      useSettingsStore.setState({ presentationMode: 'preview-live' })
+      useOutputStore.setState({ isFrozen: false })
+    })
+  })
+
   it('renders translation pills, switches preview without accepting, and accepts updated card', async () => {
     const hydrateCanonicalRefs = jest.fn(async (translationId: string) => ({
       success: true,
@@ -99,7 +104,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
     }
 
     const onAccept = jest.fn()
-    render(<SuggestionCardStrip onAccept={onAccept} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />)
 
     const kjvPill = screen.getByTestId('suggestion-pill-JHN.3.16-KJV')
     expect(kjvPill).toBeInTheDocument()
@@ -128,7 +133,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
       bible: { hydrateCanonicalRefs }
     }
     const onAccept = jest.fn()
-    render(<SuggestionCardStrip onAccept={onAccept} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />)
 
     fireEvent.click(screen.getByTestId('suggestion-pill-JHN.3.16-KJV'))
     await waitFor(() => {
@@ -138,7 +143,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
   })
 
   it('uses high-contrast semantic theme tokens instead of legacy text-muted/bg-surface-elevated classes (UI-26)', () => {
-    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    render(<SuggestionCardStrip mentionedTranslation="KJV" onAccept={jest.fn()} />)
 
     const region = screen.getByRole('region', { name: 'Scripture suggestions' })
     expect(region.className).toContain('bg-background-elevated')
@@ -232,7 +237,9 @@ describe('SuggestionCardStrip (AI-04)', () => {
       })
     })
 
-    const { getByTestId, queryByTestId } = render(<SuggestionCardStrip onAccept={onAccept} />)
+    const { getByTestId, queryByTestId } = render(
+      <SuggestionCardStrip mentionedTranslation="KJV" onAccept={onAccept} />
+    )
 
     const bar = getByTestId('suggestion-hold-bar-MAT.7.7')
     expect(bar.className).toContain('h-1')

@@ -6,6 +6,7 @@ import {
   closeRehearsal,
   launchVersai,
   dismissLaunchOverlay,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 import { OperatorAudit } from './helpers/operatorAudit'
@@ -17,7 +18,7 @@ for (const width of [1440, 1024]) {
     const app = await launchVersai({ userDataDir: dir })
     try {
       const page = await waitForMainWindow(app)
-      await page.setViewportSize({ width, height: width === 1024 ? 768 : 800 })
+      await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 800 })
       const audit = new OperatorAudit(page, test.info())
       await expect(page.getByRole('heading', { name: 'Welcome to VersAI' })).toBeVisible()
       await expect
@@ -62,6 +63,11 @@ for (const width of [1440, 1024]) {
           .toBe(true)
         await expect(page.getByTestId('no-plan-banner')).toHaveCount(0)
         await audit.capture('default-workspace')
+        const rail = page.getByRole('navigation', { name: 'Workspace shortcuts' })
+        await rail.getByRole('button', { name: 'Show Scripture' }).click()
+        await expect(page.getByLabel('Search songs', { exact: true })).toBeHidden()
+        await rail.getByRole('button', { name: 'Show Songs' }).click()
+        await expect(page.getByLabel('Search songs', { exact: true })).toBeFocused()
         await audit.captureBounds('default-control-bounds', {
           planStart: page.getByRole('region', { name: 'Start a service plan' }),
           goLive: page
@@ -137,6 +143,10 @@ for (const width of [1440, 1024]) {
             await audit.click('File', button('File'))
             await audit.click('Open Plan', page.getByRole('menuitem', { name: /Open Plan/ }))
             await expect(page.getByText('Opened plan: ' + title, { exact: true })).toBeVisible()
+            await expect(page.getByText('Plan saved', { exact: true })).toHaveCount(0)
+            await expect(page.getByText('Opened plan: Scratch plan', { exact: true })).toHaveCount(
+              0
+            )
           })
           await expect(page.getByRole('menu')).toHaveCount(0)
           await audit.capture('loaded-plan')

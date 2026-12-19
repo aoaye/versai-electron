@@ -54,19 +54,19 @@ describe('resolveSettingsSearch', () => {
 
   it('prefers the section with the most matches', () => {
     const result = resolveSettingsSearch('bible')
-    expect(result.section).toBe('media')
+    expect(result.section).toBe('scripture')
     expect(result.matchingIds?.has('bible-translations')).toBe(true)
   })
 
   it('matches church logo branding keywords', () => {
     const result = resolveSettingsSearch('church logo')
-    expect(result.section).toBe('appearance')
+    expect(result.section).toBe('branding')
     expect(result.matchingIds?.has('church-logo')).toBe(true)
   })
 
-  it('matches presentation font keywords under outputs', () => {
+  it('matches presentation font keywords under presentation', () => {
     const result = resolveSettingsSearch('presentation font')
-    expect(result.section).toBe('outputs')
+    expect(result.section).toBe('presentation')
     expect(result.matchingIds?.has('default-presentation-font')).toBe(true)
   })
 
@@ -79,7 +79,7 @@ describe('resolveSettingsSearch', () => {
 
   it('matches scripture viewer column keywords', () => {
     const result = resolveSettingsSearch('two column')
-    expect(result.section).toBe('media')
+    expect(result.section).toBe('scripture')
     expect(result.matchingIds?.has('scripture-viewer-columns')).toBe(true)
   })
 
@@ -91,8 +91,8 @@ describe('resolveSettingsSearch', () => {
   })
 
   it('matches transcript retention keywords and omits removed Audio rows (UI-24)', () => {
-    const result = resolveSettingsSearch('transcript')
-    expect(result.section).toBe('audio')
+    const result = resolveSettingsSearch('transcript retention')
+    expect(result.section).toBe('storage')
     expect(result.matchingIds?.has('transcript-retention-mode')).toBe(true)
     expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'live-transcript-visible')).toBe(
       false
@@ -102,7 +102,7 @@ describe('resolveSettingsSearch', () => {
 
   it('matches scripture search quality keywords', () => {
     const result = resolveSettingsSearch('multilingual')
-    expect(result.section).toBe('audio')
+    expect(result.section).toBe('ai')
     expect(result.matchingIds?.has('live-retrieval-quality')).toBe(true)
   })
 
@@ -114,7 +114,7 @@ describe('resolveSettingsSearch', () => {
 
   it('matches scripture browse mode keywords', () => {
     const result = resolveSettingsSearch('whole book')
-    expect(result.section).toBe('media')
+    expect(result.section).toBe('scripture')
     expect(result.matchingIds?.has('scripture-browse-mode')).toBe(true)
   })
 
@@ -130,15 +130,15 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('account-plan')).toBe(true)
   })
 
-  it('matches advanced mode / production keywords to general (UI-19)', () => {
+  it('matches advanced mode / production keywords to workspace', () => {
     const result = resolveSettingsSearch('advanced mode')
-    expect(result.section).toBe('general')
+    expect(result.section).toBe('workspace')
     expect(result.matchingIds?.has('advanced-mode')).toBe(true)
   })
 
-  it('matches direct live / presentation mode keywords to general (CLN-23)', () => {
+  it('matches direct live / presentation mode keywords to presentation', () => {
     const result = resolveSettingsSearch('direct live')
-    expect(result.section).toBe('general')
+    expect(result.section).toBe('presentation')
     expect(result.matchingIds?.has('presentation-mode')).toBe(true)
   })
 
@@ -147,6 +147,26 @@ describe('resolveSettingsSearch', () => {
     expect(ids.has('language')).toBe(false)
     expect(ids.has('performance')).toBe(false)
     expect(ids.has('prompt-before-auto-start')).toBe(true)
+  })
+
+  it.each([
+    ['ivory', 'appearance', 'operator-theme'],
+    ['sidebar', 'appearance', 'operator-theme'],
+    ['lyric following', 'ai', 'lyric-tracking-diagnostics'],
+    ['speech to text', 'ai', 'live-transcription-backend'],
+    ['template service', 'branding', 'custom-templates'],
+    ['timecode', 'localControl', 'time-code-ltc-enabled'],
+    ['reset panels', 'workspace', 'workspace-layout'],
+    ['import song', 'songs', 'song-library'],
+    ['recording retention', 'storage', 'service-recording-retention-days']
+  ])('finds %s by task or alias', (query, section, row) => {
+    const result = resolveSettingsSearch(query)
+    expect(result.section).toBe(section)
+    expect(result.matchingIds?.has(row)).toBe(true)
+  })
+
+  it('omits development account fixtures', () => {
+    expect(resolveSettingsSearch('fixture').matchingIds?.size).toBe(0)
   })
 
   it('indexes every catalog entry with an id and section', () => {

@@ -7,6 +7,7 @@ import {
   closeRehearsal,
   dismissLaunchOverlay,
   launchVersai,
+  setMainWindowSize,
   waitForMainWindow
 } from './helpers/launchElectron'
 
@@ -40,7 +41,7 @@ test('service event stream survives start, live, end, and restart', async () => 
     const app = await launchVersai({ userDataDir })
     try {
       const page = await waitForMainWindow(app)
-      await page.setViewportSize({ width: 1600, height: 900 })
+      await setMainWindowSize(page, app, { width: 1600, height: 900 })
       await dismissLaunchOverlay(page)
 
       await page.getByTestId('start-service').click()
@@ -70,6 +71,7 @@ test('service event stream survives start, live, end, and restart', async () => 
       )
       expect(created.success).toBe(true)
 
+      await page.getByRole('button', { name: 'Show Media', exact: true }).click()
       await page.getByRole('button', { name: 'Slides' }).click()
       await expect(page.getByText(deckTitle, { exact: true })).toBeVisible({ timeout: 15_000 })
       await page.getByText(deckTitle, { exact: true }).dblclick()

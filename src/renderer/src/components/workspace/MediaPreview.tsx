@@ -1,18 +1,10 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react'
-import {
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  X,
-  Repeat,
-  SpeakerSimpleHigh,
-  SpeakerSimpleSlash
-} from '@phosphor-icons/react'
+import React, { useRef, useEffect, useCallback } from 'react'
+import { GoLiveButton, MediaTransport } from './MonitorControls'
+import { useMonitorSize } from './useMonitorSize'
+import { MusicNotes, X } from '@phosphor-icons/react'
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { classifyMediaPath } from '../../../../shared/mediaPath'
-import { formatDurationSeconds as formatTime } from '../../../../shared/timeFormat'
+import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
@@ -51,10 +43,9 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
-  const frameSlotRef = useRef<HTMLDivElement>(null)
-  const [slotSize, setSlotSize] = useState({ width: 0, height: 0 })
-  useAudioRoutingMediaAttach(videoRef)
-  useAudioRoutingMediaAttach(audioRef)
+  const { ref: frameSlotRef, size: slotSize } = useMonitorSize()
+  useAudioRoutingMediaAttach(videoRef, mediaPath)
+  useAudioRoutingMediaAttach(audioRef, mediaPath)
 
   const playback = useMediaStore((s) => s.playback)
   const liveBackgroundMedia = useMediaStore((s) => s.liveBackgroundMedia)
@@ -70,9 +61,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const isAudio = kind === 'audio'
   const isImage = kind === 'image'
 
-  const sameMediaIsLive =
-    !!liveBackgroundMedia &&
-    liveBackgroundMedia.replace(/\\/g, '/').toLowerCase() === normalizedPath.toLowerCase()
+  const sameMediaIsLive = mediaPathsMatch(liveBackgroundMedia, normalizedPath)
 
   // Avoid double-audio: when this clip is already Live, keep the workspace player silent
   const elementMuted = sameMediaIsLive ? true : playback.isMuted
@@ -93,24 +82,6 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     }
   }, [mediaPath])
 
-  useEffect(() => {
-    const el = frameSlotRef.current
-    if (!el) return
-    const update = (): void => {
-      const rect = el.getBoundingClientRect()
-      setSlotSize((prev) =>
-        prev.width === rect.width && prev.height === rect.height
-          ? prev
-          : { width: rect.width, height: rect.height }
-      )
-    }
-    update()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
   // Apply play/pause, loop, and mute to the master element (not currentTime every tick)
   useEffect(() => {
     const el = getActiveElement()
@@ -121,6 +92,12 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
     if (playback.isPlaying && el.paused) {
       el.play().catch((err) => {
+        if (
+          el !== getActiveElement() ||
+          !useMediaStore.getState().playback.isPlaying ||
+          err?.name === 'AbortError'
+        )
+          return
         console.warn('Autoplay blocked: forcing muted fallback.', err)
         el.muted = true
         setPlayback({ isMuted: true })
@@ -143,13 +120,14 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     const el = getActiveElement()
     if (!el) return
     try {
-      if (Math.abs(el.currentTime - playback.currentTime) > 0.05) {
-        el.currentTime = playback.currentTime
+      const target = useMediaStore.getState().playback.currentTime
+      if (el.currentTime !== target) {
+        el.currentTime = target
       }
     } catch {
       /* metadata may not be ready yet */
     }
-  }, [playback.seekEpoch, getActiveElement, playback.currentTime])
+  }, [playback.seekEpoch, getActiveElement, mediaPath])
 
   // Publish time/duration from the master element
   const handleTimeUpdate = (): void => {
@@ -169,51 +147,15 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     }
   }
 
-  const handlePlayPause = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    togglePlaybackPlaying()
-  }
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const val = parseFloat(e.target.value)
-    seekPlayback(val)
-    const el = getActiveElement()
-    if (el) {
-      el.currentTime = val
-    }
-  }
-
-  const handleSkipBack = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    const next = Math.max(0, playback.currentTime - 10)
-    seekPlayback(next)
-    const el = getActiveElement()
-    if (el) el.currentTime = next
-  }
-
-  const handleSkipForward = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    const next = Math.min(playback.duration || playback.currentTime + 10, playback.currentTime + 10)
-    seekPlayback(next)
-    const el = getActiveElement()
-    if (el) el.currentTime = next
-  }
-
-  const handleMuteToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    togglePlaybackMuted()
-  }
-
-  const handleLoopToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    togglePlaybackLooping()
+  const handleSeek = (seconds: number): void => {
+    seekPlayback(seconds)
   }
 
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
   const outputAspectRatio = useSettingsStore((s) => s.outputAspectRatio)
   const resolvedAspectRatio = resolveOutputAspectRatio(outputAspectRatio)
   const frameBox = fitAspectBox({
-    maxWidth: slotSize.width > 0 ? Math.min(420, slotSize.width) : 420,
+    maxWidth: slotSize.width > 0 ? slotSize.width : 420,
     maxHeight: slotSize.height > 0 ? slotSize.height : 240,
     ratio: resolvedAspectRatio.ratio
   })
@@ -252,38 +194,29 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden bg-background select-none">
       <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between gap-xs shrink-0">
-        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary min-w-0 truncate">
-          Media Preview: {mediaTitle}
-          {sameMediaIsLive && (
-            <span className="ml-xs text-status-live text-[9px] font-bold">● LIVE</span>
-          )}
+        <span
+          title={mediaTitle}
+          className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary"
+        >
+          {mediaTitle}
         </span>
-        <div className="flex items-center gap-xs shrink-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onGoLive}
-            className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-status-live hover:bg-status-live-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
-          >
-            <Play size={10} weight="fill" />
-            <span>Go Live</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-transparent hover:bg-background-secondary text-text-muted hover:text-text-primary px-sm py-[2px] rounded-md cursor-pointer border border-border-subtle flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
-          >
-            <X size={10} />
-            <span>Exit Preview</span>
-          </Button>
-        </div>
+        {sameMediaIsLive && <span className="text-xs font-semibold text-status-live">Live</span>}
+        <GoLiveButton onClick={onGoLive} />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          title="Exit Preview"
+          aria-label="Exit Preview"
+          className="size-7 shrink-0 p-0"
+        >
+          <X size={15} />
+        </Button>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-md bg-background-secondary/10 overflow-hidden">
-        <div className="w-full max-w-[420px] h-full min-h-0 flex flex-col justify-center gap-xs">
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-md bg-background-secondary/50 overflow-hidden">
+        <div className="w-full h-full min-h-0 flex flex-col justify-center gap-xs">
           <div
             ref={frameSlotRef}
             className="flex-1 min-h-0 w-full flex items-center justify-center"
@@ -295,7 +228,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
                 height: frameBox.height,
                 aspectRatio: resolvedAspectRatio.cssAspectRatio
               }}
-              className="relative max-w-full max-h-full bg-black border border-border rounded-lg flex items-center justify-center p-sm shadow-md overflow-hidden"
+              className="relative max-w-full max-h-full bg-black border border-border rounded-lg flex items-center justify-center  overflow-hidden"
             >
               {isVideo && (
                 <video
@@ -315,8 +248,8 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
               {isAudio && (
                 <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-background-secondary/40 gap-2xs">
-                  <span className="text-2xl">🎵</span>
-                  <span className="text-[10px] text-text-muted font-mono">{mediaTitle}</span>
+                  <MusicNotes size={32} className="text-white" aria-hidden />
+                  <span className="max-w-full truncate px-3 text-xs text-white">{mediaTitle}</span>
                   <audio
                     key={normalizedPath}
                     ref={audioRef}
@@ -345,113 +278,14 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
           </div>
 
           {(isVideo || isAudio) && (
-            <div
-              className="flex flex-col gap-2xs mt-2xs shrink-0"
-              data-testid="media-preview-transport"
-            >
-              <div className="flex items-center gap-xs">
-                <span className="text-[8px] font-mono text-text-muted select-none w-8 text-right">
-                  {formatTime(playback.currentTime)}
-                </span>
-                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range for media scrubber */}
-                <input
-                  type="range"
-                  min={0}
-                  max={playback.duration || 100}
-                  value={playback.currentTime}
-                  onChange={handleSeek}
-                  className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/10 accent-action-primary focus:outline-none"
-                  style={{
-                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.1) 100%)`
-                  }}
-                />
-                <span className="text-[8px] font-mono text-text-muted select-none w-8">
-                  {formatTime(playback.duration)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-center gap-sm mt-3xs">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLoopToggle}
-                  title={playback.isLooping ? 'Disable Loop' : 'Enable Loop'}
-                  className={`h-auto min-h-0 [&_svg]:size-[unset] bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90 ${
-                    playback.isLooping
-                      ? 'text-action-primary font-bold'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  <Repeat size={12} weight="bold" />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSkipBack}
-                  title="Skip back 10s"
-                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
-                >
-                  <SkipBack size={14} weight="fill" />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handlePlayPause}
-                  title={playback.isPlaying ? 'Pause' : 'Play'}
-                  className="h-7 min-h-0 [&_svg]:size-[unset] w-7 rounded-full bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white flex items-center justify-center shadow cursor-pointer border-0 active:scale-90 transition-all"
-                >
-                  {playback.isPlaying ? (
-                    <Pause size={12} weight="fill" />
-                  ) : (
-                    <Play size={12} weight="fill" />
-                  )}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSkipForward}
-                  title="Skip forward 10s"
-                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
-                >
-                  <SkipForward size={14} weight="fill" />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleMuteToggle}
-                  title={
-                    sameMediaIsLive
-                      ? playback.isMuted
-                        ? 'Unmute Live'
-                        : 'Mute Live'
-                      : playback.isMuted
-                        ? 'Unmute'
-                        : 'Mute'
-                  }
-                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
-                >
-                  {playback.isMuted ? (
-                    <SpeakerSimpleSlash size={12} weight="bold" />
-                  ) : (
-                    <SpeakerSimpleHigh size={12} weight="bold" />
-                  )}
-                </Button>
-              </div>
-              {sameMediaIsLive && (
-                <p className="text-[8px] text-text-muted text-center mt-3xs">
-                  Controls apply to Live output · workspace preview is silent while live
-                </p>
-              )}
-            </div>
+            <MediaTransport
+              playback={playback}
+              sameMediaIsLive={sameMediaIsLive}
+              onPlayPause={togglePlaybackPlaying}
+              onLoop={togglePlaybackLooping}
+              onMute={togglePlaybackMuted}
+              onSeek={handleSeek}
+            />
           )}
         </div>
       </div>

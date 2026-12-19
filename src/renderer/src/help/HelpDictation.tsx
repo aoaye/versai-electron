@@ -1,3 +1,4 @@
+import { Microphone, Stop } from '@phosphor-icons/react'
 import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button'
 import workletUrl from '../audio/pcmCaptureProcessor.js?url&no-inline'
@@ -96,6 +97,10 @@ export function HelpDictation({ onText }: { onText: (text: string) => void }): R
       <Button
         type="button"
         size="sm"
+        variant={phase === 'listening' ? 'danger' : 'ghost'}
+        leftIcon={
+          phase === 'listening' ? <Stop size={16} weight="fill" /> : <Microphone size={16} />
+        }
         disabled={phase === 'requesting' || phase === 'transcribing'}
         onClick={() => (phase === 'listening' ? finish.current() : void start())}
       >

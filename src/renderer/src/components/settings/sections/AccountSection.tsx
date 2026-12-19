@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { Button, InfoTooltip, useToast } from '../../ui'
 import {
   SettingsSectionChrome,
@@ -9,29 +9,18 @@ import {
 import { isSettingsRowVisible } from '../settingsSearch'
 import { useEntitlementStore } from '../../../stores/entitlementStore'
 import {
-  FIXTURE_ENTITLEMENT_SCENARIOS,
   canSelfManageBilling,
   formatEntitlementLifecycleLabel,
   formatEntitlementOperationalLabel,
   formatTimestampMs,
   isEstimatedUsage,
-  resolveEntitlementOperationalState,
-  type FixtureEntitlementScenario
+  resolveEntitlementOperationalState
 } from '../../../../../shared/entitlements'
 import { formatCapabilityLockMessage } from '../../../../../shared/capabilities/enforce'
 import { explainCapabilityDecision } from '../../../../../shared/capabilities/enforce'
 
 export interface AccountSectionProps {
   matchingIds: Set<string> | null
-}
-
-function contextLine(label: string, value: string | null): React.ReactNode {
-  return (
-    <div className="flex gap-xs text-[11px]">
-      <span className="text-text-muted w-24 shrink-0">{label}</span>
-      <span className="text-text-secondary font-mono break-all">{value ?? '—'}</span>
-    </div>
-  )
 }
 
 export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) => {
@@ -41,20 +30,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
   const receivedAtMs = useEntitlementStore((s) => s.receivedAtMs)
   const [refreshBusy, setRefreshBusy] = useState(false)
   const [manageBusy, setManageBusy] = useState(false)
-  const [fixtureBusy, setFixtureBusy] = useState(false)
-  const [fixturesAllowed, setFixturesAllowed] = useState(false)
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
-
-  useEffect(() => {
-    let cancelled = false
-    void window.api.entitlements.fixturesAllowed?.().then((res) => {
-      if (cancelled || !res.success) return
-      setFixturesAllowed(res.data === true)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const denied = useMemo(() => {
     return Object.values(snapshot.decisions)
@@ -91,23 +67,6 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
     }
   }, [snapshot.product, toast])
 
-  const applyFixture = useCallback(
-    async (scenario: FixtureEntitlementScenario) => {
-      setFixtureBusy(true)
-      try {
-        const res = await window.api.entitlements.setFixtureScenario(scenario)
-        if (!res.success) {
-          toast(res.error?.message ?? 'Fixture scenario failed', 'danger')
-          return
-        }
-        if (res.data) useEntitlementStore.getState().setSnapshot(res.data)
-      } finally {
-        setFixtureBusy(false)
-      }
-    },
-    [toast]
-  )
-
   const lifecycleLabel = formatEntitlementLifecycleLabel(snapshot.product.lifecycle)
   const nowMs = receivedAtMs > 0 ? receivedAtMs : (snapshot.issuedAtMs ?? 0)
   const operational = resolveEntitlementOperationalState(snapshot, nowMs)
@@ -116,7 +75,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
   return (
     <SettingsSectionChrome
       title="Account"
-      description="Plan status, entitlement freshness, and included capabilities."
+      description="Review your plan, included features and usage."
     >
       <SettingsGroup visible={show('account-plan')}>
         <SettingsRow id="account-plan" visible={show('account-plan')}>
@@ -161,17 +120,6 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
                 }
               />
             </div>
-
-            {fixturesAllowed ? (
-              <div className="flex flex-col gap-3xs" aria-label="Entitlement context">
-                {contextLine('Account', snapshot.context.accountId)}
-                {contextLine('Organization', snapshot.context.organizationId)}
-                {contextLine('Location', snapshot.context.locationId)}
-                {contextLine('Device', snapshot.context.deviceId)}
-                {contextLine('Provider', snapshot.providerKind)}
-                {contextLine('Catalogue', snapshot.catalogueRevision)}
-              </div>
-            ) : null}
 
             {snapshot.errorDetail ? (
               <p className="text-[11px] text-status-danger" role="alert">
@@ -240,8 +188,6 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
                     data-capability-key={d.key}
                     data-capability-reason={d.reason}
                   >
-                    <span className="font-mono text-text-primary">{d.key}</span>
-                    <span className="text-text-muted"> — </span>
                     <span className="text-text-secondary">
                       {formatCapabilityLockMessage(explanation)}
                     </span>
@@ -280,34 +226,6 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
           </ul>
         </SettingsRow>
       </SettingsGroup>
-
-      {fixturesAllowed ? (
-        <SettingsRow id="account-fixture" visible={show('account-fixture')}>
-          <label className="text-xs font-semibold text-text-secondary">
-            Entitlement fixture scenarios
-          </label>
-          <p className="text-[10px] text-text-muted mb-2xs">
-            Development / QA only — hidden in packaged builds.
-          </p>
-          <div className="flex flex-wrap gap-2xs" data-testid="account-fixture-scenarios">
-            {FIXTURE_ENTITLEMENT_SCENARIOS.map((scenario) => (
-              <Button
-                key={scenario}
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={fixtureBusy}
-                className="text-[10px] h-auto py-3xs"
-                data-testid={`account-fixture-${scenario}`}
-                data-lifecycle-scenario={scenario}
-                onClick={() => void applyFixture(scenario)}
-              >
-                {scenario.replace(/_/g, ' ')}
-              </Button>
-            ))}
-          </div>
-        </SettingsRow>
-      ) : null}
     </SettingsSectionChrome>
   )
 }

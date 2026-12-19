@@ -110,6 +110,30 @@ describe('useOutputPayloadSync', () => {
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(afterUnmount)
   })
 
+  it('does not let a delayed initial window list override a newer program audio owner', async () => {
+    const api = stubApi()
+    let notify!: (state: { audience: boolean; stage: boolean; stream: boolean }) => void
+    Object.assign(window.api.window, {
+      onOutputWindowsChanged: (callback: typeof notify) => {
+        notify = callback
+        return () => {}
+      },
+      getOpenOutputWindows: async () => ({
+        success: true,
+        data: { audience: false, stage: false, stream: false }
+      })
+    })
+    const { unmount } = renderHook(() => useOutputPayloadSync())
+    act(() => notify({ audience: true, stage: false, stream: false }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    flushRaf()
+    expect(useOutputStore.getState().openOutputWindows.audience).toBe(true)
+    expect(api.audience.sendSyncPayload.mock.calls.at(-1)?.[0].muteProgramAudio).toBe(false)
+    unmount()
+  })
+
   it('threads live ProjectItem.type into payload template resolution', () => {
     const api = stubApi()
     act(() => {

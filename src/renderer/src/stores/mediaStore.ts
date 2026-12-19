@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { mediaPathsMatch } from '../../../shared/mediaPath'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
 import { ToastType, ToastItem } from '../components/ui/Toast'
 
@@ -49,9 +50,9 @@ export interface MediaState {
   fetchUsageLists: (limit?: number) => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
   logUsage: (id: string) => Promise<void>
-  createFolder: (name: string) => Promise<void>
-  deleteFolder: (id: string) => Promise<void>
-  renameFolder: (id: string, name: string) => Promise<void>
+  createFolder: (name: string) => Promise<boolean>
+  deleteFolder: (id: string) => Promise<boolean>
+  renameFolder: (id: string, name: string) => Promise<boolean>
   importFiles: (toastApi: {
     toast: (message: string, type?: ToastType, duration?: number) => string
     updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
@@ -63,10 +64,14 @@ export interface MediaState {
       updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
     }
   ) => Promise<void>
-  deleteItem: (id: string) => Promise<void>
-  renameItem: (id: string, title: string) => Promise<void>
-  reprocessMetadata: (id: string) => Promise<void>
-  updateOptions: (id: string, loop: boolean, preload: 'auto' | 'metadata' | 'none') => Promise<void>
+  deleteItem: (id: string) => Promise<boolean>
+  renameItem: (id: string, title: string) => Promise<boolean>
+  reprocessMetadata: (id: string) => Promise<boolean>
+  updateOptions: (
+    id: string,
+    loop: boolean,
+    preload: 'auto' | 'metadata' | 'none'
+  ) => Promise<boolean>
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
@@ -92,9 +97,32 @@ export interface MediaState {
 function isPreviewSyncedWithLive(
   state: Pick<MediaState, 'previewBackgroundMedia' | 'liveBackgroundMedia'>
 ): boolean {
-  const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-  const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-  return !!previewNorm && !!liveNorm && previewNorm === liveNorm
+  return mediaPathsMatch(state.previewBackgroundMedia, state.liveBackgroundMedia)
+}
+
+function initialPlayback(state: MediaState, path: string, preview: boolean): MediaPlaybackState {
+  const match = (item: MediaInfo): boolean => mediaPathsMatch(item.filePath, path)
+  const item = state.mediaList.find(match) ?? state.recentUploads.find(match)
+  const background = item?.mediaType === 'background'
+  return {
+    ...createDefaultPlayback(),
+    isLooping: item?.loop != null ? Boolean(item.loop) : background,
+    isMuted: preview || background
+  }
+}
+
+async function commitMediaChange(
+  write: () => Promise<{ success: boolean }>,
+  refresh: () => Promise<void>
+): Promise<boolean> {
+  try {
+    if (!(await write()).success) return false
+    await refresh()
+    return true
+  } catch (error) {
+    console.error('Media change failed:', error)
+    return false
+  }
 }
 
 export const useMediaStore = create<MediaState>((set, get) => ({
@@ -273,207 +301,36 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     else if (activeCategory === 'images') mediaType = 'image'
     else if (activeCategory === 'audio') mediaType = 'audio'
 
-    if (!mediaType) return
-
-    try {
-      const res = await window.api.media.createFolder(name, mediaType, currentFolderId)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to create folder:', e)
-    }
+    if (!mediaType) return false
+    return commitMediaChange(
+      () => window.api.media.createFolder(name, mediaType, currentFolderId),
+      get().fetchCategoryContents
+    )
   },
 
-  deleteFolder: async (id) => {
-    try {
-      const res = await window.api.media.deleteFolder(id)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to delete folder:', e)
-    }
-  },
+  deleteFolder: (id) =>
+    commitMediaChange(() => window.api.media.deleteFolder(id), get().fetchCategoryContents),
 
-  renameFolder: async (id, name) => {
-    try {
-      const res = await window.api.media.renameFolder(id, name)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to rename folder:', e)
-    }
-  },
+  renameFolder: (id, name) =>
+    commitMediaChange(() => window.api.media.renameFolder(id, name), get().fetchCategoryContents),
 
-  importFiles: async (toastApi) => {
-    const { activeCategory, currentFolderId } = get()
-    let mediaType: 'image' | 'video' | 'audio' | 'background' | null = null
-    if (activeCategory === 'loops') mediaType = 'background'
-    else if (activeCategory === 'videos') mediaType = 'video'
-    else if (activeCategory === 'images') mediaType = 'image'
-    else if (activeCategory === 'audio') mediaType = 'audio'
+  importFiles: async (toasts) => importMedia(get(), toasts),
+  importFromPaths: async (paths, toasts) => importMedia(get(), toasts, paths),
 
-    if (!mediaType) return
+  deleteItem: (id) =>
+    commitMediaChange(() => window.api.media.deleteItem(id), get().fetchCategoryContents),
 
-    // Spawn a persistent progress toast (duration=0 means it stays until updated)
-    const toastId = toastApi.toast('Preparing import...', 'info', 0)
+  renameItem: (id, title) =>
+    commitMediaChange(() => window.api.media.renameItem(id, title), get().fetchCategoryContents),
 
-    // Listen for per-file progress events from the main process
-    const removeListener = window.api.media.onImportProgress((data) => {
-      if (data.phase === 'complete') {
-        toastApi.updateToast(toastId, {
-          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
-          type: 'success',
-          progress: 100,
-          duration: 3000
-        })
-        removeListener()
-        get().fetchCategoryContents()
-      } else if (data.phase === 'copying') {
-        toastApi.updateToast(toastId, {
-          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      } else if (data.phase === 'processing') {
-        toastApi.updateToast(toastId, {
-          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      }
-    })
+  reprocessMetadata: (id) =>
+    commitMediaChange(() => window.api.media.reprocessMetadata(id), get().fetchCategoryContents),
 
-    try {
-      const res = await window.api.media.importFiles(mediaType, currentFolderId)
-      if (!res.success) {
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: `${res.error?.message || 'Import failed'}. Retry Import File or check the path.`,
-          type: 'danger',
-          progress: undefined,
-          duration: 4500
-        })
-      } else if (res.data && res.data.length === 0) {
-        // User cancelled the dialog
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: 'Import cancelled',
-          type: 'warning',
-          progress: undefined,
-          duration: 2000
-        })
-      }
-    } catch (e) {
-      removeListener()
-      const message = e instanceof Error ? e.message : String(e)
-      toastApi.updateToast(toastId, {
-        message: `Import error: ${message}. Retry Import File or check the path.`,
-        type: 'danger',
-        progress: undefined,
-        duration: 4500
-      })
-      console.error('Failed to import files:', e)
-    }
-  },
-
-  importFromPaths: async (filePaths, toastApi) => {
-    if (!filePaths || filePaths.length === 0) return
-    const { activeCategory, currentFolderId } = get()
-    let mediaType: 'image' | 'video' | 'audio' | 'background' | undefined = undefined
-    if (activeCategory === 'loops') mediaType = 'background'
-    else if (activeCategory === 'videos') mediaType = 'video'
-    else if (activeCategory === 'images') mediaType = 'image'
-    else if (activeCategory === 'audio') mediaType = 'audio'
-
-    const toastId = toastApi.toast('Preparing file import...', 'info', 0)
-
-    const removeListener = window.api.media.onImportProgress((data) => {
-      if (data.phase === 'complete') {
-        toastApi.updateToast(toastId, {
-          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
-          type: 'success',
-          progress: 100,
-          duration: 3000
-        })
-        removeListener()
-        get().fetchCategoryContents()
-      } else if (data.phase === 'copying') {
-        toastApi.updateToast(toastId, {
-          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      } else if (data.phase === 'processing') {
-        toastApi.updateToast(toastId, {
-          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
-          progress: data.progress
-        })
-      }
-    })
-
-    try {
-      const res = await window.api.media.importFromPaths(filePaths, mediaType, currentFolderId)
-      if (!res.success) {
-        removeListener()
-        toastApi.updateToast(toastId, {
-          message: `${res.error?.message || 'Import failed'}. Retry drop/import or check the path.`,
-          type: 'danger',
-          progress: undefined,
-          duration: 4500
-        })
-      }
-    } catch (e) {
-      removeListener()
-      const message = e instanceof Error ? e.message : String(e)
-      toastApi.updateToast(toastId, {
-        message: `Import error: ${message}. Retry drop/import or check the path.`,
-        type: 'danger',
-        progress: undefined,
-        duration: 4500
-      })
-      console.error('Failed to import dropped files:', e)
-    }
-  },
-
-  deleteItem: async (id) => {
-    try {
-      const res = await window.api.media.deleteItem(id)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to delete item:', e)
-    }
-  },
-
-  renameItem: async (id, title) => {
-    try {
-      const res = await window.api.media.renameItem(id, title)
-      if (res.success) {
-        await get().fetchCategoryContents()
-      }
-    } catch (e) {
-      console.error('Failed to rename item:', e)
-    }
-  },
-
-  reprocessMetadata: async (id) => {
-    try {
-      await window.api.media.reprocessMetadata(id)
-      await get().fetchCategoryContents()
-    } catch (e) {
-      console.error('Failed to reprocess metadata:', e)
-    }
-  },
-
-  updateOptions: async (id, loop, preload) => {
-    try {
-      await window.api.media.updateOptions(id, loop, preload)
-      await get().fetchCategoryContents()
-    } catch (e) {
-      console.error('Failed to update media options:', e)
-    }
-  },
+  updateOptions: (id, loop, preload) =>
+    commitMediaChange(
+      () => window.api.media.updateOptions(id, loop, preload),
+      get().fetchCategoryContents
+    ),
 
   setPreviewBackgroundMedia: (previewBackgroundMedia) => {
     const prev = get().previewBackgroundMedia
@@ -494,20 +351,13 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       return
     }
 
-    // Resolve default loop from library metadata when available
-    const norm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const item = [...get().mediaList, ...get().recentUploads].find(
-      (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-    )
-    const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
-
+    const state = get()
+    // Reopening the on-air clip should adopt its current transport, never restart it.
     set({
       previewBackgroundMedia,
-      playback: {
-        ...createDefaultPlayback(),
-        isLooping: defaultLoop ?? true,
-        isMuted: true
-      }
+      playback: mediaPathsMatch(previewBackgroundMedia, state.liveBackgroundMedia)
+        ? { ...state.livePlayback }
+        : initialPlayback(state, previewBackgroundMedia, true)
     })
   },
   setLiveBackgroundMedia: (liveBackgroundMedia) =>
@@ -515,24 +365,17 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       if (!liveBackgroundMedia) {
         return {
           liveBackgroundMedia: '',
-          livePlayback: {
-            ...state.livePlayback,
-            isPlaying: false
-          }
+          livePlayback: { ...state.livePlayback, isPlaying: false }
         }
       }
-      const norm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const item = [...state.mediaList, ...state.recentUploads].find(
-        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-      )
-      const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
+      if (mediaPathsMatch(state.liveBackgroundMedia, liveBackgroundMedia)) return state
+      const livePlayback = initialPlayback(state, liveBackgroundMedia, false)
       return {
         liveBackgroundMedia,
-        livePlayback: {
-          ...createDefaultPlayback(),
-          isLooping: defaultLoop ?? true,
-          isMuted: item?.mediaType === 'background'
-        }
+        livePlayback,
+        ...(mediaPathsMatch(state.previewBackgroundMedia, liveBackgroundMedia)
+          ? { playback: { ...livePlayback, seekEpoch: state.playback.seekEpoch + 1 } }
+          : {})
       }
     }),
   goLiveBackgroundMedia: () =>
@@ -577,32 +420,9 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         : { playback: nextPlayback }
     }),
 
-  togglePlaybackPlaying: () =>
-    set((state) => {
-      const isPlaying = !state.playback.isPlaying
-      const nextPlayback = { ...state.playback, isPlaying }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isPlaying } }
-        : { playback: nextPlayback }
-    }),
-
-  togglePlaybackMuted: () =>
-    set((state) => {
-      const isMuted = !state.playback.isMuted
-      const nextPlayback = { ...state.playback, isMuted }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isMuted } }
-        : { playback: nextPlayback }
-    }),
-
-  togglePlaybackLooping: () =>
-    set((state) => {
-      const isLooping = !state.playback.isLooping
-      const nextPlayback = { ...state.playback, isLooping }
-      return isPreviewSyncedWithLive(state)
-        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isLooping } }
-        : { playback: nextPlayback }
-    }),
+  togglePlaybackPlaying: () => get().setPlayback({ isPlaying: !get().playback.isPlaying }),
+  togglePlaybackMuted: () => get().setPlayback({ isMuted: !get().playback.isMuted }),
+  togglePlaybackLooping: () => get().setPlayback({ isLooping: !get().playback.isLooping }),
 
   setLivePlayback: (partial) =>
     set((state) => {
@@ -633,29 +453,75 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }),
 
   toggleLivePlaybackPlaying: () =>
-    set((state) => {
-      const isPlaying = !state.livePlayback.isPlaying
-      const nextLive = { ...state.livePlayback, isPlaying }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isPlaying } }
-        : { livePlayback: nextLive }
-    }),
-
-  toggleLivePlaybackMuted: () =>
-    set((state) => {
-      const isMuted = !state.livePlayback.isMuted
-      const nextLive = { ...state.livePlayback, isMuted }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isMuted } }
-        : { livePlayback: nextLive }
-    }),
-
+    get().setLivePlayback({ isPlaying: !get().livePlayback.isPlaying }),
+  toggleLivePlaybackMuted: () => get().setLivePlayback({ isMuted: !get().livePlayback.isMuted }),
   toggleLivePlaybackLooping: () =>
-    set((state) => {
-      const isLooping = !state.livePlayback.isLooping
-      const nextLive = { ...state.livePlayback, isLooping }
-      return isPreviewSyncedWithLive(state)
-        ? { livePlayback: nextLive, playback: { ...state.playback, isLooping } }
-        : { livePlayback: nextLive }
-    })
+    get().setLivePlayback({ isLooping: !get().livePlayback.isLooping })
 }))
+
+// Progress events are shared. Wait for the invocation result to count saved files,
+// since a dropped path may have been skipped or the picker may have been cancelled.
+let importingMedia = false
+async function importMedia(
+  state: MediaState,
+  { toast, updateToast }: Parameters<MediaState['importFiles']>[0],
+  paths?: string[]
+): Promise<void> {
+  const { activeCategory, currentFolderId } = state
+  const types = {
+    loops: 'background',
+    videos: 'video',
+    images: 'image',
+    audio: 'audio',
+    recent: undefined,
+    themes: undefined,
+    slides: undefined
+  } as const
+  const type = types[activeCategory]
+  if (paths ? !paths.length : !type) return
+  if (importingMedia) {
+    toast('Wait for the current media import to finish.', 'info')
+    return
+  }
+  importingMedia = true
+  const id = toast('Preparing media import…', 'info', 0)
+  let unsubscribe: (() => void) | undefined
+  try {
+    unsubscribe = window.api.media.onImportProgress((data) => {
+      if (data.phase === 'copying' || data.phase === 'processing')
+        updateToast(id, {
+          message: `${data.phase === 'copying' ? 'Copying' : 'Processing'} ${data.fileName} (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+    })
+    const response = paths
+      ? await window.api.media.importFromPaths(paths, type, currentFolderId)
+      : await window.api.media.importFiles(type!, currentFolderId)
+    if (!response.success || !response.data)
+      throw new Error(response.error?.message || 'Could not import media.')
+    const saved = response.data.length
+    const skipped = (paths?.length ?? saved) - saved
+    const summary = `Imported ${saved} file${saved === 1 ? '' : 's'}.`
+    updateToast(id, {
+      message: skipped
+        ? summary + ` Skipped ${skipped}. Check the file type and selected category.`
+        : saved
+          ? summary
+          : 'Import cancelled.',
+      type: skipped ? 'warning' : saved ? 'success' : 'info',
+      duration: skipped ? 6000 : saved ? 3000 : 1500,
+      progress: undefined
+    })
+  } catch (error) {
+    updateToast(id, {
+      message: `Import stopped. ${error instanceof Error ? error.message : String(error)} Check the library before retrying.`,
+      type: 'danger',
+      duration: 6000,
+      progress: undefined
+    })
+  } finally {
+    importingMedia = false
+    unsubscribe?.()
+    void state.fetchCategoryContents()
+  }
+}

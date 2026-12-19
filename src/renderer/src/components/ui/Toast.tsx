@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 import {
   ToastProvider as RadixToastProvider,
   ToastViewport,
@@ -51,97 +51,115 @@ const typeStyles: Record<ToastType, string> = {
   danger: 'bg-background-elevated border-action-danger text-action-danger border-l-4'
 }
 
-export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [toasts, setToasts] = useState<ToastItem[]>([])
+const MAX_VISIBLE = 3
 
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id))
+interface Notice extends ToastItem {
+  repetitions: number
+  revision: number
+}
+
+// Mount only for visible notices. Progress changes leave the deadline alone.
+function DismissTimer({ notice, remove }: { notice: Notice; remove: (id: string) => void }): null {
+  const { id, revision, duration, isPersistent } = notice
+  useEffect(() => {
+    if (isPersistent) return
+    const timer = window.setTimeout(() => remove(id), duration)
+    return () => window.clearTimeout(timer)
+  }, [id, revision, duration, isPersistent, remove])
+  return null
+}
+
+export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Callers need an ID synchronously, including two calls in the same React batch.
+  const queue = useRef<Notice[]>([])
+  const [visible, setVisible] = useState<Notice[]>([])
+  const publish = useCallback((items: Notice[]) => {
+    queue.current = items
+    setVisible(items.slice(0, MAX_VISIBLE))
   }, [])
 
-  const toast = useCallback(
-    (
-      message: string,
-      type: ToastType = 'info',
-      durationOrOptions: number | ToastOptions = 3000
-    ) => {
-      const id = Math.random().toString(36).substring(2, 9)
-      const duration =
-        typeof durationOrOptions === 'number'
-          ? durationOrOptions
-          : (durationOrOptions.duration ?? 3000)
-      const icon = typeof durationOrOptions === 'object' ? durationOrOptions.icon : undefined
-      const isPersistent = duration === 0
-      const replacementKey =
-        typeof durationOrOptions === 'object' ? durationOrOptions.replacementKey : undefined
-      const newToast: ToastItem = {
-        id,
+  const removeToast = useCallback(
+    (id: string) => {
+      publish(queue.current.filter((item) => item.id !== id))
+    },
+    [publish]
+  )
+
+  const toast = useCallback<ToastContextType['toast']>(
+    (message, type = 'info', options = 3000) => {
+      const {
+        duration = 3000,
+        replacementKey,
+        icon
+      } = typeof options === 'number' ? { duration: options } : options
+      // Unkeyed persistent notifications are independent jobs, even when two
+      // imports start with identical text. Each caller must own its progress ID.
+      const existing = queue.current.find((item) =>
+        replacementKey
+          ? item.replacementKey === replacementKey
+          : duration !== 0 &&
+            !item.replacementKey &&
+            !item.isPersistent &&
+            item.message === message &&
+            item.type === type
+      )
+      const notice: Notice = {
+        id: existing?.id ?? crypto.randomUUID(),
         message,
         type,
         duration,
-        isPersistent,
+        replacementKey,
         icon,
-        replacementKey
+        isPersistent: duration === 0,
+        repetitions:
+          existing?.message === message && existing.type === type ? existing.repetitions + 1 : 1,
+        revision: (existing?.revision ?? 0) + 1
       }
-      setToasts((prev) => [
-        ...(replacementKey ? prev.filter((item) => item.replacementKey !== replacementKey) : prev),
-        newToast
-      ])
-
-      if (!isPersistent) {
-        setTimeout(() => {
-          removeToast(id)
-        }, duration)
-      }
-      return id
+      publish(
+        existing
+          ? queue.current.map((item) => (item === existing ? notice : item))
+          : [...queue.current, notice]
+      )
+      return notice.id
     },
-    [removeToast]
+    [publish]
   )
 
-  const updateToast = useCallback(
-    (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => {
-      setToasts((prev) =>
-        prev.map((t) => {
-          if (t.id === id) {
-            const merged = { ...t, ...updates }
-            if (updates.duration !== undefined && updates.duration > 0 && t.isPersistent) {
-              merged.isPersistent = false
-              setTimeout(() => {
-                removeToast(id)
-              }, updates.duration)
-            }
-            return merged
-          }
-          return t
+  const updateToast = useCallback<ToastContextType['updateToast']>(
+    (id, updates) => {
+      publish(
+        queue.current.map((item) => {
+          if (item.id !== id) return item
+          const next = { ...item, ...updates }
+          if (updates.duration !== undefined) next.isPersistent = updates.duration === 0
+          if (updates.duration !== undefined || next.isPersistent !== item.isPersistent)
+            next.revision++
+          if (next.message !== item.message || next.type !== item.type) next.repetitions = 1
+          return next
         })
       )
     },
-    [removeToast]
-  )
-
-  const dismissToast = useCallback(
-    (id: string) => {
-      removeToast(id)
-    },
-    [removeToast]
+    [publish]
   )
 
   return (
-    <ToastContext.Provider value={{ toast, updateToast, dismissToast }}>
+    <ToastContext.Provider value={{ toast, updateToast, dismissToast: removeToast }}>
       <RadixToastProvider swipeDirection="right">
         {children}
-        {toasts.map((t) => (
+        {visible.map((t) => (
           <RadixToast
             key={t.id}
             open
-            duration={t.isPersistent ? Infinity : t.duration}
+            duration={Infinity}
             onOpenChange={(open) => {
               if (!open) removeToast(t.id)
             }}
             className={cn(
-              'pointer-events-auto w-fit max-w-full p-xs pl-sm rounded-r-md shadow-lg flex flex-col gap-xs',
+              'pointer-events-none w-fit max-w-full p-xs pl-sm rounded-r-md shadow-lg flex flex-col gap-xs',
               typeStyles[t.type || 'info']
             )}
           >
+            <DismissTimer notice={t} remove={removeToast} />
             <div className="flex items-center justify-between w-full gap-lg">
               <div className="flex items-center gap-xs min-w-0">
                 {t.icon ? (
@@ -152,10 +170,15 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 <ToastTitle className="text-xs font-semibold text-text-primary">
                   {t.message}
                 </ToastTitle>
+                {t.type === 'danger' && t.repetitions > 1 && (
+                  <span className="shrink-0 text-xs font-semibold tabular-nums">
+                    ×{t.repetitions}
+                  </span>
+                )}
               </div>
               <ToastClose
                 aria-label="Dismiss notification"
-                className="static opacity-100 relative right-0 top-0"
+                className="pointer-events-auto static opacity-100 relative right-0 top-0"
               />
             </div>
             {t.progress !== undefined && (

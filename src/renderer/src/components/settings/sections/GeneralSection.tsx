@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
+import { RecentPlans } from '../../workspace/RecentPlans'
 import { Trash } from '@phosphor-icons/react'
 import { Badge, Button, Input, SegmentedControl, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
-import type { PresentationMode, ProjectData, ProjectMetadata } from '../../../../../shared/types'
+import type { PresentationMode, ProjectMetadata } from '../../../../../shared/types'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
 import {
   SettingsSectionChrome,
@@ -15,16 +16,14 @@ import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface GeneralSectionProps {
   matchingIds: Set<string> | null
-  onProjectOpenSuccess: (project: ProjectData) => void
+  onOpenRecent: (project: ProjectMetadata) => Promise<boolean>
   onClose: () => void
-  onDismissLaunch?: () => void
 }
 
 export const GeneralSection: React.FC<GeneralSectionProps> = ({
   matchingIds,
-  onProjectOpenSuccess,
-  onClose,
-  onDismissLaunch
+  onOpenRecent,
+  onClose
 }) => {
   const { toast } = useToast()
   const {
@@ -40,10 +39,12 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     promptBeforeAutoStartService
   } = useSettingsStore()
 
+  const needsDirectory = isSettingsRowVisible('default-location', matchingIds)
+  const needsModels = isSettingsRowVisible('local-ai-assistant', matchingIds)
   const [resolvedDefaultDir, setResolvedDefaultDir] = useState<string>('')
 
   useEffect(() => {
-    if (defaultLocation?.trim()) return
+    if (!needsDirectory || defaultLocation?.trim()) return
     let cancelled = false
     void window.api?.project?.getDefaultDirectory?.().then((res) => {
       if (!cancelled && res?.success && res.data) {
@@ -53,7 +54,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     return () => {
       cancelled = true
     }
-  }, [defaultLocation])
+  }, [defaultLocation, needsDirectory])
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
@@ -75,6 +76,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   }, [])
 
   React.useEffect(() => {
+    if (!needsModels) return
     let cancelled = false
     const load = async (): Promise<void> => {
       const res = await window.api?.structuredGeneration?.listModels?.()
@@ -93,7 +95,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       cancelled = true
       unsub?.()
     }
-  }, [])
+  }, [needsModels])
 
   const handleInstallOrActivateSlm = async (modelId: string, installed: boolean): Promise<void> => {
     setSlmBusyModelId(modelId)
@@ -131,7 +133,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   return (
     <SettingsSectionChrome
       title="General"
-      description="Startup behavior, presentation mode, updates, and project defaults."
+      description="Startup behavior, presentation mode, updates, and plan defaults."
     >
       <SettingsGroup visible={show('startup')}>
         <SettingsRow id="startup" visible={show('startup')}>
@@ -147,8 +149,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             }
             items={[
               { id: 'dashboard', label: 'Dashboard' },
-              { id: 'last-project', label: 'Last Project' },
-              { id: 'new-project', label: 'New Project' }
+              { id: 'last-project', label: 'Last plan' },
+              { id: 'new-project', label: 'New plan' }
             ]}
           />
         </SettingsRow>
@@ -184,7 +186,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           id="auto-update"
           visible={show('auto-update')}
           htmlFor="auto-update-toggle"
-          label="Auto Updates"
+          label="Check for updates at startup"
+          tooltip="Requires a packaged build with a configured update feed. Use Help to check availability."
           checked={autoUpdate}
           onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
         />
@@ -216,7 +219,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         visible={show('default-location') || show('recent-projects') || show('custom-templates')}
       >
         <SettingsRow id="default-location" visible={show('default-location')}>
-          <SettingsFieldLabel label="Default Project Location" />
+          <SettingsFieldLabel label="Default plan folder" />
           <div className="flex gap-xs mt-2xs">
             <Input
               readOnly
@@ -243,60 +246,30 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
 
         <SettingsRow id="recent-projects" visible={show('recent-projects')}>
           <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-text-secondary">Recent Services</span>
+            <span className="text-xs font-semibold text-text-secondary">Recent plans</span>
             {recentProjects && recentProjects.length > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   clearRecentProjects()
-                  toast('Recent services history cleared', 'info')
+                  toast('Recent plans cleared', 'info')
                 }}
-                className="h-auto p-0 text-[10px] text-status-danger hover:underline hover:bg-transparent"
+                className="h-auto p-0 text-xs text-text-secondary hover:underline hover:bg-transparent"
               >
                 Clear History
               </Button>
             )}
           </div>
 
-          {recentProjects && recentProjects.length > 0 ? (
-            <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs">
-              {recentProjects.map((project: ProjectMetadata) => (
-                <div
-                  key={project.id}
-                  className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
-                >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
-                    <span className="font-semibold text-text-primary truncate">{project.name}</span>
-                    <span className="text-[10px] text-text-muted truncate font-mono">
-                      {project.path}
-                    </span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      const res = await window.api.project.open(project.path)
-                      if (res.success && res.data) {
-                        onProjectOpenSuccess(res.data)
-                        toast(`Opened plan: ${res.data.metadata.name}`, 'success')
-                        onClose()
-                        onDismissLaunch?.()
-                      } else {
-                        toast(res.error?.message || 'Failed to open plan', 'danger')
-                        const updated = recentProjects.filter((p) => p.path !== project.path)
-                        updateSettings({ recentProjects: updated })
-                      }
-                    }}
-                  >
-                    Open
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-text-muted italic">No recent services yet.</p>
-          )}
+          <div className="max-h-48 overflow-y-auto">
+            <RecentPlans
+              projects={recentProjects ?? []}
+              onOpen={async (project) => {
+                if (await onOpenRecent(project)) onClose()
+              }}
+            />
+          </div>
         </SettingsRow>
 
         <SettingsRow id="custom-templates" visible={show('custom-templates')}>
@@ -308,13 +281,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                   key={template.id}
                   className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
                 >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
-                    <span className="font-semibold text-text-primary truncate">
-                      {template.name}
-                    </span>
-                    <span className="text-[10px] text-text-muted truncate">
-                      {template.description}
-                    </span>
+                  <div className="flex flex-col min-w-0 flex-1 pr-sm">
+                    <span className="font-semibold text-text-primary">{template.name}</span>
+                    <span className="text-xs text-text-muted">{template.description}</span>
                   </div>
                   <Button
                     variant="ghost"
@@ -371,6 +340,10 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
               </div>
             ) : null}
           </div>
+          <p className="text-xs text-text-secondary">
+            Choose tools for editing songs. This download is separate from microphone transcription
+            and scripture search.
+          </p>
           <div
             className="flex flex-col gap-2xs border border-border-subtle rounded-md bg-background-field p-2xs"
             data-testid="settings-local-ai-assistant"
@@ -394,8 +367,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                       </span>
                       <span className="text-[10px] text-text-muted">
                         {entry.modelId === 'qwen3-1.7b'
-                          ? 'Balanced (~1.2 GB) — enables all 4 Song Editor AI tools'
-                          : 'Compact (~450 MB) — anomaly checks & theme suggestions'}
+                          ? 'Full editing (~1.2 GB) — lyric structure, slide grouping, checks and themes'
+                          : 'Review (~450 MB) — checks and theme suggestions'}
                       </span>
                     </div>
                     <div className="flex items-center gap-xs shrink-0">

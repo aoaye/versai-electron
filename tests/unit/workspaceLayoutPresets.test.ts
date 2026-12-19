@@ -1,3 +1,4 @@
+import { normalizeWorkspaceLayoutSnapshot } from '../../src/shared/workspaceLayoutSnapshot'
 import {
   BUILTIN_WORKFLOW_PRESET_IDS,
   createBuiltinWorkflowLayoutSnapshot,
@@ -8,6 +9,19 @@ import {
 } from '../../src/shared/workspaceLayoutPresets'
 
 describe('workspaceLayoutPresets (VRS-194)', () => {
+  it.each(BUILTIN_WORKFLOW_PRESET_IDS)(
+    'restores persisted %s through settings validation',
+    (id) => {
+      const snapshot = createBuiltinWorkflowLayoutSnapshot(id)
+      expect(normalizeWorkspaceLayoutSnapshot(snapshot)?.dockview).toEqual(snapshot.dockview)
+      expect(
+        normalizeWorkspaceLayoutSnapshot({
+          ...snapshot,
+          dockview: { ...snapshot.dockview, version: 999 }
+        })
+      ).toBeNull()
+    }
+  )
   it('creates builtin marker snapshots', () => {
     const snap = createBuiltinWorkflowLayoutSnapshot('planning-editing', 100)
     expect(snap.presetOrigin).toBe('default')
