@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { saveRevision, listRevisions, previewRevision } from '../../planCheckpoints'
 import { isValidProjectData } from '../../planValidation'
 import { ipcMain, dialog, app } from 'electron'
 import fs from 'fs/promises'
@@ -99,6 +101,46 @@ export function resolveDefaultProjectDirectory(
 }
 
 export function registerProjectHandlers(): void {
+  ipcMain.handle('project:checkpoint', wrapHandler(saveRevision))
+  ipcMain.handle('project:history', wrapHandler(listRevisions))
+  ipcMain.handle('project:previewCheckpoint', wrapHandler(previewRevision))
+  ipcMain.handle(
+    'project:duplicate',
+    wrapHandler(async (plan: ProjectData, name: string, date: string) => {
+      if (!isValidProjectData(plan) || !plan.slidesData || !plan.metadata.path)
+        throw new Error('Save this plan before duplicating it.')
+      const serviceDate = z.string().date().parse(date)
+      const title = z.string().trim().min(1).max(120).parse(name)
+      const filePath = path.join(
+        path.dirname(plan.metadata.path),
+        sanitizeProjectFilename(title) + ' ' + serviceDate + '.json'
+      )
+      const slidesData: ProjectData['slidesData'] = {}
+      const items = plan.items.map((item) => {
+        const id = randomUUID()
+        slidesData[id] = plan.slidesData[item.id] ?? []
+        const legacy =
+          item.type === 'song' && !item.librarySongId
+            ? /^song-(.+)-(\d+)$/.exec(item.id)?.[1]
+            : undefined
+        return { ...item, id, ...(legacy ? { librarySongId: legacy } : {}) }
+      })
+      const copy: ProjectData = {
+        metadata: {
+          id: 'project-' + randomUUID(),
+          name: title + ' ' + serviceDate,
+          path: filePath,
+          serviceDate,
+          lastModified: Date.now()
+        },
+        items,
+        slidesData
+      }
+      await createPlanFile(filePath, copy)
+      return copy
+    })
+  )
+
   ipcMain.handle(
     'project:getDefaultDirectory',
     wrapHandler(async () => {

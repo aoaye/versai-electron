@@ -13,7 +13,7 @@ const handlers = new Map<string, Handler>()
 jest.mock('electron', () => ({
   ipcMain: { handle: (name: string, handler: Handler) => handlers.set(name, handler) },
   dialog: {},
-  app: {}
+  app: { getPath: () => dir }
 }))
 jest.mock('../../../src/main/store', () => ({ getAppSettings: () => ({}) }))
 jest.mock('../../../src/main/diagnostics/logger', () => ({ log: {} }))
@@ -93,4 +93,64 @@ it('saves and reopens the pre-template Agenda after undo', async () => {
   const reopened = (await open(data!.metadata.path)).data!
   expect(reopened.items).toEqual(draft.items)
   expect(reopened.slidesData).toEqual(draft.slidesByItemId)
+})
+
+it('duplicates repeated songs with independent recovery, identity and slide mappings', async () => {
+  const { data } = await create()
+  const original: ProjectData = {
+    metadata: { ...data!.metadata, checkpointId: 'previous' },
+    items: ['a', 'b'].map((id) => ({
+      id,
+      title: 'Same song',
+      type: 'song',
+      librarySongId: 'song'
+    })),
+    slidesData: { a: [{ id: 'a1', text: 'Verse' }], b: [{ id: 'b1', text: 'Reprise' }] }
+  }
+  const duplicate = handlers.get('project:duplicate')!
+  const { data: copy } = await duplicate({}, original, 'Sunday', '2026-12-27')
+  expect(copy!.metadata.id).not.toBe(original.metadata.id)
+  expect(copy!.metadata.serviceDate).toBe('2026-12-27')
+  expect(copy!.metadata.checkpointId).toBeUndefined()
+  expect(copy!.items.map((i) => i.id)).not.toEqual(['a', 'b'])
+  expect(copy!.items.map((i) => copy!.slidesData[i.id][0].text)).toEqual(['Verse', 'Reprise'])
+  expect(copy!.items.map((i) => i.librarySongId)).toEqual(['song', 'song'])
+  expect((await duplicate({}, original, 'Sunday', '2026-12-27')).success).toBe(false)
+  expect((await duplicate({}, original, 'Sunday', '2026-02-31')).success).toBe(false)
+  const { resolveAutosaveDir } = await import('../../../src/main/autosaveService')
+  expect(resolveAutosaveDir(copy!.metadata)).not.toBe(resolveAutosaveDir(original.metadata))
+  expect((await open(copy!.metadata.path)).data).toEqual(copy)
+  expect((await open(original.metadata.path)).data?.items).toEqual([])
+})
+
+it('preserves frozen lyrics, provenance and missing asset warnings across named revisions', async () => {
+  const { saveRevision, listRevisions, previewRevision } =
+    await import('../../../src/main/planCheckpoints')
+  const { data } = await create()
+  const asset = path.join(dir, 'photo.jpg')
+  await fs.writeFile(asset, 'fixture')
+  const draft: ProjectData = {
+    metadata: data!.metadata,
+    items: [{ id: 'one', title: 'Song', type: 'song', songVersionId: 'v1', librarySongId: 's' }],
+    slidesData: { one: [{ id: 'a', text: 'Before', backgroundImage: asset }] }
+  }
+  const first = await saveRevision(draft, 'Rehearsal')
+  expect(first.parentId).toBeNull()
+  expect((await previewRevision(draft.metadata, first.id)).missing).toEqual([])
+  await fs.unlink(asset)
+  draft.metadata.checkpointId = first.id
+  draft.items[0].songVersionId = 'v2'
+  draft.slidesData.one[0].text = 'After'
+  const second = await saveRevision(draft, 'Rehearsal')
+  expect(second.parentId).toBe(first.id)
+  expect(await listRevisions(draft.metadata)).toHaveLength(2)
+  const previous = await previewRevision(draft.metadata, first.id)
+  expect(previous.items[0].songVersionId).toBe('v1')
+  expect(previous.slidesData.one[0].text).toBe('Before')
+  expect(previous.missing).toEqual([asset])
+  const other = { ...draft.metadata, id: 'other' }
+  expect(await listRevisions(other)).toEqual([])
+  await expect(previewRevision(other, first.id)).rejects.toThrow()
+  await expect(previewRevision(draft.metadata, '../outside')).rejects.toThrow()
+  await expect(saveRevision(draft, '   ')).rejects.toThrow()
 })

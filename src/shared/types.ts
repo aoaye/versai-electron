@@ -32,7 +32,23 @@ export interface DisplayInfo {
 
 // --- Project ---
 
+export interface RevisionInfo {
+  id: string
+  name: string
+  planId: string
+  parentId: string | null
+  createdAt: number
+  assets: string[]
+}
+
+export interface PlanRevision extends Pick<ProjectData, 'items' | 'slidesData'> {
+  info: RevisionInfo
+  missing: string[]
+}
+
 export interface ProjectMetadata {
+  serviceDate?: string
+  checkpointId?: string
   id: string
   name: string
   path: string

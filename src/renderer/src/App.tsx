@@ -38,6 +38,7 @@ import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
 import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
+import { PlanHistoryDialog } from './components/workspace/PlanHistoryDialog'
 import { AgendaSongDialog } from './components/workspace/AgendaSongDialog'
 import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
 import { ClearAgendaDialog } from './components/workspace/dialogs/ClearAgendaDialog'
@@ -217,6 +218,7 @@ function App(): React.JSX.Element {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
+  const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
   const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
 
   // Template Modal States
@@ -2276,6 +2278,17 @@ function App(): React.JSX.Element {
           onNewPlan={() => setIsNewProjectModalOpen(true)}
           onOpenPlan={handleOpenPlan}
           onSavePlan={handleSavePlan}
+          onPlanHistory={(mode) => {
+            if (!activeProject) {
+              toast('Save the plan first using File → Save Plan.', 'info')
+              return
+            }
+            if (savingPlan.current) {
+              toast('Wait for the plan to finish saving.', 'info')
+              return
+            }
+            setHistoryMode(mode)
+          }}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo()}
@@ -2820,6 +2833,29 @@ function App(): React.JSX.Element {
         onOpenRecent={handleOpenRecent}
       />
 
+      {historyMode && activeProject && (
+        <PlanHistoryDialog
+          mode={historyMode}
+          project={activeProject}
+          isCurrent={() => currentPlan.current === activeProject && !savingPlan.current}
+          onClose={() => setHistoryMode(null)}
+          onCopy={(copy) => {
+            addRecentProject(copy.metadata)
+            toast('Created ' + copy.metadata.name + '. Original plan still open.', 'success')
+          }}
+          onSaved={(id, revision) => {
+            setActiveProject({ ...activeProject, checkpointId: id })
+            if (revision) {
+              const activeId = revision.items[0]?.id ?? ''
+              commitDraft({ items: revision.items, slidesByItemId: revision.slidesData, activeId })
+              clearTransientPreviewSlides()
+              setActiveSlideId(revision.slidesData[activeId]?.[0]?.id ?? '')
+              setHasUnsavedChanges(true)
+              toast('Draft restored. Live unchanged.', 'success')
+            } else toast('Checkpoint saved.', 'success')
+          }}
+        />
+      )}
       {editingSong && (
         <AgendaSongDialog
           item={editingSong}
