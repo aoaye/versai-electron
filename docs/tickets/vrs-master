@@ -705,6 +705,10 @@ lyrics resolve the song row; plain-text cues share display-fit.
 Max characters, words, or lines per slide; two-line song verse slides; per-template overrides.
 Honour `splitRules` before measurement pagination; section-aware song boundaries.
 
+### VRS-378 — Check slide and caption readability for each output
+
+Flag low contrast, small projected text, excessive reading speed and caption accessibility problems on the intended output before presentation. [Acceptance criteria](vrs-378.md)
+
 ### VRS-160 — Verify Authoring Fidelity, Accessibility, Migration, and Performance (In progress, parked 2026-08-31)
 
 Epic 26 verification deferred pending A–F split; see `docs/tickets/logs/vrs-160-log.md`. Active work: VRS-133.
@@ -797,6 +801,10 @@ Global / session / mode / current / recent vocabulary biasing, mapped onto whate
 ### VRS-141 — Add Optional Local Service Recording (Complete)
 
 Explicit opt-in, obvious recording state, retention controls. Needs a consent and retention policy decision, not just UI indication.
+
+### VRS-377 — Propose local vocabulary and preferences from reviewed corrections
+
+Use approved corrections to suggest names, local expressions, recurring references and preferences for a church. Let a reviewer decide what becomes active. [Acceptance criteria](vrs-377.md)
 
 ### VRS-346 — Add custom church hotwords and cross-backend vocabulary correction
 
@@ -955,6 +963,10 @@ fusion profiles or explicit unsupported states, and preserve the English non-reg
 Route manual/live queries through localized parsing and approved semantic profiles in the shared retrieval engine,
 hydrate installed display translations, and expose lexical/reference-only or unsupported fallbacks honestly.
 
+### VRS-370 — Translate live speech into independently routed captions
+
+Let an operator preview translated speech and route different caption languages to separate audience feeds. Keep the original transcript intact. [Acceptance criteria](vrs-370.md)
+
 ### VRS-208 — Verify Multilingual Transcription and Scripture Suggestions
 
 Close the local multilingual path with replay, consented rehearsal, packaged-platform, code-switch, fault, privacy,
@@ -1047,6 +1059,10 @@ field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live muta
 
 Rolling 5 s / 2.5 s Parakeet decode while a Song is live, global recovery scope, order-insensitive phonetic slide-bag evidence and 1-vs-2 window cross-section hysteresis (measured 74.8% lock, 4/4 slides vs Zipformer 1.7%). Blocked by VRS-351.
 
+### VRS-371 — Identify an unplanned song before lyric following starts
+
+Identify a song from live worship when no song is selected. Offer matching library versions and hand off to the existing tracker after confirmation. [Acceptance criteria](vrs-371.md)
+
 ### VRS-368 — Measure lyric alignment beyond speech recognition
 
 Use the VRS-352 tracker as a baseline. Find which signals help acquire, maintain and recover the right slide on labelled full performances. [Acceptance criteria](vrs-368.md)
@@ -1068,6 +1084,10 @@ and provide pure transposition plus letter/Nashville/Roman projections.
 
 Chord lane, structured editor commands with undo, session display key/capo/notation projection, and
 structure-preserving save so chords and keys survive open/edit without wiping on lyrics rebuild.
+
+### VRS-375 — Suggest musical annotations from a recording
+
+Estimate key, tempo, chord progressions, repeated sections and instrumental breaks from a permitted recording for review in the song editor. [Acceptance criteria](vrs-375.md)
 
 ### VRS-324 — Add Loss-Aware Chord Format Interchange (Complete)
 
@@ -1142,6 +1162,10 @@ record proceed-with-warnings on the VRS-188 run snapshot. Packaged marathon veri
 
 Step through a read-only plan offline and flag missing media, unavailable translations, slide overflow
 and missing inputs by cue. Complement the VRS-182 output checks without starting a service.
+
+### VRS-372 — Detect and explain live production faults
+
+Monitor active inputs and outputs during a service. Warn the operator about sustained silence, clipping, disconnected microphones, stalled video and unhealthy outputs. [Acceptance criteria](vrs-372.md)
 
 ### VRS-183 — Add the Deferred Chord-Aware Musician Stage Widget
 
@@ -1316,6 +1340,10 @@ link exact evidence and never merge, delete, rewrite, or complete lyrics automat
 Return only registered taxonomy IDs with evidence for explicit Accept/Dismiss/Edit; prohibit sensitive, doctrinal,
 copyright, and licence inference and limit media use to searching existing local assets.
 
+### VRS-373 — Turn sermon notes into an editable presentation draft
+
+Turn an outline or sermon notes into ordered slides with reviewable scripture references and a link back to each source passage in the notes. [Acceptance criteria](vrs-373.md)
+
 ### VRS-215 — Verify AI-Assisted Authoring Safety and Performance (Complete)
 
 Close the epic with 100% conservation for applyable structure proposals, task/model/platform gates, operator review,
@@ -1395,6 +1423,10 @@ Present synchronized timeline, plan comparison, topics, facts, transcript eviden
 corrections, selective rerun/staleness, retention/delete/export, accessibility, and no Preview/Live mutation.
 Shipped one-pass PR #182: Dockview `service-review` panel, Review UI + store, stale-aware reruns, derived purge.
 Bugbot: cancel busy lifecycle + discard clear; security: understanding purge with transcript delete.
+
+### VRS-380 — Prepare reviewed publication drafts from a completed service
+
+Prepare chapters, summaries, devotionals, study guides, highlights and social posts from a completed service for editorial review. [Acceptance criteria](vrs-380.md)
 
 ### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery (Complete)
 
@@ -1800,6 +1832,10 @@ Add an Insights workspace over VRS-287 candidates with metric/method cards, conf
 warnings, timeline and segment drill-down, supporting/contradicting evidence, filters,
 Accept/Save/Dismiss/Annotate, and…
 
+### VRS-381 — Trace related teachings and open questions across years
+
+Connect related sermons, recurring themes and earlier teachings over time. Surface questions that may still need follow-up across authorised archives. [Acceptance criteria](vrs-381.md)
+
 ### VRS-289 — Verify graph integrity, privacy, scale, and statistical validity
 
 Run deterministic projection/property tests, synthetic known/no-pattern corpora, privacy/deletion
@@ -1900,6 +1936,10 @@ rights/consent…
 Add source-angle matching by shared clock map and availability, then a supervised export queue using
 bundled/verified media tooling.
 
+### VRS-379 — Find images and videos by visual meaning
+
+Search the media library by what appears in images and video frames. Suggest backgrounds suited to the slide content and text layout. [Acceptance criteria](vrs-379.md)
+
 ### VRS-304 — Verify media discovery privacy, alignment, export, and recovery
 
 Run end-to-end rights/consent, clock drift/gap, semantic search, candidate usefulness, trim, multi-
@@ -1954,6 +1994,14 @@ degraded state.
 
 Implement VRS-310-approved actions only through registered presentation/resource commands and the
 central automation guard.
+
+### VRS-374 — Suggest an agenda from a sermon topic and prior services
+
+Suggest an editable sequence of songs, readings and media before a service using the topic, available resources and permitted prior plans. [Acceptance criteria](vrs-374.md)
+
+### VRS-376 — Learn an operator’s preferred cue lead time
+
+Learn when an operator prefers a cue relative to sung or spoken words. Adjust suggestion timing only after opt-in. [Acceptance criteria](vrs-376.md)
 
 ### VRS-312 — Verify contextual presentation intelligence and automation safety
 

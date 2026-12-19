@@ -1,6 +1,76 @@
 # AI workflows, hosted delivery and catalogue rights
 
-Discussion draft · 18 December 2026 · VRS-364. Ticket numbers refer to docs/tickets/vrs-NNN.md. A feature in the app may require a model, entitlement or an enabled setting. Completion of a ticket does not demonstrate accuracy at a venue.
+Discussion draft · 19 December 2026 · VRS-364. Ticket numbers refer to docs/tickets/vrs-NNN.md. A feature in the app may require a model, entitlement or an enabled setting. Completion of a ticket does not demonstrate accuracy at a venue.
+
+## AI feature inventory
+
+This is a product discussion snapshot. Linked tickets provide implementation history or follow-up work. Their individual status fields track delivery. Some workflows combine recognition or generation with conventional search and rules.
+
+### Implemented or substantially implemented
+
+| Feature | Current purpose | Related work |
+| --- | --- | --- |
+| Live transcription | Recognise speech from the selected input. | [VRS-135](tickets/vrs-135.md), [VRS-137](tickets/vrs-137.md), [VRS-139](tickets/vrs-139.md), [VRS-353](tickets/vrs-353.md) |
+| Multilingual recognition | Use language-specific or multilingual speech packs. Coverage varies by profile. | [VRS-343](tickets/vrs-343.md), [VRS-353](tickets/vrs-353.md) |
+| Transcript stabilisation | Reconcile revisions and utterance boundaries. | [VRS-138](tickets/vrs-138.md), [VRS-328](tickets/vrs-328.md), [VRS-329](tickets/vrs-329.md) |
+| Transcript polishing | Apply guarded text corrections for display and retain the original evidence. | [VRS-328](tickets/vrs-328.md), [VRS-366](tickets/vrs-366.md) |
+| Contextual vocabulary | Use service context to improve recognition of likely terms. | [VRS-140](tickets/vrs-140.md) |
+| Semantic scripture search | Retrieve passages by meaning alongside lexical and reference search. | [VRS-129](tickets/vrs-129.md), [VRS-131](tickets/vrs-131.md), [VRS-132](tickets/vrs-132.md) |
+| Live scripture suggestions | Match spoken references, quotations and paraphrases. | [VRS-142](tickets/vrs-142.md), [VRS-145](tickets/vrs-145.md), [VRS-354](tickets/vrs-354.md) |
+| Scripture automation | Keep Preview selection and Live display subject to separate calibration and operator settings. | [VRS-216](tickets/vrs-216.md), [VRS-217](tickets/vrs-217.md) |
+| Adaptive lyric following | Estimate position in the active song and suggest a slide. Automatic actions have separate gates. | [VRS-166](tickets/vrs-166.md), [VRS-168](tickets/vrs-168.md), [VRS-321](tickets/vrs-321.md), [VRS-352](tickets/vrs-352.md) |
+| Recording-to-lyrics import | Prepare editable lyrics from captions, OCR or audio. | [VRS-337](tickets/vrs-337.md), [VRS-338](tickets/vrs-338.md), [VRS-339](tickets/vrs-339.md) |
+| Lyric structure proposals | Propose sections and line groupings for review. | [VRS-211](tickets/vrs-211.md) |
+| Projection coaching | Flag readability and slide-break issues while authoring. | [VRS-212](tickets/vrs-212.md) |
+| Song anomaly detection | Flag inconsistent lyrics or possible version conflicts. | [VRS-213](tickets/vrs-213.md) |
+| Song classification | Suggest themes and metadata for review. | [VRS-214](tickets/vrs-214.md) |
+| Service understanding | Infer phases, topics and notable moments from service evidence. | [VRS-220](tickets/vrs-220.md), [VRS-223](tickets/vrs-223.md), [VRS-224](tickets/vrs-224.md) |
+| Service notes | Prepare structured drafts for review. | [VRS-225](tickets/vrs-225.md), [VRS-226](tickets/vrs-226.md) |
+| Speaker diarization | Separate speakers in recordings and review assignments. | [VRS-275](tickets/vrs-275.md), [VRS-276](tickets/vrs-276.md), [VRS-278](tickets/vrs-278.md) |
+| Local archive intelligence | Search across retained services and inspect supporting evidence. | [VRS-270](tickets/vrs-270.md), [VRS-271](tickets/vrs-271.md) |
+| Contextual help | Search the manual by typed or dictated question and navigate to named controls. | [VRS-341](tickets/vrs-341.md) |
+
+Field evaluation remains especially important for sung lyrics, multilingual speech, polishing and speaker separation. A working path alone gives no assurance of accuracy or readiness for automatic presentation.
+
+### Already planned or in review
+
+| Feature | Remaining scope | Tickets |
+| --- | --- | --- |
+| Semantic song search | Find library songs by meaning. | [VRS-073](tickets/vrs-073.md) |
+| Hosted AI providers | Define consent and provider contracts and pilot hosted transcription. | [VRS-150](tickets/vrs-150.md), [VRS-330](tickets/vrs-330.md) |
+| Multilingual scripture understanding | Reconcile existing speech packs with language-specific parsing, cross-language retrieval and evaluation. | [VRS-203](tickets/vrs-203.md), [VRS-204](tickets/vrs-204.md), [VRS-205](tickets/vrs-205.md), [VRS-206](tickets/vrs-206.md), [VRS-207](tickets/vrs-207.md), [VRS-208](tickets/vrs-208.md) |
+| Speaker recognition and adaptation | Enrol consenting speakers and evaluate reviewed adaptation. | [VRS-280](tickets/vrs-280.md), [VRS-281](tickets/vrs-281.md), [VRS-282](tickets/vrs-282.md) |
+| Ministry knowledge graph | Link archived evidence and explore cross-service patterns. | [VRS-283](tickets/vrs-283.md), [VRS-284](tickets/vrs-284.md), [VRS-285](tickets/vrs-285.md), [VRS-286](tickets/vrs-286.md), [VRS-287](tickets/vrs-287.md), [VRS-288](tickets/vrs-288.md), [VRS-289](tickets/vrs-289.md) |
+| Evidence-linked ministry assistant | Answer questions with citations and support reviewed Bible study. | [VRS-290](tickets/vrs-290.md), [VRS-291](tickets/vrs-291.md), [VRS-292](tickets/vrs-292.md), [VRS-293](tickets/vrs-293.md), [VRS-294](tickets/vrs-294.md), [VRS-295](tickets/vrs-295.md), [VRS-296](tickets/vrs-296.md), [VRS-297](tickets/vrs-297.md) |
+| Intelligent recording search and clip generation | Find moments, trim, review and export clips. | [VRS-298](tickets/vrs-298.md), [VRS-299](tickets/vrs-299.md), [VRS-300](tickets/vrs-300.md), [VRS-301](tickets/vrs-301.md), [VRS-302](tickets/vrs-302.md), [VRS-303](tickets/vrs-303.md), [VRS-304](tickets/vrs-304.md) |
+| Predictive presentation cues | Rank possible next actions and evaluate timing and safety. | [VRS-305](tickets/vrs-305.md), [VRS-306](tickets/vrs-306.md), [VRS-307](tickets/vrs-307.md), [VRS-308](tickets/vrs-308.md), [VRS-309](tickets/vrs-309.md), [VRS-310](tickets/vrs-310.md), [VRS-311](tickets/vrs-311.md), [VRS-312](tickets/vrs-312.md) |
+| Church-specific vocabulary | Let an operator maintain terms and aliases. | [VRS-346](tickets/vrs-346.md) |
+| Scripture follow-along and history | Keep passage history and follow a reading. | [VRS-347](tickets/vrs-347.md) |
+| Contextual voice commands | Interpret spoken directions against the active content. | [VRS-348](tickets/vrs-348.md), [VRS-361](tickets/vrs-361.md), [VRS-367](tickets/vrs-367.md) |
+| Continuous speech improvements | Resolve timing, revision and readiness issues. The first two tickets are in review. | [VRS-355](tickets/vrs-355.md), [VRS-356](tickets/vrs-356.md), [VRS-360](tickets/vrs-360.md) |
+| Suggestion ranking and ambiguity handling | Review card timing, history and grouped matches. Calibrate ties separately. | [VRS-357](tickets/vrs-357.md), [VRS-358](tickets/vrs-358.md), [VRS-359](tickets/vrs-359.md), [VRS-363](tickets/vrs-363.md) |
+
+### Additional features to brainstorm
+
+The four candidates for the first discussion are **intelligent rehearsal, live translation, song recognition and production assistance**. These are proposals with testable criteria. No delivery order or release commitment has been agreed.
+
+| Feature | Operator benefit | Proposal |
+| --- | --- | --- |
+| Intelligent rehearsal | Step through a plan offline to catch missing assets, broken links, unreadable slides, unavailable translations and input problems. | [VRS-369](tickets/vrs-369.md) |
+| Live translation | Let an operator preview translated speech and route different caption languages to separate audience feeds. Keep the original transcript intact. | [VRS-370](tickets/vrs-370.md) |
+| Song recognition | Identify a song from live worship when no song is selected. Offer matching library versions and hand off to the existing tracker after confirmation. | [VRS-371](tickets/vrs-371.md) |
+| Production assistant | Monitor active inputs and outputs during a service. Warn the operator about sustained silence, clipping, disconnected microphones, stalled video and unhealthy outputs. | [VRS-372](tickets/vrs-372.md) |
+| Sermon preparation assistant | Turn an outline or sermon notes into ordered slides with reviewable scripture references and a link back to each source passage in the notes. | [VRS-373](tickets/vrs-373.md) |
+| Intelligent service planning | Suggest an editable sequence of songs, readings and media before a service using the topic, available resources and permitted prior plans. | [VRS-374](tickets/vrs-374.md) |
+| Musical intelligence | Estimate key, tempo, chord progressions, repeated sections and instrumental breaks from a permitted recording for review in the song editor. | [VRS-375](tickets/vrs-375.md) |
+| Adaptive slide timing | Learn when an operator prefers a cue relative to sung or spoken words. Adjust suggestion timing only after opt-in. | [VRS-376](tickets/vrs-376.md) |
+| Church-specific learning | Use approved corrections to suggest names, local expressions, recurring references and preferences for a church. Let a reviewer decide what becomes active. | [VRS-377](tickets/vrs-377.md) |
+| Accessibility assistant | Flag low contrast, small projected text, excessive reading speed and caption accessibility problems on the intended output before presentation. | [VRS-378](tickets/vrs-378.md) |
+| Media intelligence | Search the media library by what appears in images and video frames. Suggest backgrounds suited to the slide content and text layout. | [VRS-379](tickets/vrs-379.md) |
+| Post-service publishing | Prepare chapters, summaries, devotionals, study guides, highlights and social posts from a completed service for editorial review. | [VRS-380](tickets/vrs-380.md) |
+| Ministry continuity | Connect related sermons, recurring themes and earlier teachings over time. Surface questions that may still need follow-up across authorised archives. | [VRS-381](tickets/vrs-381.md) |
+
+The first rehearsal can check a plan without opening devices. Production monitoring needs real signals during a run. Translation generates new language feeds, while multilingual recognition preserves the words spoken. Song recognition finds the song before the tracker can follow it. Evaluate each capability separately so a failure in one remains visible.
 
 ## Operator journey
 
@@ -31,9 +101,8 @@ Discussion draft · 18 December 2026 · VRS-364. Ticket numbers refer to docs/ti
 - For VRS-352, compare transcript matching with phonetic alignment against known lyrics. Add operator position, section order, recurring audio patterns, tempo and chord changes one signal at a time. Measure correct cue time, false jumps and time to recover after a skip or repeat. A tracker can stay locked on the wrong slide.
 - For VRS-224 and VRS-298 through VRS-304, compare timestamped operator marks, quotations, topic changes, audience response and speaker-relative energy. Include quiet moments and compare novelty only across archives the operator can access. Preserve context before and after each candidate. Require human review before clipping or publishing.
 
-### Additional proposals to test
+### Related evaluation work
 
-- [VRS-369](tickets/vrs-369.md) — Step through a plan offline before rehearsal. Flag missing media, translations, slide overflow and inputs without opening outputs.
 - [VRS-309](tickets/vrs-309.md) — Explain uncertain cues with a short evidence excerpt and the competing match. Allow the system to abstain.
 - [VRS-307](tickets/vrs-307.md) — With consent, keep reviewed operator corrections in a private evaluation set. Compare first correct cue time, wrong actions, recovery time, suggestion churn and CPU/RAM against the same replay. Keep user testing separate from scripted click counts.
 
