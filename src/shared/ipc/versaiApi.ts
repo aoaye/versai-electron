@@ -145,6 +145,8 @@ import type {
   IpcResponse,
   MediaFolder,
   MediaInfo,
+  PlanRevision,
+  RevisionInfo,
   ProjectData,
   ProjectItem,
   ProjectMetadata,
@@ -804,6 +806,10 @@ export interface VersaiRecordingApi {
 }
 
 export interface VersaiProjectApi {
+  duplicate: (plan: ProjectData, name: string, date: string) => Promise<IpcResponse<ProjectData>>
+  checkpoint: (plan: ProjectData, name: string) => Promise<IpcResponse<RevisionInfo>>
+  history: (plan: ProjectMetadata) => Promise<IpcResponse<RevisionInfo[]>>
+  previewCheckpoint: (plan: ProjectMetadata, id: string) => Promise<IpcResponse<PlanRevision>>
   getDefaultDirectory: () => Promise<IpcResponse<string>>
   create: (
     name: string,

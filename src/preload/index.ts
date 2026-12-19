@@ -362,6 +362,10 @@ const api: VersaiAPI = {
     pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
   },
   project: {
+    duplicate: (plan, name, date) => ipcRenderer.invoke('project:duplicate', plan, name, date),
+    checkpoint: (plan, name) => ipcRenderer.invoke('project:checkpoint', plan, name),
+    history: (plan) => ipcRenderer.invoke('project:history', plan),
+    previewCheckpoint: (plan, id) => ipcRenderer.invoke('project:previewCheckpoint', plan, id),
     getDefaultDirectory: () => ipcRenderer.invoke('project:getDefaultDirectory'),
     create: (name, path, initialItems, initialSlidesData) =>
       ipcRenderer.invoke('project:create', name, path, initialItems, initialSlidesData),

@@ -26,6 +26,7 @@ interface TitleBarProps {
   projectName: string
   onNewPlan: () => void
   onOpenPlan: () => void
+  onPlanHistory?: (mode: 'duplicate' | 'history') => void
   onSavePlan: () => void
   onUndo: () => void
   onRedo: () => void
@@ -64,6 +65,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onNewPlan,
   onOpenPlan,
   onSavePlan,
+  onPlanHistory,
   onUndo,
   onRedo,
   canUndo,
@@ -128,6 +130,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       label: 'Save Plan',
       icon: <FloppyDisk size={12} />,
       onClick: onSavePlan
+    },
+    { id: 'duplicate-plan', label: 'Duplicate Plan', onClick: () => onPlanHistory?.('duplicate') },
+    {
+      id: 'plan-checkpoints',
+      label: 'Plan Checkpoints',
+      onClick: () => onPlanHistory?.('history')
     },
     ...Object.entries(songActions).map(([id, label], index) => ({
       id,
