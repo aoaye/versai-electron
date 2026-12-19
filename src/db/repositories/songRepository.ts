@@ -165,6 +165,44 @@ export async function searchSongs(query: string, limit?: number): Promise<SongWi
 /**
  * Create a new song, automatically generating or linking tags.
  */
+function insertNewSong(
+  tx: Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0],
+  songData: Parameters<typeof createSong>[0]
+): void {
+  tx.insert(songs)
+    .values({
+      ...songData,
+      latestVersionId: null,
+      isFavorite: songData.isFavorite ?? false
+    })
+    .run()
+
+  const structure = buildPersistedStructureFromLyrics({
+    songId: songData.id,
+    lyrics: songData.lyrics,
+    verseArrangement: songData.verseArrangement
+  })
+  insertPersistedSongStructure(tx, structure, {
+    dualWriteLyrics: songData.lyrics ?? null,
+    dualWriteArrangement: songData.verseArrangement ?? null
+  })
+}
+
+export function importServiceSongs(entries: { title: string; lyrics: string }[]): void {
+  getDb().transaction((tx) => {
+    for (const entry of entries) {
+      const songData = {
+        ...entry,
+        id: crypto.randomUUID(),
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+      insertNewSong(tx, songData)
+      upsertSongFts(songData)
+    }
+  })
+}
+
 export async function createSong(
   songData: {
     id: string
@@ -182,23 +220,7 @@ export async function createSong(
   const db = getDb()
 
   db.transaction((tx) => {
-    tx.insert(songs)
-      .values({
-        ...songData,
-        latestVersionId: null,
-        isFavorite: songData.isFavorite ?? false
-      })
-      .run()
-
-    const structure = buildPersistedStructureFromLyrics({
-      songId: songData.id,
-      lyrics: songData.lyrics,
-      verseArrangement: songData.verseArrangement
-    })
-    insertPersistedSongStructure(tx, structure, {
-      dualWriteLyrics: songData.lyrics ?? null,
-      dualWriteArrangement: songData.verseArrangement ?? null
-    })
+    insertNewSong(tx, songData)
 
     for (const tagName of tagNames) {
       let tag = tx.select().from(tags).where(eq(tags.name, tagName)).get()

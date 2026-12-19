@@ -1,3 +1,4 @@
+import { cacheService, selectedSongs } from '../../../src/main/servicePackage/import'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -77,4 +78,33 @@ it.each(['cancel', 'change', 'full'])('preserves the prior package after %s', as
   ).rejects.toThrow()
   expect(await readFile(output, 'utf8')).toBe('keep me')
   expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([])
+})
+
+it('runs from a detached cache and rolls back a failed import', async () => {
+  draft.items.push({ id: 's', title: 'Closing', type: 'song' })
+  draft.slidesData.s = [{ id: 'one', text: 'Goodbye' }]
+  const plan = await collectService(draft, controller.signal, noop)
+  await publishService(plan, output, controller.signal, noop)
+  const { manifest } = await inspectServicePackage(output)
+  const root = path.join(dir, 'host')
+  const song = manifest.cues[3]
+  expect(selectedSongs(manifest, [song.id])).toEqual([{ title: 'Closing', lyrics: 'Goodbye' }])
+  expect(() => selectedSongs(manifest, [manifest.cues[2].id])).toThrow()
+  await expect(
+    cacheService(output, root, manifest, controller.signal, () => {
+      throw new Error('transaction failed')
+    })
+  ).rejects.toThrow('transaction failed')
+  expect(await readdir(root)).toEqual([])
+  const local = await cacheService(output, root, manifest, controller.signal, noop)
+  await rm(output)
+  await rm(source)
+  expect(await readFile(local.items[0].filePath!)).toHaveLength(1048576)
+  expect(local.slidesData[local.items[1].id][0].elements![0].videoPath).toBe(
+    local.items[0].filePath
+  )
+  expect(local.items[2].title).toMatch(/Unavailable/)
+  expect(local.items[3].serviceLyrics).toBe('Goodbye')
+  expect(local.items[3].librarySongId).toBeUndefined()
+  expect(local.metadata.portableOrigin?.revisionId).toBe(manifest.revisionId)
 })

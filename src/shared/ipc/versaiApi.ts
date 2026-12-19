@@ -806,6 +806,12 @@ export interface VersaiRecordingApi {
 }
 
 export interface VersaiProjectApi {
+  inspectPortable: (
+    id: string,
+    file: string
+  ) => Promise<import('../servicePackage').ServiceManifest>
+  openPortable: (id: string, songs: string[]) => Promise<ProjectData>
+  cancelPortable: (id: string) => Promise<void>
   reviewExport: (id: string, plan: ProjectData) => Promise<import('../servicePackage').ExportReview>
   publishExport: (id: string, confirmed: boolean) => Promise<boolean>
   cancelExport: (id: string) => Promise<void>
