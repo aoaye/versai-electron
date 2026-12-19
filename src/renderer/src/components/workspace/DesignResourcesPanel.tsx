@@ -190,23 +190,23 @@ export function DesignResourcesPanel({
 
   return (
     <div
-      className="flex flex-col gap-sm rounded-md border border-border-subtle bg-background p-sm"
+      className="flex flex-col w-full min-w-0 gap-sm rounded-md border border-border-subtle bg-background p-sm"
       data-testid="design-resources-panel"
       data-capability-gate="none"
     >
       <div className="flex items-center justify-between gap-xs">
         {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
-        <h3 className="text-[10px] font-bold uppercase text-text-secondary">Design resources</h3>
-        <span className="text-[9px] text-text-secondary">Core Free</span>
+        <h3 className="text-xs font-bold uppercase text-text-secondary">Design resources</h3>
+        <span className="text-xs text-text-secondary">Core Free</span>
       </div>
       {message ? (
-        <p className="text-[10px] text-text-secondary" role="status">
+        <p className="text-xs text-text-secondary [overflow-wrap:anywhere]" role="status">
           {message}
         </p>
       ) : null}
 
       <section className="flex flex-col gap-2xs" data-testid="named-styles-manager">
-        <label className="text-[10px] font-bold uppercase text-text-secondary">Named styles</label>
+        <label className="text-xs font-bold uppercase text-text-secondary">Named styles</label>
         <div className="flex flex-wrap items-center gap-2xs">
           <Input
             value={styleName}
@@ -226,7 +226,7 @@ export function DesignResourcesPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             data-testid="create-named-style"
             data-capability-gate="none"
             onClick={createTextStyle}
@@ -234,10 +234,10 @@ export function DesignResourcesPanel({
             Create text style
           </Button>
         </div>
-        <ul className="max-h-24 overflow-y-auto text-[10px] text-text-primary">
+        <ul className="max-h-24 overflow-y-auto text-xs text-text-primary">
           {styles.map((style) => (
             <li key={style.id} className="flex items-center gap-2xs py-3xs">
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {style.name} ({style.kind}
                 {style.isBuiltIn ? ', built-in' : ''})
               </span>
@@ -247,7 +247,7 @@ export function DesignResourcesPanel({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-6 px-1 text-[9px]"
+                    className="h-6 px-1 text-xs"
                     data-capability-gate="none"
                     onClick={() => {
                       setTextEntry({
@@ -264,7 +264,7 @@ export function DesignResourcesPanel({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-6 px-1 text-[9px]"
+                    className="h-6 px-1 text-xs"
                     data-testid={`delete-style-${style.id}`}
                     data-capability-gate="none"
                     onClick={() => deleteStyle(style)}
@@ -279,7 +279,7 @@ export function DesignResourcesPanel({
       </section>
 
       <section className="flex flex-col gap-2xs" data-testid="themes-manager">
-        <label className="text-[10px] font-bold uppercase text-text-secondary">Themes</label>
+        <label className="text-xs font-bold uppercase text-text-secondary">Themes</label>
         <div className="flex flex-wrap items-center gap-2xs">
           <Input
             value={themeName}
@@ -291,7 +291,7 @@ export function DesignResourcesPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             data-testid="create-theme"
             data-capability-gate="none"
             onClick={createTheme}
@@ -299,10 +299,10 @@ export function DesignResourcesPanel({
             Create theme
           </Button>
         </div>
-        <ul className="max-h-20 overflow-y-auto text-[10px]">
+        <ul className="max-h-20 overflow-y-auto text-xs">
           {themes.map((theme) => (
             <li key={theme.id} className="flex items-center gap-2xs py-3xs">
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {theme.name}
                 {theme.isBuiltIn ? ' (built-in)' : ''}
               </span>
@@ -311,7 +311,7 @@ export function DesignResourcesPanel({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-1 text-[9px]"
+                  className="h-6 px-1 text-xs"
                   data-capability-gate="none"
                   onClick={() => deleteTheme(theme)}
                 >
@@ -324,7 +324,7 @@ export function DesignResourcesPanel({
       </section>
 
       <section className="flex flex-col gap-2xs" data-testid="layouts-manager">
-        <label className="text-[10px] font-bold uppercase text-text-secondary">Layouts</label>
+        <label className="text-xs font-bold uppercase text-text-secondary">Layouts</label>
         <div className="flex flex-wrap items-center gap-2xs">
           <Input
             value={layoutName}
@@ -336,7 +336,7 @@ export function DesignResourcesPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             data-testid="create-layout"
             data-capability-gate="none"
             onClick={createLayout}
@@ -344,10 +344,10 @@ export function DesignResourcesPanel({
             Create layout
           </Button>
         </div>
-        <ul className="max-h-24 overflow-y-auto text-[10px]">
+        <ul className="max-h-24 overflow-y-auto text-xs">
           {layouts.map((layout) => (
             <li key={layout.id} className="flex items-center gap-2xs py-3xs">
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {layout.name}
                 {layout.isBuiltIn ? ' (built-in)' : ''}
               </span>
@@ -355,7 +355,7 @@ export function DesignResourcesPanel({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 px-1 text-[9px]"
+                className="h-6 px-1 text-xs"
                 data-testid={`apply-layout-${layout.id}`}
                 data-capability-gate="none"
                 onClick={() => onApplyLayout(layout.id)}
@@ -367,7 +367,7 @@ export function DesignResourcesPanel({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-1 text-[9px]"
+                  className="h-6 px-1 text-xs"
                   data-capability-gate="none"
                   onClick={() => deleteLayout(layout)}
                 >
@@ -380,15 +380,13 @@ export function DesignResourcesPanel({
       </section>
 
       <section className="flex flex-col gap-2xs" data-testid="design-resources-import-export">
-        <label className="text-[10px] font-bold uppercase text-text-secondary">
-          Import / export
-        </label>
+        <label className="text-xs font-bold uppercase text-text-secondary">Import / export</label>
         <div className="flex flex-wrap gap-2xs">
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             data-testid="export-design-resources"
             data-capability-gate="none"
             onClick={handleExport}
@@ -399,7 +397,7 @@ export function DesignResourcesPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-[10px]"
+            className="h-7 text-xs"
             data-testid="import-design-resources"
             data-capability-gate="none"
             onClick={handleImport}
@@ -411,7 +409,7 @@ export function DesignResourcesPanel({
         <textarea
           value={importJson}
           onChange={(event) => setImportJson(event.target.value)}
-          className="min-h-16 w-full rounded border border-border bg-background-elevated p-1 font-mono text-[9px] text-text-primary"
+          className="min-h-16 w-full rounded border border-border bg-background-elevated p-1 font-mono text-xs text-text-primary"
           aria-label="Design resources JSON"
           data-testid="design-resources-json"
         />

@@ -44,6 +44,7 @@ import { parseAudioTopologyJson } from '../../../../shared/audioTopology'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { Modal, Input, SearchInput, Button, Popover } from '../ui'
+import { DisplayTemplateGallery } from './DisplayTemplateGallery'
 import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
@@ -214,7 +215,10 @@ const MediaVirtualCell = function MediaVirtualCell({
             </span>
           )}
         </div>
-        <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
+        <div
+          title={item.title}
+          className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]"
+        >
           {item.title}
         </div>
       </div>
@@ -1034,14 +1038,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     onSelectMedia(item.name, { asBackground: true, title: item.name })
   }
 
-  const mediaItems = {
-    themes: [
-      { id: 'theme1', name: 'Modern Minimal Sans', thumbnail: '🔤' },
-      { id: 'theme2', name: 'Bold Worship Drop', thumbnail: '📰' },
-      { id: 'theme3', name: 'Classic Serif Bordered', thumbnail: '📖' }
-    ]
-  }
-
   const getMediaThumbnail = (item: MediaInfo): React.ReactNode => {
     const isImagePath = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(item.filePath)
 
@@ -1468,8 +1464,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Grid of items */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-sm flex flex-col gap-xs min-w-0 scrollbar-thin">
-        {activeCategory === 'slides' ? (
+      <div
+        key={activeCategory}
+        className="flex-1 min-h-0 overflow-y-auto p-sm flex flex-col gap-xs min-w-0 scrollbar-thin"
+      >
+        {activeCategory === 'themes' ? (
+          <DisplayTemplateGallery />
+        ) : activeCategory === 'slides' ? (
           <QuickAccessStrip
             section="slides"
             pinned={favoriteSlides.map((d) => ({ id: d.id, title: d.title }))}
@@ -1513,7 +1514,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           />
         )}
         <div className="flex flex-wrap gap-md items-start content-start">
-          {loading && (
+          {loading && activeCategory !== 'themes' && (
             <div className="text-[10px] text-text-muted font-mono animate-pulse w-full text-center">
               Loading folder contents...
             </div>
@@ -1635,7 +1636,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
           {!loading && isMediaCategory && (
             <>
-              {/* System/Mock Loops shown at the Root of loops category */}
+              {/* Built-in backgrounds at the root of Background Media */}
               {activeCategory === 'loops' && currentFolderId === null && (
                 <>
                   {systemLoops.map((item) => {
@@ -1653,7 +1654,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                             onDoubleClickMedia?.(item.name)
                           }
                         }}
-                        className={`shrink-0 w-[148px] h-[108px] bg-background-elevated border rounded-md p-1 flex flex-col gap-1 cursor-pointer transition-colors relative ${
+                        className={`shrink-0 w-[148px] max-w-full min-h-[108px] bg-background-elevated border rounded-md p-1 flex flex-col gap-1 cursor-pointer transition-colors relative ${
                           isSelected
                             ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
                             : 'border-border-subtle hover:border-action-primary'
@@ -1664,7 +1665,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                             : 'Click to preview background. Double click to go live.'
                         }
                       >
-                        <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                        <div className="text-2xl flex items-center justify-center min-h-16 flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
                           {item.kind === 'black' ? (
                             <div className="absolute inset-0 bg-black rounded-sm" />
                           ) : item.kind === 'color' ? (
@@ -1702,7 +1703,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                             </div>
                           )}
                         </div>
-                        <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
+                        <div className="text-xs font-medium text-text-primary text-center leading-snug [overflow-wrap:anywhere] py-[2px]">
                           {item.name}
                         </div>
                       </div>
@@ -1723,7 +1724,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                   <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
                     <Folder size={28} weight="fill" className="text-[#facc15]" />
                   </div>
-                  <div className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]">
+                  <div
+                    title={folder.name}
+                    className="text-[11px] font-medium text-text-secondary truncate text-center leading-tight py-[2px]"
+                  >
                     {folder.name}
                   </div>
                 </div>
@@ -1787,23 +1791,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               )}
             </>
           )}
-
-          {!loading &&
-            activeCategory === 'themes' &&
-            mediaItems.themes.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => onSelectMedia(item.name)}
-                className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm"
-              >
-                <div className="text-xl flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                  {item.thumbnail}
-                </div>
-                <div className="text-xs font-medium text-text-primary truncate text-center">
-                  {item.name}
-                </div>
-              </div>
-            ))}
         </div>
       </div>
 

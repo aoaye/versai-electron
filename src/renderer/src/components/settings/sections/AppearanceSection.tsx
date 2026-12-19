@@ -70,14 +70,14 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
           role="group"
           aria-label="Workspace palettes"
           className="grid gap-sm"
-          style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(112px,1fr))' }}
+          style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,8rem),1fr))' }}
         >
           {palettes.map(({ id, mode, label }) => (
             <Button
               key={id}
               variant="ghost"
               aria-pressed={current === id}
-              className="h-auto p-1 flex-col items-stretch gap-xs rounded-lg text-xs border border-border-subtle aria-pressed:border-text-link aria-pressed:text-text-link"
+              className="h-auto min-w-0 whitespace-normal p-1 flex-col justify-start items-stretch gap-xs rounded-lg text-xs border border-border-subtle aria-pressed:border-text-link aria-pressed:text-text-link"
               onClick={() =>
                 change(
                   { [mode]: id },

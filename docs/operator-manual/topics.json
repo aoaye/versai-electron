@@ -1,5 +1,5 @@
 {
-  "edition": "1.3",
+  "edition": "1.4",
   "topics": [
     {
       "id": "new-song",
@@ -65,6 +65,54 @@
       ],
       "action": "media-browser",
       "actionLabel": "Show Media Browser"
+    },
+    {
+      "id": "display-templates",
+      "title": "Create or import display templates",
+      "contexts": ["media-browser"],
+      "keywords": [
+        "themes",
+        "lower third",
+        "scripture layout",
+        "duplicate",
+        "output assignment",
+        "template editor"
+      ],
+      "path": "Media Browser › Themes › Open editor",
+      "steps": [
+        "Choose a template to open it in the editor. Opening it leaves Preview and Live unchanged.",
+        "Choose Duplicate to customise a built-in template, or New to start from scratch. To load a saved template, choose Import / Export › Import JSON…",
+        "Name the template, edit the layout and choose Save. Check Output Assignment before changing an active feed. Saving changes to an assigned template can affect Live."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for templates"
+    },
+    {
+      "id": "deck-themes",
+      "title": "Create a slide deck theme",
+      "contexts": ["editor-viewer"],
+      "keywords": ["deck themes", "named styles", "design resources", "slide design"],
+      "path": "Slide editor › Design resources › Themes",
+      "steps": [
+        "Open a VersAI slide deck or create one in Media Browser › Slides › New Deck. In a narrow editor, choose Design.",
+        "In Design resources, choose Themes, enter a name and choose Create theme. This groups the deck’s named styles. Save the deck to keep the theme.",
+        "To reuse resources in another deck, choose Export under Import / export. Copy the JSON into the other deck’s Design resources field and choose Import."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for decks"
+    },
+    {
+      "id": "motion-backgrounds",
+      "title": "Preview a motion background or import a loop",
+      "contexts": ["media-browser"],
+      "keywords": ["webgl backgrounds", "animation", "video loop", "image", "motion presets"],
+      "path": "Media Browser › Background Media",
+      "steps": [
+        "At the top level of Background Media, select a built-in motion preset once to see it in Preview. Double-clicking can send it to Live.",
+        "To add a background of your own, choose Import File and select an image or a video loop. The built-in WebGL presets cannot be edited or imported in the app."
+      ],
+      "action": "media-browser",
+      "actionLabel": "Open Media for backgrounds"
     },
     {
       "id": "agenda",
@@ -185,6 +233,7 @@
       "path": "Settings › Appearance",
       "steps": [
         "Choose a palette to preview it immediately. System remembers separate light and dark palettes. Your presentation backgrounds stay unchanged.",
+        "Choose an accent colour from the available options. Workspace themes use built-in palettes. You cannot import a custom palette.",
         "Adjust spacing, text size and sidebar labels. Choose Reduce motion to limit animation. Reset appearance restores the defaults."
       ],
       "action": "appearance",

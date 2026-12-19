@@ -467,7 +467,11 @@ function DisplayTemplateEditorSession({
         </div>
 
         {message ? (
-          <p className="text-xs text-text-secondary" role="status" data-testid="template-message">
+          <p
+            className="text-xs text-text-secondary [overflow-wrap:anywhere]"
+            role="status"
+            data-testid="template-message"
+          >
             {message}
           </p>
         ) : null}
@@ -543,7 +547,7 @@ function DisplayTemplateEditorSession({
                     type="button"
                     data-testid={`template-list-${template.id}`}
                     data-builtin={template.isBuiltIn ? 'true' : 'false'}
-                    className={`w-full rounded px-xs py-xs text-left break-words hover:bg-background-secondary ${
+                    className={`w-full rounded px-xs py-xs text-left [overflow-wrap:anywhere] hover:bg-background-secondary ${
                       template.id === working.id ? 'bg-action-primary/15 font-semibold' : ''
                     }`}
                     aria-current={template.id === working.id ? 'true' : undefined}
@@ -558,20 +562,21 @@ function DisplayTemplateEditorSession({
               ))}
             </ul>
             <div className="mt-2xs flex flex-col gap-2xs border-t border-border-subtle pt-2xs">
-              <Input
-                value={working.name}
-                disabled={readOnly}
-                data-testid="template-rename"
-                aria-label="Template name"
-                className="h-7 text-xs"
-                onChange={(event) => {
-                  if (readOnly) return
-                  history.dispatch({
-                    type: 'patchMeta',
-                    fields: { name: event.target.value }
-                  })
-                }}
-              />
+              {!readOnly && (
+                <Input
+                  value={working.name}
+                  title={working.name}
+                  label="Template name"
+                  data-testid="template-rename"
+                  className="h-7 text-xs"
+                  onChange={(event) => {
+                    history.dispatch({
+                      type: 'patchMeta',
+                      fields: { name: event.target.value }
+                    })
+                  }}
+                />
+              )}
               <label className="flex flex-col gap-3xs text-xs text-text-muted">
                 Aspect policy
                 {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact policy select */}
