@@ -40,3 +40,5 @@ $ npm run build:linux
 Open [the standalone operator manual](docs/operator-manual/index.html) in a browser to search workflows offline. In VersAI, choose **Help › Operator help** for the same instructions and shortcuts to the controls.
 
 See the [non-AI desktop roadmap](docs/non-ai-roadmap.md) for existing tickets, competitor workflows and proposed priorities.
+
+Review the [proposed web architecture](docs/web-architecture.md) and [service plan ownership](docs/service-plan-architecture.md).

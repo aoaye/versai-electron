@@ -1,3 +1,4 @@
+import { isValidSnapshot } from './planValidation'
 import fs from 'fs/promises'
 import { createHash } from 'node:crypto'
 import { writeTextFile } from './writeTextFile'
@@ -52,20 +53,6 @@ async function safeRename(from: string, to: string): Promise<void> {
   }
 }
 
-function isValidSnapshot(value: unknown): value is AutosaveSnapshot {
-  if (!value || typeof value !== 'object') return false
-  const s = value as Partial<AutosaveSnapshot>
-  return (
-    s.version === 1 &&
-    typeof s.savedAt === 'number' &&
-    Array.isArray(s.items) &&
-    s.slidesByItemId !== null &&
-    typeof s.slidesByItemId === 'object' &&
-    s.session !== null &&
-    typeof s.session === 'object'
-  )
-}
-
 async function tryReadSnapshot(filePath: string): Promise<AutosaveSnapshot | null> {
   try {
     const raw = await fs.readFile(filePath, 'utf-8')
@@ -107,10 +94,10 @@ async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWrit
   const payload = JSON.stringify(snapshot, null, 2)
   await writeTextFile(tempPath, payload)
 
-  // Verify written file parses as JSON with expected version
+  // Verify the serialized plan before rotating any good recovery slots.
   const raw = await fs.readFile(tempPath, 'utf-8')
-  const parsed = JSON.parse(raw) as AutosaveSnapshot
-  if (parsed.version !== 1 || typeof parsed.savedAt !== 'number') {
+  const parsed: unknown = JSON.parse(raw)
+  if (!isValidSnapshot(parsed)) {
     await fs.unlink(tempPath).catch(() => undefined)
     throw new Error('Autosave verification failed: invalid snapshot')
   }
