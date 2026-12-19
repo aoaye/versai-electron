@@ -86,7 +86,7 @@ export function useOutputPayloadSync(): void {
     })
 
     const unsubFlow = useServiceFlowStore.subscribe((state, prev) => {
-      if (state.liveId !== prev.liveId || state.items !== prev.items) {
+      if (state.liveId !== prev.liveId || state.liveItem !== prev.liveItem) {
         scheduleSync()
       }
     })

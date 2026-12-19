@@ -79,6 +79,25 @@ export async function syncLyricTrackingForLiveItem(args: {
   }
 
   try {
+    if (next.serviceLyrics !== undefined) {
+      setStageChordSongStructure(null, null)
+      const bound = await api.bindLiveSong({
+        serviceRunId: args.runId,
+        itemId: next.id,
+        songId,
+        title: next.title,
+        lyrics: next.serviceLyrics,
+        initialSlideId: args.initialSlideId,
+        slides: args.slides?.map(({ id, text, sourceSlideId, pageIndex, pageCount }) => ({
+          id,
+          text,
+          sourceSlideId,
+          pageIndex,
+          pageCount
+        }))
+      })
+      return bound.success ? (bound.data ?? null) : null
+    }
     const versionId =
       next.songVersionPolicy === 'follow_latest' ? undefined : (next.songVersionId ?? undefined)
     const res = await window.api.songs.getById(songId, versionId ? { versionId } : undefined)

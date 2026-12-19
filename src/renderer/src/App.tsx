@@ -38,6 +38,7 @@ import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
 import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
+import { AgendaSongDialog } from './components/workspace/AgendaSongDialog'
 import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
 import { ClearAgendaDialog } from './components/workspace/dialogs/ClearAgendaDialog'
 import { ApplyTemplateDialog } from './components/workspace/dialogs/ApplyTemplateDialog'
@@ -226,6 +227,7 @@ function App(): React.JSX.Element {
   const [newProjectTemplateId, setNewProjectTemplateId] = useState('blank')
 
   // Notes Modal, Clear All
+  const [editingSong, setEditingSong] = useState<ProjectItem | null>(null)
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
@@ -2466,6 +2468,9 @@ function App(): React.JSX.Element {
                         onRenameItem={handleRenameItem}
                         onMoveUp={handleMoveUp}
                         onMoveDown={handleMoveDown}
+                        onEditSong={(id) =>
+                          setEditingSong(items.find((item) => item.id === id) ?? null)
+                        }
                         onEditNotes={handleOpenEditNotes}
                         onClearAll={() => setIsClearAllModalOpen(true)}
                         onApplyTemplate={() => setIsTemplateModalOpen(true)}
@@ -2815,6 +2820,17 @@ function App(): React.JSX.Element {
         onOpenRecent={handleOpenRecent}
       />
 
+      {editingSong && (
+        <AgendaSongDialog
+          item={editingSong}
+          onClose={() => setEditingSong(null)}
+          onSaved={() => {
+            setEditingSong(null)
+            setHasUnsavedChanges(true)
+            toast('Service updated. Live unchanged.', 'success')
+          }}
+        />
+      )}
       <EditNotesDialog
         isOpen={noteEditingItemId !== null}
         onClose={() => setNoteEditingItemId(null)}

@@ -53,8 +53,15 @@ it('accepts a legacy file with no slides, ignores embedded paths and skips newer
 })
 it('rejects malformed or duplicate agenda entries and preserves the previous save', async () => {
   const { data } = await create()
-  const item = { id: 'a', title: 'Title', type: 'song' }
+  const item = {
+    id: 'a',
+    title: 'Title',
+    type: 'song',
+    librarySongId: 'song',
+    serviceLyrics: 'Our chorus'
+  }
   expect(isValidProjectData({ ...data, items: [null] })).toBe(false)
+  expect(isValidProjectData({ ...data, items: [{ ...item, serviceLyrics: 1 }] })).toBe(false)
   expect(isValidProjectData({ ...data, items: [item, item] })).toBe(false)
   const save = handlers.get('project:save')!
   expect((await save({}, data!.metadata, [item], {})).success).toBe(true)

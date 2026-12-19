@@ -16,8 +16,13 @@ export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
   const { liveOutputText } = useOutputStore.getState()
   const { liveBackgroundMedia, previewBackgroundMedia } = useMediaStore.getState()
   const { liveSlideId, liveSlides } = usePresentationStore.getState()
-  const { liveId, items } = useServiceFlowStore.getState()
-  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const { liveId, items, liveItem: captured } = useServiceFlowStore.getState()
+  const liveItem =
+    captured?.id === liveId
+      ? captured
+      : liveId
+        ? items.find((item) => item.id === liveId)
+        : undefined
   const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
   const chordCtx = getStageChordContextCache()
 
@@ -28,6 +33,7 @@ export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
     liveBackgroundMedia,
     previewMediaAtFreeze: previewBackgroundMedia,
     liveId,
+    liveItem,
     liveContentType: resolveContentTypeForCue({
       itemType: liveItem?.type,
       slide: liveSlide
@@ -133,7 +139,7 @@ export function unfreezeReturnToOnAir(): void {
   if (!snapshot) return
 
   const flowStore = useServiceFlowStore.getState()
-  flowStore.setLiveId(snapshot.liveId)
+  flowStore.setLiveId(snapshot.liveId, snapshot.liveItem)
   flowStore.setActiveId(snapshot.liveId)
 
   usePresentationStore.setState({

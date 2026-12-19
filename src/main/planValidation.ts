@@ -13,6 +13,7 @@ const items = z
     z.object({
       id: z.string().min(1),
       title: z.string(),
+      serviceLyrics: z.string().optional(),
       type: z.enum(['song', 'scripture', 'presentation', 'media', 'other'])
     })
   )

@@ -75,6 +75,8 @@ export interface ProjectItem {
   scriptureSelection?: ScriptureSelection
   /** Library song id when this agenda item was prepared from the catalog (VRS-172). */
   librarySongId?: string | null
+  /** Optional service-specific words. The source song and version stay linked. */
+  serviceLyrics?: string
   /** Pinned song version; required when songVersionPolicy is pinned. */
   songVersionId?: string | null
   /** Default at agenda prepare is pinned (VRS-172). */
