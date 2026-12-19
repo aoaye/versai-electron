@@ -97,7 +97,20 @@ test('agenda add, preview, and take-live end to end', async () => {
     await audience!.waitForLoadState('domcontentloaded')
 
     await page.getByRole('button', { name: 'Go Live' }).first().click()
-    await expect(audience!.getByText(liveText)).toBeVisible({ timeout: 15_000 })
+    const projected = audience!.getByText(liveText)
+    await expect(projected).toBeVisible({ timeout: 15_000 })
+    await page
+      .getByRole('dialog', { name: 'Start service?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click()
+    const undo = page.getByRole('button', { name: 'Undo', exact: true }).first()
+    const redo = page.getByRole('button', { name: 'Redo', exact: true }).first()
+    await undo.click()
+    await expect(redo).toBeEnabled()
+    await expect(projected).toBeVisible()
+    await redo.click()
+    await expect(redo).toBeDisabled()
+    await expect(projected).toBeVisible()
   } finally {
     await closeRehearsal(app)
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {})

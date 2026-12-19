@@ -56,6 +56,14 @@ describe('commitAgendaPlan', () => {
     expect(getSlidesForItem('scripture-100')).toEqual([{ id: 'scripture-1', text: 'For God' }])
     expect(selected).toEqual(['scripture-100'])
     expect(dirty).toEqual([true])
+    const flow = useServiceFlowStore.getState()
+    expect(flow.past).toHaveLength(1)
+    flow.undo()
+    expect(getSlidesForItem('scripture-100')).toEqual([])
+    expect(useServiceFlowStore.getState().activeId).toBe('a')
+    flow.redo()
+    expect(getSlidesForItem('scripture-100')).toEqual(plan.slides)
+    expect(useServiceFlowStore.getState().activeId).toBe('scripture-100')
   })
 
   it('if-empty does not select when the agenda already has items', () => {

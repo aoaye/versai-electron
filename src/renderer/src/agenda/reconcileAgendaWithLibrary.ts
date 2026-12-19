@@ -97,8 +97,7 @@ export async function reconcileAgendaSongUpdate(
     }
   })
 
-  flow.setItems(nextItems, true)
-
+  const projected = new Map<string, ProjectSlide[]>()
   for (const item of itemsToReproject) {
     const newSlides = await lyricsToSlidesWithDisplayFit(song.lyrics, item.id, {
       templates: settings.displayTemplates,
@@ -109,15 +108,33 @@ export async function reconcileAgendaSongUpdate(
       versionId: song.latestVersionId,
       songUpdatedAt: song.updatedAt
     })
-    const latestFlow = useServiceFlowStore.getState()
-    if (!latestFlow.items.some((candidate) => candidate.id === item.id)) {
-      continue
-    }
-    latestFlow.setSlidesForItem(item.id, newSlides)
+    projected.set(item.id, newSlides)
+  }
+  const latestFlow = useServiceFlowStore.getState()
+  // Never publish stale projections over a newly opened plan or a changed cue.
+  const replacements = new Map(nextItems.map((next, i) => [flow.items[i], next]))
+  const slidesByItemId = { ...latestFlow.slidesByItemId }
+  const items = latestFlow.items.map((item) => {
+    const next = replacements.get(item)
+    if (
+      !next ||
+      next === item ||
+      latestFlow.slidesByItemId[item.id] !== flow.slidesByItemId[item.id]
+    )
+      return item
+    const slides = projected.get(item.id)
+    if (slides) slidesByItemId[item.id] = slides
+    return next
+  })
+  if (!items.some((item, i) => item !== latestFlow.items[i])) return
+  latestFlow.commitDraft({ items, slidesByItemId, activeId: latestFlow.activeId })
+  for (const item of itemsToReproject) {
+    const newSlides = projected.get(item.id)
+    if (!newSlides || slidesByItemId[item.id] !== newSlides) continue
     syncActiveLivePresentation(item.id, newSlides)
     const openRun = useServiceEventStore.getState().openRun
     if (latestFlow.liveId === item.id && openRun?.status === 'ACTIVE') {
-      const updatedItem = latestFlow.items.find((candidate) => candidate.id === item.id) ?? item
+      const updatedItem = items.find((candidate) => candidate.id === item.id) ?? item
       const activeSlideId = usePresentationStore.getState().liveSlideId || newSlides[0]?.id
       void syncLyricTrackingForLiveItem({
         runId: openRun.id,
@@ -156,11 +173,12 @@ export function reconcileAgendaDeckUpdate(deck: SlideInfo): void {
       loop: parsed.loop
     }
   })
-  flow.setItems(nextItems, true)
+  const slidesByItemId = { ...flow.slidesByItemId }
+  for (const [id, parsed] of parsedByItem) slidesByItemId[id] = parsed.slides
+  flow.commitDraft({ items: nextItems, slidesByItemId, activeId: flow.activeId })
 
   for (const item of matching) {
     const parsed = parsedByItem.get(item.id)!
-    useServiceFlowStore.getState().setSlidesForItem(item.id, parsed.slides)
     syncActiveLivePresentation(item.id, parsed.slides, parsed.loop)
   }
 }
@@ -254,9 +272,6 @@ export function reconcileAgendaMediaRelink(relinks: readonly MediaRelinkEntry[])
           : matched.newPath
     }
   })
-  if (itemsChanged) {
-    flow.setItems(nextItems, true)
-  }
 
   let slidesChanged = false
   const nextSlidesByItemId: Record<string, ProjectSlide[]> = {}
@@ -268,10 +283,15 @@ export function reconcileAgendaMediaRelink(relinks: readonly MediaRelinkEntry[])
       return next
     })
     if (listChanged) slidesChanged = true
-    nextSlidesByItemId[itemId] = updatedSlides
+    nextSlidesByItemId[itemId] = listChanged ? updatedSlides : slides
   }
+  if (itemsChanged || slidesChanged)
+    flow.commitDraft({
+      items: itemsChanged ? nextItems : flow.items,
+      slidesByItemId: slidesChanged ? nextSlidesByItemId : flow.slidesByItemId,
+      activeId: flow.activeId
+    })
   if (slidesChanged) {
-    flow.replaceAllSlides(nextSlidesByItemId)
     if (flow.liveId && nextSlidesByItemId[flow.liveId]) {
       syncActiveLivePresentation(flow.liveId, nextSlidesByItemId[flow.liveId])
     }
