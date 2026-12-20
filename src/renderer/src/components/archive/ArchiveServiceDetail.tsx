@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useCallback, useMemo, useState } from 'react'
 import { ReviewTranscript } from './ReviewTranscript'
 import { Input, Button, useToast } from '../ui'
@@ -96,6 +97,7 @@ export function ArchiveServiceDetail({
   onRequestExportJson,
   onRequestReindex
 }: ArchiveServiceDetailProps): React.ReactElement {
+  const diagnostics = useDiagnosticsMode()
   const [compare, setCompare] = useState(false)
   const { toast } = useToast()
   const summary = detail?.summary ?? null
@@ -221,7 +223,7 @@ export function ArchiveServiceDetail({
               </span>
               <span>Retention: {ARCHIVE_RETENTION_LABEL[summary.retentionMode]}</span>
               <span>Lifecycle: {ARCHIVE_LIFECYCLE_LABEL[summary.lifecycleState]}</span>
-              <span>Deletion gen: {summary.deletionGeneration}</span>
+              {diagnostics && <span>Deletion gen: {summary.deletionGeneration}</span>}
               {summary.tombstonedAt ? (
                 <span className="text-action-warning">
                   Tombstoned {formatArchiveDate(summary.tombstonedAt)}
@@ -398,12 +400,14 @@ export function ArchiveServiceDetail({
         </div>
       </div>
 
-      <footer
-        className="mt-2xs shrink-0 border-t border-border-subtle pt-2xs text-[9px] text-text-muted"
-        aria-label="Archive metadata"
-      >
-        Evidence refs: {evidenceCount} · Cascade on delete: {cascadeTargets}
-      </footer>
+      {diagnostics && (
+        <footer
+          className="mt-2xs shrink-0 border-t border-border-subtle pt-2xs text-[9px] text-text-muted"
+          aria-label="Archive metadata"
+        >
+          Evidence refs: {evidenceCount} · Cascade on delete: {cascadeTargets}
+        </footer>
+      )}
     </section>
   )
 }

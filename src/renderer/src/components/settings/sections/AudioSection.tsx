@@ -693,11 +693,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           id="live-suggestion-diagnostics"
           visible={showAdvanced('live-suggestion-diagnostics')}
           htmlFor="live-suggestion-diagnostics-toggle"
-          label="Live suggestion diagnostics"
+          label="Diagnostics Mode"
           tooltip="Shows trigger history, match scores, and status details inside Workspace → Diagnostics."
-          checked={liveSuggestionDiagnosticsEnabled === true}
+          checked={Boolean(
+            liveSuggestionDiagnosticsEnabled ||
+            lyricTrackingDiagnosticsEnabled ||
+            timeCodeDiagnosticsEnabled
+          )}
           onCheckedChange={(checked) => {
-            void updateSettings({ liveSuggestionDiagnosticsEnabled: checked })
+            void updateSettings({
+              liveSuggestionDiagnosticsEnabled: checked,
+              lyricTrackingDiagnosticsEnabled: checked,
+              timeCodeDiagnosticsEnabled: checked
+            })
           }}
           testId="live-suggestion-diagnostics-toggle"
         />

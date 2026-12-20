@@ -94,8 +94,8 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(panels.size).toBe(2)
 
     expect(revealPositionForPanel(api, 'diagnostics')).toEqual({
-      referencePanel: 'editor-viewer',
-      direction: 'within'
+      referencePanel: 'output-preview',
+      direction: 'below'
     })
     const diagnosticsPanel = focusOrRevealWorkspacePanel(api, 'diagnostics')
     expect(diagnosticsPanel.id).toBe('diagnostics')

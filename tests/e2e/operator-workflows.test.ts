@@ -228,10 +228,10 @@ for (const width of [1440, 1024]) {
             await page.keyboard.press('Escape')
             await expect(activeDialog).toHaveCount(0)
           })
-          await audit.task('Reveal diagnostics from Workspace', async () => {
+          await audit.task('Hide diagnostics by default', async () => {
             await audit.click('Workspace', page.getByTestId('workspace-menu'))
-            await audit.click('Diagnostics', page.getByRole('menuitem', { name: /^Diagnostics/ }))
-            await expect(page.getByTestId('workspace-panel-diagnostics')).toBeVisible()
+            await expect(page.getByRole('menuitem', { name: /^Diagnostics/ })).toHaveCount(0)
+            await page.keyboard.press('Escape')
           })
           await audit.task('Search a service archive without presenting it', async () => {
             const toolsName = width < 1040 ? 'More header actions' : 'Service tools'
@@ -272,7 +272,7 @@ for (const width of [1440, 1024]) {
               )
             ).toBeLessThanOrEqual((await candidates.getByRole('heading').boundingBox())!.y)
             const detail = archive.getByTestId('archive-detail')
-            await detail.locator('footer').scrollIntoViewIfNeeded()
+            await expect(detail.locator('footer')).toHaveCount(0)
             await detail.evaluate((node) => {
               node.scrollTop = 0
             })

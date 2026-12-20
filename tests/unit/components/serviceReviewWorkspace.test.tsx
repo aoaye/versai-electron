@@ -238,7 +238,7 @@ describe('ServiceReviewWorkspace streamlined layout (UI-08)', () => {
     expect(screen.getByText('Sermon')).toBeInTheDocument()
     expect(screen.queryByText('Plan matched')).not.toBeInTheDocument()
     // Developer provenance collapsed by default
-    expect(screen.getByTestId('service-review-provenance')).not.toHaveAttribute('open')
+    expect(screen.queryByTestId('service-review-provenance')).toBeNull()
 
     await user.click(screen.getByRole('tab', { name: /Facts & Claims/i }))
     expect(screen.getByText('Amazing Grace (6 slides)')).toBeInTheDocument()

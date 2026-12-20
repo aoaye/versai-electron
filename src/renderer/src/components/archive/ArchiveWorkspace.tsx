@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import { useServiceReviewStore } from '../../stores/serviceReviewStore'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PANE_DENSITY_CLASS } from '../workspace/paneDensity'
@@ -30,6 +31,7 @@ export function ArchiveWorkspace({
   onClose,
   reviewTools
 }: ArchiveWorkspaceProps): React.ReactElement {
+  const diagnostics = useDiagnosticsMode()
   const [tools, showTools] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const { toast } = useToast()
@@ -77,8 +79,8 @@ export function ArchiveWorkspace({
 
   useEffect(() => {
     void refreshBrowse()
-    void refreshIndexStatus()
-  }, [refreshBrowse, refreshIndexStatus])
+    if (diagnostics) void refreshIndexStatus()
+  }, [diagnostics, refreshBrowse, refreshIndexStatus])
 
   useEffect(() => {
     if (!actionNotice) return
@@ -354,14 +356,16 @@ export function ArchiveWorkspace({
         </div>
       ) : null}
 
-      <ArchiveIndexStatus
-        chrome={indexChrome}
-        onReconcile={() => void reconcileIndex()}
-        onRunAudit={() => void runAudit()}
-        onRunRebuild={handleRequestFullRebuild}
-        onRunCompact={handleRequestCompact}
-        onCancelMaintenance={(requestId) => void cancelMaintenance(requestId)}
-      />
+      {diagnostics && (
+        <ArchiveIndexStatus
+          chrome={indexChrome}
+          onReconcile={() => void reconcileIndex()}
+          onRunAudit={() => void runAudit()}
+          onRunRebuild={handleRequestFullRebuild}
+          onRunCompact={handleRequestCompact}
+          onCancelMaintenance={(requestId) => void cancelMaintenance(requestId)}
+        />
+      )}
 
       <ArchiveConfirmDialog
         pending={pendingConfirmation}

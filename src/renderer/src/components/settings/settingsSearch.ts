@@ -583,7 +583,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'live-suggestion-diagnostics',
     section: 'ai',
-    label: 'Live suggestion diagnostics',
+    label: 'Diagnostics Mode',
     keywords: [
       'diagnostics',
       'suggestions',

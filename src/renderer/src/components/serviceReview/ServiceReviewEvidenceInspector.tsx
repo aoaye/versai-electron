@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useMemo } from 'react'
 import type { ReviewSelection } from '../../stores/serviceReviewStore'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
@@ -16,6 +17,7 @@ export function ServiceReviewEvidenceInspector({
   transcriptSegments,
   onClear
 }: ServiceReviewEvidenceInspectorProps): React.ReactElement {
+  const diagnostics = useDiagnosticsMode()
   const advancedMode = useSettingsStore((s) => Boolean(s.advancedMode))
   const evidenceSegments = useMemo(() => {
     if (!selection || selection.evidenceIds.length === 0) return []
@@ -73,28 +75,30 @@ export function ServiceReviewEvidenceInspector({
             <span className="text-[10px] font-medium text-text-primary">{selection.label}</span>
           </div>
 
-          <details
-            open={advancedMode}
-            className="rounded-sm border border-border-subtle bg-background-elevated p-2xs"
-            data-testid="service-review-provenance"
-            aria-label="Technical provenance details"
-          >
-            <summary className="cursor-pointer select-none text-[9px] font-bold uppercase text-text-muted">
-              Technical Details
-            </summary>
-            <dl className="mt-2xs grid grid-cols-[auto_1fr] gap-x-xs gap-y-[2px] text-[9px]">
-              {Object.entries(selection.provenance).map(([key, value]) => (
-                <React.Fragment key={key}>
-                  <dt className="text-text-muted">{key}</dt>
-                  <dd className="truncate text-text-secondary">{value || '—'}</dd>
-                </React.Fragment>
-              ))}
-              <dt className="text-text-muted">evidenceIds</dt>
-              <dd className="truncate text-text-secondary">
-                {selection.evidenceIds.length > 0 ? selection.evidenceIds.join(', ') : '—'}
-              </dd>
-            </dl>
-          </details>
+          {diagnostics && (
+            <details
+              open={advancedMode}
+              className="rounded-sm border border-border-subtle bg-background-elevated p-2xs"
+              data-testid="service-review-provenance"
+              aria-label="Technical provenance details"
+            >
+              <summary className="cursor-pointer select-none text-[9px] font-bold uppercase text-text-muted">
+                Technical Details
+              </summary>
+              <dl className="mt-2xs grid grid-cols-[auto_1fr] gap-x-xs gap-y-[2px] text-[9px]">
+                {Object.entries(selection.provenance).map(([key, value]) => (
+                  <React.Fragment key={key}>
+                    <dt className="text-text-muted">{key}</dt>
+                    <dd className="truncate text-text-secondary">{value || '—'}</dd>
+                  </React.Fragment>
+                ))}
+                <dt className="text-text-muted">evidenceIds</dt>
+                <dd className="truncate text-text-secondary">
+                  {selection.evidenceIds.length > 0 ? selection.evidenceIds.join(', ') : '—'}
+                </dd>
+              </dl>
+            </details>
+          )}
 
           <div>
             <p className="mb-2xs text-[9px] font-bold uppercase text-text-muted">
@@ -103,8 +107,8 @@ export function ServiceReviewEvidenceInspector({
             {evidenceSegments.length === 0 ? (
               <p className="text-[10px] text-text-muted">
                 {selection.evidenceIds.length === 0
-                  ? 'No evidence ids on this claim.'
-                  : 'Evidence ids did not resolve to retained transcript segments (may be event ids).'}
+                  ? 'No supporting excerpt available.'
+                  : 'No retained transcript excerpt for this item.'}
               </p>
             ) : (
               <ul className="space-y-2xs" data-testid="service-review-evidence-segments">

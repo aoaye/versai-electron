@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../hooks/useDiagnosticsMode'
 import { EditorActionsContext } from './EditorActionsContext'
 import { Button, Dropdown } from '../components/ui'
 import { Plus, CornersOut, CornersIn } from '@phosphor-icons/react'
@@ -274,6 +275,10 @@ export function DockviewWorkspace({
     [captureAndEmit, clearPersistTimer]
   )
 
+  const diagnostics = useDiagnosticsMode()
+  useEffect(() => {
+    if (!diagnostics) apiRef.current?.getPanel('diagnostics')?.api.close()
+  }, [diagnostics, apiEpoch, layoutSnapshot])
   const applySnapshot = useCallback(
     (api: DockviewApi, snapshot: WorkspaceLayoutSnapshot | null) => {
       suppressPersistRef.current = true
@@ -282,6 +287,7 @@ export function DockviewWorkspace({
       const result = applyWorkspaceLayoutSnapshot(api, snapshot, {
         liveTranscriptVisible: liveVisibleRef.current
       })
+      if (!diagnostics) api.getPanel('diagnostics')?.api.close()
       if (result.usedFallback) {
         diagLog.warn('settings', 'Workspace layout restore fell back to default', {
           reason: result.reason
@@ -306,7 +312,7 @@ export function DockviewWorkspace({
         suppressPersistRef.current = false
       })
     },
-    [captureAndEmit, clearPersistTimer, publishPresence]
+    [diagnostics, captureAndEmit, clearPersistTimer, publishPresence]
   )
 
   const hidePanel = useCallback(

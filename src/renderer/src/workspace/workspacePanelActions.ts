@@ -465,6 +465,8 @@ export function revealPositionForPanel(
   | { referencePanel: string; direction: 'left' | 'right' | 'above' | 'below' | 'within' }
   | undefined {
   const def = getWorkspacePanelDefinition(id)
+  if (id === 'diagnostics' && api.getPanel('output-preview'))
+    return { referencePanel: 'output-preview', direction: 'below' }
   switch (def.defaultRegion) {
     case 'left':
       if (api.getPanel('editor-viewer')) {
