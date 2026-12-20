@@ -663,6 +663,7 @@ export interface VersaiServiceArchiveServiceDetail {
 }
 
 export interface VersaiServiceArchiveApi {
+  rename: (id: string, title: string) => Promise<IpcResponse<boolean>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>
@@ -1427,6 +1428,7 @@ export interface VersaiAPI {
   serviceNotes: VersaiServiceNotesApi
   speakerDiarization: VersaiSpeakerDiarizationApi
   speakerIdentity: VersaiSpeakerIdentityApi
+  studio?: import('../studio').StudioApi
   serviceArchive: VersaiServiceArchiveApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi

@@ -421,6 +421,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const [isRecoveryOpen, setIsRecoveryOpen] = useState(false)
 
   // VRS-066: capped concurrent on-demand thumbnail generation for visible rows
+  // The viewer may replace this tab. Preserve the target through a double-click.
+  const deckClick = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearDeckClick = (): void => {
+    if (deckClick.current !== null) clearTimeout(deckClick.current)
+    deckClick.current = null
+  }
+  useEffect(() => clearDeckClick, [activeCategory])
   const thumbRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const ensureThumbnailQueueRef = useRef<ReturnType<typeof createThumbnailQueue> | null>(null)
   const attemptedThumbIdsRef = useRef<Set<string>>(new Set())
@@ -1588,8 +1595,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 return (
                   <div
                     key={deck.id}
-                    onClick={() => onPreviewSlideDeck?.(deck)}
-                    onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
+                    onClick={(e) => {
+                      clearDeckClick()
+                      if (e.detail === 0 || !onAddSlideDeckToFlow) onPreviewSlideDeck?.(deck)
+                      else if (e.detail === 1)
+                        deckClick.current = setTimeout(() => onPreviewSlideDeck?.(deck), 350)
+                    }}
+                    onDoubleClick={() => {
+                      clearDeckClick()
+                      onPreviewSlideDeck?.(deck)
+                      onAddSlideDeckToFlow?.(deck)
+                    }}
                     onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
                     className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
                     title="Right-click for options. Double-click to add to agenda."

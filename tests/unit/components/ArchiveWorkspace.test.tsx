@@ -1,3 +1,4 @@
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ArchiveWorkspace } from '../../../src/renderer/src/components/archive/ArchiveWorkspace'
@@ -6,6 +7,7 @@ import { useArchiveStore } from '../../../src/renderer/src/stores/archiveStore'
 
 describe('ArchiveWorkspace simplified layout (UI-09)', () => {
   beforeEach(() => {
+    useSettingsStore.setState({ liveSuggestionDiagnosticsEnabled: false })
     ;(window as unknown as { api: unknown }).api = {
       archive: {
         listServices: jest.fn().mockResolvedValue({ success: true, data: [] }),
@@ -66,7 +68,7 @@ describe('ArchiveWorkspace simplified layout (UI-09)', () => {
     expect(screen.queryByTestId('archive-workspace-side-panels')).not.toBeInTheDocument()
     expect(screen.queryByTestId('archive-reconcile')).not.toBeInTheDocument()
     expect(screen.queryByTestId('archive-full-rebuild')).not.toBeInTheDocument()
-    expect(screen.getByTestId('archive-maintenance-menu')).toBeInTheDocument()
+    expect(screen.queryByTestId('archive-maintenance-menu')).toBeNull()
   })
 
   it('toggles filters with date presets, shows active filter count badge, and toggles Saved & Collections drawer', async () => {
@@ -97,12 +99,12 @@ describe('ArchiveWorkspace simplified layout (UI-09)', () => {
     const reconcileIndex = jest.fn().mockResolvedValue(undefined)
     useArchiveStore.setState({ reconcileIndex } as never)
 
+    useSettingsStore.setState({ liveSuggestionDiagnosticsEnabled: true })
     render(
       <ToastProvider>
         <ArchiveWorkspace />
       </ToastProvider>
     )
-
     await user.click(screen.getByTestId('archive-maintenance-menu'))
     await user.click(screen.getByText('Reconcile index'))
     expect(reconcileIndex).toHaveBeenCalledTimes(1)

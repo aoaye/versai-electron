@@ -69,6 +69,29 @@ describe('SuggestionCardStrip', () => {
     expect(useLiveSuggestionStore.getState().frozenRefId).toBeNull()
   })
 
+  it('keeps three pinned passages through eviction and filters by real takes', async () => {
+    const store = useLiveSuggestionStore.getState()
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      ...card,
+      canonicalVerseId: String(i),
+      referenceLabel: 'Passage ' + i
+    }))
+    act(() => {
+      rows.slice(0, 4).forEach((c) => store.togglePin(c))
+      rows.slice(4).forEach((c) => {
+        useLiveSuggestionStore.setState({ cards: [c] })
+        store.markPresented(c.canonicalVerseId)
+      })
+    })
+    expect(useLiveSuggestionStore.getState().recentCards).toHaveLength(15)
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+    expect(screen.getByText('Passage 0')).toBeTruthy()
+    fireEvent.click(screen.getByText(/Recent/))
+    fireEvent.click(screen.getByText('Shown'))
+    expect(screen.queryByText('Passage 0')).toBeNull()
+    expect(screen.getAllByText(/✓ Shown/)).toHaveLength(12)
+  })
+
   it('recalls a decayed card from recent suggestions', async () => {
     const user = userEvent.setup()
     render(<SuggestionCardStrip onAccept={jest.fn()} />)
@@ -76,7 +99,7 @@ describe('SuggestionCardStrip', () => {
     await user.click(screen.getByRole('button', { name: /Recent \(1\)/i }))
     await user.click(screen.getByRole('button', { name: 'John 3:15' }))
 
-    expect(useLiveSuggestionStore.getState().cards[0]?.referenceLabel).toBe('John 3:15')
+    expect(useLiveSuggestionStore.getState().cards[0]?.origin).toBe('manual-recall')
   })
 
   it('freezes on hover, pauses the hold countdown bar, and dismisses via the close button (VRS-354)', async () => {

@@ -1,3 +1,4 @@
+import { registerStudioHandlers } from './handlers/studio'
 import { registerOperatorHelp } from './handlers/operatorHelp'
 import { registerRecordingLyricsHandler } from './handlers/recordingLyrics'
 import { registerDiagnosticsHandlers } from '../diagnostics'
@@ -68,6 +69,7 @@ export function registerIpcHandlers(): void {
   registerServiceTopicDetectionHandlers()
   registerServiceFactsHandlers()
   registerServiceNotesHandlers()
+  registerStudioHandlers()
   registerServiceArchiveHandlers()
   // Production document loader + live-yield + userData disk volume (idempotent).
   installArchiveIngestRuntime()

@@ -19,6 +19,7 @@ import {
 import { renderRichTextDocument } from '../../utils/renderRichTextDocument'
 
 export interface RichTextEditorProps {
+  autoFocus?: boolean
   value: RichTextDocument
   onChange: (next: RichTextDocument, meta: { selectionKey: string; range: DocumentRange }) => void
   onSelectionChange?: (range: DocumentRange) => void
@@ -91,6 +92,7 @@ function positionToDomPoint(
  * contentEditable is presentation only — not the domain model.
  */
 export function RichTextEditor({
+  autoFocus,
   value,
   onChange,
   onSelectionChange,
@@ -104,6 +106,9 @@ export function RichTextEditor({
   onPendingMarksChange
 }: RichTextEditorProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (autoFocus) hostRef.current?.focus()
+  }, [autoFocus])
   const composingRef = useRef(false)
   const lastComposedTextRef = useRef<string | null>(null)
   const [range, setRange] = useState<DocumentRange>(defaultRange)

@@ -60,7 +60,7 @@
       "path": "Media Browser › Slides › New Deck",
       "steps": [
         "Open Media Browser and choose Slides, then New Deck. Enter a title and choose Create.",
-        "The deck opens in an editor tab. In a narrow editor, switch between Slides to add or reorder slides, Design to edit the slide, and Properties for presentation settings.",
+        "The deck opens in an editor tab. Use Slides to add or reorder slides and Layers to select an element. Double-click text to edit it.",
         "Choose Save to keep your edits. Creating and editing the deck leave Live unchanged."
       ],
       "action": "media-browser",
@@ -78,9 +78,9 @@
         "output assignment",
         "template editor"
       ],
-      "path": "Media Browser › Themes › Open editor",
+      "path": "Media Browser › Themes › Edit Theme",
       "steps": [
-        "Choose a template to open it in the editor. Opening it leaves Preview and Live unchanged.",
+        "Choose a template, or open Edit › Theme & Style Editor from any workspace. Ctrl+K also finds it by name. Opening it leaves Preview and Live unchanged.",
         "Choose Duplicate to customise a built-in template, or New to start from scratch. To load a saved template, choose Import / Export › Import JSON…",
         "Name the template, edit the layout and choose Save. Check Output Assignment before changing an active feed. Saving changes to an assigned template can affect Live."
       ],
@@ -92,9 +92,9 @@
       "title": "Create a slide deck theme",
       "contexts": ["editor-viewer"],
       "keywords": ["deck themes", "named styles", "design resources", "slide design"],
-      "path": "Slide editor › Design resources › Themes",
+      "path": "Slide editor › Deck styles › Themes",
       "steps": [
-        "Open a VersAI slide deck or create one in Media Browser › Slides › New Deck. In a narrow editor, choose Design.",
+        "Open a VersAI slide deck or create one in Media Browser › Slides › New Deck. Choose Deck styles.",
         "In Design resources, choose Themes, enter a name and choose Create theme. This groups the deck’s named styles. Save the deck to keep the theme.",
         "To reuse resources in another deck, choose Export under Import / export. Copy the JSON into the other deck’s Design resources field and choose Import."
       ],

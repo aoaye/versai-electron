@@ -81,7 +81,13 @@ describe('applyWorkspaceLayoutSnapshot (VRS-193 / VRS-194)', () => {
     })
     expect(result.ok).toBe(true)
     expect(result.usedFallback).toBe(false)
-    expect(state.closed).toContain('live-transcript')
+    expect(state.added.sort()).toEqual([
+      'editor-viewer',
+      'media-browser',
+      'output-preview',
+      'service-flow'
+    ])
+    expect(api.getPanel('live-transcript')).toBeUndefined()
   })
 
   it('applies legacy migration via buildDefaultDockviewLayout', () => {

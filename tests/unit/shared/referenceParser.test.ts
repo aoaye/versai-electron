@@ -198,6 +198,28 @@ describe('parseScriptureReferenceQuery with book_aliases', () => {
     closeActiveTestDatabase()
   })
 
+  it.each(['Obadiah', 'Philemon', '2 John', '3 John', 'Jude'])(
+    'uses verse shorthand for %s',
+    (name) => {
+      for (const spec of ['6', 'verse six', '1:6', '6-8']) {
+        expect(parseScriptureReferenceQuery(name + ' ' + spec, 'en', 'auto')).toMatchObject({
+          ok: true,
+          value: { segments: [{ chapter: 1, start: 6, end: spec === '6-8' ? 8 : 6 }] }
+        })
+      }
+    }
+  )
+  it.each([
+    'Beresheet',
+    'Tehillim',
+    'Yohanan',
+    'Mattityahu',
+    'Hitgalut',
+    'Song of Songs',
+    '1st John'
+  ])('recognizes %s', (name) =>
+    expect(parseScriptureReferenceQuery(name + ' 1:2', 'en', 'auto').ok).toBe(true)
+  )
   it('resolves Jn 3:16 via aliases to JHN.3.16', () => {
     const result = parseScriptureReferenceQuery('Jn 3:16', 'en', 'typed')
     expect(result.ok).toBe(true)

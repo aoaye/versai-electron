@@ -127,6 +127,8 @@ export function LiveRenderer({
     isScripture?: boolean
   ): React.ReactNode => {
     const profileBgMode = payload.profile?.backgroundMode
+    if (isClear && !neatBg && !slide?.backgroundImage)
+      return <div className="absolute inset-0 bg-black" />
     if (profileBgMode === 'transparent') {
       return null
     }
@@ -299,24 +301,26 @@ export function LiveRenderer({
       {!isBlackout && renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture)}
 
       {/* Output text / imported slide visuals */}
-      <AnimatePresence mode={animMode}>
-        {!isBlackout && showSlideContent && (
-          <motion.div
-            key={activeLiveSlide?.id || liveOutputText || 'slide'}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: durationSec, ease: 'easeInOut' }}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
-          >
-            {renderSlideContent(activeLiveSlide, liveOutputText || undefined, isLiveScripture)}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {!isClear && (
+        <AnimatePresence mode={animMode}>
+          {!isBlackout && showSlideContent && (
+            <motion.div
+              key={activeLiveSlide?.id || liveOutputText || 'slide'}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: durationSec, ease: 'easeInOut' }}
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
+            >
+              {renderSlideContent(activeLiveSlide, liveOutputText || undefined, isLiveScripture)}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
 
       <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
 
-      {!isBlackout && isTimerActive && (
+      {!isBlackout && !isClear && isTimerActive && (
         <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none text-[2cqw] px-[1cqw] py-[0.5cqw]">
           {formatTime(countdownTimeLeft)}
         </div>

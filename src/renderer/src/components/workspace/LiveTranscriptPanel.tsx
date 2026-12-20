@@ -1,3 +1,7 @@
+import { createPortal } from 'react-dom'
+import { ArrowSquareOut } from '@phosphor-icons/react'
+import { useLyricTrackingSession } from '../../hooks/useLyricTrackingSession'
+import { isAutomationEnabled } from '../../../../shared/liveSuggestions/automation'
 import { useServiceRecordingStore } from '../../stores/serviceRecordingStore'
 import { Button } from '../ui/Button'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -57,8 +61,72 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       setPending(false)
     }
   }
+  const [host, setHost] = React.useState<HTMLElement | null>(null)
+  const [recentHost, setRecentHost] = React.useState<HTMLDivElement | null>(null)
+  const level = useSettingsStore((s) => s.automationLevel)
+  const slim =
+    useLyricTrackingSession().health === 'ACTIVE' ||
+    isAutomationEnabled(level, 'auto_display_scripture')
+  React.useLayoutEffect(() => {
+    const find = (): void => setHost(document.getElementById('transcript-actions'))
+    find()
+    const observer = new MutationObserver(find)
+    const root = document.querySelector('[data-testid="dockview-workspace"]')
+    if (root) observer.observe(root, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+  React.useEffect(() => {
+    if (!host || !slim) return
+    host.dispatchEvent(new CustomEvent('transcript-height', { detail: true }))
+    return () => {
+      host.dispatchEvent(new CustomEvent('transcript-height', { detail: false }))
+    }
+  }, [host, slim])
+  const controls = (
+    <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+      <Button
+        variant="secondary"
+        size="xs"
+        type="button"
+        disabled={pending}
+        onClick={() => void toggleCapture()}
+        aria-pressed={enabled}
+        aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
+        title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
+        className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
+      >
+        {enabled ? <Microphone size={16} aria-hidden /> : <MicrophoneSlash size={16} aria-hidden />}
+        <span className="hidden @[720px]:inline">{enabled ? 'Stop' : 'Start'} transcription</span>
+      </Button>
+      <span role="status" className="text-xs text-text-secondary">
+        {!enabled
+          ? recording
+            ? 'Transcription off · Recording continues'
+            : 'Off'
+          : transcriptionError
+            ? 'Check input'
+            : capturing
+              ? null
+              : 'Starting…'}
+      </span>
+      {onShowSuggestions && (
+        <Button
+          variant="ghost"
+          size="xs"
+          type="button"
+          aria-label="Suggestions"
+          onClick={onShowSuggestions}
+          title="Open scripture suggestions in a separate panel"
+        >
+          <ArrowSquareOut size={14} />
+          Suggestions
+        </Button>
+      )}
+      <div ref={setRecentHost} />
+    </div>
+  )
   const provisional = snapshot.display.provisionalTail.trim()
-  const maxCommittedLines = provisional.length > 0 ? 7 : 8
+  const maxCommittedLines = provisional.length > 0 ? 1 : 2
   const committedText = snapshot.display.committedText
   const lines = useMemo(
     () => recentCommittedLines(committedText, maxCommittedLines),
@@ -100,48 +168,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
     >
       {collapsed ? null : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              type="button"
-              disabled={pending}
-              onClick={() => void toggleCapture()}
-              aria-pressed={enabled}
-              aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
-              title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
-              className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
-            >
-              {enabled ? (
-                <Microphone size={16} aria-hidden />
-              ) : (
-                <MicrophoneSlash size={16} aria-hidden />
-              )}
-              {enabled ? 'Stop' : 'Start'} transcription
-            </Button>
-            <span role="status" className="text-xs text-text-secondary">
-              {!enabled
-                ? recording
-                  ? 'Transcription off · Recording continues'
-                  : 'Off'
-                : transcriptionError
-                  ? 'Check input'
-                  : capturing
-                    ? 'Mic on'
-                    : 'Starting…'}
-            </span>
-            {onShowSuggestions && (
-              <Button
-                variant="ghost"
-                size="xs"
-                type="button"
-                onClick={onShowSuggestions}
-                title="Open scripture suggestions in a separate panel"
-              >
-                Suggestions
-              </Button>
-            )}
-          </div>
+          {host ? createPortal(controls, host) : controls}
           {toggleError && (
             <p role="alert" className="px-3 text-xs text-status-danger">
               Could not save microphone settings. Check Live Audio &amp; AI.
@@ -150,7 +177,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
-            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words px-3 py-2"
+            className="min-h-0 min-w-0 h-12 shrink-0 overflow-x-hidden overflow-y-auto break-words px-3 py-2"
             data-testid="live-transcript-body"
           >
             {transcriptionError ? (
@@ -205,8 +232,9 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             ) : null}
           </div>
-          {!separateSuggestions && (
+          {!slim && !separateSuggestions && (
             <TranscriptSuggestions
+              recentHost={recentHost}
               onAccept={handleAccept}
               mentionedTranslation={detectMentionedTranslation(`${committedText} ${provisional}`)}
               onAddToAgenda={onAddSuggestionToAgenda}

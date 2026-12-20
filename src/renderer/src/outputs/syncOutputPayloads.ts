@@ -97,6 +97,7 @@ export function syncOutputPayloads(): void {
     liveOutputText: effectiveLiveOutputText,
     liveBackgroundMedia: effectiveLiveBackgroundMedia,
     playback: livePlayback,
+    lyricStep: usePresentationStore.getState().lyricStep,
     liveSlideId: effectiveLiveSlideId,
     liveSlides: effectiveLiveSlides,
     isTimerActive,

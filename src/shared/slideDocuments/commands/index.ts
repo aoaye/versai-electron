@@ -53,6 +53,8 @@ export function applyCommand(
   command: DeckCommand
 ): NativeDeckDocument {
   switch (command.type) {
+    case 'replaceDeck':
+      return command.document
     case 'insertSlide': {
       const slides = [...document.slides]
       slides.splice(clampIndex(command.index, slides.length), 0, command.slide)
@@ -139,6 +141,8 @@ export function applyCommand(
 
 export function invertCommand(command: DeckCommand, before: NativeDeckDocument): DeckCommand {
   switch (command.type) {
+    case 'replaceDeck':
+      return { type: 'replaceDeck', document: before }
     case 'insertSlide':
       return { type: 'removeSlide', slideId: command.slide.id }
     case 'removeSlide': {

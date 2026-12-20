@@ -61,105 +61,107 @@ export function TextBoxInspector({
       data-testid="text-box-inspector"
       data-capability-gate="none"
     >
-      <label className="text-[10px] font-bold uppercase text-text-secondary">Text box</label>
-      <div className="grid grid-cols-2 gap-2xs">
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Fill
-          {/* eslint-disable-next-line no-restricted-syntax -- native color input */}
-          <input
-            type="color"
-            disabled={disabled}
-            value={
-              typeof mixedBox.backgroundColor === 'string' ? mixedBox.backgroundColor : '#000000'
-            }
-            onChange={(e) => patchBox({ backgroundColor: e.target.value })}
-            className="h-7 w-full cursor-pointer rounded border border-border bg-transparent p-0"
-          />
-        </label>
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          <span className="flex items-center justify-between">
-            <span>Opacity</span>
-            <span className="tabular-nums text-text-muted">
-              {Math.round((typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1) * 100)}%
+      <details className="order-last">
+        <summary className="cursor-pointer text-xs">Box</summary>
+        <div className="grid grid-cols-2 gap-2xs">
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            Fill
+            {/* eslint-disable-next-line no-restricted-syntax -- native color input */}
+            <input
+              type="color"
+              disabled={disabled}
+              value={
+                typeof mixedBox.backgroundColor === 'string' ? mixedBox.backgroundColor : '#000000'
+              }
+              onChange={(e) => patchBox({ backgroundColor: e.target.value })}
+              className="h-7 w-full cursor-pointer rounded border border-border bg-transparent p-0"
+            />
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            <span className="flex items-center justify-between">
+              <span>Opacity</span>
+              <span className="tabular-nums text-text-muted">
+                {Math.round((typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1) * 100)}%
+              </span>
             </span>
-          </span>
-          <Input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            disabled={disabled}
-            value={typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1}
-            onChange={(e) => patchBox({ opacity: Number(e.target.value) })}
-            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
-          />
-        </label>
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          <span className="flex items-center justify-between">
-            <span>Padding</span>
-            <span className="tabular-nums text-text-muted">
-              {typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}px
+            <Input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              disabled={disabled}
+              value={typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1}
+              onChange={(e) => patchBox({ opacity: Number(e.target.value) })}
+              className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
+            />
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            <span className="flex items-center justify-between">
+              <span>Padding</span>
+              <span className="tabular-nums text-text-muted">
+                {typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}px
+              </span>
             </span>
-          </span>
-          <Input
-            type="range"
-            min={0}
-            max={64}
-            step={1}
-            disabled={disabled}
-            value={typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}
-            onChange={(e) => patchBox({ padding: Number(e.target.value) })}
-            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
-          />
-        </label>
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          <span className="flex items-center justify-between">
-            <span>Radius</span>
-            <span className="tabular-nums text-text-muted">
-              {typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}px
+            <Input
+              type="range"
+              min={0}
+              max={64}
+              step={1}
+              disabled={disabled}
+              value={typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}
+              onChange={(e) => patchBox({ padding: Number(e.target.value) })}
+              className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
+            />
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            <span className="flex items-center justify-between">
+              <span>Radius</span>
+              <span className="tabular-nums text-text-muted">
+                {typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}px
+              </span>
             </span>
-          </span>
-          <Input
-            type="range"
-            min={0}
-            max={48}
-            step={1}
-            disabled={disabled}
-            value={typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}
-            onChange={(e) => patchBox({ borderRadius: Number(e.target.value) })}
-            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
-          />
-        </label>
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          <span className="flex items-center justify-between">
-            <span>Border</span>
-            <span className="tabular-nums text-text-muted">
-              {typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}px
+            <Input
+              type="range"
+              min={0}
+              max={48}
+              step={1}
+              disabled={disabled}
+              value={typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}
+              onChange={(e) => patchBox({ borderRadius: Number(e.target.value) })}
+              className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
+            />
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            <span className="flex items-center justify-between">
+              <span>Border</span>
+              <span className="tabular-nums text-text-muted">
+                {typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}px
+              </span>
             </span>
-          </span>
-          <Input
-            type="range"
-            min={0}
-            max={12}
-            step={1}
-            disabled={disabled}
-            value={typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}
-            onChange={(e) => patchBox({ borderWidth: Number(e.target.value) })}
-            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
-          />
-        </label>
-        <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Border color
-          {/* eslint-disable-next-line no-restricted-syntax -- native color input */}
-          <input
-            type="color"
-            disabled={disabled}
-            value={typeof mixedBox.borderColor === 'string' ? mixedBox.borderColor : '#ffffff'}
-            onChange={(e) => patchBox({ borderColor: e.target.value })}
-            className="h-7 w-full cursor-pointer rounded border border-border bg-transparent p-0"
-          />
-        </label>
-      </div>
+            <Input
+              type="range"
+              min={0}
+              max={12}
+              step={1}
+              disabled={disabled}
+              value={typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}
+              onChange={(e) => patchBox({ borderWidth: Number(e.target.value) })}
+              className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
+            />
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            Border color
+            {/* eslint-disable-next-line no-restricted-syntax -- native color input */}
+            <input
+              type="color"
+              disabled={disabled}
+              value={typeof mixedBox.borderColor === 'string' ? mixedBox.borderColor : '#ffffff'}
+              onChange={(e) => patchBox({ borderColor: e.target.value })}
+              className="h-7 w-full cursor-pointer rounded border border-border bg-transparent p-0"
+            />
+          </label>
+        </div>
+      </details>
 
       <label className="mt-2xs text-[10px] font-bold uppercase text-text-secondary">
         Paragraph

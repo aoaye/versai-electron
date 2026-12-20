@@ -61,7 +61,11 @@ export function useOutputPayloadSync(): void {
     })
 
     const unsubPres = usePresentationStore.subscribe((state, prev) => {
-      if (state.liveSlideId !== prev.liveSlideId || state.liveSlides !== prev.liveSlides) {
+      if (
+        state.lyricStep !== prev.lyricStep ||
+        state.liveSlideId !== prev.liveSlideId ||
+        state.liveSlides !== prev.liveSlides
+      ) {
         scheduleSync()
       }
     })

@@ -4,7 +4,10 @@ export const BUILTIN_WORKFLOW_PRESET_IDS = [
   'default-live',
   'planning-editing',
   'scripture',
-  'media'
+  'media',
+  'run-show',
+  'compact',
+  'service-review'
 ] as const
 
 export type BuiltinWorkflowPresetId = (typeof BUILTIN_WORKFLOW_PRESET_IDS)[number]

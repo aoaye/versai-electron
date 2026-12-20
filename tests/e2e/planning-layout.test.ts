@@ -19,22 +19,17 @@ test('Planning & Editing dedicates the widest pane to the editor', async () => {
       await setMainWindowSize(page, app, { width, height: 800 })
       await page.getByRole('button', { name: 'Workspace', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Planning & Editing', exact: true }).click()
-      await expect(panel('media-browser')).toHaveCount(0)
+      await expect(panel('output-preview')).toHaveCount(0)
       await expect(panel('library-browser')).toBeVisible()
       await expect
         .poll(async () => {
-          const [editor, output] = await Promise.all([
-            panel('editor-viewer').boundingBox(),
-            panel('output-preview').boundingBox()
-          ])
-          return Boolean(
-            editor && output && output.width <= width * 0.26 && editor.width >= width * 0.42
-          )
+          const editor = await panel('editor-viewer').boundingBox()
+          return Boolean(editor && editor.width >= width * 0.55)
         })
         .toBe(true)
       await page.getByRole('button', { name: 'Workspace', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Default / Live Operation', exact: true }).click()
-      await expect(panel('media-browser')).toBeVisible()
+      await expect(panel('live-transcript')).toBeVisible()
     }
     const workspace = page.getByRole('button', { name: 'Workspace', exact: true })
     await workspace.click()
@@ -65,10 +60,10 @@ test('lock survives restart and reset restores the selected preset after edits',
     const output = (): Locator =>
       page.getByRole('button', { name: 'Toggle Output Preview panel visibility' })
     await workspace().click()
-    await page.getByRole('menuitem', { name: 'Planning & Editing' }).click()
+    await page.getByRole('menuitem', { name: 'Run of Show' }).click()
     await output().click()
     await expect(page.getByTestId('live-monitor-box')).toHaveCount(0)
-    await expect(reset()).toHaveAttribute('title', 'Restore Planning & Editing layout')
+    await expect(reset()).toHaveAttribute('title', 'Restore Run of Show layout')
     await reset().click()
     await expect(page.getByTestId('live-monitor-box')).toBeInViewport()
     await expect(page.getByTestId('workspace-panel-media-browser')).toHaveCount(0)

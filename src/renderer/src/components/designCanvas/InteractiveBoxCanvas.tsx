@@ -70,6 +70,7 @@ export interface InteractiveBoxCanvasProps<TItem extends InteractiveBoxItem> {
   showSnapToggle?: boolean
   allowRotation?: boolean
   readOnly?: boolean
+  fillAvailableHeight?: boolean
   canvasTestId?: string
   stageTestId?: string
   zoomTestId?: string
@@ -108,6 +109,7 @@ export function InteractiveBoxCanvas<TItem extends InteractiveBoxItem>({
   showSnapToggle = false,
   allowRotation = true,
   readOnly = false,
+  fillAvailableHeight = false,
   canvasTestId = 'interactive-box-canvas',
   stageTestId = 'interactive-box-canvas-stage',
   zoomTestId = 'canvas-zoom',
@@ -509,7 +511,13 @@ export function InteractiveBoxCanvas<TItem extends InteractiveBoxItem>({
         </Button>
       </div>
 
-      <div className="flex w-full flex-wrap gap-md items-start">
+      <div
+        className={
+          fillAvailableHeight
+            ? 'flex w-full flex-1 min-h-0'
+            : 'flex w-full flex-wrap gap-md items-start'
+        }
+      >
         <div
           ref={hostRef}
           data-testid={canvasTestId}

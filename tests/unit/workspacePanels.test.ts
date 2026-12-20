@@ -10,15 +10,11 @@ import {
 
 describe('workspace panel registry (VRS-191 / VRS-192)', () => {
   it('registers all singleton panels including live transcript, service review, archive, and diagnostics', () => {
-    expect(WORKSPACE_PANEL_IDS).toHaveLength(10)
+    expect(WORKSPACE_PANEL_IDS).toHaveLength(9)
     expect(WORKSPACE_PANEL_DEFINITIONS.map((d) => d.id)).toEqual([...WORKSPACE_PANEL_IDS])
     expect(getWorkspacePanelDefinition('live-transcript').defaultCollapsed).toBe(true)
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
     expect(getWorkspacePanelDefinition('service-review').title).toBe('Service Review')
-    expect(getWorkspacePanelDefinition('archive').title).toBe('Archive')
-    expect(getWorkspacePanelDefinition('archive').closePolicy).toBe('hide')
-    expect(getWorkspacePanelDefinition('archive').componentKey).toBe('workspace.archive')
-    expect(getWorkspacePanelDefinition('archive').defaultRegion).toBe('center')
     expect(getWorkspacePanelDefinition('diagnostics').title).toBe('Diagnostics')
     expect(getWorkspacePanelDefinition('diagnostics').closePolicy).toBe('hide')
     expect(getWorkspacePanelDefinition('diagnostics').componentKey).toBe('workspace.diagnostics')

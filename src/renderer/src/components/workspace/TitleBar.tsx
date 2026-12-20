@@ -27,6 +27,8 @@ import versaiTextBlack from '../../assets/logos/text-black.png'
 
 interface TitleBarProps {
   projectName: string
+  onThemes?: () => void
+  onNewDeck?: () => void
   onNewPlan: () => void
   onOpenPlan: () => void
   onCheckPlan?: () => void
@@ -72,6 +74,8 @@ export const LiveMicIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   projectName,
+  onThemes,
+  onNewDeck,
   onNewPlan,
   onOpenPlan,
   onSavePlan,
@@ -157,6 +161,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       label: 'Plan Checkpoints',
       onClick: () => onPlanHistory?.('history')
     },
+    ...(onNewDeck ? [{ id: 'new-slide-deck', label: 'New Slide Deck', onClick: onNewDeck }] : []),
     ...Object.entries(songActions).map(([id, label], index) => ({
       id,
       label,
@@ -194,6 +199,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       onClick: () => {
         if (canRedo) onRedo()
       }
+    },
+    {
+      id: 'themes',
+      label: 'Theme & Style Editor',
+      disabled: !onThemes,
+      onClick: () => onThemes?.()
     },
     {
       id: 'settings',
@@ -269,7 +280,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           />
           <Dropdown
             align="left"
-            contentClassName="w-[160px] z-[110]"
+            contentClassName="w-[230px] z-[110]"
             trigger={
               <Button
                 type="button"
@@ -365,10 +376,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         </div>
       </div>
 
-      {/* Center: Draggable Title Area */}
-      <div className="flex-1 min-w-0 flex items-center justify-center px-sm h-full">
+      {/* Draggable plan name beside file actions */}
+      <div className="flex-1 min-w-0 flex items-center px-sm h-full" title={projectName}>
         <span className="text-xs font-medium text-text-muted select-none truncate">
-          {projectName ? `VersAI - ${projectName}` : 'VersAI'}
+          {projectName}
         </span>
       </div>
 

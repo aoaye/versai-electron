@@ -1,3 +1,10 @@
+import { lyricSteps } from '../../../shared/lyricPages'
+import { useSettingsStore } from './settingsStore'
+function stepsFor(slide: ProjectSlide): number {
+  return (useServiceFlowStore.getState().liveItem?.type ?? slide.generatedContentType) === 'song'
+    ? lyricSteps(slide, useSettingsStore.getState().outputs)
+    : 1
+}
 import { create } from 'zustand'
 import { ProjectSlide } from '../../../shared/types'
 import type {
@@ -23,6 +30,7 @@ export interface PresentationState {
   transientPreviewSlides: ProjectSlide[]
   activeSlideId: string
   liveSlides: ProjectSlide[]
+  lyricStep: number
   liveSlideId: string
   previewLockedToLive: boolean
   previewSource: PresentationPreviewSource | null
@@ -51,6 +59,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   transientPreviewSlides: [],
   activeSlideId: '',
   liveSlides: [],
+  lyricStep: 0,
   liveSlideId: '',
   previewLockedToLive: true,
   previewSource: null,
@@ -80,7 +89,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     get().setupAutoAdvance()
   },
   setLiveSlideId: (liveSlideId) => {
-    set({ liveSlideId })
+    set({ liveSlideId, lyricStep: 0 })
     get().setupAutoAdvance()
   },
   setLoop: (loop) => set({ loop }),
@@ -103,6 +112,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const previousLiveId = useServiceFlowStore.getState().liveId
     const activeServiceId = useServiceFlowStore.getState().activeId
     set({
+      lyricStep: 0,
       liveSlides: previewSlides,
       liveSlideId: activeSlideId,
       previewLockedToLive: true
@@ -133,6 +143,11 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex === -1) return
+    if (get().lyricStep + 1 < stepsFor(liveSlides[currentIndex])) {
+      set({ lyricStep: get().lyricStep + 1 })
+      get().setupAutoAdvance()
+      return
+    }
     if (currentIndex === liveSlides.length - 1 && !loop) {
       const { autoAdvanceTimeoutId } = get()
       if (autoAdvanceTimeoutId) {
@@ -147,8 +162,13 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const previewHasTarget = resolvePreviewSlides(get()).some((s) => s.id === nextSlide.id)
     set(
       previewHasTarget
-        ? { liveSlideId: nextSlide.id, activeSlideId: nextSlide.id, previewLockedToLive: true }
-        : { liveSlideId: nextSlide.id }
+        ? {
+            lyricStep: 0,
+            liveSlideId: nextSlide.id,
+            activeSlideId: nextSlide.id,
+            previewLockedToLive: true
+          }
+        : { lyricStep: 0, liveSlideId: nextSlide.id }
     )
     syncLiveOutputText(nextSlide.text)
     get().setupAutoAdvance()
@@ -165,6 +185,11 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex === -1) return
+    if (get().lyricStep > 0) {
+      set({ lyricStep: get().lyricStep - 1 })
+      get().setupAutoAdvance()
+      return
+    }
     if (currentIndex === 0 && !loop) {
       return
     }
@@ -173,8 +198,13 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const previewHasTarget = resolvePreviewSlides(get()).some((s) => s.id === prevSlide.id)
     set(
       previewHasTarget
-        ? { liveSlideId: prevSlide.id, activeSlideId: prevSlide.id, previewLockedToLive: true }
-        : { liveSlideId: prevSlide.id }
+        ? {
+            lyricStep: stepsFor(prevSlide) - 1,
+            liveSlideId: prevSlide.id,
+            activeSlideId: prevSlide.id,
+            previewLockedToLive: true
+          }
+        : { lyricStep: stepsFor(prevSlide) - 1, liveSlideId: prevSlide.id }
     )
     syncLiveOutputText(prevSlide.text)
     get().setupAutoAdvance()

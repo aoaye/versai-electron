@@ -176,7 +176,6 @@ function groupBlocksCollapse(panel: DockviewPanelWithGroup): boolean {
         p.id === 'editor-viewer' ||
         p.id === 'output-preview' ||
         p.id === 'service-review' ||
-        p.id === 'archive' ||
         p.id === 'diagnostics'
     )
   )
@@ -466,6 +465,8 @@ export function revealPositionForPanel(
   | { referencePanel: string; direction: 'left' | 'right' | 'above' | 'below' | 'within' }
   | undefined {
   const def = getWorkspacePanelDefinition(id)
+  if (id === 'diagnostics' && api.getPanel('output-preview'))
+    return { referencePanel: 'output-preview', direction: 'below' }
   switch (def.defaultRegion) {
     case 'left':
       if (api.getPanel('editor-viewer')) {
@@ -483,10 +484,7 @@ export function revealPositionForPanel(
       }
       break
     case 'center':
-      if (
-        api.getPanel('editor-viewer') &&
-        (id === 'service-review' || id === 'archive' || id === 'diagnostics')
-      ) {
+      if (api.getPanel('editor-viewer') && (id === 'service-review' || id === 'diagnostics')) {
         return { referencePanel: 'editor-viewer', direction: 'within' }
       }
       break
@@ -529,7 +527,7 @@ export function focusOrRevealWorkspacePanel(
   })
   if (id === 'media-browser' && position?.direction === 'below') {
     // Show one complete row of decks even when the file toolbar wraps.
-    added.api.setSize({ height: Math.max(292, Math.round(api.height * 0.32)) })
+    added.api.setSize({ height: Math.max(260, Math.round(api.height * 0.32)) })
   }
   return added
 }

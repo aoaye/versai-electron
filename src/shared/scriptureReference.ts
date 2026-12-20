@@ -536,6 +536,9 @@ export function typedReferenceIntent(
 }
 
 export function splitBookAndNumbers(input: string): { bookPart: string; numbersPart: string } {
+  input = input
+    .replace(/^(1st|2nd|3rd)\s+/i, (match) => match[0] + ' ')
+    .replace(/\s+verses?\s+(?=\d)/i, ' ')
   const startsWithNum = /^[123]\s+/.test(input)
   const offset = startsWithNum ? 2 : 0
   let digitIndex = -1
@@ -562,6 +565,13 @@ function parseVerseToken(token: string): { start: number; end: number } | null {
   return { start, end }
 }
 
+const SINGLE_CHAPTER_BOOK_IDS = new Set(['OBD', 'OBA', 'PHM', '2JN', '3JN', 'JUD'])
+export function singleChapter(book: NonNullable<ReturnType<BookResolver>>): boolean {
+  return book.bookId
+    ? SINGLE_CHAPTER_BOOK_IDS.has(book.bookId)
+    : [31, 57, 63, 64, 65].includes(book.bookNumber)
+}
+
 export function parseReference(input: string, resolveBook: BookResolver): VerseSegment[] | null {
   const trimmed = input.trim().replace(/\s+/g, ' ')
   if (!trimmed) return null
@@ -570,7 +580,9 @@ export function parseReference(input: string, resolveBook: BookResolver): VerseS
   if (!book) return null
   if (!numbersPart) return null
 
-  const chapterChunks = numbersPart
+  const chapterChunks = (
+    singleChapter(book) && !numbersPart.includes(':') ? '1:' + numbersPart : numbersPart
+  )
     .split(';')
     .map((chunk) => chunk.trim())
     .filter(Boolean)

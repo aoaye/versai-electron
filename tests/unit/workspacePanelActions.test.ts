@@ -51,11 +51,10 @@ describe('workspace panel actions (VRS-192)', () => {
       'Library',
       'Live transcript',
       'Scripture suggestions',
-      'Editor / Viewer',
+      'Content editor',
       'Output Preview',
       'Media Browser',
       'Service Review',
-      'Archive',
       'Diagnostics'
     ])
     expect(entries.find((e) => e.id === 'output-preview')?.present).toBe(true)
@@ -95,8 +94,8 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(panels.size).toBe(2)
 
     expect(revealPositionForPanel(api, 'diagnostics')).toEqual({
-      referencePanel: 'editor-viewer',
-      direction: 'within'
+      referencePanel: 'output-preview',
+      direction: 'below'
     })
     const diagnosticsPanel = focusOrRevealWorkspacePanel(api, 'diagnostics')
     expect(diagnosticsPanel.id).toBe('diagnostics')
@@ -130,7 +129,7 @@ describe('workspace panel actions (VRS-192)', () => {
       canMaximize: true,
       canFloat: true,
       canHide: false,
-      title: 'Editor / Viewer'
+      title: 'Content editor'
     })
     expect(workspaceActivePanelActions('service-flow')).toEqual({
       canMaximize: true,
@@ -437,7 +436,7 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(focusOrReveal).not.toHaveBeenCalled()
 
     flushPendingEditorFocusOnReady(
-      { focusOrReveal, getActivePanelId: () => 'archive' },
+      { focusOrReveal, getActivePanelId: () => 'service-review' },
       pendingRef,
       onActiveChange
     )
