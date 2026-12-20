@@ -26,6 +26,7 @@ interface TitleBarProps {
   projectName: string
   onNewPlan: () => void
   onOpenPlan: () => void
+  onCheckPlan?: () => void
   onOpenService?: () => void
   onExportService?: () => void
   onPlanHistory?: (mode: 'duplicate' | 'history') => void
@@ -67,6 +68,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onNewPlan,
   onOpenPlan,
   onSavePlan,
+  onCheckPlan,
   onOpenService,
   onExportService,
   onPlanHistory,
@@ -135,6 +137,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       icon: <FloppyDisk size={12} />,
       onClick: onSavePlan
     },
+    { id: 'check-plan', label: 'Check Plan Dependencies', onClick: () => onCheckPlan?.() },
     { id: 'open-service', label: 'Open Portable Service', onClick: () => onOpenService?.() },
     { id: 'export-service', label: 'Export Portable Service', onClick: () => onExportService?.() },
     { id: 'duplicate-plan', label: 'Duplicate Plan', onClick: () => onPlanHistory?.('duplicate') },

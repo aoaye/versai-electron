@@ -362,6 +362,7 @@ const api: VersaiAPI = {
     pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
   },
   project: {
+    checkFiles: (files) => ipcRenderer.invoke('project:checkFiles', files),
     inspectPortable: (id, file) => ipcRenderer.invoke('project:inspectPortable', id, file),
     openPortable: (id, songs) => ipcRenderer.invoke('project:openPortable', id, songs),
     cancelPortable: (id) => ipcRenderer.invoke('project:cancelPortable', id),

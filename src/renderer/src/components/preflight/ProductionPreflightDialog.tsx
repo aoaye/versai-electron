@@ -26,7 +26,9 @@ function statusBadge(severity: PreflightCheckResult['severity']): {
  * Production preflight before Start Service.
  * Non-blocking for Core Audience; records acknowledged warnings on the run freeze.
  */
-export const ProductionPreflightDialog: React.FC = () => {
+export const ProductionPreflightDialog: React.FC<{ onCheckPlan?: () => void }> = ({
+  onCheckPlan
+}) => {
   const open = useProductionPreflightStore((s) => s.open)
   const report = useProductionPreflightStore((s) => s.report)
   const busy = useProductionPreflightStore((s) => s.busy)
@@ -60,6 +62,18 @@ export const ProductionPreflightDialog: React.FC = () => {
       size="md"
       footer={
         <>
+          {!isStartFlow && onCheckPlan && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                handleClose()
+                onCheckPlan()
+              }}
+            >
+              Check plan
+            </Button>
+          )}
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={handleClose}>
             {isStartFlow ? 'Cancel' : 'Close'}
           </Button>

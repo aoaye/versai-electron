@@ -146,7 +146,7 @@ function rewriteMatchingPath(
   return candidate
 }
 
-function rewriteSlideMediaPaths(
+export function rewriteSlideMediaPaths(
   slide: ProjectSlide,
   relinks: readonly MediaRelinkEntry[]
 ): ProjectSlide {
