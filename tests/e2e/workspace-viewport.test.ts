@@ -279,6 +279,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
 })
 
 test('Editor Focus hides Output Preview temporarily and showing it restores the workspace', async () => {
+  test.setTimeout(60_000)
   const app = await launchVersai()
   try {
     const page = await waitForMainWindow(app)
@@ -300,12 +301,15 @@ test('Editor Focus hides Output Preview temporarily and showing it restores the 
     await output.click()
     await check(false, false)
     await editor.click()
+    await check(true, false)
     await editor.click()
     await check(false, false)
     await editor.click()
+    await check(true, false)
     await output.click()
     await check(false, true)
     await editor.click()
+    await check(true, false)
     await output.click()
     await check(false, true)
   } finally {
