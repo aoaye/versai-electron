@@ -138,6 +138,20 @@
       "actionLabel": "Open Media for backgrounds"
     },
     {
+      "id": "volunteer-guide",
+      "title": "Practise with the volunteer guide",
+      "contexts": ["service-flow", "output-preview"],
+      "keywords": ["volunteer", "rehearsal", "handover", "read only", "first service", "practice"],
+      "path": "Help › Volunteer guide",
+      "steps": [
+        "Choose Review to browse without changing Live. Practise uses a separate sample service. Send a cue to the practice screen, then use the arrows to browse.",
+        "Check the plan and outputs before choosing Operate. Send to Live requests confirmation by default. Check the main workspace for media, timed slides and routing. Other controllers remain active.",
+        "Copy handover notes before leaving the guide. Close it to return to the main workspace."
+      ],
+      "action": "output-preview",
+      "actionLabel": "Show output preview"
+    },
+    {
       "id": "agenda",
       "title": "Add an existing song to the Agenda",
       "contexts": ["songs", "service-flow"],
