@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
-import { getDb } from '../../../src/db/db'
+import { getDb, getSqlite } from '../../../src/db/db'
 import { songVersions, songs } from '../../../src/db/schema'
 import {
   createSong,
+  importServiceSongs,
   getSongById,
   updateSong,
   listSongVersions,
@@ -22,6 +23,21 @@ describe('VRS-172 song versioning + canonical migration', () => {
 
   afterEach(() => {
     closeActiveTestDatabase()
+  })
+
+  it('rolls back both song records and search rows if a later service song fails', () => {
+    const db = getSqlite()
+    db.exec(
+      "CREATE TRIGGER reject_late_song BEFORE INSERT ON songs WHEN NEW.title = 'Fail' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END"
+    )
+    expect(() =>
+      importServiceSongs([
+        { title: 'First', lyrics: 'Opening' },
+        { title: 'Fail', lyrics: 'Closing' }
+      ])
+    ).toThrow(/fixture failure/)
+    expect(db.prepare("SELECT id FROM songs WHERE title='First'").all()).toEqual([])
+    expect(db.prepare("SELECT id FROM songs_fts WHERE title='First'").all()).toEqual([])
   })
 
   it('reopens reviewed pages in the pinned song version after the tip changes', async () => {

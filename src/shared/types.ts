@@ -47,6 +47,7 @@ export interface PlanRevision extends Pick<ProjectData, 'items' | 'slidesData'> 
 }
 
 export interface ProjectMetadata {
+  portableOrigin?: { planId: string; revisionId: string }
   serviceDate?: string
   checkpointId?: string
   id: string
@@ -79,6 +80,7 @@ export interface VerseAnchor {
 }
 
 export interface ProjectItem {
+  portableSource?: { sourceId?: string; revisionId?: string; issues: string }
   id: string
   title: string
   type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'

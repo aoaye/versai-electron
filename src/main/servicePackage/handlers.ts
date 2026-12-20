@@ -1,4 +1,8 @@
-import { ipcMain, dialog, type WebContents } from 'electron'
+import path from 'node:path'
+import { cacheService, selectedSongs } from './import'
+import { inspectServicePackage } from './container'
+import type { ServiceManifest } from '../../shared/servicePackage'
+import { app, ipcMain, dialog, type WebContents } from 'electron'
 import { z } from 'zod'
 import type { ProjectData } from '../../shared/types'
 import { collectService, publishService, type ExportPlan } from './export'
@@ -6,6 +10,64 @@ import { collectService, publishService, type ExportPlan } from './export'
 type Job = { id: string; controller: AbortController; plan?: ExportPlan; publishing?: boolean }
 
 export function registerServiceExport(): void {
+  const reviews = new WeakMap<
+    WebContents,
+    {
+      id: string
+      file: string
+      manifest?: ServiceManifest
+      controller: AbortController
+      opening?: boolean
+    }
+  >()
+  ipcMain.handle('project:inspectPortable', async ({ sender }, id: string, file: string) => {
+    const old = reviews.get(sender)
+    old?.controller.abort()
+    const controller = new AbortController()
+    const review = { id, file, controller }
+    reviews.set(sender, review)
+    const stop = (): void => controller.abort()
+    sender.once('destroyed', stop)
+    controller.signal.addEventListener('abort', () => sender.removeListener('destroyed', stop), {
+      once: true
+    })
+    try {
+      const { manifest } = await inspectServicePackage(file, controller.signal)
+      controller.signal.throwIfAborted()
+      Object.assign(review, { manifest })
+      return manifest
+    } catch (error) {
+      controller.abort()
+      throw error
+    }
+  })
+  ipcMain.handle('project:cancelPortable', ({ sender }, id: string) => {
+    const current = reviews.get(sender)
+    if (current && current.id === id) {
+      current.controller.abort()
+      reviews.delete(sender)
+    }
+  })
+  ipcMain.handle('project:openPortable', async ({ sender }, id: string, ids: string[]) => {
+    const current = reviews.get(sender)
+    if (!current?.manifest || current.id !== id || current.opening)
+      throw new Error('Review the package first.')
+    current.opening = true
+    try {
+      const songs = selectedSongs(current.manifest, z.array(z.string().uuid()).max(4096).parse(ids))
+      const library = songs.length ? await import('../../db/repositories/songRepository') : null
+      return await cacheService(
+        current.file,
+        path.join(app.getPath('userData'), 'portable-services'),
+        current.manifest,
+        current.controller.signal,
+        () => library?.importServiceSongs(songs)
+      )
+    } finally {
+      current.controller.abort()
+      if (reviews.get(sender) === current) reviews.delete(sender)
+    }
+  })
   const jobs = new WeakMap<WebContents, Job>()
   function clear(owner: WebContents, job: Job): void {
     if (jobs.get(owner) !== job) return

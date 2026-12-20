@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { join } from 'node:path'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import {
   launchVersai,
   createE2eUserDataDir,
@@ -82,6 +82,69 @@ test('duplicate and restore a saved plan without replacing Live', async () => {
     await agenda.getByLabel('Undo', { exact: true }).click()
     await expect(preview).toContainText('Closing reprise')
     await expect(live).toContainText('Closing reprise')
+  } finally {
+    await closeRehearsal(app)
+  }
+})
+
+test('open a portable service on a second profile and explicitly keep both songs', async () => {
+  test.setTimeout(90000)
+  const dir = createE2eUserDataDir()
+  const destination = join(dir, 'Sunday.versai')
+  let app = await launchVersai({ userDataDir: dir })
+  try {
+    const sender = await waitForMainWindow(app)
+    await dismissLaunchOverlay(sender)
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
+    }, destination)
+    await sender.evaluate(async () => {
+      const id = crypto.randomUUID()
+      await window.api.project.reviewExport(id, {
+        metadata: { name: 'Sunday', id: 's', path: 'plan.json', lastModified: 1 },
+        items: [{ id: 'one', type: 'song', title: 'Amazing Grace' }],
+        slidesData: { one: [{ id: 'intro', text: 'Special rehearsal words' }] }
+      })
+      await window.api.project.publishExport(id, true)
+    })
+    await closeRehearsal(app)
+    app = await launchVersai()
+    const page = await waitForMainWindow(app)
+    page.setDefaultTimeout(7500)
+    await dismissLaunchOverlay(page)
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, destination)
+    const inspect = async (): Promise<void> => {
+      await page.getByRole('button', { name: 'File', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Open Portable Service' }).click()
+      await expect(page.getByRole('checkbox', { name: /Keep both songs/ })).toBeVisible()
+    }
+    const count = async (): Promise<number> =>
+      page.evaluate(
+        async () =>
+          (await window.api.songs.getAll()).data!.filter((s) => s.title === 'Amazing Grace').length
+      )
+    const original = await count()
+    await inspect()
+    await page.getByRole('button', { name: 'Open without importing' }).click()
+    const preview = page.getByTestId('preview-monitor-box')
+    await expect(preview).toContainText('Special rehearsal words')
+    const saved = await readFile(destination)
+    await rm(destination)
+    expect(await count()).toBe(original)
+    await expect(page.getByTestId('live-monitor-box')).not.toContainText('Special rehearsal words')
+    await page.getByRole('button', { name: 'Go Live' }).first().click()
+    await expect(page.getByTestId('live-monitor-box')).toContainText('Special rehearsal words')
+    await page
+      .getByRole('dialog', { name: 'Start service?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click()
+    await writeFile(destination, saved)
+    await inspect()
+    await page.getByRole('checkbox', { name: /Keep both songs/ }).click()
+    await page.getByRole('button', { name: 'Import selected and open' }).click()
+    await expect.poll(count).toBe(original + 1)
   } finally {
     await closeRehearsal(app)
   }

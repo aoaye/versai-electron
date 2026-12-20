@@ -38,6 +38,7 @@ import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
 import { LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
 import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
+import { OpenService } from './components/workspace/OpenService'
 import { ServiceExport } from './components/workspace/ServiceExport'
 import { PlanHistoryDialog } from './components/workspace/PlanHistoryDialog'
 import { AgendaSongDialog } from './components/workspace/AgendaSongDialog'
@@ -219,6 +220,7 @@ function App(): React.JSX.Element {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
+  const [packageFile, setPackageFile] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
   const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
@@ -2280,6 +2282,17 @@ function App(): React.JSX.Element {
           onNewPlan={() => setIsNewProjectModalOpen(true)}
           onOpenPlan={handleOpenPlan}
           onSavePlan={handleSavePlan}
+          onOpenService={() => {
+            if (hasUnsavedChanges || temporaryPlanHasWork) {
+              toast('Save your current plan before opening a portable service.', 'info')
+              return
+            }
+            void window.api.fs
+              .selectFile([{ name: 'VersAI service', extensions: ['versai'] }])
+              .then((r) => {
+                if (r.success && r.data) setPackageFile(r.data)
+              })
+          }}
           onExportService={() => {
             if (activeProject) setExportOpen(true)
             else toast('Save your plan before exporting.', 'info')
@@ -2839,6 +2852,21 @@ function App(): React.JSX.Element {
         onOpenRecent={handleOpenRecent}
       />
 
+      {packageFile && (
+        <OpenService
+          file={packageFile}
+          onClose={() => setPackageFile('')}
+          onOpen={(data, unchanged) => {
+            if (!unchanged) {
+              addRecentProject(data.metadata)
+              toast('Local copy ready in recent plans. Your current draft changed.', 'info')
+              return
+            }
+            handleProjectOpenSuccess(data)
+            toast('Opened local copy. Live unchanged.', 'success')
+          }}
+        />
+      )}
       {exportOpen && activeProject && (
         <ServiceExport
           project={activeProject}
