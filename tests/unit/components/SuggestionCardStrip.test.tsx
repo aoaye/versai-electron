@@ -149,9 +149,7 @@ describe('SuggestionCardStrip (AI-04)', () => {
     expect(region.className).toContain('bg-background-elevated')
     expect(region.className).not.toContain('bg-surface-elevated')
 
-    const heading = screen.getByText('Suggestions')
-    expect(heading.className).toContain('text-text-secondary')
-    expect(heading.className).not.toMatch(/\btext-muted\b/)
+    expect(screen.queryByText('Suggestions')).toBeNull()
 
     const reference = screen.getByText('John 3:16')
     expect(reference.className).toContain('text-text-primary')

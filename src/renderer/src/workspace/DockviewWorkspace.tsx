@@ -9,6 +9,7 @@ import React, {
 } from 'react'
 import {
   DockviewReact,
+  type IDockviewHeaderActionsProps,
   type DockviewApi,
   type DockviewReadyEvent,
   type IDockviewPanel,
@@ -92,6 +93,34 @@ export interface DockviewWorkspaceProps {
   onBeforeDocumentPanelRemove?: (panelId: string) => Promise<boolean>
 }
 
+function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.JSX.Element | null {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || !activePanel) return
+    const api = activePanel.api
+    let before = 0
+    const restore = (): void => {
+      if (before) {
+        api.setSize({ height: before })
+        before = 0
+      }
+    }
+    const resize = (e: Event): void => {
+      if ((e as CustomEvent<boolean>).detail) {
+        before = api.height
+        api.setSize({ height: 88 })
+      } else restore()
+    }
+    node.addEventListener('transcript-height', resize)
+    return () => {
+      node.removeEventListener('transcript-height', resize)
+      restore()
+    }
+  }, [activePanel])
+  if (activePanel?.id !== 'live-transcript') return null
+  return <div ref={ref} id="transcript-actions" className="flex items-center" />
+}
 const WorkspacePanelsContext = createContext<DockviewWorkspacePanels | null>(null)
 
 function collectPresentIds(api: DockviewApi): WorkspacePanelId[] {
@@ -655,6 +684,7 @@ export function DockviewWorkspace({
           theme={theme}
           popoutUrl={popoutUrl}
           components={components}
+          rightHeaderActionsComponent={WorkspaceActions}
           defaultTabComponent={defaultTabComponent}
           onReady={onReady}
           getTabContextMenuItems={getTabContextMenuItems}

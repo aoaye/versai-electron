@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
@@ -9,6 +10,7 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 
 export interface SuggestionCardStripProps {
+  recentHost?: HTMLElement | null
   mentionedTranslation?: string | null
   onAccept: (card: HydratedSuggestion) => void
   onAddToAgenda?: (card: HydratedSuggestion) => void
@@ -21,6 +23,7 @@ interface CardTranslationPreview {
 }
 
 export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
+  recentHost,
   mentionedTranslation,
   onAccept,
   onAddToAgenda
@@ -252,15 +255,25 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
     return null
   }
 
+  const recentTrigger = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      aria-expanded={recentOpen}
+      onClick={() => setRecentOpen((open) => !open)}
+    >
+      Recent ({recentCards.length})
+    </Button>
+  )
   return (
     <section
       {...scopeProps}
-      className="border-border-subtle bg-background-elevated flex min-h-0 flex-col gap-1.5 border-t px-2 py-2 overflow-y-auto"
+      className="suggestion-strip border-border-subtle bg-background-elevated flex min-h-0 flex-col gap-1.5 border-t px-2 py-2 overflow-y-auto"
       aria-label="Scripture suggestions"
     >
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <span className="text-text-secondary text-xs font-semibold">Suggestions</span>
           {sendsLive && (
             <span className="text-xs font-semibold text-status-danger">
               Select a verse to go live
@@ -276,18 +289,11 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
             </span>
           ) : null}
         </div>
-        {recentCards.length > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs text-text-secondary hover:text-text-primary"
-            aria-expanded={recentOpen}
-            onClick={() => setRecentOpen((open) => !open)}
-          >
-            Recent ({recentCards.length})
-          </Button>
-        ) : null}
+        {recentCards.length > 0
+          ? recentHost
+            ? createPortal(recentTrigger, recentHost)
+            : recentTrigger
+          : null}
       </div>
 
       {recentOpen && (
@@ -342,7 +348,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       )}
 
       {cards.length > 0 ? (
-        <div className="flex shrink-0 items-end gap-2 overflow-x-auto p-0.5">
+        <div className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
@@ -360,7 +366,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ? 'h-[7rem] w-[12.25rem] border border-border-subtle'
                 : 'h-[8.5rem] w-[15rem] border border-border-subtle'
             return (
-              <div key={card.canonicalVerseId} className="flex shrink-0 flex-col items-start gap-1">
+              <div key={card.canonicalVerseId} className="flex min-w-0 flex-col gap-1">
                 {showGroupEyebrow ? (
                   <span
                     data-testid="suggestion-group-divider"

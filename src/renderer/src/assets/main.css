@@ -199,3 +199,42 @@ textarea {
   background: color-mix(in srgb, var(--background) 94%, transparent);
   backdrop-filter: blur(6px);
 }
+.suggestion-strip {
+  container-type: inline-size;
+  overflow-x: hidden;
+}
+.suggestion-grid [data-card-state] {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 6rem;
+  padding: 0.3rem;
+}
+.suggestion-grid [data-card-state] > div:first-child {
+  flex-wrap: wrap;
+}
+.suggestion-grid [data-card-state] > p {
+  -webkit-line-clamp: 2;
+}
+[data-testid='scripture-suggestions-panel'] {
+  container-type: inline-size;
+  container-name: detached;
+}
+@container detached (width < 600px) {
+  .suggestion-grid {
+    grid-template-columns: 1fr;
+  }
+  .suggestion-grid > div:not(:first-child) [data-card-state] {
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .suggestion-grid > div:not(:first-child) [data-card-state] > p {
+    -webkit-line-clamp: 1;
+    min-width: 0;
+  }
+  .suggestion-grid > div:not(:first-child) [data-card-state] > div:not(:first-child) {
+    display: none;
+  }
+}

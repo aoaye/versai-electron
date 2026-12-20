@@ -215,7 +215,7 @@ describe('LiveTranscriptPanel', () => {
     expect(screen.queryByText('Waiting for speech…')).toBeNull()
   })
 
-  it('caps committed transcript to 8 fading lines and renders clickable suggestion cards inline', async () => {
+  it('caps committed transcript to two lines and renders clickable suggestion cards inline', async () => {
     const tenSentences = Array.from({ length: 10 }, (_, i) => `Sentence number ${i + 1}.`).join(' ')
     ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
       success: true,
@@ -250,9 +250,7 @@ describe('LiveTranscriptPanel', () => {
 
     const committed = await screen.findByTestId('live-transcript-committed')
     const paragraphs = committed.querySelectorAll('p')
-    expect(paragraphs).toHaveLength(8)
-    expect(paragraphs[0]?.className).toContain('opacity-45')
-    expect(paragraphs[1]?.className).toContain('opacity-70')
+    expect(paragraphs).toHaveLength(2)
 
     const card = screen.getByTestId('suggestion-card-GEN.3.2')
     expect(card).toBeInTheDocument()

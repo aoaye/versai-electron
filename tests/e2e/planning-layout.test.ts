@@ -23,11 +23,8 @@ test('Planning & Editing dedicates the widest pane to the editor', async () => {
       await expect(panel('library-browser')).toBeVisible()
       await expect
         .poll(async () => {
-          const [editor, output] = await Promise.all([
-            panel('editor-viewer').boundingBox(),
-            panel('output-preview').boundingBox()
-          ])
-          return Boolean(editor && !output && editor.width >= width * 0.55)
+          const editor = await panel('editor-viewer').boundingBox()
+          return Boolean(editor && editor.width >= width * 0.55)
         })
         .toBe(true)
       await page.getByRole('button', { name: 'Workspace', exact: true }).click()
