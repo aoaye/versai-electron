@@ -1,3 +1,4 @@
+import { TestPattern } from './components/workspace/TestPattern'
 import { useEffect, useState, useRef } from 'react'
 import type { AudiencePayload } from '../../shared/types'
 import { LiveRenderer } from './components/workspace/LiveRenderer'
@@ -19,6 +20,8 @@ export default function AudienceApp(): React.JSX.Element {
     }
   }, [])
 
+  if (payload?.testUntil && payload.isBlackout)
+    return <TestPattern role="Audience" until={payload.testUntil} />
   if (!payload) {
     return (
       <div className="w-screen h-screen bg-black flex items-center justify-center">

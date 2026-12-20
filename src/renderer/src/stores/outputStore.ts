@@ -27,6 +27,7 @@ export interface FrozenOutputSnapshot {
 }
 
 export interface OutputState {
+  testUntil?: number
   // Single canonical mode
   outputMode: OutputMode
   // Plain state booleans — kept in sync by setters (Zustand getters don't survive shallow merge)

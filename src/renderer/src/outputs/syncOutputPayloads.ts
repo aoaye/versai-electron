@@ -137,8 +137,10 @@ export function syncOutputPayloads(): void {
     serviceMs: runtime.serviceMs
   }
 
-  window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))
-  window.api.stream?.sendSyncPayload(buildStreamPayload(snapshot))
+  const until = useOutputStore.getState().testUntil
+  const pattern = until && until > Date.now() && isBlackout ? { testUntil: until } : {}
+  window.api.audience.sendSyncPayload({ ...buildAudiencePayload(snapshot), ...pattern })
+  window.api.stream?.sendSyncPayload({ ...buildStreamPayload(snapshot), ...pattern })
 
   const enabledRoutes = routeLibrary.routes.filter((route) => route.enabled)
   const routesToSync =
@@ -180,7 +182,7 @@ export function syncOutputPayloads(): void {
       }
     }
     if (route.id === PRIMARY_STAGE_ROUTE_ID && holdFrozen) payload.browserFrozen = true
-    window.api.stage?.sendRouteSyncPayload(route.id, payload)
+    window.api.stage?.sendRouteSyncPayload(route.id, { ...payload, ...pattern })
   }
 }
 

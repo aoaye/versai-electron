@@ -1,3 +1,4 @@
+import { TestPattern } from './components/workspace/TestPattern'
 import React, { useEffect, useState, useRef } from 'react'
 import type { StreamPayload } from '../../shared/types'
 import { LiveRenderer } from './components/workspace/LiveRenderer'
@@ -18,6 +19,8 @@ export default function StreamApp(): React.JSX.Element {
     return () => unsubscribe()
   }, [])
 
+  if (payload?.testUntil && payload.isBlackout)
+    return <TestPattern role="Stream" until={payload.testUntil} />
   if (!payload) {
     return (
       <div className="w-screen h-screen bg-transparent flex flex-col items-center justify-center p-8">

@@ -1,3 +1,4 @@
+import { TestPattern } from './components/workspace/TestPattern'
 import React, { useEffect, useState } from 'react'
 import { StagePayload } from '../../shared/types'
 import { resolveOutputLogoSrc } from './utils/outputBranding'
@@ -37,6 +38,8 @@ export default function StageApp(): React.JSX.Element {
     return () => unsubscribe()
   }, [routeId])
 
+  if (payload?.testUntil && payload.isBlackout)
+    return <TestPattern role="Stage" until={payload.testUntil} />
   if (!payload) {
     return (
       <div className="w-screen h-screen bg-black flex items-center justify-center">

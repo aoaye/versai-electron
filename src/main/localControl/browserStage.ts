@@ -1,3 +1,4 @@
+import { inStandby } from '../standby'
 import type { StagePayload } from '../../shared/types'
 import { parseChordSymbol } from '../../shared/songModel/chordParse'
 import { transposeAndRender } from '../../shared/songModel/chordRender'
@@ -9,6 +10,9 @@ type Feed = {
   chords: string[][]
   mode: string
   timer: number | null
+}
+export function clearBrowserStage(): void {
+  feed = null
 }
 let feed: Feed | null = null
 export function rememberBrowserStage(payload: StagePayload): void {
@@ -35,7 +39,7 @@ export function rememberBrowserStage(payload: StagePayload): void {
 export function browserStageValues(
   params?: Record<string, unknown>
 ): Record<string, string | number | null> {
-  if (!feed)
+  if (!feed || inStandby())
     return { mode: 'Waiting for Stage', text: '', next: '', chords: '', key: '', timer: null }
   const { chords, ...view } = feed
   const capo =

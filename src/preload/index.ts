@@ -473,6 +473,7 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('outputs:window-ready', handler)
       }
     },
+    standby: (hold) => ipcRenderer.invoke('outputs:standby', hold),
     getOpenOutputWindows: () => ipcRenderer.invoke('window:getOpenOutputWindows'),
     onOutputWindowsChanged: (
       callback: (state: { audience: boolean; stage: boolean; stream: boolean }) => void
