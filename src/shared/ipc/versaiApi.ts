@@ -1277,6 +1277,8 @@ export interface VersaiMediaApi {
     channelId: string,
     patch: { name?: string; role?: string }
   ) => Promise<IpcResponse<MediaInfo>>
+  removeDuplicate: (id: string, file: string, original: string) => Promise<IpcResponse<void>>
+  inspectLibrary: () => Promise<IpcResponse<import('../libraryReview').AssetReview[]>>
   checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
   relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
   autoRelinkFolder: (folderPath?: string) => Promise<

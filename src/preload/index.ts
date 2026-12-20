@@ -791,6 +791,9 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('media:updateAudioTopology', id, topologyJson),
     updateAudioChannel: (id, channelId, patch) =>
       ipcRenderer.invoke('media:updateAudioChannel', id, channelId, patch),
+    removeDuplicate: (id, file, original) =>
+      ipcRenderer.invoke('media:removeDuplicate', id, file, original),
+    inspectLibrary: () => ipcRenderer.invoke('media:inspectLibrary'),
     checkMissing: () => ipcRenderer.invoke('media:checkMissing'),
     relinkItem: (id, newPath) => ipcRenderer.invoke('media:relinkFile', id, newPath),
     autoRelinkFolder: (folderPath) => ipcRenderer.invoke('media:autoRelinkFolder', folderPath),

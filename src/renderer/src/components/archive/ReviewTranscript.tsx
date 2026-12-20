@@ -1,3 +1,4 @@
+import { usage } from '../../../../shared/libraryReview'
 import { useStudio, copyStudio, exportStudio } from '../../studio'
 import { useEffect, useState } from 'react'
 import { Button, Input, useToast } from '../ui'
@@ -65,6 +66,37 @@ export function ReviewTranscript({
               : 'Service'
     return [{ id: event.id, at: event.startMs, title: p.title || p.itemType, origin }]
   })
+  const rows = usage(events)
+  const skipped = (data.alignmentPairs ?? []).filter((pair) => pair.observation === 'SKIPPED')
+  async function report(): Promise<void> {
+    try {
+      const fresh = await window.api.serviceArchive.getService(runId)
+      if (!fresh.data?.summary.mayExport) throw Error()
+      const dest = await window.api.fs.selectSavePath({
+        title: 'Save local usage report',
+        defaultPath: 'service-usage.json',
+        filters: [{ name: 'JSON', extensions: ['json'] }]
+      })
+      if (!dest.data) return
+      const result = await window.api.fs.writeFile(
+        dest.data,
+        JSON.stringify(
+          {
+            runId,
+            service: fresh.data.summary.title,
+            displayed: rows,
+            skippedPlanItems: skipped.map((pair) => pair.plannedItemId)
+          },
+          null,
+          2
+        )
+      )
+      if (!result.success) throw Error()
+      toast('Saved local usage report.', 'success')
+    } catch {
+      toast('Usage export unavailable. Check archive permissions and destination.', 'warning')
+    }
+  }
   const transcript = data.transcriptSegments
   const turns = new Map(
     audio?.turns.flatMap((t) => t.transcriptSegmentIds.map((id) => [id, t] as const))
@@ -222,6 +254,30 @@ export function ReviewTranscript({
       </section>
       <section className="min-w-0 text-xs">
         <h3>Service log</h3>
+        {rows.length > 0 && (
+          <details className="my-sm">
+            <summary className="cursor-pointer">Live usage · {rows.length} items</summary>
+            <p>
+              Counts recorded Agenda displays, including repeats. Review rehearsal runs separately.
+              Nothing is submitted to a provider.
+            </p>
+            {rows.map((row) => (
+              <p key={row.itemId}>
+                {row.title} · {row.starts}× · {formatElapsedMs(row.firstMs)}
+              </p>
+            ))}
+            {skipped.length > 0 && <p>{skipped.length} planned items marked skipped</p>}
+            {events.length >= 10000 ? (
+              <p>Large log. Showing the first 10,000 events only.</p>
+            ) : (
+              mayExport && (
+                <Button size="xs" onClick={() => void report()}>
+                  Save usage report
+                </Button>
+              )
+            )}
+          </details>
+        )}
         {mayExport && (
           <div className="flex flex-wrap">
             <Button size="xs" onClick={() => exportStudio(session())}>
