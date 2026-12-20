@@ -114,10 +114,10 @@ describe('TitleBar (UI-12)', () => {
     expect(closeMock).toHaveBeenCalledTimes(1)
   })
 
-  it('shows persistent non-pulsing red mic-active icon only when capturing and opens Audio Settings on click (UI-24)', async () => {
+  it('shows persistent non-pulsing red mic-active icon only when capturing and toggles Live transcript without stopping capture (UI-24)', async () => {
     const user = userEvent.setup()
-    const onOpenAudioSettings = jest.fn()
-    render(<TitleBar {...baseProps} onOpenAudioSettings={onOpenAudioSettings} />)
+    const onToggleTranscript = jest.fn()
+    render(<TitleBar {...baseProps} onToggleTranscript={onToggleTranscript} />)
 
     await waitFor(() => {
       expect(window.api.window.isMaximized).toHaveBeenCalledTimes(1)
@@ -130,14 +130,15 @@ describe('TitleBar (UI-12)', () => {
     })
 
     const micBtn = screen.getByTestId('titlebar-mic-active-indicator')
-    expect(micBtn).toHaveAttribute('title', 'Microphone active — live audio capture enabled')
-    expect(micBtn).toHaveAttribute('aria-label', 'Microphone active — open Live Audio settings')
+    expect(micBtn).toHaveAttribute('title', 'Show or hide Live transcript. Microphone stays on.')
+    expect(micBtn).toHaveAttribute('aria-label', 'Microphone active — toggle Live transcript')
     expect(micBtn.className).toContain('text-status-recording')
     expect(micBtn.className).not.toContain('text-action-success')
     expect(micBtn.className).not.toContain('animate-pulse')
 
     await user.click(micBtn)
-    expect(onOpenAudioSettings).toHaveBeenCalledTimes(1)
+    expect(onToggleTranscript).toHaveBeenCalledTimes(1)
+    expect(useAudioCaptureStore.getState().isCapturing).toBe(true)
     expect(baseProps.onOpenSettings).not.toHaveBeenCalled()
 
     act(() => {

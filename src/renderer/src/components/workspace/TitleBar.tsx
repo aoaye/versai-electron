@@ -12,6 +12,9 @@ import {
   X,
   Gear,
   Info,
+  Lock,
+  LockOpen,
+  ArrowCounterClockwise,
   Microphone
 } from '@phosphor-icons/react'
 import { useTheme } from '../../hooks/useTheme'
@@ -40,7 +43,11 @@ interface TitleBarProps {
   onOpenHelp: () => void
   onOpenSettings: () => void
   onOpenAbout?: () => void
-  onOpenAudioSettings?: () => void
+  onToggleTranscript?: () => void
+  layoutLocked?: boolean
+  onToggleLayoutLock?: () => void
+  onRestorePreset?: () => void
+  presetName?: string
   onCheckUpdates?: () => void
 }
 
@@ -81,7 +88,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenHelp,
   onOpenSettings,
   onOpenAbout,
-  onOpenAudioSettings,
+  onToggleTranscript,
+  layoutLocked = false,
+  onToggleLayoutLock,
+  onRestorePreset,
+  presetName,
   onCheckUpdates
 }) => {
   const [isMaximized, setIsMaximized] = useState(false)
@@ -366,15 +377,50 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         className="flex items-center h-full mr-[-8px] shrink-0"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
+        {onToggleLayoutLock && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className={
+              TITLE_BAR_ACTION_BUTTON_CLASS +
+              (layoutLocked ? ' bg-action-primary/15 text-action-primary' : '')
+            }
+            title={layoutLocked ? 'Unlock workspace layout' : 'Lock workspace layout'}
+            aria-label="Lock workspace layout"
+            aria-pressed={layoutLocked}
+            onClick={onToggleLayoutLock}
+          >
+            {layoutLocked ? <Lock weight="fill" /> : <LockOpen />}
+          </Button>
+        )}
+        {onRestorePreset && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className={TITLE_BAR_ACTION_BUTTON_CLASS}
+            title={
+              layoutLocked
+                ? 'Unlock before resetting the layout'
+                : 'Restore ' + presetName + ' layout'
+            }
+            aria-label="Restore active layout"
+            disabled={layoutLocked}
+            onClick={onRestorePreset}
+          >
+            <ArrowCounterClockwise />
+          </Button>
+        )}
         {isCapturing ? (
           <Button
             type="button"
             variant="ghost"
             size="xs"
             data-testid="titlebar-mic-active-indicator"
-            onClick={onOpenAudioSettings ?? onOpenSettings}
-            title="Microphone active — live audio capture enabled"
-            aria-label="Microphone active — open Live Audio settings"
+            onClick={onToggleTranscript}
+            title="Show or hide Live transcript. Microphone stays on."
+            aria-label="Microphone active — toggle Live transcript"
             className="h-6 w-6 p-0 mr-xs rounded-sm bg-status-recording/10 hover:bg-status-recording/20 text-status-recording border border-status-recording/25 flex items-center justify-center [&_svg]:size-3.5 transition-colors"
           >
             <LiveMicIcon size={14} />

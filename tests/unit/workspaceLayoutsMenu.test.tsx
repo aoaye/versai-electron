@@ -31,6 +31,7 @@ describe('WorkspaceLayoutsMenu (VRS-194)', () => {
     render(
       <WorkspaceLayoutsMenu
         onApplyBuiltin={onApplyBuiltin}
+        activePresetId="default-live"
         onToggleEditorFocus={() => undefined}
         onApplyUserPreset={() => undefined}
         onSaveCurrentPreset={() => undefined}
@@ -44,6 +45,8 @@ describe('WorkspaceLayoutsMenu (VRS-194)', () => {
 
     const firstPreset = BUILTIN_WORKFLOW_PRESETS[0]
     const menuItem = screen.getByRole('menuitem', { name: firstPreset.title })
+    expect(menuItem).toHaveAttribute('aria-current', 'true')
+    expect(menuItem).toHaveTextContent('✓')
     expect(menuItem).toHaveAttribute('title', firstPreset.description)
     expect(screen.queryByText(firstPreset.description)).not.toBeInTheDocument()
 

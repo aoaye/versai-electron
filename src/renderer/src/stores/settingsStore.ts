@@ -174,6 +174,7 @@ export interface SettingsState {
   promptBeforeAutoStartService: boolean
   workspaceLayout: WorkspaceLayoutSnapshot | null
   workspaceUserPresets: WorkspaceUserPreset[]
+  workspaceLayoutLocked: boolean
   activeWorkflowPresetId: string | null
   /** True after the first successful `loadSettings` attempt finishes (VRS-193). */
   settingsHydrated: boolean
@@ -329,6 +330,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   promptBeforeAutoStartService: true,
   workspaceLayout: null,
   workspaceUserPresets: [],
+  workspaceLayoutLocked: false,
   activeWorkflowPresetId: null,
   settingsHydrated: false,
   setTheme: (theme) => set({ theme }),
@@ -621,6 +623,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         audioRouting,
         workspaceLayout,
         workspaceUserPresets: normalizeWorkspaceUserPresets(res.data.workspaceUserPresets),
+        workspaceLayoutLocked: res.data.workspaceLayoutLocked === true,
         activeWorkflowPresetId:
           typeof res.data.activeWorkflowPresetId === 'string'
             ? res.data.activeWorkflowPresetId === EDITOR_FOCUS_PRESET_ID

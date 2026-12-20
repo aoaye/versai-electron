@@ -68,6 +68,7 @@ export type DockviewWorkspaceController = {
   captureLayoutSnapshot: () => WorkspaceLayoutSnapshot | null
   /** Layout to persist/save — pre-focus snapshot while Editor Focus is active. */
   captureWorkingLayoutSnapshot: () => WorkspaceLayoutSnapshot | null
+  toggleTranscript: () => void
   toggleOutputPreview: () => boolean
   isOutputPreviewVisible: () => boolean
   toggleEditorFocus: () => boolean
@@ -79,6 +80,7 @@ export type DockviewWorkspaceController = {
 
 export interface DockviewWorkspaceProps {
   panels: DockviewWorkspacePanels
+  locked?: boolean
   liveTranscriptVisible?: boolean
   /** Initial / restored layout from settings (VRS-193). */
   layoutSnapshot?: WorkspaceLayoutSnapshot | null
@@ -106,6 +108,7 @@ function collectPresentIds(api: DockviewApi): WorkspacePanelId[] {
  */
 export function DockviewWorkspace({
   panels,
+  locked = false,
   liveTranscriptVisible = true,
   layoutSnapshot = null,
   onLayoutSnapshotChange,
@@ -131,6 +134,10 @@ export function DockviewWorkspace({
   }, [])
 
   const theme = useMemo(() => createVersaiDockviewTheme({ colorScheme }), [colorScheme])
+  const lockedRef = useRef(locked)
+  useEffect(() => {
+    lockedRef.current = locked
+  }, [locked])
   const liveVisibleRef = useRef(liveTranscriptVisible)
   useEffect(() => {
     liveVisibleRef.current = liveTranscriptVisible
@@ -242,9 +249,10 @@ export function DockviewWorkspace({
 
   const hidePanel = useCallback(
     async (panel: IDockviewPanel) => {
+      if (lockedRef.current) return
       if (isDocumentPanelId(panel.id)) {
         const allowed = (await onBeforeDocumentPanelRemove?.(panel.id)) ?? true
-        if (!allowed) return
+        if (!allowed || lockedRef.current) return
         panel.api.close()
         return
       }
@@ -283,6 +291,7 @@ export function DockviewWorkspace({
   }, [])
 
   const floatActive = useCallback(() => {
+    if (lockedRef.current) return
     const api = apiRef.current
     const panel = api?.activePanel
     if (api && panel) floatWorkspacePanel(api, panel)
@@ -344,6 +353,22 @@ export function DockviewWorkspace({
     )
   }, [])
 
+  const toggleTranscript = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return
+    const panel = api.getPanel('live-transcript')
+    if (
+      !editorFocusActiveRef.current &&
+      panel?.api.isVisible &&
+      !isWorkspacePanelCollapsed(panel)
+    ) {
+      if (!toggleWorkspacePanelCollapsed(panel, api) && !lockedRef.current) panel.api.close()
+    } else {
+      focusOrReveal('live-transcript')
+    }
+    publishPresence(api)
+    schedulePersist(api)
+  }, [focusOrReveal, publishPresence, schedulePersist])
   const toggleOutputPreview = useCallback(() => {
     const api = apiRef.current
     if (!api) return false
@@ -351,6 +376,7 @@ export function DockviewWorkspace({
     exitEditorFocus(api)
     const panel = api.getPanel('output-preview')
     if (panel && visible) {
+      if (lockedRef.current) return true
       panel.api.close()
       publishPresence(api)
       schedulePersist(api)
@@ -410,6 +436,7 @@ export function DockviewWorkspace({
       applyLayoutSnapshot,
       captureLayoutSnapshot,
       captureWorkingLayoutSnapshot,
+      toggleTranscript,
       toggleOutputPreview,
       isOutputPreviewVisible,
       toggleEditorFocus,
@@ -432,6 +459,7 @@ export function DockviewWorkspace({
     applyLayoutSnapshot,
     captureLayoutSnapshot,
     captureWorkingLayoutSnapshot,
+    toggleTranscript,
     toggleOutputPreview,
     isOutputPreviewVisible,
     toggleEditorFocus,
@@ -573,6 +601,7 @@ export function DockviewWorkspace({
       <VersaiDockviewTab
         {...props}
         onToggleCollapsePanel={(panelId) => {
+          if (lockedRef.current) return false
           const panel = apiRef.current?.getPanel(panelId)
           if (!panel) return false
           const next = toggleWorkspacePanelCollapsed(panel, apiRef.current ?? undefined)
@@ -593,7 +622,7 @@ export function DockviewWorkspace({
 
   const getTabContextMenuItems = useCallback(
     (params: { panel: IDockviewPanel }) =>
-      resolveWorkspaceTabContextMenuItems(params.panel, hidePanel),
+      lockedRef.current ? [] : resolveWorkspaceTabContextMenuItems(params.panel, hidePanel),
     [hidePanel]
   )
 
@@ -603,8 +632,25 @@ export function DockviewWorkspace({
         ref={hostRef}
         className="h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border-subtle"
         data-testid="dockview-workspace"
+        data-layout-locked={locked}
+        onPointerDownCapture={(event) => {
+          if (
+            locked &&
+            (event.target as Element).closest(
+              '.dv-floating-titlebar, .dv-floating-overlay-host .dv-tabs-and-actions-container'
+            )
+          ) {
+            event.stopPropagation()
+          }
+        }}
+        onDragStartCapture={(event) => {
+          if (locked && (event.target as Element).closest('.dv-tabs-and-actions-container'))
+            event.preventDefault()
+        }}
       >
         <DockviewReact
+          locked={locked}
+          disableDnd={locked}
           className="h-full w-full"
           theme={theme}
           popoutUrl={popoutUrl}

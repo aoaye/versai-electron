@@ -366,7 +366,8 @@ export interface AppSettings {
   workspaceLayout?: import('./workspaceLayoutSnapshot').WorkspaceLayoutSnapshot
   /** Saved operator layout presets (VRS-194). */
   workspaceUserPresets?: import('./workspaceLayoutPresets').WorkspaceUserPreset[]
-  /** Built-in or user preset id last applied; cleared when layout is customized. */
+  workspaceLayoutLocked?: boolean
+  /** Baseline for reset, retained while adjusting the layout. */
   activeWorkflowPresetId?: string | null
   selectedTab?: string
   recentProjects?: ProjectMetadata[]
