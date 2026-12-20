@@ -1,3 +1,4 @@
+import { inspectAssets } from '../../libraryReview'
 import { ipcMain, dialog, app } from 'electron'
 import fs from 'fs/promises'
 import path from 'path'
@@ -488,6 +489,39 @@ export function registerMediaHandlers(): void {
     })
   )
 
+  ipcMain.handle(
+    'media:removeDuplicate',
+    wrapHandler(
+      async (id: string, file: string, original: string) => {
+        const all = await getAllMedia()
+        const item = all.find((i) => i.id === id && i.filePath === file)
+        const keep = all.find((i) => i.filePath === original)
+        if (
+          !item ||
+          !keep ||
+          path.resolve(original) === path.resolve(file) ||
+          all.some((i) => i.id !== id && path.resolve(i.filePath) === path.resolve(file))
+        )
+          throw Error('Library changed')
+        const checked = await inspectAssets([keep, item])
+        if (checked[1].duplicateOf !== original) throw Error('Files differ')
+        await removeLibraryItem(item)
+      },
+      z.tuple([idSchema, pathSchema, pathSchema])
+    )
+  )
+  let scan: ReturnType<typeof inspectAssets> | undefined
+  ipcMain.handle(
+    'media:inspectLibrary',
+    wrapHandler(async () => {
+      scan ??= getAllMedia()
+        .then(inspectAssets)
+        .finally(() => {
+          scan = undefined
+        })
+      return scan
+    })
+  )
   ipcMain.handle(
     'media:checkMissing',
     wrapHandler(async () => {

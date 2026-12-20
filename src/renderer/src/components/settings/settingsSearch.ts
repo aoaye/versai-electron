@@ -134,6 +134,21 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['pinned', 'recent songs', 'frequent', 'favorites']
   },
   {
+    id: 'library-review',
+    section: 'media',
+    label: 'Library check and migration',
+    keywords: [
+      'duplicates',
+      'repair',
+      'missing',
+      'relink',
+      'storage',
+      'migration',
+      'import',
+      'cleanup'
+    ]
+  },
+  {
     id: 'quick-media',
     section: 'media',
     label: 'Expand media quick access',

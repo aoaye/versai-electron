@@ -43,6 +43,10 @@ test('settings separates setup tasks and finds advanced controls without changin
       await nav(section).click()
       await expect(nav(section)).toHaveAttribute('aria-current', 'page')
       await expect(row(setting)).toBeVisible()
+      if (section === 'media') {
+        await row('library-review').getByRole('button', { name: 'Check library' }).click()
+        await expect(row('library-review').getByRole('status')).toContainText('media entries')
+      }
       await expect(content.getByRole('heading', { level: 3 })).toHaveCount(1)
     }
     await expect(row('live-transcription-backend')).toHaveCount(0)
