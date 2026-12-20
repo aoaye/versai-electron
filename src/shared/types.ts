@@ -343,6 +343,7 @@ export interface ServiceTemplate {
 export type TranslationDisplayMode = 'primary' | 'secondary' | 'both'
 
 export interface OutputProfile {
+  maxLinesPerSlide?: 2 | 3 | 4 | 6
   id: 'audience' | 'stage' | 'stream'
   /**
    * When true, this output window should be open.
