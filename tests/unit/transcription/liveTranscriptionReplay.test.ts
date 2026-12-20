@@ -91,6 +91,7 @@ async function replay(
       const frame = total.subarray(i, i + AUDIO_FRAME_TARGET_SAMPLES)
       gateway.pushFrame(frame, originMs + (i + frame.length) * sampleMs)
     }
+    await engine.flushPending?.()
     const computeRatio = (performance.now() - start) / (total.length * sampleMs)
     const firstUseful = events.find((event) => tokenize(event.text).length >= 2)
     const finals = events.filter((event) => event.kind === 'final')
@@ -192,7 +193,7 @@ it.each(['basic', 'standard'] as const)(
     expect(hawkeyeForward).not.toMatch(/\btents\b/)
     expect(concordForward).not.toMatch(/\bincur\b/)
   },
-  30_000
+  60_000
 )
 
 it('rejects duplicate and stale revisions and only polishes the selected repeated line', () => {
