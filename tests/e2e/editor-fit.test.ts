@@ -48,7 +48,7 @@ test('document tabs preserve the draft and output controls in a compact workspac
       await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
     await button('New Song').click()
     await fits(button('Save Song'))
-    await fits(button('Prepare lyrics from a recording'))
+    await fits(button('Import lyrics'))
     const draft = page.getByLabel('Bulk lyrics paste field')
     await draft.fill('Keep this unsaved verse')
     await page

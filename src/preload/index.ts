@@ -15,8 +15,9 @@ const api: VersaiAPI = {
   cancelRecordingLyrics: (id) => ipcRenderer.send('songs:cancelRecordingLyrics', id),
   openLyricVideo: (id, seconds) => ipcRenderer.invoke('songs:openLyricVideo', id, seconds),
   searchLyricWeb: (title, artist) => ipcRenderer.invoke('songs:searchLyricWeb', title, artist),
-  searchOnlineLyrics: (title, artist) =>
-    ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist),
+  recordingTools: () => ipcRenderer.invoke('songs:recordingTools'),
+  searchOnlineLyrics: (title, artist, evidence) =>
+    ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist, evidence),
   recordingLyrics: (request) => ipcRenderer.invoke('songs:recordingLyrics', request),
   fs: {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),

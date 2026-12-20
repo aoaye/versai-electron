@@ -22,8 +22,7 @@ it('starts a new draft using a title-only web selection without requesting a rec
       onClose={jest.fn()}
     />
   )
-  fireEvent.click(screen.getByText('Find lyrics by song name'))
-  fireEvent.click(screen.getByRole('button', { name: 'Search the web' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Browse manually' }))
   await waitFor(() =>
     expect((screen.getByLabelText('Lyric draft') as HTMLTextAreaElement).value).toBe(
       'Morning light\nSing again'
@@ -57,6 +56,7 @@ it('stops reading a recording without replacing the draft if a late result arriv
   )
   const draft = screen.getByLabelText('Lyric draft') as HTMLTextAreaElement
   const before = draft.value
+  fireEvent.click(screen.getByText('Recording'))
   fireEvent.click(screen.getByText('Choose file'))
   fireEvent.click(await screen.findByText('Stop reading'))
   expect(cancelRecordingLyrics).toHaveBeenCalledWith(recordingLyrics.mock.calls[0][0].id)

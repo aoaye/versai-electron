@@ -795,11 +795,11 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       size="sm"
                       disabled={hasDraft}
                       className="max-w-full h-auto py-xs whitespace-normal"
-                      title="Prepare lyrics from audio, video, captions or YouTube"
+                      title="Search online, paste lyrics or read a recording"
                       leftIcon={<Waveform size={16} />}
                       onClick={() => setPrepareOpen(true)}
                     >
-                      Prepare lyrics from a recording
+                      Import lyrics
                     </Button>
                   </div>
                   <div
@@ -1223,7 +1223,10 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               </div>
             </form>
             <div className="min-w-0 min-h-0 grid max-h-40 @[900px]:max-h-none">
-              <SongSlidePreview lyrics={bulkLyricsDraft} />
+              <SongSlidePreview
+                lyrics={bulkLyricsDraft}
+                structure={hasDraft ? undefined : doc.structure}
+              />
             </div>
           </div>
         </div>

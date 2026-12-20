@@ -1,7 +1,8 @@
 import { registerLyricWebSearch } from './lyricWebSearch'
 import { withLinkedRecording } from '../../../media/linkedRecording'
 import { recordingAudioLyrics } from '../../transcription/recordingLyricsHost'
-import { searchOnlineLyrics } from '../../../media/onlineLyrics'
+import { discoverLyrics } from './discoverLyrics'
+import { extractFirst, recordingTools } from '../../../media/recordingMethods'
 import { dialog, ipcMain } from 'electron'
 import { getMainWindow } from '../../windowManager'
 import {
@@ -12,11 +13,12 @@ import {
 import type { RecordingLyrics } from '../../../shared/songModel/prepareLyrics'
 
 export function registerRecordingLyricsHandler(): void {
-  ipcMain.handle('songs:searchOnlineLyrics', (event, title, artist) => {
+  ipcMain.handle('songs:recordingTools', recordingTools)
+  ipcMain.handle('songs:searchOnlineLyrics', (event, title, artist, evidence) => {
     const main = getMainWindow()?.webContents
     if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
       throw new Error('Open the song editor in the main window.')
-    return searchOnlineLyrics(title, artist)
+    return discoverLyrics(title, artist, evidence)
   })
   registerLyricWebSearch()
   let active: { id: string; controller: AbortController } | null = null
@@ -39,38 +41,70 @@ export function registerRecordingLyricsHandler(): void {
       const controller = new AbortController()
       active = { id: request.id, controller }
       try {
-        if (request?.method === 'youtube-audio')
-          return await withYoutubeRecording(request.url, controller.signal, 'audio', (file) =>
-            recordingAudioLyrics(file, controller.signal)
-          )
-        if (request?.method === 'youtube-screen')
-          return await withYoutubeRecording(request.url, controller.signal, 'video', (file) =>
-            localRecordingLyrics(
-              file,
-              'ocr',
-              controller.signal,
-              request.brightText === true,
-              request.region
-            )
-          )
-        if (request?.method === 'youtube')
-          return await youtubeCaptionLyrics(request.url, request.language, controller.signal)
-        if (!['captions', 'ocr', 'audio'].includes(request?.method))
-          throw new Error('Unknown recording import method.')
-        const read = (file: string): Promise<RecordingLyrics> =>
-          request.method === 'audio'
-            ? recordingAudioLyrics(file, controller.signal)
-            : localRecordingLyrics(
-                file,
-                request.method,
-                controller.signal,
-                request.brightText === true,
-                request.region,
-                request.captionTrack
+        const { signal } = controller
+        const method =
+          (
+            { youtube: 'captions', 'youtube-audio': 'audio', 'youtube-screen': 'ocr' } as Record<
+              string,
+              string
+            >
+          )[request.method] ?? request.method
+        if (method !== 'auto' && method !== 'captions' && method !== 'ocr' && method !== 'audio')
+          throw Error('Unknown recording import method.')
+        const link = request.url || request.mediaUrl
+        const video = (file: string): Promise<RecordingLyrics> =>
+          localRecordingLyrics(file, 'ocr', signal, request.brightText === true, request.region)
+        const audio = (file: string): Promise<RecordingLyrics> => recordingAudioLyrics(file, signal)
+        if (
+          link &&
+          /^(?:youtu\.be|(?:www\.|m\.|music\.)?youtube\.com)$/i.test(new URL(link).hostname)
+        ) {
+          return await extractFirst(
+            method === 'auto' ? ['captions', 'ocr', 'audio'] : [method],
+            signal,
+            async (kind) => {
+              if (kind === 'captions')
+                return youtubeCaptionLyrics(link, request.language || 'en', signal)
+              if (kind === 'ocr' && !(await recordingTools()).ocr)
+                throw Error('English OCR unavailable.')
+              return withYoutubeRecording(
+                link,
+                signal,
+                kind === 'ocr' ? 'video' : 'audio',
+                kind === 'ocr' ? video : audio
               )
+            }
+          )
+        }
+        if (request.url) throw Error('Enter a YouTube video link.')
+        const read = (file: string): Promise<RecordingLyrics> =>
+          extractFirst(
+            /\.(srt|vtt)$/i.test(file)
+              ? ['captions']
+              : method !== 'auto'
+                ? [method]
+                : /\.(wav|mp3|m4a|aiff|aac|flac|ogg|opus)$/i.test(file)
+                  ? ['audio']
+                  : ['captions', 'ocr', 'audio'],
+            signal,
+            (kind) =>
+              kind === 'audio'
+                ? audio(file)
+                : kind === 'ocr'
+                  ? video(file)
+                  : localRecordingLyrics(
+                      file,
+                      'captions',
+                      signal,
+                      false,
+                      'full',
+                      request.captionTrack
+                    )
+          )
         if (request.mediaUrl) {
           const imported = await withLinkedRecording(request.mediaUrl, controller.signal, read)
-          if (!/\.(?:vtt|srt)$/i.test(new URL(request.mediaUrl).pathname))
+          const remote = new URL(request.mediaUrl)
+          if (!remote.search && !/\.(?:vtt|srt)$/i.test(remote.pathname))
             imported.mediaUrl = request.mediaUrl
           return imported
         }
@@ -78,11 +112,24 @@ export function registerRecordingLyricsHandler(): void {
           properties: ['openFile'],
           filters: [
             {
-              name: request.method === 'audio' ? 'Audio or video' : 'Video or captions',
-              extensions:
-                request.method === 'audio'
-                  ? ['wav', 'mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'mkv', 'webm', 'mov', 'mp4']
-                  : ['vtt', 'srt', 'mp4', 'mkv', 'mov', 'webm', 'm4v']
+              name: 'Recording or captions',
+              extensions: [
+                'wav',
+                'mp3',
+                'm4a',
+                'aac',
+                'flac',
+                'ogg',
+                'opus',
+                'aiff',
+                'mkv',
+                'webm',
+                'mov',
+                'mp4',
+                'm4v',
+                'vtt',
+                'srt'
+              ]
             }
           ]
         })

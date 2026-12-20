@@ -26,6 +26,29 @@
       "actionLabel": "Show New Song"
     },
     {
+      "id": "import-lyrics",
+      "title": "Import lyrics from recordings or online sources",
+      "contexts": ["songs", "editor-viewer"],
+      "keywords": [
+        "recording",
+        "YouTube",
+        "SRT",
+        "captions",
+        "song lyrics",
+        "OCR",
+        "LRCLIB",
+        "Wikisource"
+      ],
+      "path": "Song editor › Import lyrics",
+      "steps": [
+        "Choose Import lyrics in the song editor. Under Search, enter a title and optional artist and choose Find lyrics. Check the source and version before using lyrics. Use as reference keeps words for comparison.",
+        "Under Recording, choose a file or paste a direct HTTPS file link or YouTube link. Automatic tries captions, visible English lyrics and English audio as available. YouTube needs yt-dlp. Visible lyrics need Tesseract with English data. Install these on PATH and restart VersAI, or use a caption file.",
+        "Review the wording, choose a line count or keep source pages and check each slide. Apply reviewed slides changes your draft. Choose Save Song to keep the result."
+      ],
+      "action": "new-song",
+      "actionLabel": "Show New Song"
+    },
+    {
       "id": "import-song",
       "title": "Import a song file",
       "contexts": ["songs"],

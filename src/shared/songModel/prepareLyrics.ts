@@ -11,7 +11,9 @@ export type CaptionCue = {
   pausesMs?: number[]
 }
 export type LyricSearchMatch = {
-  id: number
+  id: number | string
+  source?: string
+  url?: string
   title: string
   artist: string
   album: string

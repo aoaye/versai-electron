@@ -1385,15 +1385,18 @@ export interface VersaiAPI {
     title: string,
     artist: string
   ) => Promise<{ text: string; page: string; title: string } | null>
+  recordingTools?: () => Promise<{ youtube: boolean; ocr: boolean; ffmpeg: boolean }>
   searchOnlineLyrics: (
     title: string,
-    artist: string
+    artist: string,
+    evidence?: string
   ) => Promise<import('../songModel/prepareLyrics').LyricSearchMatch[]>
   recordingLyrics: (
     request:
       | {
           id: string
-          method: 'captions' | 'ocr' | 'audio'
+          method: 'captions' | 'ocr' | 'audio' | 'auto'
+          language?: string
           captionTrack?: number
           mediaUrl?: string
           region?: 'full' | 'center' | 'lower'
