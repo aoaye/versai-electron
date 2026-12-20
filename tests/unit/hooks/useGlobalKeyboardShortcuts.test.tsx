@@ -325,10 +325,10 @@ describe('handleGlobalKeyDown', () => {
     expect(d.setBlackout).not.toHaveBeenCalled()
   })
 
-  it('triggers toggleFreeze on Ctrl+Shift+F when not in an editor scope (CLN-22)', () => {
+  it('triggers toggleFreeze on Ctrl+Shift+E when not in an editor scope (CLN-22)', () => {
     const toggleFreeze = jest.fn()
     const d = deps({ toggleFreeze })
-    handleGlobalKeyDown(key({ key: 'F', ctrlKey: true, shiftKey: true }), d)
+    handleGlobalKeyDown(key({ key: 'E', ctrlKey: true, shiftKey: true }), d)
     expect(toggleFreeze).toHaveBeenCalledTimes(1)
   })
 })

@@ -401,6 +401,37 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                     </div>
                   </div>
                   <Select
+                    value={String(profile?.maxLinesPerSlide ?? 'full')}
+                    onValueChange={(value) =>
+                      void updateSettings({
+                        outputs: {
+                          ...ROLE_DEFAULTS,
+                          ...outputs,
+                          [outputType.id]: {
+                            ...ROLE_DEFAULTS[outputType.id],
+                            ...profile,
+                            maxLinesPerSlide: value === 'full' ? undefined : Number(value)
+                          }
+                        }
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label={outputType.label + ' lyric lines per slide'}
+                      className="w-32"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="full">Full lyrics</SelectItem>
+                      {[2, 3, 4, 6].map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {n} lyric lines
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
                     value={
                       profile?.displayId !== undefined ? String(profile.displayId) : 'unassigned'
                     }

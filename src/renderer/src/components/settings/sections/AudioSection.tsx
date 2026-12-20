@@ -103,6 +103,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     recordingMaxGb,
     transcriptRetentionMode,
     transcriptRetentionDays,
+    scriptureSnoozeSeconds,
     autoAddLiveSuggestionsToAgenda,
     scriptureFollowAlongMode,
     liveSuggestionDiagnosticsEnabled,
@@ -344,6 +345,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           show('live-transcription-backend') ||
           show('live-custom-hotwords') ||
           show('live-retrieval-quality') ||
+          show('scripture-snooze') ||
           show('live-suggestion-auto-agenda') ||
           show('scripture-follow-along-mode')
         }
@@ -519,6 +521,26 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           ) : null}
         </SettingsRow>
 
+        <SettingsRow id="scripture-snooze" visible={show('scripture-snooze')}>
+          <span>Auto-Live pause duration</span>
+          <Select
+            value={String(scriptureSnoozeSeconds ?? 15)}
+            onValueChange={(value) =>
+              void updateSettings({ scriptureSnoozeSeconds: Number(value) })
+            }
+          >
+            <SelectTrigger aria-label="Auto-Live pause duration">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[5, 10, 15, 30, 60].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n} seconds
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
         <SettingsToggleRow
           id="live-suggestion-auto-agenda"
           visible={show('live-suggestion-auto-agenda')}
@@ -784,11 +806,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           id="live-suggestion-diagnostics"
           visible={showAdvanced('live-suggestion-diagnostics')}
           htmlFor="live-suggestion-diagnostics-toggle"
-          label="Live suggestion diagnostics"
+          label="Diagnostics Mode"
           tooltip="Shows trigger history, match scores, and status details inside Workspace → Diagnostics."
-          checked={liveSuggestionDiagnosticsEnabled === true}
+          checked={Boolean(
+            liveSuggestionDiagnosticsEnabled ||
+            lyricTrackingDiagnosticsEnabled ||
+            timeCodeDiagnosticsEnabled
+          )}
           onCheckedChange={(checked) => {
-            void updateSettings({ liveSuggestionDiagnosticsEnabled: checked })
+            void updateSettings({
+              liveSuggestionDiagnosticsEnabled: checked,
+              lyricTrackingDiagnosticsEnabled: checked,
+              timeCodeDiagnosticsEnabled: checked
+            })
           }}
           testId="live-suggestion-diagnostics-toggle"
         />

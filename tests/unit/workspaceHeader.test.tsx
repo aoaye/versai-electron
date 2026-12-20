@@ -73,10 +73,10 @@ describe('WorkspaceHeader', () => {
     const user = userEvent.setup()
     const { rerender } = render(<WorkspaceHeader {...baseProps} />)
     expect(screen.queryByLabelText('New Song')).toBeNull()
-    expect(screen.queryByLabelText('Scripture style')).toBeNull()
+    expect(screen.queryByLabelText('Bible text style')).toBeNull()
     expect(screen.getByTestId('start-service')).toBeVisible()
     rerender(<WorkspaceHeader {...baseProps} activeLibraryTab="scriptures" />)
-    await user.click(screen.getByLabelText('Scripture style'))
+    await user.click(screen.getByLabelText('Bible text style'))
     expect(baseProps.onOpenScriptureStyle).toHaveBeenCalledTimes(1)
   })
 
@@ -174,9 +174,7 @@ describe('WorkspaceHeader', () => {
     await user.click(screen.getByText('Open Service Review'))
     expect(onOpenServiceReview).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByTestId('service-menu-trigger'))
-    await user.click(screen.getByText('Open Archive'))
-    expect(onOpenArchive).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Open Archive')).toBeNull()
 
     rerender(
       <WorkspaceHeader

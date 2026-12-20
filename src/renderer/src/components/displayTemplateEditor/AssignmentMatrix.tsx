@@ -36,10 +36,10 @@ export function AssignmentMatrix({
       data-capability-gate="none"
       className="overflow-x-auto rounded border border-border-subtle"
     >
-      <table className="w-full min-w-[520px] border-collapse text-xs">
+      <table className="w-full min-w-[520px] table-fixed border-collapse text-xs">
         <thead>
           <tr className="bg-background-secondary text-left text-text-secondary">
-            <th className="p-2xs font-bold">Content</th>
+            <th className="w-[15%] p-2xs font-bold">Content</th>
             <th className="p-2xs font-bold">Default</th>
             {OUTPUT_IDS.map((output) => (
               <th key={output} className="p-2xs font-bold">
@@ -51,12 +51,15 @@ export function AssignmentMatrix({
         <tbody>
           {CONTENT_TYPES.map((contentType) => (
             <tr key={contentType} className="border-t border-border-subtle">
-              <td className="p-2xs font-semibold capitalize text-text-primary">{contentType}</td>
+              <td className="p-2xs font-semibold capitalize text-text-primary [overflow-wrap:anywhere]">
+                {contentType}
+              </td>
               <td className="p-2xs">
                 {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact assignment matrix select */}
                 <select
                   data-testid={`assignment-default-${contentType}`}
                   className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-xs"
+                  title={templates.find((t) => t.id === assignments.defaults[contentType])?.name}
                   value={assignments.defaults[contentType] ?? ''}
                   onChange={(event) => onSetDefault(contentType, event.target.value)}
                   aria-label={`${contentType} default template`}
@@ -78,6 +81,13 @@ export function AssignmentMatrix({
                         data-testid={`assignment-${outputId}-${contentType}`}
                         data-inherited={cell.inherited ? 'true' : 'false'}
                         className="h-7 w-full rounded border border-border bg-background-elevated px-1 text-xs"
+                        title={
+                          templates.find(
+                            (t) =>
+                              t.id ===
+                              (cell.inherited ? assignments.defaults[contentType] : cell.templateId)
+                          )?.name
+                        }
                         value={cell.inherited ? '' : (cell.templateId ?? '')}
                         onChange={(event) => {
                           const value = event.target.value

@@ -53,18 +53,18 @@ describe('buildWorkflowLayout (VRS-194)', () => {
     ).toBe(true)
   })
 
-  it('hides media-browser for planning-editing', () => {
-    const { api, closed } = createMockApi()
+  it('keeps media-browser for planning-editing', () => {
+    const { api } = createMockApi()
     buildWorkflowLayout(api, 'planning-editing')
-    expect(closed).toContain('media-browser')
+    expect(api.getPanel('media-browser')).toBeTruthy()
     expect(api.getPanel('editor-viewer')).toBeTruthy()
   })
 
   it('emphasizes library for scripture workflow', () => {
-    const { api, closed, sizes } = createMockApi()
+    const { api, sizes } = createMockApi()
     buildWorkflowLayout(api, 'scripture')
-    expect(closed).toContain('service-flow')
-    expect(closed).toContain('media-browser')
+    expect(api.getPanel('service-flow')).toBeUndefined()
+    expect(api.getPanel('media-browser')).toBeUndefined()
     expect(sizes.some((s) => s.id === 'library-browser' && (s.width ?? 0) > 300)).toBe(true)
   })
 })

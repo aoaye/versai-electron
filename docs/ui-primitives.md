@@ -35,3 +35,11 @@ All workspace, modal, and settings UI must compose from `src/renderer/src/compon
 - Exercise the restored layout at 1024 × 768 with Large text and Spacious spacing. Check both sides of each container breakpoint, long names and keyboard navigation. Test individual control bounds, label clipping and overlap as well as overall page width.
 
 See the [Library restart](../tests/e2e/operator-appearance.test.ts), [settings](../tests/e2e/settings-navigation.test.ts), [theme gallery](../tests/e2e/theme-gallery.test.ts) and [header](../tests/e2e/workspace-viewport.test.ts) regressions.
+
+## Editor layout and scrolling
+
+- Use `.editor-frame` for the available height. Keep the document actions outside the scrolling content and group actions like Cancel and Save so they wrap together. Use `.editor-tools` for wrapping controls.
+- Give each independent column one vertical scroll owner with `.editor-pane`. Let lists and inspector sections grow inside it. An editable text field can scroll independently. Avoid wrapping a scrolling pane in another scrolling dialog body.
+- Fit the stage to the remaining rectangle. Keep selection tools in the inspector and allow operators to hide sidebars. When a split leaves too little room for either side, switch between views at the pane width and preserve draft state.
+- At very short heights, let the whole form scroll if a pinned toolbar would hide the content. Verify keyboard access to the last control.
+- Use `expectEditorLayout` in Electron tests to flag nested scrolling and horizontal overflow. Also inspect screenshots for clipped values, unbalanced wrapping and unusably small previews. Check output safety during editing.

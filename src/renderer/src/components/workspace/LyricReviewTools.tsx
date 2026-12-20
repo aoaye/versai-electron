@@ -213,7 +213,11 @@ export function LyricReviewTools({
           <Button
             variant="secondary"
             disabled={busy || running || !available || !text.trim()}
-            title="Uses the active Qwen 1.7B local assistant"
+            title={
+              available
+                ? 'Review with the local assistant'
+                : 'Enable a compatible writing model in AI settings'
+            }
             onClick={() => void review(true)}
           >
             Review with local AI
@@ -226,6 +230,12 @@ export function LyricReviewTools({
             Suggest line breaks
           </Button>
         </div>
+        {!available && (
+          <p className="text-xs text-text-secondary">
+            For AI review, enable a compatible writing model in AI settings. Wording checks and line
+            breaks work offline.
+          </p>
+        )}
         {status && <p role="status">{status}</p>}
         {version === text && preview && (
           <>

@@ -1,3 +1,7 @@
+import { useDiagnosticsMode } from '../hooks/useDiagnosticsMode'
+import { EditorActionsContext } from './EditorActionsContext'
+import { Button, Dropdown } from '../components/ui'
+import { Plus, CornersOut, CornersIn } from '@phosphor-icons/react'
 import React, {
   createContext,
   useCallback,
@@ -9,6 +13,7 @@ import React, {
 } from 'react'
 import {
   DockviewReact,
+  type IDockviewHeaderActionsProps,
   type DockviewApi,
   type DockviewReadyEvent,
   type IDockviewPanel,
@@ -92,6 +97,64 @@ export interface DockviewWorkspaceProps {
   onBeforeDocumentPanelRemove?: (panelId: string) => Promise<boolean>
 }
 
+function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.JSX.Element | null {
+  const actions = useContext(EditorActionsContext)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || !activePanel) return
+    const api = activePanel.api
+    let before = 0
+    const restore = (): void => {
+      if (before) {
+        api.setSize({ height: before })
+        before = 0
+      }
+    }
+    const resize = (e: Event): void => {
+      if ((e as CustomEvent<boolean>).detail) {
+        before = api.height
+        api.setSize({ height: 88 })
+      } else restore()
+    }
+    node.addEventListener('transcript-height', resize)
+    return () => {
+      node.removeEventListener('transcript-height', resize)
+      restore()
+    }
+  }, [activePanel])
+  if (
+    actions &&
+    activePanel &&
+    (activePanel.id === 'editor-viewer' || isDocumentPanelId(activePanel.id))
+  )
+    return (
+      <div className="flex items-center">
+        <Dropdown
+          align="right"
+          trigger={
+            <Button size="xs" variant="ghost" aria-label="Create song or slide deck">
+              <Plus />
+            </Button>
+          }
+          items={[
+            { id: 'song', label: 'New Song', onClick: actions.song },
+            { id: 'deck', label: 'New Slide Deck', onClick: actions.deck }
+          ]}
+        />
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-label={actions.focused ? 'Restore editor layout' : 'Expand editor'}
+          onClick={actions.focus}
+        >
+          {actions.focused ? <CornersIn /> : <CornersOut />}
+        </Button>
+      </div>
+    )
+  if (activePanel?.id !== 'live-transcript') return null
+  return <div ref={ref} id="transcript-actions" className="flex items-center" />
+}
 const WorkspacePanelsContext = createContext<DockviewWorkspacePanels | null>(null)
 
 function collectPresentIds(api: DockviewApi): WorkspacePanelId[] {
@@ -212,6 +275,10 @@ export function DockviewWorkspace({
     [captureAndEmit, clearPersistTimer]
   )
 
+  const diagnostics = useDiagnosticsMode()
+  useEffect(() => {
+    if (!diagnostics) apiRef.current?.getPanel('diagnostics')?.api.close()
+  }, [diagnostics, apiEpoch, layoutSnapshot])
   const applySnapshot = useCallback(
     (api: DockviewApi, snapshot: WorkspaceLayoutSnapshot | null) => {
       suppressPersistRef.current = true
@@ -220,6 +287,7 @@ export function DockviewWorkspace({
       const result = applyWorkspaceLayoutSnapshot(api, snapshot, {
         liveTranscriptVisible: liveVisibleRef.current
       })
+      if (!diagnostics) api.getPanel('diagnostics')?.api.close()
       if (result.usedFallback) {
         diagLog.warn('settings', 'Workspace layout restore fell back to default', {
           reason: result.reason
@@ -244,7 +312,7 @@ export function DockviewWorkspace({
         suppressPersistRef.current = false
       })
     },
-    [captureAndEmit, clearPersistTimer, publishPresence]
+    [diagnostics, captureAndEmit, clearPersistTimer, publishPresence]
   )
 
   const hidePanel = useCallback(
@@ -409,7 +477,10 @@ export function DockviewWorkspace({
     editorFocusActiveRef.current = true
     clearPersistTimer()
     persistGenRef.current += 1
-    const editor = focusOrRevealWorkspacePanel(api, 'editor-viewer')
+    const editor =
+      api.activePanel && isDocumentPanelId(api.activePanel.id)
+        ? api.activePanel
+        : focusOrRevealWorkspacePanel(api, 'editor-viewer')
     if (!editor.api.isMaximized()) editor.api.maximize()
     publishPresence(api)
     return true
@@ -475,7 +546,8 @@ export function DockviewWorkspace({
         if (!api.getPanel('editor-viewer')?.api.isMaximized()) clearEditorFocusState()
         publishPresence(api)
       }),
-      api.onDidRemovePanel(() => {
+      api.onDidRemovePanel((panel) => {
+        if (isDocumentPanelId(panel.id) && editorFocusActiveRef.current) exitEditorFocus(api)
         publishPresence(api)
         schedulePersist(api)
       }),
@@ -507,7 +579,14 @@ export function DockviewWorkspace({
     return () => {
       for (const d of disposables) d.dispose()
     }
-  }, [apiEpoch, clearEditorFocusState, publishPresence, onActivePanelChange, schedulePersist])
+  }, [
+    apiEpoch,
+    exitEditorFocus,
+    clearEditorFocusState,
+    publishPresence,
+    onActivePanelChange,
+    schedulePersist
+  ])
 
   useEffect(() => {
     const api = apiRef.current
@@ -655,6 +734,7 @@ export function DockviewWorkspace({
           theme={theme}
           popoutUrl={popoutUrl}
           components={components}
+          rightHeaderActionsComponent={WorkspaceActions}
           defaultTabComponent={defaultTabComponent}
           onReady={onReady}
           getTabContextMenuItems={getTabContextMenuItems}

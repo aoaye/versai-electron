@@ -1,3 +1,4 @@
+import { compareCues } from '../../../../shared/songModel/lyricDiscovery'
 import { LyricReviewTools } from './LyricReviewTools'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import type { VocalNote } from '../../../../shared/songModel/lyricReview'
@@ -68,6 +69,7 @@ export function PrepareLyricsDialog({
     try {
       const result = await window.api.searchLyricWeb(songName, artist)
       if (!result) return
+      setTab('Review')
       setReference(result.text)
       setOnlineSource(result.page)
       if (!text.trim()) {
@@ -80,7 +82,7 @@ export function PrepareLyricsDialog({
       setOperation(null)
     }
   }
-  const [songName, setSongName] = useState(title)
+  const [songName, setSongName] = useState(title === 'Untitled Song' ? '' : title)
   const [marker, setMarker] = useState(() => localStorage.getItem('songEditor.splitMarker') ?? '')
   const [keepPages, setKeepPages] = useState(
     () => localStorage.getItem('songEditor.keepPages') === 'true'
@@ -99,12 +101,25 @@ export function PrepareLyricsDialog({
     },
     []
   )
-  const [method, setMethod] = useState<
-    'captions' | 'ocr' | 'audio' | 'youtube' | 'youtube-screen' | 'youtube-audio'
-  >('captions')
-  const remote = method === 'youtube' || method === 'youtube-screen' || method === 'youtube-audio'
+  const [method, setMethod] = useState<'auto' | 'audio' | 'captions' | 'ocr'>('auto')
   const [mediaUrl, setMediaUrl] = useState('')
-  const [url, setUrl] = useState('')
+  const [tab, setTab] = useState<'Search' | 'Recording' | 'Paste lyrics' | 'Review'>(
+    initialText ? 'Review' : 'Search'
+  )
+  const [tools, setTools] = useState<{ ocr: boolean; youtube: boolean; ffmpeg: boolean }>()
+  useEffect(() => {
+    void window.api
+      .recordingTools?.()
+      .then(setTools)
+      .catch(() => {})
+  }, [])
+  const youtube = /^https:\/\/(?:youtu\.be|(?:www\.|m\.|music\.)?youtube\.com)\//i.test(
+    mediaUrl.trim()
+  )
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (body.current?.parentElement) body.current.parentElement.scrollTop = 0
+  }, [tab])
   const [region, setRegion] = useState<'full' | 'center' | 'lower'>('full')
   const [brightText, setBrightText] = useState(true)
   const [artist, setArtist] = useState('')
@@ -136,7 +151,11 @@ export function PrepareLyricsDialog({
     setError('')
     setMatches([])
     try {
-      const results = await window.api.searchOnlineLyrics(songName, artist)
+      const results = await window.api.searchOnlineLyrics(
+        songName,
+        artist,
+        (original || text).slice(0, 2000)
+      )
       setMatches(results)
       if (!results.length) setError('No matching lyrics found. Try a different title or artist.')
     } catch (error) {
@@ -144,6 +163,20 @@ export function PrepareLyricsDialog({
     } finally {
       setOperation(null)
     }
+  }
+  const comparisons = useMemo(
+    () => compareCues(recording?.cues ?? [], reference),
+    [recording, reference]
+  )
+  function attribution(match: LyricSearchMatch): string {
+    return [
+      match.source || 'LRCLIB',
+      match.title,
+      match.artist,
+      match.url || (!match.source ? 'https://lrclib.net/api/get/' + match.id : '')
+    ]
+      .filter(Boolean)
+      .join(' · ')
   }
   function selectMatch(match: LyricSearchMatch): void {
     if (text.trim() && !window.confirm('Replace this draft with the selected lyrics?')) return
@@ -154,7 +187,8 @@ export function PrepareLyricsDialog({
     setReference(match.text)
     setNotes([])
     setMatches([])
-    setOnlineSource('LRCLIB · ' + match.title + ' · ' + match.artist + ' · record ' + match.id)
+    setOnlineSource(attribution(match))
+    setTab('Review')
   }
   async function load(): Promise<void> {
     if (
@@ -168,26 +202,22 @@ export function PrepareLyricsDialog({
     const id = newSongModelId()
     activeRequest.current = id
     try {
-      const result = await window.api.recordingLyrics(
-        remote
-          ? { id, method, url, language, brightText, region }
-          : {
-              id,
-              method,
-              brightText,
-              region,
-              mediaUrl: mediaUrl.trim(),
-              captionTrack: Number(captionTrack)
-            }
-      )
+      const result = await window.api.recordingLyrics({
+        id,
+        method,
+        language,
+        brightText,
+        region,
+        mediaUrl: mediaUrl.trim(),
+        captionTrack: Number(captionTrack)
+      })
       if (activeRequest.current !== id) return
       if (!result) return
       if (!result.cues.some((cue) => cue.lines.some((line) => line.trim()))) {
         setError('No lyrics found. Try a different caption track, on-screen lyrics or audio.')
         return
       }
-      setOnlineSource('')
-      setReference('')
+      setTab('Review')
       setRecording(result)
       setOriginal(result.cues.map((c) => c.lines.join('\n')).join('\n\n'))
       setNotes([])
@@ -235,8 +265,9 @@ export function PrepareLyricsDialog({
     <Dialog
       isOpen
       onClose={onClose}
-      title="Prepare lyrics"
-      size="lg"
+      title="Import lyrics"
+      size="xl"
+      contentProps={{ className: 'w-[94vw]' }}
       footer={
         <>
           {error && (
@@ -260,324 +291,419 @@ export function PrepareLyricsDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy || !pages.length} onClick={(event) => apply(event.timeStamp)}>
-            Apply reviewed slides
-          </Button>
+          {tab === 'Review' ? (
+            <Button disabled={busy || !pages.length} onClick={(event) => apply(event.timeStamp)}>
+              Apply reviewed slides
+            </Button>
+          ) : (
+            <Button disabled={busy || !pages.length} onClick={() => setTab('Review')}>
+              Review slides
+            </Button>
+          )}
         </>
       }
     >
-      <div className="flex flex-col gap-sm">
-        <p className="text-xs text-text-secondary">
-          Find lyrics by title or read a recording. Review the draft and slide breaks before
-          applying them to the editor.
-        </p>
-        <label>
-          Song name{' '}
-          <Input
-            className="w-full bg-surface-2"
-            value={songName}
-            onChange={(e) => setSongName(e.target.value)}
-          />
-        </label>
-        <details>
-          <summary>Find lyrics by song name</summary>
-          <label>
-            Artist (optional){' '}
-            <Input value={artist} onChange={(event) => setArtist(event.target.value)} />
-          </label>
-          <Button
-            variant="secondary"
-            disabled={busy || !songName.trim()}
-            onClick={() => void search()}
-          >
-            Search LRCLIB
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy || !songName.trim()}
-            onClick={() => void webSearch()}
-          >
-            Search the web
-          </Button>
-          <p>
-            Search by title with or without a recording. On the source page, select the lyrics and
-            right-click to use them.
-          </p>
-          <ul>
-            {matches.map((match) => (
-              <li key={match.id}>
-                <Button variant="ghost" onClick={() => selectMatch(match)}>
-                  {match.title} · {match.artist}
-                  {match.album ? ' · ' + match.album : ''}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setReference(match.text)
-                    setOnlineSource(
-                      'LRCLIB · ' + match.title + ' · ' + match.artist + ' · record ' + match.id
-                    )
-                    setMatches([])
-                  }}
-                >
-                  Use as reference
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </details>
-        {onlineSource && <p>{onlineSource}</p>}
-        <fieldset disabled={busy} className="flex flex-col gap-xs min-w-0">
-          <legend className="text-sm font-semibold">Import from audio or video</legend>
-          <label>
-            Recording source{' '}
-            <Select
-              value={method}
-              onValueChange={(value) => setMethod(value as typeof method)}
-              disabled={busy}
+      <div
+        ref={body}
+        className="flex flex-col gap-5 [overflow-wrap:anywhere] [&_label]:grid [&_label]:gap-1 [&_summary]:cursor-pointer [&_summary]:font-semibold [&_details[open]>summary]:mb-3"
+      >
+        <nav aria-label="Lyrics source" className="flex flex-wrap gap-2">
+          {(['Search', 'Recording', 'Paste lyrics', 'Review'] as const).map((item) => (
+            <Button
+              key={item}
+              size="sm"
+              disabled={busy || (item === 'Review' && !text.trim() && tab !== 'Review')}
+              aria-pressed={tab === item}
+              variant={tab === item ? 'primary' : 'ghost'}
+              onClick={() => {
+                setTab(item)
+                setError('')
+              }}
             >
-              <SelectTrigger aria-label="Recording source">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="captions">Caption file or video with subtitles</SelectItem>
-                <SelectItem value="audio">
-                  Audio or video without lyrics (English Whisper)
-                </SelectItem>
-                <SelectItem value="ocr">Video with on-screen lyrics (English)</SelectItem>
-                <SelectItem value="youtube">YouTube captions</SelectItem>
-                <SelectItem value="youtube-audio">
-                  YouTube audio transcript (English Whisper)
-                </SelectItem>
-                <SelectItem value="youtube-screen">YouTube on-screen lyrics (English)</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-          {(method === 'ocr' || method === 'youtube-screen') && (
-            <label>
-              <Checkbox checked={brightText} onCheckedChange={(v) => setBrightText(v === true)} />{' '}
-              Isolate bright lettering
-            </label>
-          )}
-          {(method === 'ocr' || method === 'youtube-screen') && (
-            <Select value={region} onValueChange={(v) => setRegion(v as typeof region)}>
-              <SelectTrigger aria-label="Lyric screen area">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="full">Full frame</SelectItem>
-                <SelectItem value="center">Center lyrics</SelectItem>
-                <SelectItem value="lower">Lower-third lyrics</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-          {method === 'captions' && (
-            <label>
-              Embedded caption track (video){' '}
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={captionTrack}
-                onChange={(e) => setCaptionTrack(e.target.value)}
-              />
-            </label>
-          )}
-          {!remote && (
-            <label>
-              Direct HTTPS file link (optional){' '}
-              <Input
-                type="url"
-                value={mediaUrl}
-                onChange={(event) => setMediaUrl(event.target.value)}
-              />
-            </label>
-          )}
-          {remote && (
-            <>
-              <label>
-                Video link <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
-              </label>
-              {method === 'youtube' && (
-                <label>
-                  Caption language{' '}
-                  <Input value={language} onChange={(e) => setLanguage(e.target.value)} />
-                </label>
-              )}
-            </>
-          )}
-          <Button
-            variant="secondary"
-            onClick={() => void load()}
-            disabled={busy || (remote && !url.trim())}
-          >
-            {operation === 'reading'
-              ? 'Reading recording…'
-              : remote
-                ? 'Read video'
-                : mediaUrl.trim()
-                  ? 'Read linked file'
-                  : 'Choose file'}
-          </Button>
-        </fieldset>
-        <label>
-          Slide breaks{' '}
-          <Select
-            value={keepPages ? 'source' : 'rules'}
-            disabled={busy}
-            onValueChange={(value) => changeBreakMode(value === 'source')}
-          >
-            <SelectTrigger aria-label="Slide breaks">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="rules">Use preferred line count</SelectItem>
-              <SelectItem value="source">Keep source pages</SelectItem>
-            </SelectContent>
-          </Select>
-        </label>
-        {!keepPages && (
+              {item}
+            </Button>
+          ))}
+        </nav>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label>
-            Preferred lines per slide{' '}
+            Song name
             <Input
-              type="number"
-              min="1"
-              step="1"
-              value={lineInput}
-              onChange={(event) => setLineInput(event.target.value)}
-              aria-invalid={!validLines}
+              disabled={busy}
+              placeholder="Enter a title"
+              value={songName}
+              onChange={(e) => {
+                setMatches([])
+                setSongName(e.target.value)
+              }}
             />
           </label>
-        )}
-        <label>
-          Split marker (optional, on its own line){' '}
-          <Input value={marker} onChange={(e) => setMarker(e.target.value)} placeholder="xxx" />
-        </label>
-        {recording?.playbackPath && (
-          <audio
-            ref={audio}
-            controls
-            preload="metadata"
-            src={toLocalFileUrl(recording.playbackPath)}
-          />
-        )}
-        {recording && (
-          <details>
-            <summary>
-              {recording.source} · {recording.cues.length} timed cues
-            </summary>
-            <ol className="max-h-36 overflow-auto">
-              {recording.cues.map((cue, i) => (
-                <li key={i}>
-                  {Math.floor(cue.startMs / 60000)}:
-                  {String(Math.floor(cue.startMs / 1000) % 60).padStart(2, '0')} ·{' '}
-                  {cue.lines.join(' / ')}
-                  {cue.words !== undefined && (
-                    <small>
-                      {' '}
-                      · {cue.words.length}/{cue.lines.join(' ').trim().split(/\s+/).length} words
-                      with timing evidence · {cue.pausesMs?.length ?? 0} quiet intervals
-                    </small>
-                  )}
-                  {recording.playbackPath && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        if (audio.current) {
-                          audio.current.currentTime = cue.startMs / 1000
-                          void audio.current
-                            .play()
-                            .catch(() => setError('The source recording is unavailable.'))
-                        }
-                      }}
-                    >
-                      Play here
-                    </Button>
-                  )}
-                  {(recording.youtubeId || recording.mediaUrl) && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        void window.api
-                          .openLyricVideo(
-                            (recording.youtubeId || recording.mediaUrl)!,
-                            Math.floor(cue.startMs / 1000)
-                          )
-                          .catch(() => setError('Could not open the recording.'))
-                      }
-                    >
-                      Watch here
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
-        <label>
-          Lyric draft{' '}
-          <Textarea
-            ref={textarea}
-            className="w-full bg-surface-2"
-            rows={8}
-            disabled={busy}
-            value={text}
-            onPaste={(e) => {
-              if (!original && !text) setOriginal(e.clipboardData.getData('text/plain'))
-            }}
-            onChange={(e) => {
-              setText(e.target.value)
-            }}
-          />
-        </label>
-        <div className="flex gap-xs">
-          <Button variant="secondary" size="sm" onClick={() => editBreak(false)}>
-            Split at cursor
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => editBreak(true)}>
-            Join next line
-          </Button>
+          {tab === 'Search' && (
+            <label>
+              Artist (optional)
+              <Input
+                disabled={busy}
+                value={artist}
+                onChange={(e) => {
+                  setMatches([])
+                  setArtist(e.target.value)
+                }}
+              />
+            </label>
+          )}
         </div>
-        {structure.lyricReview?.lastReviewDurationMs !== undefined && (
-          <p>
-            Previous review session ·{' '}
-            {Math.round(structure.lyricReview.lastReviewDurationMs / 1000)} s
-          </p>
+        {tab === 'Search' && (
+          <>
+            <div className="flex gap-2 flex-wrap">
+              <Button disabled={busy || !songName.trim()} onClick={() => void search()}>
+                {busy ? 'Searching…' : 'Find lyrics'}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy || !songName.trim()}
+                onClick={() => void webSearch()}
+              >
+                Browse manually
+              </Button>
+            </div>
+            <p className="text-sm text-text-secondary">
+              Search your library, LRCLIB and English Wikisource. Only the title and artist are
+              shared online. Draft comparison runs locally. To pick text yourself, browse manually
+              and right-click a selection.
+            </p>
+            {matches.length > 0 && (
+              <ul className="grid gap-3">
+                {matches.map((match) => (
+                  <li key={match.id} className="rounded border border-border-subtle p-3 grid gap-2">
+                    <details>
+                      <summary>
+                        {[match.title, match.artist, match.album, match.source || 'LRCLIB']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </summary>
+                      <p className="whitespace-pre-wrap">{match.text}</p>
+                    </details>
+                    <p className="text-sm text-text-secondary">{match.text.slice(0, 120)}</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <Button size="sm" onClick={() => selectMatch(match)}>
+                        Use lyrics
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setReference(match.text)
+                          setOnlineSource(attribution(match))
+                          setTab(text.trim() ? 'Review' : 'Recording')
+                        }}
+                      >
+                        Use as reference
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
-        {original && (
-          <details>
-            <summary>Original lyrics</summary>
-            <pre className="whitespace-pre-wrap">{original}</pre>
-          </details>
+        {onlineSource && <p className="text-xs text-text-secondary">{onlineSource}</p>}
+        {tab === 'Recording' && (
+          <fieldset disabled={busy} className="grid gap-4 min-w-0">
+            <label>
+              Recording link (optional)
+              <Input
+                type="url"
+                placeholder="YouTube or direct HTTPS media link"
+                value={mediaUrl}
+                onChange={(e) => setMediaUrl(e.target.value)}
+              />
+            </label>
+            <p className="text-sm text-text-secondary">
+              Choose audio, video, SRT or VTT. Direct links must point to a supported file up to 64
+              MiB. Audio transcription is limited to ten minutes. Check sung words against a
+              reference.
+            </p>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                disabled={busy || (youtube && tools?.youtube === false)}
+                onClick={() => void load()}
+              >
+                {busy ? 'Reading recording…' : mediaUrl.trim() ? 'Read link' : 'Choose file'}
+              </Button>
+            </div>
+            {reference && <p role="status">Reference retained for comparison.</p>}
+            <details>
+              <summary>Extraction options · {method === 'auto' ? 'Automatic' : method}</summary>
+              <div className="grid grid-cols-2 gap-4">
+                <label>
+                  Extraction method
+                  <Select
+                    value={method}
+                    onValueChange={(v) => setMethod(v as typeof method)}
+                    disabled={busy}
+                  >
+                    <SelectTrigger aria-label="Extraction method">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automatic</SelectItem>
+                      <SelectItem value="captions">Captions</SelectItem>
+                      <SelectItem value="ocr">On-screen text (English)</SelectItem>
+                      <SelectItem value="audio">Audio (English)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </label>
+                {youtube && (method === 'auto' || method === 'captions') && (
+                  <label>
+                    Caption language
+                    <Input value={language} onChange={(e) => setLanguage(e.target.value)} />
+                  </label>
+                )}
+                {(method === 'ocr' || method === 'auto') && (
+                  <label>
+                    <Checkbox
+                      checked={brightText}
+                      onCheckedChange={(v) => setBrightText(v === true)}
+                    />{' '}
+                    Isolate bright lettering
+                  </label>
+                )}
+                {(method === 'ocr' || method === 'auto') && (
+                  <Select value={region} onValueChange={(v) => setRegion(v as typeof region)}>
+                    <SelectTrigger aria-label="Lyric screen area">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="full">Full frame</SelectItem>
+                      <SelectItem value="center">Center lyrics</SelectItem>
+                      <SelectItem value="lower">Lower-third lyrics</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+                {!youtube && (method === 'auto' || method === 'captions') && (
+                  <label>
+                    Embedded caption track (video){' '}
+                    <Input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={captionTrack}
+                      onChange={(e) => setCaptionTrack(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+            </details>
+            <p className="text-sm text-text-secondary">
+              Automatic tries captions, then visible lyrics, then English audio. Select a method to
+              override.
+            </p>
+            {tools && !tools.youtube && (
+              <p role="status">
+                YouTube needs yt-dlp on PATH. Use a local file or direct link instead.
+              </p>
+            )}
+            {tools && !tools.ocr && (
+              <p role="status">On-screen text needs Tesseract with English data on PATH.</p>
+            )}
+            {tools && !tools.ffmpeg && (
+              <p role="status">
+                Install FFmpeg to import audio or video. Caption files still work.
+              </p>
+            )}
+          </fieldset>
         )}
-        <LyricReviewTools
-          text={text}
-          reference={reference}
-          marker={marker}
-          recording={recording}
-          notes={notes}
-          onChange={(draft) => {
-            if (!original) setOriginal(text)
-            setText(draft)
-          }}
-          onNote={(note) => setNotes((items) => [...items, note])}
-          onReference={setReference}
-          busy={busy}
-        />
-        <div aria-live="polite">
-          {pages.length} slides · {pages.filter((page) => page.length === 1).length} single-line
-          slides
-        </div>
-        <ol aria-label="Slide preview" className="max-h-44 overflow-auto list-decimal pl-lg">
-          {pages.map((page, i) => (
-            <li key={i} className="whitespace-pre-wrap">
-              {page.join('\n')}
-            </li>
-          ))}
-        </ol>
+        {(tab === 'Paste lyrics' || tab === 'Review') && (
+          <div
+            className={
+              tab === 'Review'
+                ? 'grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+                : 'grid gap-4'
+            }
+          >
+            <section className="grid min-w-0 gap-4 content-start">
+              <label>
+                Lyric draft{' '}
+                <Textarea
+                  ref={textarea}
+                  className="w-full bg-surface-2"
+                  rows={8}
+                  disabled={busy}
+                  value={text}
+                  onPaste={(e) => {
+                    if (!original && !text) setOriginal(e.clipboardData.getData('text/plain'))
+                  }}
+                  onChange={(e) => {
+                    setText(e.target.value)
+                  }}
+                />
+              </label>
+              <div className="flex gap-xs">
+                <Button variant="secondary" size="sm" onClick={() => editBreak(false)}>
+                  Split at cursor
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => editBreak(true)}>
+                  Join next line
+                </Button>
+              </div>
+              {tab === 'Review' && (
+                <>
+                  {comparisons.length > 0 && (
+                    <details>
+                      <summary>{comparisons.length} possible wording differences</summary>
+                      {comparisons.map((row, i) => (
+                        <p key={i}>
+                          {Math.floor(row.time / 1000)}s · {row.heard} → {row.candidate}
+                        </p>
+                      ))}
+                    </details>
+                  )}
+                  {recording?.playbackPath && (
+                    <audio
+                      ref={audio}
+                      controls
+                      preload="metadata"
+                      src={toLocalFileUrl(recording.playbackPath)}
+                    />
+                  )}
+                  {recording && (
+                    <details>
+                      <summary>
+                        {recording.source} · {recording.cues.length} timed cues
+                      </summary>
+                      <ol className="space-y-2">
+                        {recording.cues.map((cue, i) => (
+                          <li key={i}>
+                            {Math.floor(cue.startMs / 60000)}:
+                            {String(Math.floor(cue.startMs / 1000) % 60).padStart(2, '0')} ·{' '}
+                            {cue.lines.join(' / ')}
+                            {cue.words !== undefined && (
+                              <small>
+                                {' '}
+                                · {cue.words.length}/
+                                {cue.lines.join(' ').trim().split(/\s+/).length} words with timing
+                                evidence · {cue.pausesMs?.length ?? 0} quiet intervals
+                              </small>
+                            )}
+                            {recording.playbackPath && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  if (audio.current) {
+                                    audio.current.currentTime = cue.startMs / 1000
+                                    void audio.current
+                                      .play()
+                                      .catch(() => setError('The source recording is unavailable.'))
+                                  }
+                                }}
+                              >
+                                Play here
+                              </Button>
+                            )}
+                            {(recording.youtubeId || recording.mediaUrl) && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  void window.api
+                                    .openLyricVideo(
+                                      (recording.youtubeId || recording.mediaUrl)!,
+                                      Math.floor(cue.startMs / 1000)
+                                    )
+                                    .catch(() => setError('Could not open the recording.'))
+                                }
+                              >
+                                Watch here
+                              </Button>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                  {structure.lyricReview?.lastReviewDurationMs !== undefined && (
+                    <p>
+                      Previous review session ·{' '}
+                      {Math.round(structure.lyricReview.lastReviewDurationMs / 1000)} s
+                    </p>
+                  )}
+                  {original && (
+                    <details>
+                      <summary>Original lyrics</summary>
+                      <pre className="whitespace-pre-wrap">{original}</pre>
+                    </details>
+                  )}
+                  <LyricReviewTools
+                    text={text}
+                    reference={reference}
+                    marker={marker}
+                    recording={recording}
+                    notes={notes}
+                    onChange={(draft) => {
+                      if (!original) setOriginal(text)
+                      setText(draft)
+                    }}
+                    onNote={(note) => setNotes((items) => [...items, note])}
+                    onReference={setReference}
+                    busy={busy}
+                  />
+                </>
+              )}
+            </section>
+            {tab === 'Review' && (
+              <aside className="grid gap-4 min-w-0 content-start">
+                <label>
+                  Slide breaks{' '}
+                  <Select
+                    value={keepPages ? 'source' : 'rules'}
+                    disabled={busy}
+                    onValueChange={(value) => changeBreakMode(value === 'source')}
+                  >
+                    <SelectTrigger aria-label="Slide breaks">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="rules">Use preferred line count</SelectItem>
+                      <SelectItem value="source">Keep source pages</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </label>
+                {!keepPages && (
+                  <label>
+                    Preferred lines per slide{' '}
+                    <Input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={lineInput}
+                      onChange={(event) => setLineInput(event.target.value)}
+                      aria-invalid={!validLines}
+                    />
+                  </label>
+                )}
+                <label>
+                  Split marker (optional, on its own line){' '}
+                  <Input
+                    value={marker}
+                    onChange={(e) => setMarker(e.target.value)}
+                    placeholder="xxx"
+                  />
+                </label>
+                <div aria-live="polite">
+                  {pages.length} slides · {pages.filter((page) => page.length === 1).length}{' '}
+                  single-line slides
+                </div>
+                <ol aria-label="Slide preview" className="grid gap-2 list-decimal pl-lg">
+                  {pages.map((page, i) => (
+                    <li key={i} className="whitespace-pre-wrap">
+                      {page.join('\n')}
+                    </li>
+                  ))}
+                </ol>
+              </aside>
+            )}
+          </div>
+        )}{' '}
       </div>
     </Dialog>
   )

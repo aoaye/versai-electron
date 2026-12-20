@@ -1,5 +1,7 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useCallback, useMemo, useState } from 'react'
-import { Button } from '../ui'
+import { ReviewTranscript } from './ReviewTranscript'
+import { Input, Button, useToast } from '../ui'
 import { PANE_DENSITY_CLASS } from '../workspace/paneDensity'
 import { RecordKindBadge } from '../serviceReview/RecordKindBadge'
 import { ServiceReviewTimeline } from '../serviceReview/ServiceReviewTimeline'
@@ -95,6 +97,9 @@ export function ArchiveServiceDetail({
   onRequestExportJson,
   onRequestReindex
 }: ArchiveServiceDetailProps): React.ReactElement {
+  const diagnostics = useDiagnosticsMode()
+  const [compare, setCompare] = useState(false)
+  const { toast } = useToast()
   const summary = detail?.summary ?? null
   const runId = summary?.serviceRunId ?? null
   const { data, loading: dataLoading, error: dataError, reload } = useArchiveDetailData(runId)
@@ -177,9 +182,36 @@ export function ArchiveServiceDetail({
         </nav>
         <div className="flex flex-wrap items-start justify-between gap-xs">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-xs font-bold text-text-primary">
-              {archiveServiceTitle(summary)}
-            </h2>
+            <Input
+              aria-label="Service name"
+              key={summary.serviceRunId + summary.title}
+              maxLength={200}
+              defaultValue={archiveServiceTitle(summary)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  e.currentTarget.value = archiveServiceTitle(summary)
+                  e.currentTarget.blur()
+                }
+              }}
+              onBlur={async (e) => {
+                const field = e.currentTarget
+                const title = field.value.trim()
+                if (title === archiveServiceTitle(summary)) return
+                if (
+                  !title ||
+                  !(await window.api.serviceArchive.rename(summary.serviceRunId, title)).data
+                ) {
+                  field.value = archiveServiceTitle(summary)
+                  toast('Could not rename this service.', 'danger')
+                  return
+                }
+                await useArchiveStore.getState().refreshBrowse()
+                if (useArchiveStore.getState().selectedServiceRunId === runId)
+                  await useArchiveStore.getState().selectService(runId)
+              }}
+            />
             <p className="mt-[2px] flex flex-wrap items-center gap-xs text-[9px] text-text-muted">
               <span>
                 Started:{' '}
@@ -191,7 +223,7 @@ export function ArchiveServiceDetail({
               </span>
               <span>Retention: {ARCHIVE_RETENTION_LABEL[summary.retentionMode]}</span>
               <span>Lifecycle: {ARCHIVE_LIFECYCLE_LABEL[summary.lifecycleState]}</span>
-              <span>Deletion gen: {summary.deletionGeneration}</span>
+              {diagnostics && <span>Deletion gen: {summary.deletionGeneration}</span>}
               {summary.tombstonedAt ? (
                 <span className="text-action-warning">
                   Tombstoned {formatArchiveDate(summary.tombstonedAt)}
@@ -308,6 +340,12 @@ export function ArchiveServiceDetail({
         </p>
       ) : null}
 
+      {data && runId && (
+        <ReviewTranscript key={runId} runId={runId} mayExport={summary.mayExport} data={data} />
+      )}
+      <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(!compare)}>
+        Compare to agenda
+      </Button>
       <div className="mt-2xs grid min-w-0 items-start @[720px]:grid-cols-[1.2fr_1fr]">
         <div className="min-w-0">
           {data ? (
@@ -316,7 +354,7 @@ export function ArchiveServiceDetail({
                 fitContent
                 timelineSegments={data.timelineSegments}
                 topicOccurrences={data.topicOccurrences}
-                alignmentPairs={data.alignmentPairs}
+                alignmentPairs={compare ? data.alignmentPairs : []}
                 selectedId={activeSelection?.id ?? null}
                 onSelect={handleSelect}
               />
@@ -362,12 +400,14 @@ export function ArchiveServiceDetail({
         </div>
       </div>
 
-      <footer
-        className="mt-2xs shrink-0 border-t border-border-subtle pt-2xs text-[9px] text-text-muted"
-        aria-label="Archive metadata"
-      >
-        Evidence refs: {evidenceCount} · Cascade on delete: {cascadeTargets}
-      </footer>
+      {diagnostics && (
+        <footer
+          className="mt-2xs shrink-0 border-t border-border-subtle pt-2xs text-[9px] text-text-muted"
+          aria-label="Archive metadata"
+        >
+          Evidence refs: {evidenceCount} · Cascade on delete: {cascadeTargets}
+        </footer>
+      )}
     </section>
   )
 }

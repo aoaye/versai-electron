@@ -15,8 +15,9 @@ const api: VersaiAPI = {
   cancelRecordingLyrics: (id) => ipcRenderer.send('songs:cancelRecordingLyrics', id),
   openLyricVideo: (id, seconds) => ipcRenderer.invoke('songs:openLyricVideo', id, seconds),
   searchLyricWeb: (title, artist) => ipcRenderer.invoke('songs:searchLyricWeb', title, artist),
-  searchOnlineLyrics: (title, artist) =>
-    ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist),
+  recordingTools: () => ipcRenderer.invoke('songs:recordingTools'),
+  searchOnlineLyrics: (title, artist, evidence) =>
+    ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist, evidence),
   recordingLyrics: (request) => ipcRenderer.invoke('songs:recordingLyrics', request),
   fs: {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),
@@ -244,7 +245,20 @@ const api: VersaiAPI = {
     exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
   },
+  studio: {
+    available: () => ipcRenderer.invoke('studio:available'),
+    open: (session) => ipcRenderer.invoke('studio:open', session),
+    onDeck: (callback) => {
+      const handle = (_: Electron.IpcRendererEvent, ...args: Parameters<typeof callback>): void =>
+        callback(...args)
+      ipcRenderer.on('studio:deck', handle)
+      return () => {
+        ipcRenderer.removeListener('studio:deck', handle)
+      }
+    }
+  },
   serviceArchive: {
+    rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
     getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
     listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),

@@ -20,6 +20,7 @@ export interface ScriptureAutomationPolicyInput {
   policyVersion?: string | null
   automationLevel?: string | null
   serviceActive?: boolean
+  origin?: import('./types').SuggestionCardModel['origin']
   candidateId?: string | null
   candidateVisible?: boolean
   candidateStale?: boolean
@@ -27,6 +28,9 @@ export interface ScriptureAutomationPolicyInput {
   score?: number | null
   semanticOutcome?: SemanticOutcome | null
   retrievalPartialSemantic?: boolean
+  outputMode?: string
+  isFrozen?: boolean
+  explicitCitation?: boolean
   suppressionActive?: boolean
   /** Auto-display: Preview already holds this suggestion. */
   previewMatchesCandidate?: boolean
@@ -114,6 +118,12 @@ export function evaluateScriptureAutomationDecision(
     return { ...base, allow: false, reason: 'service_inactive' }
   }
 
+  if (input.action === 'auto_display') {
+    if (input.outputMode !== 'live' || input.isFrozen !== false)
+      return { ...base, allow: false, reason: 'output_protected' }
+    if (input.explicitCitation !== true)
+      return { ...base, allow: false, reason: 'citation_required' }
+  }
   if (input.suppressionActive === true) {
     return { ...base, allow: false, reason: 'manual_suppression' }
   }
@@ -123,6 +133,8 @@ export function evaluateScriptureAutomationDecision(
     return { ...base, allow: false, reason: degraded }
   }
 
+  if (input.origin !== 'live-detection')
+    return { ...base, allow: false, reason: 'not_live_detection' }
   if (!input.candidateId) {
     return { ...base, allow: false, reason: 'candidate_missing' }
   }

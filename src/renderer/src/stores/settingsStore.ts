@@ -95,6 +95,7 @@ import {
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
 import {
+  createBuiltinWorkflowLayoutSnapshot,
   createUserPresetId,
   EDITOR_FOCUS_PRESET_ID,
   findPresetNameConflict,
@@ -161,6 +162,9 @@ export interface SettingsState {
   transcriptRetentionMode: import('../../../shared/serviceTranscript').TranscriptRetentionMode
   transcriptRetentionDays: number
   transcriptRetentionMaxMb: number
+  reviewMarkers?: Record<string, string[]>
+  reviewVocabulary?: string[]
+  scriptureSnoozeSeconds: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
   autoAddLiveSuggestionsToAgenda: boolean
@@ -319,6 +323,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   transcriptRetentionMode: 'OFF',
   transcriptRetentionDays: 30,
   transcriptRetentionMaxMb: 100,
+  scriptureSnoozeSeconds: 15,
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
@@ -496,6 +501,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.workspaceLayout = workspaceLayout
       }
 
+      if (
+        workspaceLayout.dockview &&
+        typeof workspaceLayout.dockview === 'object' &&
+        '__versaiPendingDefault' in workspaceLayout.dockview
+      ) {
+        const preset = window.innerWidth < 1280 ? 'compact' : 'default-live'
+        workspaceLayout = createBuiltinWorkflowLayoutSnapshot(preset)
+        legacyPatch.workspaceLayout = workspaceLayout
+        legacyPatch.activeWorkflowPresetId = preset
+      }
       const normalizedOutputs = normalizeOutputs(
         (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
         get().outputs || DEFAULT_OUTPUTS
@@ -602,6 +617,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           typeof res.data.transcriptRetentionMaxMb === 'number'
             ? Math.max(0, res.data.transcriptRetentionMaxMb)
             : 100,
+        reviewMarkers: res.data.reviewMarkers,
+        reviewVocabulary: res.data.reviewVocabulary,
+        scriptureSnoozeSeconds: res.data.scriptureSnoozeSeconds ?? 15,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         autoAddLiveSuggestionsToAgenda: res.data.autoAddLiveSuggestionsToAgenda === true,
@@ -637,13 +655,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         workspaceUserPresets: normalizeWorkspaceUserPresets(res.data.workspaceUserPresets),
         workspaceLayoutLocked: res.data.workspaceLayoutLocked === true,
         activeWorkflowPresetId:
-          typeof res.data.activeWorkflowPresetId === 'string'
+          legacyPatch.activeWorkflowPresetId ??
+          (typeof res.data.activeWorkflowPresetId === 'string'
             ? res.data.activeWorkflowPresetId === EDITOR_FOCUS_PRESET_ID
               ? null
               : res.data.activeWorkflowPresetId
             : res.data.activeWorkflowPresetId === null
               ? null
-              : null,
+              : null),
         shortcuts: mergeWithDefaults(res.data.shortcuts),
         settingsHydrated: true
       })

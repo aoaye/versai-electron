@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useMemo } from 'react'
 import { Monitor, TextT } from '@phosphor-icons/react'
 import {
@@ -59,13 +60,16 @@ export function WorkspaceMenu({
   shortcuts
 }: WorkspaceMenuProps): React.JSX.Element {
   const activeShortcuts = useMemo(() => mergeWithDefaults(shortcuts), [shortcuts])
+  const diagnostics = useDiagnosticsMode()
   const present = useMemo(() => new Set(presentIds), [presentIds])
   const activeActions = useMemo(() => workspaceActivePanelActions(activePanelId), [activePanelId])
 
   const items: DropdownItem[] = useMemo(() => {
     const out: DropdownItem[] = []
 
-    for (const entry of listWorkspaceMenuEntries(present)) {
+    for (const entry of listWorkspaceMenuEntries(present).filter(
+      (e) => diagnostics || e.id !== 'diagnostics'
+    )) {
       const shortcutKey = focusShortcutForPanel(entry.id)
       out.push({
         id: `focus-${entry.id}`,
@@ -171,6 +175,7 @@ export function WorkspaceMenu({
 
     return out
   }, [
+    diagnostics,
     present,
     activeActions,
     onSelectPanel,
@@ -235,8 +240,6 @@ function focusShortcutForPanel(id: WorkspacePanelId): FocusShortcutKey | undefin
     case 'media-browser':
       return 'focusMediaBrowser'
     case 'service-review':
-      return undefined
-    case 'archive':
       return undefined
     case 'diagnostics':
       return undefined

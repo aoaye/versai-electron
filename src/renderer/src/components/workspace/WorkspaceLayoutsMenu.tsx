@@ -49,7 +49,7 @@ export function WorkspaceLayoutsMenu({
     const editorFocusItem: DropdownItem = {
       id: 'editor-focus',
       label: 'Editor Focus',
-      tooltip: 'Maximize Editor / Viewer; restore the exact prior layout when toggled off.',
+      tooltip: 'Maximize Content editor; restore the exact prior layout when toggled off.',
       onClick: onToggleEditorFocus,
       active: editorFocusActive,
       separatorBefore: true

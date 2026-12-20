@@ -61,6 +61,9 @@ export type SuggestionCardState = 'current' | 'past'
 export type SuggestionGroupRole = 'leader' | 'alternative'
 
 export interface SuggestionCardModel {
+  origin?: 'live-detection' | 'manual-recall' | 'memory-hint'
+  presentedAtMs?: number
+  pinned?: boolean
   canonicalVerseId: string
   spanEndVerseId: string
   referenceLabel: string

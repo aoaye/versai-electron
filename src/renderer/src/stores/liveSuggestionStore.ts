@@ -261,6 +261,7 @@ async function runLiveSearch(
   const groupedCards: HydratedSuggestion[] = selectedCards.map((card, index) => ({
     ...card,
     cardState: 'current',
+    origin: 'live-detection',
     groupId: trigger.id,
     groupRole: index === 0 ? 'leader' : 'alternative'
   }))
@@ -333,13 +334,25 @@ function prependRecentCards(
   existing: readonly HydratedSuggestion[],
   activeIds: ReadonlySet<string>
 ): HydratedSuggestion[] {
-  const incomingIds = new Set(incoming.map((c) => c.canonicalVerseId))
+  const rows = new Map<string, HydratedSuggestion>()
+  for (const card of [...incoming, ...existing]) {
+    const id = card.canonicalVerseId
+    const old = rows.get(id)
+    if (!old) rows.set(id, card)
+    else
+      rows.set(id, {
+        ...old,
+        pinned: old.pinned ?? card.pinned,
+        presentedAtMs: old.presentedAtMs ?? card.presentedAtMs
+      })
+  }
+  const all = [...rows.values()]
   return [
-    ...incoming,
-    ...existing.filter(
-      (r) => !activeIds.has(r.canonicalVerseId) && !incomingIds.has(r.canonicalVerseId)
-    )
-  ].slice(0, MAX_RECENT_CARDS)
+    ...all.filter((c) => c.pinned),
+    ...all
+      .filter((c) => !c.pinned && (!activeIds.has(c.canonicalVerseId) || c.presentedAtMs != null))
+      .slice(0, MAX_RECENT_CARDS)
+  ]
 }
 
 function mergeCardsForSearchResult(
@@ -466,7 +479,11 @@ async function resolveCardSlides(
     slide.scripture
       ? {
           ...slide,
-          scripture: { ...slide.scripture, triggerSource: 'live_suggestion' as const }
+          scripture: {
+            ...slide.scripture,
+            suggestionId: card.canonicalVerseId,
+            triggerSource: 'live_suggestion' as const
+          }
         }
       : slide
   )
@@ -516,6 +533,8 @@ export interface LiveSuggestionState {
   refreshSemanticStatus: () => Promise<void>
   expireHeldCards: (nowMs?: number) => void
   setFrozenRefId: (refId: string | null) => void
+  togglePin: (card: HydratedSuggestion) => void
+  markPresented: (id: string) => void
   recallRecent: (card: HydratedSuggestion) => void
   injectMemorySuggestion: (event: SpeakerMemorySuggestionEvent) => Promise<boolean>
   exportDiagnosticsJson: () => string
@@ -668,10 +687,31 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
   },
 
+  togglePin: (card) =>
+    set((state) => {
+      const same = (c: HydratedSuggestion): boolean => c.canonicalVerseId === card.canonicalVerseId
+      const pinned = !state.recentCards.find(same)?.pinned
+      if (pinned && state.recentCards.filter((c) => c.pinned).length >= 3) return state
+      return {
+        cards: state.cards.map((c) => (same(c) ? { ...c, pinned } : c)),
+        recentCards: prependRecentCards([{ ...card, pinned }], state.recentCards, new Set())
+      }
+    }),
+  markPresented: (id) =>
+    set((state) => {
+      const card = [...state.cards, ...state.recentCards].find((c) => c.canonicalVerseId === id)
+      if (!card) return state
+      const shown = { ...card, presentedAtMs: Date.now() }
+      return {
+        cards: state.cards.map((c) => (c === card ? shown : c)),
+        recentCards: prependRecentCards([shown], state.recentCards, new Set())
+      }
+    }),
   recallRecent: (card) => {
     const nowMs = Date.now()
     const refreshedCard: HydratedSuggestion = {
       ...card,
+      origin: 'manual-recall',
       cardState: 'current',
       groupRole: 'leader',
       heldUntilMs: card.memoryHint ? null : nowMs + get().holdWindowMs
@@ -681,7 +721,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         [refreshedCard],
         state.frozenRefId,
         state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
-        state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId),
+        state.recentCards,
         nowMs,
         state.holdWindowMs
       )
@@ -744,6 +784,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     if (!latest.enabled || latest.cards.some((c) => !c.memoryHint)) return false
 
     const memoryCard: HydratedSuggestion = {
+      origin: 'memory-hint',
       canonicalVerseId: event.canonicalVerseId,
       spanEndVerseId: event.spanEndVerseId,
       referenceLabel: event.referenceLabel,

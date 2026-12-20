@@ -42,6 +42,8 @@ for (const width of [1440, 1024]) {
         const bounds = (await pane.boundingBox())!
         const hint = (await emptyHint.boundingBox())!
         expect(hint.y + hint.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)
+        if (!(await page.getByTestId('song-library-browser').isVisible()))
+          await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
         for (const name of ['Songs', 'Scriptures']) {
           await expect(
             page.getByTestId('song-library-browser').getByRole('tab', { name }).getByText(name)
@@ -63,11 +65,11 @@ for (const width of [1440, 1024]) {
           .toBe(true)
         await expect(page.getByTestId('no-plan-banner')).toHaveCount(0)
         await audit.capture('default-workspace')
-        const rail = page.getByRole('navigation', { name: 'Workspace shortcuts' })
-        await rail.getByRole('button', { name: 'Show Scripture' }).click()
+        const rail = page.getByTestId('song-library-browser')
+        await rail.getByRole('tab', { name: 'Scriptures' }).click()
         await expect(page.getByLabel('Search songs', { exact: true })).toBeHidden()
-        await rail.getByRole('button', { name: 'Show Songs' }).click()
-        await expect(page.getByLabel('Search songs', { exact: true })).toBeFocused()
+        await rail.getByRole('tab', { name: 'Songs' }).click()
+        await expect(page.getByLabel('Search songs', { exact: true })).toBeVisible()
         await audit.captureBounds('default-control-bounds', {
           planStart: page.getByRole('region', { name: 'Start a service plan' }),
           goLive: page
@@ -116,6 +118,8 @@ for (const width of [1440, 1024]) {
               page.getByRole('menuitem', { name: /Open Plan/ })
             )
             await expect(page.getByText('Opened plan: Scratch plan', { exact: true })).toBeVisible()
+            if (!(await pane.isVisible()))
+              await page.locator('.versai-dockview-tab[data-panel-id="service-flow"]').click()
             await expect(pane).toContainText(title)
           })
           await audit.task('Save and reopen a plan', async () => {
@@ -228,19 +232,19 @@ for (const width of [1440, 1024]) {
             await page.keyboard.press('Escape')
             await expect(activeDialog).toHaveCount(0)
           })
-          await audit.task('Reveal diagnostics from Workspace', async () => {
+          await audit.task('Hide diagnostics by default', async () => {
             await audit.click('Workspace', page.getByTestId('workspace-menu'))
-            await audit.click('Diagnostics', page.getByRole('menuitem', { name: /^Diagnostics/ }))
-            await expect(page.getByTestId('workspace-panel-diagnostics')).toBeVisible()
+            await expect(page.getByRole('menuitem', { name: /^Diagnostics/ })).toHaveCount(0)
+            await page.keyboard.press('Escape')
           })
           await audit.task('Search a service archive without presenting it', async () => {
             const toolsName = width < 1040 ? 'More header actions' : 'Service tools'
             await audit.click(toolsName, button(toolsName))
             await audit.click(
-              'Open Archive',
-              page.getByRole('menuitem', { name: 'Open Archive', exact: true })
+              'Open Service Review',
+              page.getByRole('menuitem', { name: 'Open Service Review', exact: true })
             )
-            const archive = page.getByTestId('workspace-panel-archive')
+            const archive = page.getByTestId('workspace-panel-service-review')
             const query = archive.getByRole('searchbox', { name: 'Archive search query' })
             await query.fill('rehearsal phrase absent from empty archive')
             await audit.click(
@@ -272,7 +276,7 @@ for (const width of [1440, 1024]) {
               )
             ).toBeLessThanOrEqual((await candidates.getByRole('heading').boundingBox())!.y)
             const detail = archive.getByTestId('archive-detail')
-            await detail.locator('footer').scrollIntoViewIfNeeded()
+            await expect(detail.locator('footer')).toHaveCount(0)
             await detail.evaluate((node) => {
               node.scrollTop = 0
             })

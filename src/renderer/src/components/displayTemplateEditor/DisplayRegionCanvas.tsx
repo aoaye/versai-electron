@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useMemo } from 'react'
 import { type SnapGuide } from '@shared/designCanvas'
 import {
@@ -12,6 +13,7 @@ import { useCanvasElementSelection } from '../designCanvas/useCanvasElementSelec
 import { RegionGeometryInspector } from './RegionGeometryInspector'
 
 export interface DisplayRegionCanvasProps {
+  inspectorHost?: HTMLDivElement | null
   template: DisplayTemplate
   onCommitTransforms: (transforms: ReadonlyMap<string, Transform>) => void
   onChangePadding?: (regionId: string, padding: TemplateEdges) => void
@@ -52,6 +54,7 @@ function backgroundCss(template: DisplayTemplate): string {
  * Region design surface composed from shared InteractiveBoxCanvas. No rotation.
  */
 export function DisplayRegionCanvas({
+  inspectorHost,
   template,
   onCommitTransforms,
   onChangePadding,
@@ -86,6 +89,12 @@ export function DisplayRegionCanvas({
       onCommitTransforms={onCommitTransforms}
       guides={guides}
       safeArea={template.safeArea}
+      fillAvailableHeight={inspectorHost !== undefined}
+      hostClassName={
+        inspectorHost !== undefined
+          ? 'relative h-full w-full min-w-0 overflow-hidden rounded border border-border bg-background-secondary touch-none select-none'
+          : undefined
+      }
       className={className}
       stageStyle={{ backgroundColor: backgroundCss(template) }}
       selectionRef={selectionRef}
@@ -127,8 +136,8 @@ export function DisplayRegionCanvas({
           primaryId !== null
             ? (template.regions.find((region) => region.id === primaryId) ?? null)
             : null
-        return (
-          <div className="w-[200px] shrink-0">
+        const inspector = (
+          <div className={inspectorHost ? 'w-full' : 'w-[200px] shrink-0'}>
             <RegionGeometryInspector
               transform={primaryTransform}
               region={primaryRegion}
@@ -145,6 +154,11 @@ export function DisplayRegionCanvas({
             />
           </div>
         )
+        return inspectorHost
+          ? createPortal(inspector, inspectorHost)
+          : inspectorHost === null
+            ? null
+            : inspector
       }}
     />
   )

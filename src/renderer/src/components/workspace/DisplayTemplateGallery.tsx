@@ -1,3 +1,5 @@
+import { useDisplayTemplates } from '../../hooks/useDisplayTemplates'
+import { useToast } from '../ui'
 import { useState } from 'react'
 import { Pencil } from '@phosphor-icons/react'
 import type { DisplayTemplate } from '@shared/displayTemplates'
@@ -37,6 +39,9 @@ function LayoutDiagram({ template }: { template: DisplayTemplate }): React.JSX.E
 }
 
 export function DisplayTemplateGallery(): React.JSX.Element {
+  const { createBlank } = useDisplayTemplates()
+  const { toast } = useToast()
+  const [busy, setBusy] = useState(false)
   const templates = useSettingsStore((s) => s.displayTemplates)
   const [editing, setEditing] = useState<string | null>(null)
 
@@ -45,13 +50,26 @@ export function DisplayTemplateGallery(): React.JSX.Element {
       <div className="flex items-center justify-between flex-wrap gap-xs mb-xs">
         <h3 className="text-xs font-semibold text-text-primary">Display templates</h3>
         <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            void createBlank()
+              .then((t) => setEditing(t.id))
+              .catch(() => toast('Could not create theme', 'warning'))
+              .finally(() => setBusy(false))
+          }}
+        >
+          + New Theme
+        </Button>
+        <Button
           type="button"
           size="sm"
           className="h-7 px-xs"
           disabled={!templates.length}
           onClick={() => setEditing(templates[0]!.id)}
         >
-          <Pencil /> Open editor
+          <Pencil /> Edit Theme
         </Button>
       </div>
       <div className="grid gap-xs grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))]">

@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useMemo } from 'react'
 import { SquaresFour } from '@phosphor-icons/react'
 import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
@@ -34,15 +35,18 @@ export function WorkspacePanelsMenu({
   activePanelId = null,
   iconOnly = false
 }: WorkspacePanelsMenuProps): React.JSX.Element {
+  const diagnostics = useDiagnosticsMode()
   const present = useMemo(() => new Set(presentIds), [presentIds])
   const activeActions = useMemo(() => workspaceActivePanelActions(activePanelId), [activePanelId])
 
   const items: DropdownItem[] = useMemo(() => {
-    const panelItems: DropdownItem[] = listWorkspaceMenuEntries(present).map((entry) => ({
-      id: entry.id,
-      label: entry.present ? entry.title : `${entry.title} (hidden)`,
-      onClick: () => onSelectPanel(entry.id)
-    }))
+    const panelItems: DropdownItem[] = listWorkspaceMenuEntries(present)
+      .filter((e) => diagnostics || e.id !== 'diagnostics')
+      .map((entry) => ({
+        id: entry.id,
+        label: entry.present ? entry.title : `${entry.title} (hidden)`,
+        onClick: () => onSelectPanel(entry.id)
+      }))
 
     const actions: DropdownItem[] = []
     if (onMaximizeActive) {
@@ -83,6 +87,7 @@ export function WorkspacePanelsMenu({
 
     return [...panelItems, ...actions]
   }, [
+    diagnostics,
     present,
     onSelectPanel,
     onMaximizeActive,

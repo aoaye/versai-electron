@@ -1,3 +1,4 @@
+import { copyStudio } from '../../studio'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Plus, Star, BookOpen } from '@phosphor-icons/react'
 import {
@@ -583,6 +584,21 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
             <span className="text-text-secondary font-normal">({translationLabel})</span>
           </span>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={!loadedVerses.length}
+            onClick={() =>
+              void copyStudio({
+                kind: 'scripture',
+                reference: referenceTitle,
+                translation: translationLabel,
+                text: loadedVerses.map((v) => v.text).join(' ')
+              }).catch(() => toast('Copy failed', 'warning'))
+            }
+          >
+            Copy passage
+          </Button>
           <Button
             type="button"
             variant="ghost"

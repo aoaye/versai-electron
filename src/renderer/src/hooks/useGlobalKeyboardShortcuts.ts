@@ -234,6 +234,15 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
+  if (
+    deps.onToggleEditorFocus &&
+    matchShortcut(e, activeShortcuts.toggleEditorFocus) &&
+    activeScope !== 'display-template-editor'
+  ) {
+    e.preventDefault()
+    if (!e.repeat) deps.onToggleEditorFocus()
+    return
+  }
   if (dispatchScopedHandlers(e, deps)) {
     e.preventDefault()
     return

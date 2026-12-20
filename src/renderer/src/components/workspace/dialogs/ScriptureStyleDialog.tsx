@@ -22,13 +22,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
 
   return (
     <>
-      <Dialog
-        isOpen={isOpen}
-        onClose={onClose}
-        title="Scripture Style Settings"
-        size="lg"
-        align="top"
-      >
+      <Dialog isOpen={isOpen} onClose={onClose} title="Bible text style" size="lg" align="top">
         <div className="flex flex-col gap-lg py-xs">
           <p className="text-xs text-text-muted">
             Output layout, typography, and background are controlled by display templates.

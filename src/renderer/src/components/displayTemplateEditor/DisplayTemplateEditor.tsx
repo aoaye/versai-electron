@@ -82,6 +82,9 @@ function DisplayTemplateEditorSession({
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [replacementId, setReplacementId] = useState<string>('')
   const [previewAspect, setPreviewAspect] = useState<DisplayAspectTarget>({ family: '16:9' })
+  const [inspectorHost, setInspectorHost] = useState<HTMLDivElement | null>(null)
+  const [libraryOpen, setLibraryOpen] = useState(true)
+  const [propertiesOpen, setPropertiesOpen] = useState(true)
   const [editorTab, setEditorTab] = useState<'canvas' | 'style' | 'outputs'>('canvas')
   const [transferDialogOpen, setTransferDialogOpen] = useState(false)
   const [transferMode, setTransferMode] = useState<'export' | 'import'>('import')
@@ -355,13 +358,13 @@ function DisplayTemplateEditorSession({
     <Dialog
       isOpen
       onClose={handleClose}
-      title="Display Template Editor"
+      title="Theme & Style Editor"
       size="xl"
-      align="top"
+      bodyClassName="flex-1 min-h-0 overflow-hidden p-3 text-sm text-text-secondary"
       footer={null}
       contentProps={{
         ...editorScope,
-        className: 'max-w-[92vw] w-[1240px]',
+        className: 'max-w-none w-[98vw] top-11 translate-y-0 h-[calc(100vh-3.5rem)] max-h-none',
         'data-testid': 'display-template-editor',
         'data-capability-gate': 'none',
         onOpenAutoFocus: (event) => {
@@ -371,12 +374,13 @@ function DisplayTemplateEditorSession({
         }
       }}
     >
-      <div className="flex max-h-[82vh] flex-col gap-sm outline-none">
-        <div className="flex flex-wrap items-center justify-between gap-xs">
-          <div className="min-w-0 overflow-x-auto">
+      <div className="editor-frame gap-3 outline-none">
+        <div className="editor-tools justify-between shrink-0">
+          <div className="min-w-0">
             <div data-testid="display-template-editor-tabs">
               <Tabs
                 variant="underline"
+                className="flex-wrap"
                 activeId={editorTab}
                 onChange={(id) => setEditorTab(id as 'canvas' | 'style' | 'outputs')}
                 items={[
@@ -387,7 +391,7 @@ function DisplayTemplateEditorSession({
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2xs">
+          <div className="editor-tools">
             <Dropdown
               align="right"
               trigger={
@@ -492,18 +496,16 @@ function DisplayTemplateEditorSession({
         ) : null}
 
         <div
-          className={
-            editorTab === 'canvas'
-              ? 'grid min-h-0 flex-1 grid-cols-[188px_minmax(300px,1fr)_240px] gap-sm overflow-auto'
-              : 'hidden'
-          }
+          data-library={libraryOpen ? 'open' : 'closed'}
+          data-properties={propertiesOpen ? 'open' : 'closed'}
+          className={editorTab === 'canvas' ? 'theme-layout' : 'hidden'}
         >
           {/* Library */}
           <aside
-            className="flex min-h-0 flex-col gap-2xs overflow-y-auto rounded border border-border-subtle p-2xs"
+            className="editor-pane flex flex-col gap-3 rounded border border-border-subtle p-3"
             data-testid="template-library"
           >
-            <div className="flex flex-wrap gap-2xs">
+            <div className="editor-tools">
               <Button
                 type="button"
                 size="sm"
@@ -539,7 +541,7 @@ function DisplayTemplateEditorSession({
                 Duplicate
               </Button>
             </div>
-            <ul className="flex flex-col gap-3xs text-xs">
+            <ul className="flex flex-col gap-1 text-xs">
               {library.templates.map((template) => (
                 <li key={template.id}>
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact library list hit target */}
@@ -603,7 +605,7 @@ function DisplayTemplateEditorSession({
               </label>
               <div
                 data-testid="template-safe-area"
-                className="grid grid-cols-2 gap-xs text-xs text-text-muted"
+                className="grid grid-cols-1 gap-2 text-xs text-text-secondary"
               >
                 {(['top', 'right', 'bottom', 'left'] as const).map((edge) => (
                   <label key={edge} className="flex flex-col gap-3xs">
@@ -662,7 +664,31 @@ function DisplayTemplateEditorSession({
           </aside>
 
           {/* Canvas + preview */}
-          <main className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+          <main className="flex min-h-0 flex-col gap-2">
+            <div className="editor-tools justify-between">
+              <Button
+                size="xs"
+                variant="secondary"
+                aria-pressed={libraryOpen}
+                onClick={() => setLibraryOpen((v) => !v)}
+              >
+                Templates
+              </Button>
+              <strong
+                className="min-w-0 flex-1 truncate text-center text-text-primary"
+                title={working.name}
+              >
+                {working.name}
+              </strong>
+              <Button
+                size="xs"
+                variant="secondary"
+                aria-pressed={propertiesOpen}
+                onClick={() => setPropertiesOpen((v) => !v)}
+              >
+                Properties
+              </Button>
+            </div>
             <AspectSwitcher
               active={previewAspect}
               onChange={setPreviewAspect}
@@ -675,8 +701,8 @@ function DisplayTemplateEditorSession({
                 role="status"
               >
                 Editing {previewAspect.family} variant
-                {activeVariant ? '' : ' (will create sparse overrides on first change)'}. Base
-                property changes still flow into non-overridden fields.
+                {activeVariant ? '' : ' (changes apply to this size only)'}. Other settings follow
+                the base theme.
               </p>
             ) : (
               <p className="text-xs text-text-muted" data-testid="aspect-edit-mode">
@@ -684,6 +710,8 @@ function DisplayTemplateEditorSession({
               </p>
             )}
             <DisplayRegionCanvas
+              inspectorHost={inspectorHost}
+              className="canvas-shell"
               template={viewTemplate}
               onCommitTransforms={commitTransforms}
               onChangePadding={(regionId, padding) => patchRegion(regionId, { padding })}
@@ -699,7 +727,69 @@ function DisplayTemplateEditorSession({
           </main>
 
           {/* Layout & Layer Inspectors */}
-          <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+          <aside className="editor-pane flex flex-col gap-3 pr-1">
+            <div
+              data-testid="region-layers-list"
+              className="rounded-md border border-border-subtle p-sm"
+            >
+              <div className="mb-2xs text-xs font-semibold text-text-secondary">Layers</div>
+              <ul className="flex flex-col gap-1 text-xs">
+                {[...working.regions]
+                  .sort((a, b) => b.zIndex - a.zIndex)
+                  .map((region) => (
+                    <li key={region.id}>
+                      {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact layer list hit target */}
+                      <button
+                        type="button"
+                        aria-pressed={selectedIds.includes(region.id)}
+                        data-testid={`layer-${region.id}`}
+                        className={`w-full rounded px-xs py-xs text-left break-words ${
+                          selectedIds.includes(region.id) ? 'bg-action-primary/15' : ''
+                        }`}
+                        onClick={() => selectionRef.current?.select(region.id)}
+                      >
+                        {region.role}
+                        {!region.visible ? ' (hidden)' : ''}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+              {!readOnly ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="mt-2xs h-7 text-xs"
+                  data-testid="add-custom-region"
+                  data-capability-gate="none"
+                  onClick={() => {
+                    const region: DisplayTemplateRegion = {
+                      id: stableUuid(`display-region:custom:${Date.now()}`),
+                      role: 'custom',
+                      x: 10,
+                      y: 10,
+                      w: 30,
+                      h: 20,
+                      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+                      horizontalAlign: 'center',
+                      verticalAlign: 'center',
+                      visible: true,
+                      zIndex: working.regions.length + 1,
+                      textStyle: { color: '#ffffff' },
+                      boxStyle: {},
+                      sizeMode: 'fixed',
+                      preferredSizePt: 24,
+                      minSizePt: 12,
+                      fitPriority: 'balanced'
+                    }
+                    history.dispatch({ type: 'upsertRegion', region })
+                  }}
+                >
+                  Add custom region
+                </Button>
+              ) : null}
+            </div>
+            <div ref={setInspectorHost} />
             {overrideKeys.length > 0 ? (
               <div
                 data-testid="region-override-indicators"
@@ -769,73 +859,12 @@ function DisplayTemplateEditorSession({
                 history.dispatch({ type: 'patchMeta', fields: { splitRules } })
               }
             />
-            <div
-              data-testid="region-layers-list"
-              className="rounded-md border border-border-subtle p-sm"
-            >
-              <div className="mb-2xs text-xs font-semibold text-text-secondary">Layers</div>
-              <ul className="flex flex-col gap-3xs text-xs">
-                {[...working.regions]
-                  .sort((a, b) => b.zIndex - a.zIndex)
-                  .map((region) => (
-                    <li key={region.id}>
-                      {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact layer list hit target */}
-                      <button
-                        type="button"
-                        aria-pressed={selectedIds.includes(region.id)}
-                        data-testid={`layer-${region.id}`}
-                        className={`w-full rounded px-xs py-xs text-left break-words ${
-                          selectedIds.includes(region.id) ? 'bg-action-primary/15' : ''
-                        }`}
-                        onClick={() => selectionRef.current?.select(region.id)}
-                      >
-                        {region.role}
-                        {!region.visible ? ' (hidden)' : ''}
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-              {!readOnly ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2xs h-7 text-xs"
-                  data-testid="add-custom-region"
-                  data-capability-gate="none"
-                  onClick={() => {
-                    const region: DisplayTemplateRegion = {
-                      id: stableUuid(`display-region:custom:${Date.now()}`),
-                      role: 'custom',
-                      x: 10,
-                      y: 10,
-                      w: 30,
-                      h: 20,
-                      padding: { top: 0, right: 0, bottom: 0, left: 0 },
-                      horizontalAlign: 'center',
-                      verticalAlign: 'center',
-                      visible: true,
-                      zIndex: working.regions.length + 1,
-                      textStyle: { color: '#ffffff' },
-                      boxStyle: {},
-                      sizeMode: 'fixed',
-                      preferredSizePt: 24,
-                      minSizePt: 12,
-                      fitPriority: 'balanced'
-                    }
-                    history.dispatch({ type: 'upsertRegion', region })
-                  }}
-                >
-                  Add custom region
-                </Button>
-              ) : null}
-            </div>
           </aside>
         </div>
         {editorTab === 'style' ? (
-          <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,1fr)_320px] gap-md overflow-auto">
-            <div className="flex min-h-0 flex-col gap-sm overflow-y-auto">
-              <div className="flex flex-wrap items-center gap-2xs">
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(320px,28%)] gap-4">
+            <div className="editor-pane flex flex-col gap-3">
+              <div className="editor-tools">
                 <span className="text-xs text-text-muted">Sample content</span>
                 {(['scripture', 'song', 'caption', 'presentation'] as const).map((kind) => (
                   <Button
@@ -856,8 +885,8 @@ function DisplayTemplateEditorSession({
               </div>
               <TemplatePreviewFixtures template={viewTemplate} fixture={fixture} />
             </div>
-            <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
-              <div className="flex flex-wrap items-center gap-2xs">
+            <aside className="editor-pane flex flex-col gap-3 pr-1">
+              <div className="editor-tools">
                 <span className="text-xs text-text-muted">Region</span>
                 {working.regions.map((region) => (
                   <Button
@@ -902,13 +931,12 @@ function DisplayTemplateEditorSession({
             </aside>
           </div>
         ) : editorTab === 'outputs' ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-sm overflow-y-auto">
+          <div className="editor-pane flex flex-1 flex-col gap-4 pr-2">
             <MultiOutputPreview
               template={working}
               assignments={library.assignments}
               fixture={fixture}
               authorityPageCount={1}
-              fitsAtMinimum={{ stage: false, stream: false }}
               outputs={[
                 { outputId: 'audience', width: 1920, height: 1080 },
                 { outputId: 'stage', width: 1920, height: 1200 },
@@ -918,10 +946,10 @@ function DisplayTemplateEditorSession({
             <section className="flex flex-col gap-2xs border-t border-border-subtle pt-sm">
               <div className="flex flex-wrap items-center justify-between gap-2xs">
                 <h3 className="text-xs font-semibold text-text-secondary">
-                  Content × output assignment
+                  Choose a theme for each output
                 </h3>
                 <label className="flex items-center gap-2xs text-xs text-text-secondary">
-                  Pagination authority
+                  Slide breaks follow
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact authority select */}
                   <select
                     data-testid="pagination-authority-select"

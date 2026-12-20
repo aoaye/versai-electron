@@ -147,6 +147,7 @@ export interface ScriptureSlideBlock {
 }
 
 export interface ScriptureSlideContent {
+  suggestionId?: string
   arrangement: ScriptureArrangement
   primary: ScriptureSlideBlock
   secondary?: ScriptureSlideBlock
@@ -306,6 +307,7 @@ export interface KeyboardShortcuts {
   jumpSlide8: string
   jumpSlide9: string
   goLive: string
+  suppressScripture: string
   freeze: string
   blackout: string
   logo: string
@@ -341,6 +343,7 @@ export interface ServiceTemplate {
 export type TranslationDisplayMode = 'primary' | 'secondary' | 'both'
 
 export interface OutputProfile {
+  maxLinesPerSlide?: 2 | 3 | 4 | 6
   id: 'audience' | 'stage' | 'stream'
   /**
    * When true, this output window should be open.
@@ -509,6 +512,9 @@ export interface AppSettings {
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
   /** Live suggestion automation ladder (VRS-147 / VRS-217). Only suggestions_only is enabled until calibration PASS. */
+  reviewMarkers?: Record<string, string[]>
+  reviewVocabulary?: string[]
+  scriptureSnoozeSeconds?: number
   automationLevel?:
     | 'suggestions_only'
     | 'auto_select_slides'

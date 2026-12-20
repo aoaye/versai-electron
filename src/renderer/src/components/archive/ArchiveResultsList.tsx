@@ -1,3 +1,4 @@
+import { useDiagnosticsMode } from '../../hooks/useDiagnosticsMode'
 import React, { useMemo } from 'react'
 import { VirtualList, type RowComponentProps } from '../ui/VirtualList'
 import type {
@@ -67,6 +68,7 @@ function ArchiveResultRow({
   services,
   onSelectHit
 }: RowComponentProps<RowProps>): React.ReactElement | null {
+  const diagnostics = useDiagnosticsMode()
   const hit = hits[index]
   if (!hit) return null
   const service = services.find((s) => s.serviceRunId === hit.serviceRunId)
@@ -108,12 +110,14 @@ function ArchiveResultRow({
         <p className="line-clamp-2 text-[10px] font-normal leading-snug text-text-secondary">
           {renderSnippet(hit.snippet, hit.matchedSpans)}
         </p>
-        <div className="flex items-center justify-between text-[9px] font-normal text-text-muted">
-          <span>Score: {hit.score.toFixed(3)}</span>
-          {hit.postFilterPartial ? (
-            <span className="text-action-warning">Post-filtered</span>
-          ) : null}
-        </div>
+        {diagnostics && (
+          <div className="flex items-center justify-between text-[9px] font-normal text-text-muted">
+            <span>Score: {hit.score.toFixed(3)}</span>
+            {hit.postFilterPartial ? (
+              <span className="text-action-warning">Post-filtered</span>
+            ) : null}
+          </div>
+        )}
       </Button>
     </div>
   )

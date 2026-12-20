@@ -59,12 +59,14 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     const editor = createRef<SongEditorRef>()
     render(<SongEditor ref={editor} song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
     await waitFor(() => expect(listModels).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics from a recording' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import lyrics' }))
     fireEvent.change(screen.getByLabelText('Song name'), { target: { value: 'Rehearsal' } })
-    fireEvent.change(screen.getByLabelText(/Split marker/), { target: { value: 'xxx' } })
+    fireEvent.click(screen.getByText('Paste lyrics'))
     fireEvent.change(screen.getByLabelText('Lyric draft'), {
       target: { value: 'A\nB\nC\nD\nxxx\nE' }
     })
+    fireEvent.click(screen.getByText('Review slides'))
+    fireEvent.change(screen.getByLabelText(/Split marker/), { target: { value: 'xxx' } })
     expect(screen.getByLabelText('Slide preview').children.length).toBe(3)
     fireEvent.click(screen.getByRole('button', { name: 'Apply reviewed slides' }))
     expect((screen.getByLabelText('Title *') as HTMLInputElement).value).toBe('Rehearsal')
@@ -76,12 +78,15 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     })
     expect((screen.getByLabelText('Title *') as HTMLInputElement).value).toBe('Untitled Song')
     expect((screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement).value).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'Prepare lyrics from a recording' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import lyrics' }))
+    fireEvent.click(screen.getByText('Paste lyrics'))
+    fireEvent.change(screen.getByLabelText('Lyric draft'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByText('Review slides'))
     expect((screen.getByLabelText(/Split marker/) as HTMLInputElement).value).toBe('xxx')
     localStorage.clear()
   })
 
-  it('places Title, Artist, Composer, Tags, and Save Song in the pinned top header above the lyrics body', async () => {
+  it('pins Title and Save Song and keeps optional details in the lyrics scroll area', async () => {
     render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
     await waitFor(() => expect(listModels).toHaveBeenCalled())
 
@@ -90,9 +95,9 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
 
     expect(header.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(header.contains(screen.getByLabelText('Title *'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Artist'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Composer'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Tags (comma-separated)'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Artist'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Composer'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Tags (comma-separated)'))).toBe(true)
     expect(header.contains(screen.getByRole('button', { name: /Save Song/i }))).toBe(true)
   })
 

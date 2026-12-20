@@ -68,7 +68,6 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>,
             diagnostics: <div>Diagnostics panel</div>
           }}
         />
@@ -112,7 +111,6 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>,
             diagnostics: <div>Diagnostics panel</div>
           }}
         />
@@ -212,7 +210,6 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>,
             diagnostics: <div>Diagnostics panel</div>
           }}
         />
@@ -262,7 +259,7 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(sizes.some((s) => s.id === 'live-transcript' && s.height === 0)).toBe(true)
   })
 
-  it('balances default layout sizes for Library & Media Browser and focuses Editor / Viewer', () => {
+  it('balances default layout sizes for Library & Media Browser and focuses Content editor', () => {
     const sizes: Array<{ id: string; width?: number; height?: number }> = []
     const setActiveCalls: string[] = []
     const groupConstraints: Array<{ id: string; c: Record<string, number> }> = []

@@ -38,6 +38,8 @@ test('operator palettes, accessibility and density persist without changing live
         }
         const library = page.getByTestId('song-library-browser')
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        if (!(await page.getByTestId('song-library-browser').isVisible()))
+          await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
         await expect(library).toBeVisible()
         const actions = library.getByRole('group', { name: 'Song actions' })
         await expect(actions.getByRole('button')).toHaveCount(2)

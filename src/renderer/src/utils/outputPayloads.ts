@@ -1,3 +1,4 @@
+import { lyricPage, lyricSteps } from '../../../shared/lyricPages'
 import type {
   AppSettings,
   AudiencePayload,
@@ -45,6 +46,7 @@ export interface OutputSnapshot {
   liveOutputText: string
   liveBackgroundMedia?: string
   playback?: AudiencePayload['playback']
+  lyricStep?: number
   liveSlideId: string
   liveSlides: ProjectSlide[]
   isTimerActive: boolean
@@ -85,6 +87,22 @@ export interface OutputSnapshot {
   muteStreamProgramAudio?: boolean
 }
 
+function projected(
+  snapshot: OutputSnapshot,
+  profile: OutputProfile
+): Pick<StreamPayload, 'activeLiveSlide' | 'liveOutputText'> {
+  const slide = activeSlide(snapshot)
+  if (slide && snapshot.liveContentType === 'song' && profile.maxLinesPerSlide) {
+    const page = lyricPage(
+      slide,
+      profile,
+      snapshot.lyricStep ?? 0,
+      lyricSteps(slide, snapshot.outputs)
+    )
+    return { activeLiveSlide: page, liveOutputText: page.text }
+  }
+  return { activeLiveSlide: slide, liveOutputText: snapshot.liveOutputText }
+}
 function activeSlide(snapshot: OutputSnapshot): ProjectSlide | undefined {
   return snapshot.liveSlides.find((slide) => slide.id === snapshot.liveSlideId)
 }
@@ -188,8 +206,7 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
     isClear: snapshot.isClear,
-    activeLiveSlide: activeSlide(snapshot),
-    liveOutputText: snapshot.liveOutputText,
+    ...projected(snapshot, profile),
     isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     liveBackgroundMedia: snapshot.liveBackgroundMedia,
     isTimerActive: snapshot.isTimerActive,
@@ -253,8 +270,7 @@ export function buildStagePayloadForRoute(
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
     isClear: snapshot.isClear,
-    activeLiveSlide: activeSlide(snapshot),
-    liveOutputText: snapshot.liveOutputText,
+    ...projected(snapshot, profile),
     isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     isTimerActive,
     countdownTimeLeft,
@@ -298,8 +314,7 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
     isClear: snapshot.isClear,
-    activeLiveSlide: activeSlide(snapshot),
-    liveOutputText: snapshot.liveOutputText,
+    ...projected(snapshot, profile),
     isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     liveBackgroundMedia: snapshot.liveBackgroundMedia,
     isTimerActive: snapshot.isTimerActive,

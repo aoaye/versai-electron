@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { useSettingsStore } from '../../../../src/renderer/src/stores/settingsStore'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { RecordKindBadge } from '../../../../src/renderer/src/components/serviceReview/RecordKindBadge'
 import { ServiceReviewEvidenceInspector } from '../../../../src/renderer/src/components/serviceReview/ServiceReviewEvidenceInspector'
@@ -20,6 +21,7 @@ describe('Service Review badges and evidence (VRS-226)', () => {
   })
 
   it('shows provenance and resolvable transcript evidence on selection', () => {
+    useSettingsStore.setState({ liveSuggestionDiagnosticsEnabled: true })
     const segments: TranscriptSegment[] = [
       {
         id: 'seg-1',

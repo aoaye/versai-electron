@@ -1,3 +1,4 @@
+import { expectEditorLayout } from './helpers/editorLayout'
 import { writeFile } from 'node:fs/promises'
 import { test, expect, type Locator } from '@playwright/test'
 import {
@@ -44,11 +45,20 @@ test('document tabs preserve the draft and output controls in a compact workspac
     await page.keyboard.press('Escape')
     const live = page.getByTestId('live-monitor-box')
     const original = await live.innerText()
+    if (!(await page.getByTestId('song-library-browser').isVisible()))
+      await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
     await button('New Song').click()
     await fits(button('Save Song'))
-    await fits(button('Prepare lyrics from a recording'))
+    await fits(button('Import lyrics'))
     const draft = page.getByLabel('Bulk lyrics paste field')
     await draft.fill('Keep this unsaved verse')
+    const song = page.locator('.song-workspace')
+    await page.screenshot({ path: test.info().outputPath('song.png') })
+    await expectEditorLayout(song)
+    await song.getByRole('button', { name: 'Preview slides' }).click()
+    await expect(song.locator('.song-preview-pane')).toBeVisible()
+    await song.getByRole('button', { name: 'Edit lyrics' }).click()
+    await expect(draft).toHaveValue('Keep this unsaved verse')
     await page
       .getByTestId('song-library-browser')
       .getByText('Amazing Grace', { exact: true })
@@ -98,6 +108,7 @@ test('document tabs preserve the draft and output controls in a compact workspac
     await view('Slides').click()
     await deck.getByRole('button', { name: 'Add Slide' }).click()
     await expect(stage).toBeVisible()
+    await expectEditorLayout(deck)
     await fits(deck.getByRole('button', { name: 'Save', exact: true }))
     const card = page
       .getByTitle('Right-click for options. Double-click to add to agenda.')
@@ -143,7 +154,9 @@ test('first Bible install fits three-digit references in the compact lookup', as
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
     }, fixture)
-    await page.getByRole('button', { name: 'Show Scripture', exact: true }).click()
+    if (!(await page.getByTestId('song-library-browser').isVisible()))
+      await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
+    await page.getByTestId('song-library-browser').getByRole('tab', { name: 'Scriptures' }).click()
     await page.getByRole('button', { name: 'Install Translation', exact: true }).first().click()
     await page.getByLabel('Composed scripture reference').fill('Psalms 119:176')
     const rails = page.getByTestId('scripture-lookup-rails')
