@@ -481,7 +481,16 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'local-control-pairing',
     section: 'localControl',
     label: 'Pairing codes',
-    keywords: ['pair', 'token', 'read-only', 'scopes']
+    keywords: [
+      'pair',
+      'token',
+      'read-only',
+      'scopes',
+      'mobile remote',
+      'browser stage',
+      'QR code',
+      'presenter'
+    ]
   },
   {
     id: 'local-control-clients',

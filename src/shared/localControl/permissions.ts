@@ -6,6 +6,9 @@
 import type { LiveSafetyClass, ProductionCommandDefinition } from '../productionControl/types'
 
 export const LOCAL_CONTROL_PERMISSION_SCOPES = [
+  'browser_director',
+  'browser_stage',
+  'slide_navigation',
   'observe',
   'presentation',
   'timers_messages',

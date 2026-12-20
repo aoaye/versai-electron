@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, InfoTooltip, Label } from '../../ui'
 import {
@@ -184,9 +185,29 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
     }
   }
 
-  const startPairing = async (scopes: 'full' | 'observe'): Promise<void> => {
+  const startPairing = async (
+    scopes: 'full' | 'observe' | 'stage' | 'presenter' | 'director'
+  ): Promise<void> => {
     try {
-      const result = await window.api?.localControl?.startPairing?.({ scopes })
+      const result = await window.api?.localControl?.startPairing?.(
+        scopes === 'stage' || scopes === 'presenter' || scopes === 'director'
+          ? {
+              scopes:
+                scopes === 'director'
+                  ? ['browser_stage', 'slide_navigation', 'browser_director']
+                  : scopes === 'stage'
+                    ? ['browser_stage']
+                    : ['browser_stage', 'slide_navigation'],
+              credentialExpiresAtMs: Date.now() + 12 * 3600_000,
+              displayNameHint:
+                scopes === 'director'
+                  ? 'Director'
+                  : scopes === 'stage'
+                    ? 'Browser Stage'
+                    : 'Presenter'
+            }
+          : { scopes }
+      )
       if (!result?.success || !result.data) {
         setError(result?.error?.message ?? 'Failed to start pairing')
         return
@@ -385,6 +406,51 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
               <p className="text-xs text-text-muted">
                 Enable the local control API before pairing.
               </p>
+            )}
+            {enabled && lanInfo && (
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  Mobile remote &amp; browser Stage
+                </summary>
+                <p className="my-sm">
+                  Use a trusted private network. This connection is unencrypted. Scan the address,
+                  then enter a one-time code. Access lasts up to 12 hours. Revoke devices below.
+                </p>
+                {bindMode !== 'lan' ? (
+                  <p>Enable LAN access for other devices.</p>
+                ) : (
+                  lanInfo.addresses
+                    .filter((a) => a !== '127.0.0.1')
+                    .map((a) => {
+                      const url = 'http://' + a + ':' + lanInfo.port + '/stage'
+                      return (
+                        <div key={a} className="editor-tools mb-sm">
+                          <QRCodeSVG size={132} marginSize={4} value={url} />
+                          <span className="break-all">{url}</span>
+                        </div>
+                      )
+                    })
+                )}
+                <div className="editor-tools">
+                  <Button size="sm" onClick={() => void startPairing('stage')}>
+                    Pair Stage viewer
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void startPairing('presenter')}
+                  >
+                    Pair presenter · next and previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void startPairing('director')}
+                  >
+                    Pair director · navigation, freeze, clear and blackout
+                  </Button>
+                </div>
+              </details>
             )}
             {pairingCode ? (
               <p
