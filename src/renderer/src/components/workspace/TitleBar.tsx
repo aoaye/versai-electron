@@ -42,6 +42,7 @@ interface TitleBarProps {
   canRedo: boolean
   workspaceMenu?: React.ReactNode
   onSongAction: (action: SongAction) => void
+  onGuide?: () => void
   onOpenHelp: () => void
   onOpenSettings: () => void
   onOpenAbout?: () => void
@@ -90,6 +91,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   workspaceMenu,
   onSongAction,
   onOpenHelp,
+  onGuide,
   onOpenSettings,
   onOpenAbout,
   onToggleTranscript,
@@ -218,6 +220,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   const helpItems = [
     { id: 'operator-help', label: 'Operator help', onClick: onOpenHelp },
+    ...(onGuide ? [{ id: 'volunteer', label: 'Volunteer guide', onClick: onGuide }] : []),
     ...(onCheckUpdates
       ? [
           {

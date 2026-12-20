@@ -1,3 +1,4 @@
+import { VolunteerGuide } from './components/workspace/VolunteerGuide'
 import { RunningOrder } from './components/workspace/RunningOrder'
 import { DisplayTemplateEditor } from './components/displayTemplateEditor'
 import { createStarterNativeDeckContent } from '../../shared/slideDocuments'
@@ -254,6 +255,7 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
+  const [guide, setGuide] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
   const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
@@ -2314,6 +2316,7 @@ function App(): React.JSX.Element {
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
         {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
+        {guide && <VolunteerGuide close={() => setGuide(false)} />}
         {helpOpen && (
           <OperatorHelp
             context={
@@ -2329,6 +2332,7 @@ function App(): React.JSX.Element {
           onThemes={() => setThemesOpen(true)}
           onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
+          onGuide={() => setGuide(true)}
           onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}
           onNewPlan={() => setIsNewProjectModalOpen(true)}
