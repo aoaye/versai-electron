@@ -149,3 +149,70 @@ test('open a portable service on a second profile and explicitly keep both songs
     await closeRehearsal(app)
   }
 })
+
+test('preview, cancel and apply a repeated media repair without touching Live', async () => {
+  test.setTimeout(60000)
+  const dir = createE2eUserDataDir()
+  const file = join(dir, 'Repair.json')
+  const replacement = join(dir, 'new.png')
+  await writeFile(
+    replacement,
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+      'base64'
+    )
+  )
+  const items = ['a', 'b'].map((id) => ({ id, type: 'presentation', title: 'Deck ' + id }))
+  const slidesData = Object.fromEntries(
+    items.map(({ id }) => [
+      id,
+      [{ id, text: 'Keep me on air', backgroundImage: join(dir, 'missing.png') }]
+    ])
+  )
+  await writeFile(
+    file,
+    JSON.stringify({
+      metadata: { id: 'repair', name: 'Repair', path: file, lastModified: 1 },
+      items,
+      slidesData
+    })
+  )
+  const app = await launchVersai({ userDataDir: dir })
+  try {
+    const page = await waitForMainWindow(app)
+    page.setDefaultTimeout(7500)
+    await dismissLaunchOverlay(page)
+    await app.evaluate(
+      ({ dialog }, files) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [files.shift()!] })
+      },
+      [file, replacement, replacement]
+    )
+    const action = async (name: string): Promise<void> => {
+      await page.getByRole('button', { name: 'File', exact: true }).click()
+      await page.getByRole('menuitem', { name }).click()
+    }
+    await action('Open Plan')
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('Keep me on air')
+    await page.getByRole('button', { name: 'Go Live' }).first().click()
+    await page
+      .getByRole('dialog', { name: 'Start service?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click()
+    await action('Check Plan Dependencies')
+    const modal = page.getByRole('dialog', { name: 'Check plan dependencies' })
+    const choose = modal.getByRole('button', { name: 'Choose replacement' })
+    await expect(choose).toHaveCount(2)
+    await choose.first().click()
+    await expect(modal.getByAltText('Replacement preview')).toBeVisible()
+    await modal.getByRole('button', { name: 'Cancel' }).click()
+    await expect(choose).toHaveCount(2)
+    await choose.first().click()
+    await modal.getByRole('button', { name: 'All 2 cues' }).click()
+    await expect(modal).toContainText('0 issues')
+    await modal.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(page.getByTestId('live-monitor-box')).toContainText('Keep me on air')
+  } finally {
+    await closeRehearsal(app)
+  }
+})

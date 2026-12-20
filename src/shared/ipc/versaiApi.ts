@@ -806,6 +806,7 @@ export interface VersaiRecordingApi {
 }
 
 export interface VersaiProjectApi {
+  checkFiles: (files: string[]) => Promise<IpcResponse<import('../servicePackage').FileCheck[]>>
   inspectPortable: (
     id: string,
     file: string

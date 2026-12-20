@@ -166,3 +166,10 @@ export interface ExportReview {
   assets: number
   cues: (Pick<PortableCue, 'title' | 'rights' | 'dependencies'> & { files: string[] })[]
 }
+
+export interface FileCheck {
+  file: string
+  status: 'missing' | 'changed' | 'unavailable' | 'verified' | 'present'
+  bytes?: number
+  modified?: number
+}

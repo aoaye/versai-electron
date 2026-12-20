@@ -151,6 +151,7 @@ import { useServiceReviewStore } from './stores/serviceReviewStore'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { ServiceStartDialog } from './components/service/ServiceStartDialog'
 import { useServiceStartPromptStore } from './stores/serviceStartPromptStore'
+import { PlanCheck } from './components/preflight/PlanCheck'
 import { ProductionPreflightDialog } from './components/preflight/ProductionPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
@@ -220,6 +221,7 @@ function App(): React.JSX.Element {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
+  const [checkingPlan, setCheckingPlan] = useState(false)
   const [packageFile, setPackageFile] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
@@ -2282,6 +2284,7 @@ function App(): React.JSX.Element {
           onNewPlan={() => setIsNewProjectModalOpen(true)}
           onOpenPlan={handleOpenPlan}
           onSavePlan={handleSavePlan}
+          onCheckPlan={() => setCheckingPlan(true)}
           onOpenService={() => {
             if (hasUnsavedChanges || temporaryPlanHasWork) {
               toast('Save your current plan before opening a portable service.', 'info')
@@ -2426,7 +2429,16 @@ function App(): React.JSX.Element {
 
         {liveDiagnosticsEnabled && audioCaptureEnabled ? <LiveDiagnosticsFeedBridge /> : null}
         <ServiceStartDialog />
-        <ProductionPreflightDialog />
+        <ProductionPreflightDialog onCheckPlan={() => setCheckingPlan(true)} />
+        {checkingPlan && (
+          <PlanCheck
+            onClose={() => setCheckingPlan(false)}
+            onChange={() => {
+              setHasUnsavedChanges(true)
+              toast('Draft updated. Live unchanged.', 'success')
+            }}
+          />
+        )}
 
         {/* 2. Main Workspace Layout */}
         <div className="flex flex-1 min-h-0">
