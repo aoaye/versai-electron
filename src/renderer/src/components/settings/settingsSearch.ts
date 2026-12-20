@@ -592,6 +592,21 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['agenda', 'auto add', 'live suggestions', 'scripture', 'service plan']
   },
   {
+    id: 'scripture-follow-along-mode',
+    section: 'ai',
+    label: 'Scripture verse follow-along',
+    keywords: [
+      'follow along',
+      'auto advance',
+      'pre-stage',
+      'verse completion',
+      'next verse',
+      'scripture',
+      'reading',
+      'live'
+    ]
+  },
+  {
     id: 'live-suggestion-diagnostics',
     section: 'ai',
     label: 'Live suggestion diagnostics',

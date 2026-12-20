@@ -520,6 +520,11 @@ export interface AppSettings {
   liveSuggestionDiagnosticsEnabled?: boolean
   /** Automatically add accepted live suggestion scriptures to the Service Agenda (AI-18). Default false. */
   autoAddLiveSuggestionsToAgenda?: boolean
+  /**
+   * Opt-in verse-completion follow-along for the currently live scripture passage (VRS-347).
+   * Separate from semantic-search `auto_display_scripture` automation. Default 'off'.
+   */
+  scriptureFollowAlongMode?: import('./liveSuggestions/verseFollowAlong').ScriptureFollowAlongMode
   /** Dev lyric-tracking diagnostics panel (VRS-169). Default false. */
   lyricTrackingDiagnosticsEnabled?: boolean
   /**

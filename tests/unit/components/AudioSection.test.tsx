@@ -666,4 +666,16 @@ describe('AudioSection', () => {
     fireEvent.blur(input)
     expect(updateSettings).toHaveBeenCalledTimes(1)
   })
+
+  it('renders scripture verse follow-along mode selector defaulting to off and persists changes', async () => {
+    Element.prototype.scrollIntoView ??= jest.fn()
+    render(<AudioSection matchingIds={new Set(['scripture-follow-along-mode'])} />)
+    const trigger = screen.getByTestId('scripture-follow-along-mode-select')
+    expect(trigger).toHaveTextContent(/Off/i)
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const preStageOption = await screen.findByRole('option', { name: /Pre-stage/i })
+    fireEvent.keyDown(preStageOption, { key: 'Enter' })
+    expect(updateSettings).toHaveBeenCalledWith({ scriptureFollowAlongMode: 'pre-stage' })
+  })
 })

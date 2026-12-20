@@ -1,5 +1,6 @@
 import { act, render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useScriptureHistoryStore } from '../../../src/renderer/src/stores/scriptureHistoryStore'
 import { OutputPreview } from '../../../src/renderer/src/components/workspace/OutputPreview'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { useMediaStore, createDefaultPlayback } from '../../../src/renderer/src/stores/mediaStore'
@@ -460,5 +461,63 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(preview.style.height).toBe('220px')
     expect(live.style.width).toBe('124px')
     expect(live.style.height).toBe('220px')
+  })
+
+  it('shows 1-click Back to <ref> chip and pre-staged next-verse badge in OutputPreview', async () => {
+    const user = userEvent.setup()
+    useScriptureHistoryStore.getState().reset()
+    const kings = {
+      id: 'scripture-KJV-11-18-22',
+      text: 'Then said Elijah unto the people',
+      contentKind: 'scripture' as const,
+      scripture: {
+        arrangement: 'stacked' as const,
+        primary: {
+          reference: '1 Kings 18:22',
+          text: 'Then said Elijah unto the people',
+          label: 'KJV'
+        }
+      }
+    }
+    const matt = {
+      id: 'scripture-KJV-40-5-3',
+      text: 'Blessed are the poor in spirit',
+      contentKind: 'scripture' as const,
+      scripture: {
+        arrangement: 'stacked' as const,
+        primary: {
+          reference: 'Matthew 5:3',
+          text: 'Blessed are the poor in spirit',
+          label: 'KJV'
+        }
+      }
+    }
+
+    useSettingsStore.setState({
+      presentationMode: 'direct-live',
+      scriptureFollowAlongMode: 'pre-stage'
+    })
+    useOutputStore.setState({ isFrozen: false, outputMode: 'live' })
+    usePresentationStore.getState().setLiveSlides([kings])
+    usePresentationStore.getState().setLiveSlideId(kings.id)
+    usePresentationStore.getState().setLiveSlides([matt])
+    usePresentationStore.getState().setLiveSlideId(matt.id)
+    useScriptureHistoryStore.getState().setPreStagedNextRef('Matthew 5:4')
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    const backChip = screen.getByTestId('passage-history-back-chip')
+    expect(backChip).toHaveTextContent('Back to 1 Kings 18:22')
+    expect(screen.getByTestId('follow-along-prestaged-badge')).toHaveTextContent(
+      'Next ready: Matthew 5:4'
+    )
+
+    await user.click(backChip)
+    expect(usePresentationStore.getState().liveSlideId).toBe(kings.id)
+    expect(screen.getByTestId('passage-history-back-chip')).toHaveTextContent('Back to Matthew 5:3')
   })
 })

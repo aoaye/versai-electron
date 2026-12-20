@@ -25,6 +25,7 @@ import { useMidiControl } from './hooks/useMidiControl'
 import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { LiveDiagnosticsFeedBridge } from './hooks/useLiveDiagnosticsFeed'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
+import { useScriptureFollowAlong } from './hooks/useScriptureFollowAlong'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
@@ -205,6 +206,7 @@ function App(): React.JSX.Element {
   useAudioRoutingHydrate()
   useLiveSuggestions()
   useTranscriptionContext()
+  useScriptureFollowAlong()
 
   const { fetchInstalled } = useBibleStore()
 
