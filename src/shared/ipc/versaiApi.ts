@@ -988,6 +988,7 @@ export interface VersaiWorkspacePopoutApi {
 }
 
 export interface VersaiWindowApi {
+  standby?: (hold?: boolean) => Promise<boolean>
   minimize: () => Promise<IpcResponse<void>>
   maximize: () => Promise<IpcResponse<void>>
   close: () => Promise<IpcResponse<void>>

@@ -137,6 +137,7 @@ export interface SettingsState {
   outputAspectRatio: string
   displayTemplates: DisplayTemplate[]
   displayTemplateAssignments: DisplayTemplateAssignments
+  venues?: AppSettings['venues']
   stageProfiles: StageProfileLibrary
   stageRoutes: StageRouteLibrary
   ndi: NdiOutputSettings
@@ -648,6 +649,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
         advancedMode: res.data.advancedMode === true,
         promptBeforeAutoStartService: res.data.promptBeforeAutoStartService !== false,
+        venues: Array.isArray(rawData.venues) ? rawData.venues : [],
         outputs: outputsWithStage,
         ndi,
         audioRouting,
@@ -742,13 +744,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         void _drop
       }
     }
+    const previousVenues = get().venues
     set(next)
     try {
       const result = await window.api.settings.update(settings)
+      if ((settings.venues || settings.outputs) && result?.success === false)
+        throw new Error('Could not save display settings')
       if (settings.audioCaptureEnabled !== undefined && result?.success === false) {
         throw new Error(result.error?.message ?? 'Could not save microphone settings')
       }
     } catch (error) {
+      if (settings.venues && get().venues === settings.venues) set({ venues: previousVenues })
       // A failed start must not leave the microphone running. Never restart a
       // microphone the operator stopped just because persistence failed.
       if (settings.audioCaptureEnabled !== undefined) set({ audioCaptureEnabled: false })

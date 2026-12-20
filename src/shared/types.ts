@@ -374,6 +374,7 @@ export interface OutputProfile {
 }
 
 export interface AppSettings {
+  venues?: import('./venue').Venue[]
   theme: 'light' | 'dark' | 'system'
   operatorAppearance?: import('./operatorAppearance').OperatorAppearance
   language: string
@@ -583,6 +584,7 @@ export interface OpenOutputWindowsState {
 }
 
 export interface AudiencePayload {
+  testUntil?: number
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
@@ -655,6 +657,7 @@ export interface SongWithTags {
 }
 
 export interface StagePayload {
+  testUntil?: number
   browserFrozen?: boolean
   browserStage?: { next: string; key: string; chords: string[][] }
   /** Route instance this payload targets (VRS-177). */
@@ -694,6 +697,7 @@ export interface StagePayload {
 }
 
 export interface StreamPayload {
+  testUntil?: number
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean

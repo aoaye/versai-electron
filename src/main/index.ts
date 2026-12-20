@@ -40,6 +40,7 @@ import { getActiveServiceRunId, nowServiceUs } from '../db/serviceClock'
 import { getMidiControlService } from './midiControl/midiControlService'
 import { getLightingControlService } from './lightingControl/lightingControlService'
 import { getCueSchedulerService } from './timecodeCues/cueSchedulerService'
+import { loadStandby } from './standby'
 import { getAppSettings } from './store'
 import { normalizeLocalControlSettings } from '../shared/localControl'
 import { normalizeMidiControlSettings } from '../shared/midiControl'
@@ -103,6 +104,7 @@ function formatDatabaseInitFailure(message: string): string {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(async () => {
+  loadStandby()
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 

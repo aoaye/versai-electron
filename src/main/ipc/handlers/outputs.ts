@@ -1,7 +1,12 @@
-import { rememberBrowserStage } from '../../localControl/browserStage'
+import { inStandby, setStandby } from '../../standby'
+import { getNdiOutputService } from '../../ndi/ndiOutputService'
+import { clearBrowserStage, rememberBrowserStage } from '../../localControl/browserStage'
 import { z } from 'zod'
 import { ipcMain } from 'electron'
 import {
+  getOpenOutputWindows,
+  getStageRouteWindow,
+  listOpenStageRouteIds,
   createAudienceWindow,
   getMainWindow,
   getAudienceWindow,
@@ -20,6 +25,32 @@ import {
 } from '../../entitlements/stageCapabilityGate'
 
 export function registerOutputHandlers(): void {
+  ipcMain.handle('outputs:standby', async (event, hold?: boolean) => {
+    const main = getMainWindow()
+    if (
+      !main ||
+      main.isDestroyed() ||
+      event.sender !== main.webContents ||
+      event.senderFrame !== main.webContents.mainFrame
+    )
+      throw new Error('Operator only')
+    if (typeof hold === 'boolean') {
+      setStandby(hold)
+      if (hold) {
+        clearBrowserStage()
+        await getNdiOutputService().stop('Display standby')
+        for (const win of [
+          getAudienceWindow(),
+          getStreamWindow(),
+          ...listOpenStageRouteIds().map(getStageRouteWindow)
+        ])
+          if (win && !win.isDestroyed()) win.destroy()
+        if (Object.values(getOpenOutputWindows()).some(Boolean))
+          throw new Error('Check output windows')
+      }
+    }
+    return inStandby()
+  })
   const schema = z
     .object({
       image: z
@@ -56,6 +87,7 @@ export function registerOutputHandlers(): void {
   ipcMain.handle(
     'audience:open',
     async (_event, displayId?: number, options?: { fullscreen?: boolean }) => {
+      if (inStandby()) return
       createAudienceWindow(displayId, options)
     }
   )
@@ -74,11 +106,13 @@ export function registerOutputHandlers(): void {
 
   ipcMain.on('stage:sync-route-payload', (_event, routeId: string, payload) => {
     if (typeof routeId !== 'string' || !routeId) return
+    if (inStandby()) return
     if (routeId === PRIMARY_STAGE_ROUTE_ID) rememberBrowserStage(payload)
     syncStageRoutePayload(routeId, payload)
   })
 
   ipcMain.handle('stage:open', async (_event, displayId?: number) => {
+    if (inStandby()) return { success: false, error: { message: 'Display standby' } }
     try {
       assertStageMultiRouteAllowed(PRIMARY_STAGE_ROUTE_ID)
     } catch (err) {
@@ -94,6 +128,7 @@ export function registerOutputHandlers(): void {
     if (typeof routeId !== 'string' || !routeId) {
       return { success: false, error: { message: 'Invalid stage route id' } }
     }
+    if (inStandby()) return { success: false, error: { message: 'Display standby' } }
     try {
       assertStageMultiRouteAllowed(routeId)
     } catch (err) {
@@ -127,6 +162,7 @@ export function registerOutputHandlers(): void {
   ipcMain.handle(
     'stream:open',
     async (_event, displayId?: number, options?: { transparent?: boolean }) => {
+      if (inStandby()) return
       createStreamWindow(displayId, options)
     }
   )

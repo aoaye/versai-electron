@@ -42,6 +42,7 @@ interface TitleBarProps {
   canRedo: boolean
   workspaceMenu?: React.ReactNode
   onSongAction: (action: SongAction) => void
+  onRecovery?: () => void
   onProduction?: () => void
   onGuide?: () => void
   onOpenHelp: () => void
@@ -92,6 +93,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   workspaceMenu,
   onSongAction,
   onOpenHelp,
+  onRecovery,
   onProduction,
   onGuide,
   onOpenSettings,
@@ -157,6 +159,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       onClick: onSavePlan
     },
     { id: 'check-plan', label: 'Check Plan Dependencies', onClick: () => onCheckPlan?.() },
+    { id: 'recovery', label: 'Venue and recovery', onClick: () => onRecovery?.() },
     { id: 'open-service', label: 'Open Portable Service', onClick: () => onOpenService?.() },
     { id: 'export-service', label: 'Export Portable Service', onClick: () => onExportService?.() },
     { id: 'duplicate-plan', label: 'Duplicate Plan', onClick: () => onPlanHistory?.('duplicate') },
@@ -276,7 +279,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         <div className="flex items-center h-full relative gap-3xs">
           <Dropdown
             align="left"
-            contentClassName="w-[160px] z-[110]"
+            contentClassName="w-[230px] z-[110]"
             trigger={
               <Button
                 type="button"

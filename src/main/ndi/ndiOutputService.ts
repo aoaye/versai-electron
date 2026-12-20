@@ -11,6 +11,7 @@ import {
   type NdiRuntimeStatus,
   type NdiStatusPhase
 } from '../../shared/ndi'
+import { inStandby } from '../standby'
 import { createStreamWindow, getMainWindow, getStreamWindow } from '../windowManager'
 import { NdiSenderHost } from './ndiSenderHost'
 import { resolveNdiRuntimeDir, resolveNdiSenderBinary } from './paths'
@@ -128,6 +129,7 @@ export class NdiOutputService {
   }
 
   async start(): Promise<NdiRuntimeStatus> {
+    if (inStandby()) return this.stop('Display standby')
     this.diagnostics = emptyDiagnostics({
       platformSupported: isNdiPlatformSupported(),
       runtimePresent: resolveNdiSenderBinary() !== null

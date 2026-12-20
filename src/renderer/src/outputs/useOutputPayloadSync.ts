@@ -34,6 +34,7 @@ export function useOutputPayloadSync(): void {
 
     const unsubOutput = useOutputStore.subscribe((state, prev) => {
       if (
+        state.testUntil !== prev.testUntil ||
         state.isBlackout !== prev.isBlackout ||
         state.isLogoOnly !== prev.isLogoOnly ||
         state.isClear !== prev.isClear ||
