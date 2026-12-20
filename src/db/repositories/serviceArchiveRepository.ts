@@ -265,6 +265,13 @@ export function listArchivedServiceSummaries(options?: {
  * `ArchivedService` aggregate plus the `service_runs` snapshot fields the
  * Archive detail pane needs. `null` when the archive row is gone.
  */
+export function renameArchivedService(id: string, title: string): boolean {
+  const run = getArchivedServiceSummary(id)?.summary
+  if (!run?.endedAt || run.tombstonedAt || run.lifecycleState === 'DELETED') return false
+  return (
+    getDb().update(serviceRuns).set({ title }).where(eq(serviceRuns.id, id)).run().changes === 1
+  )
+}
 export function getArchivedServiceSummary(
   serviceRunId: string
 ): { archive: ArchivedService; summary: ArchivedServiceSummary } | null {

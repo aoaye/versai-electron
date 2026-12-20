@@ -510,6 +510,8 @@ export interface AppSettings {
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
   /** Live suggestion automation ladder (VRS-147 / VRS-217). Only suggestions_only is enabled until calibration PASS. */
+  reviewMarkers?: Record<string, string[]>
+  reviewVocabulary?: string[]
   scriptureSnoozeSeconds?: number
   automationLevel?:
     | 'suggestions_only'

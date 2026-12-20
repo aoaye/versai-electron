@@ -245,6 +245,7 @@ const api: VersaiAPI = {
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
   },
   serviceArchive: {
+    rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
     getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
     listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),

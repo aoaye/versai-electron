@@ -174,9 +174,7 @@ describe('WorkspaceHeader', () => {
     await user.click(screen.getByText('Open Service Review'))
     expect(onOpenServiceReview).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByTestId('service-menu-trigger'))
-    await user.click(screen.getByText('Open Archive'))
-    expect(onOpenArchive).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Open Archive')).toBeNull()
 
     rerender(
       <WorkspaceHeader

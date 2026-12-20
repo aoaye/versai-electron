@@ -12,7 +12,6 @@ export const WORKSPACE_PANEL_IDS = [
   'output-preview',
   'media-browser',
   'service-review',
-  'archive',
   'diagnostics'
 ] as const
 
@@ -172,21 +171,6 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     id: 'service-review',
     title: 'Service Review',
     componentKey: 'workspace.service-review',
-    minWidthPx: 360,
-    minHeightPx: 220,
-    singleton: true,
-    closePolicy: 'hide',
-    floatable: true,
-    maximizable: true,
-    popOutEligible: true,
-    defaultRegion: 'center',
-    defaultCollapsed: false,
-    errorArea: 'service'
-  },
-  {
-    id: 'archive',
-    title: 'Archive',
-    componentKey: 'workspace.archive',
     minWidthPx: 360,
     minHeightPx: 220,
     singleton: true,

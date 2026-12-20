@@ -55,7 +55,6 @@ describe('workspace panel actions (VRS-192)', () => {
       'Output Preview',
       'Media Browser',
       'Service Review',
-      'Archive',
       'Diagnostics'
     ])
     expect(entries.find((e) => e.id === 'output-preview')?.present).toBe(true)
@@ -437,7 +436,7 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(focusOrReveal).not.toHaveBeenCalled()
 
     flushPendingEditorFocusOnReady(
-      { focusOrReveal, getActivePanelId: () => 'archive' },
+      { focusOrReveal, getActivePanelId: () => 'service-review' },
       pendingRef,
       onActiveChange
     )

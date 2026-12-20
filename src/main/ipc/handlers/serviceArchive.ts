@@ -36,6 +36,7 @@ import {
 } from '../../serviceArchive/ipcFacade'
 import { ArchiveSearchAbortError } from '../../serviceArchive/archiveSearchService'
 import {
+  renameArchivedService,
   getArchivedServiceSummary,
   listArchivedServiceSummaries
 } from '../../../db/repositories/serviceArchiveRepository'
@@ -224,6 +225,13 @@ export function registerServiceArchiveHandlers(): void {
     }
   )
 
+  ipcMain.handle('serviceArchive:rename', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      async (id: string, title: string) => renameArchivedService(id, title),
+      z.tuple([z.string().min(1).max(128), z.string().trim().min(1).max(200)])
+    )(event, ...raw)
+  })
   ipcMain.handle(
     'serviceArchive:getService',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
@@ -464,6 +472,7 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:reconcile',
   'serviceArchive:search',
   'serviceArchive:cancelSearch',
+  'serviceArchive:rename',
   'serviceArchive:listServices',
   'serviceArchive:getService',
   'serviceArchive:listSavedQueries',

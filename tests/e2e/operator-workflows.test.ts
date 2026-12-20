@@ -237,10 +237,10 @@ for (const width of [1440, 1024]) {
             const toolsName = width < 1040 ? 'More header actions' : 'Service tools'
             await audit.click(toolsName, button(toolsName))
             await audit.click(
-              'Open Archive',
-              page.getByRole('menuitem', { name: 'Open Archive', exact: true })
+              'Open Service Review',
+              page.getByRole('menuitem', { name: 'Open Service Review', exact: true })
             )
-            const archive = page.getByTestId('workspace-panel-archive')
+            const archive = page.getByTestId('workspace-panel-service-review')
             const query = archive.getByRole('searchbox', { name: 'Archive search query' })
             await query.fill('rehearsal phrase absent from empty archive')
             await audit.click(

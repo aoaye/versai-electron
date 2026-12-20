@@ -1,0 +1,199 @@
+import { useEffect, useState } from 'react'
+import { Button, Input, useToast } from '../ui'
+import { SpeakerAudioStrip } from '../serviceReview/SpeakerAudioStrip'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { listAllBounded, sequenceCursor } from '../../stores/loadServiceReviewRunData'
+import { formatElapsedMs } from '../../../../shared/timeFormat'
+import type { ServiceEvent } from '../../../../shared/serviceEvents'
+import type { SpeakerTurn } from '../../../../shared/speakerDiarization'
+import type { ArchiveDetailData } from './useArchiveDetailData'
+
+export function ReviewTranscript({
+  data,
+  runId,
+  mayExport
+}: {
+  data: ArchiveDetailData
+  runId: string
+  mayExport: boolean
+}): React.JSX.Element {
+  const [query, search] = useState('')
+  const [turn, seek] = useState<SpeakerTurn | null>(null)
+  const [term, setTerm] = useState('')
+  const [events, setEvents] = useState<ServiceEvent[]>([])
+  const { toast } = useToast()
+  const markers = useSettingsStore((s) => s.reviewMarkers)
+  const update = useSettingsStore((s) => s.updateSettings)
+  const audio = data.speakerBundle
+  const times = markers?.[runId] ?? []
+  useEffect(() => {
+    let stale = false
+    if (!window.api?.serviceEvents?.list) return
+    void listAllBounded<ServiceEvent>(async (afterSequence) => {
+      const response = await window.api.serviceEvents.list(runId, { afterSequence, limit: 200 })
+      if (!response.success) throw Error()
+      return response.data ?? []
+    }, sequenceCursor)
+      .then((rows) => {
+        if (!stale) setEvents(rows)
+      })
+      .catch(() => {
+        if (!stale) toast('Could not load the service log.', 'warning')
+      })
+    return () => {
+      stale = true
+    }
+  }, [runId, toast])
+  const log = events.flatMap((event) => {
+    const p = event.payload
+    if (
+      event.eventType !== 'AGENDA_ITEM_DISPLAYED' ||
+      !('itemType' in p) ||
+      !['song', 'scripture'].includes(p.itemType)
+    )
+      return []
+    const origin =
+      p.triggerSource === 'live_suggestion'
+        ? 'Transcript'
+        : p.triggerSource === 'planned_agenda'
+          ? 'Plan'
+          : p.triggerSource === 'manual_search'
+            ? 'Manual'
+            : event.source === 'OPERATOR'
+              ? 'Manual'
+              : 'Service'
+    return [{ id: event.id, at: event.startMs, title: p.title || p.itemType, origin }]
+  })
+  const transcript = data.transcriptSegments
+  const turns = new Map(
+    audio?.turns.flatMap((t) => t.transcriptSegmentIds.map((id) => [id, t] as const))
+  )
+  const clips = transcript.filter((s) => times.includes(s.id))
+  function save(guide: boolean): void {
+    const chapters = [
+      ...log,
+      ...clips.map((s) => ({ at: (s.startServiceUs ?? 0) / 1000, title: s.text }))
+    ].sort((a, b) => a.at - b.at)
+    const text = guide
+      ? [
+          ...log.map((e) => e.title),
+          ...clips.map((s) => s.text),
+          'What stood out?',
+          'How can we put this into practice?'
+        ].join('\n\n')
+      : chapters.map((e) => formatElapsedMs(e.at, { padMinutes: true }) + ' ' + e.title).join('\n')
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = guide ? 'study-guide.txt' : 'chapters.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  return (
+    <div className="grid gap-3 @[640px]:grid-cols-[3fr_2fr]">
+      <section className="min-w-0">
+        <Input
+          aria-label="Find in transcript"
+          placeholder="Find in transcript"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <SpeakerAudioStrip
+          playbackUri={audio?.playbackUri ?? null}
+          selectedTurn={turn}
+          recordingOriginUs={audio?.recordingOriginUs}
+          recordingSampleRate={audio?.recordingSampleRate}
+          clockMappingSegments={audio?.clockMappingSegments}
+        />
+        <div className="max-h-[42vh] overflow-auto">
+          {!transcript.length && <p>No retained transcript.</p>}
+          {transcript
+            .filter((s) => s.text.toLowerCase().includes(query.toLowerCase()))
+            .map((s) => {
+              const t = turns.get(s.id)
+              const label = audio?.clusters.find((c) => c.id === t?.speakerClusterId)?.label
+              const marked = times.includes(s.id)
+              return (
+                <div key={s.id} className="border-b border-border-subtle py-1 text-xs">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={!t || !audio?.playbackUri}
+                    onClick={() => seek(t ?? null)}
+                  >
+                    {formatElapsedMs((s.startServiceUs ?? 0) / 1000)} {label ?? 'Speaker'}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    aria-pressed={marked}
+                    onClick={() =>
+                      void update({
+                        reviewMarkers: {
+                          ...markers,
+                          [runId]: marked ? times.filter((id) => id !== s.id) : [...times, s.id]
+                        }
+                      })
+                    }
+                  >
+                    {marked ? 'Remove highlight' : 'Highlight'}
+                  </Button>
+                  <p
+                    className="select-text break-words"
+                    onClick={() => {
+                      if (t) seek(t)
+                    }}
+                  >
+                    {s.text}
+                  </p>
+                </div>
+              )
+            })}
+        </div>
+        <form
+          className="flex"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!term.trim()) return
+            const words = useSettingsStore.getState().reviewVocabulary ?? []
+            void update({ reviewVocabulary: [...new Set([term.trim(), ...words])].slice(0, 40) })
+            setTerm('')
+            toast('Added to transcription vocabulary.', 'success')
+          }}
+        >
+          <Input
+            value={term}
+            maxLength={70}
+            onChange={(e) => setTerm(e.target.value)}
+            aria-label="Correct spelling"
+            placeholder="Correct spelling"
+          />
+          <Button type="submit" size="xs">
+            Add term
+          </Button>
+        </form>
+      </section>
+      <section className="min-w-0 text-xs">
+        <h3>Service log</h3>
+        {mayExport && (
+          <div className="flex flex-wrap">
+            <Button size="xs" disabled={!log.length && !clips.length} onClick={() => save(false)}>
+              YouTube chapters
+            </Button>
+            <Button size="xs" onClick={() => save(true)}>
+              Study guide
+            </Button>
+          </div>
+        )}
+        <ol className="max-h-[42vh] overflow-auto">
+          {log.map((e) => (
+            <li key={e.id} className="border-b border-border-subtle py-2">
+              {formatElapsedMs(e.at)} · {e.title}{' '}
+              <span className="rounded bg-background-secondary p-1">{e.origin}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  )
+}

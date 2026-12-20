@@ -663,6 +663,7 @@ export interface VersaiServiceArchiveServiceDetail {
 }
 
 export interface VersaiServiceArchiveApi {
+  rename: (id: string, title: string) => Promise<IpcResponse<boolean>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>

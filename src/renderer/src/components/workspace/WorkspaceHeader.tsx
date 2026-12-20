@@ -237,11 +237,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           }
         ]
       : []),
-    ...(onOpenArchive
+    ...(!serviceReviewAvailable && onOpenArchive
       ? [
           {
             id: 'open-archive',
-            label: 'Open Archive',
+            label: 'Open Service Review',
             onClick: () => onOpenArchive()
           }
         ]

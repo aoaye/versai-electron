@@ -726,7 +726,7 @@ function App(): React.JSX.Element {
   }, [])
 
   const handleOpenArchive = useCallback(() => {
-    dockviewControllerRef.current?.focusOrReveal('archive')
+    dockviewControllerRef.current?.focusOrReveal('service-review')
   }, [])
 
   const handleDiscardService = useCallback(() => {
@@ -2639,16 +2639,7 @@ function App(): React.JSX.Element {
                     ),
                     'service-review': (
                       <PanelErrorBoundary area="service" onError={logPanelError}>
-                        <ServiceReviewWorkspace
-                          onClose={() => dockviewControllerRef.current?.hideActive()}
-                        />
-                      </PanelErrorBoundary>
-                    ),
-                    archive: (
-                      <PanelErrorBoundary area="service" onError={logPanelError}>
-                        <ArchiveWorkspace
-                          onClose={() => dockviewControllerRef.current?.hideActive()}
-                        />
+                        <ArchiveWorkspace reviewTools={<ServiceReviewWorkspace />} />
                       </PanelErrorBoundary>
                     ),
                     diagnostics: (

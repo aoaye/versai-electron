@@ -10,6 +10,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 /** Pushes agenda/mode/recent layers. Does not start or stop the engine. */
 export function useTranscriptionContext(): void {
   const audioCaptureEnabled = useSettingsStore((state) => state.audioCaptureEnabled)
+  const terms = useSettingsStore((s) => s.reviewVocabulary)
   const items = useServiceFlowStore((state) => state.items)
   const activeId = useServiceFlowStore((state) => state.activeId)
   const liveId = useServiceFlowStore((state) => state.liveId)
@@ -24,11 +25,14 @@ export function useTranscriptionContext(): void {
       Boolean(term && term.trim())
     )
     void window.api.transcription.updateContext({
-      session: items.map((item) => item.title).filter((title) => title.trim()),
+      session: [
+        ...(terms ?? []),
+        ...items.map((item) => item.title).filter((title) => title.trim())
+      ],
       mode: modeFromProjectItemType(focus?.type),
       current
     })
-  }, [audioCaptureEnabled, items, activeId, liveId])
+  }, [audioCaptureEnabled, items, activeId, liveId, terms])
 
   useEffect(() => {
     if (!window.api?.transcription || !audioCaptureEnabled) return

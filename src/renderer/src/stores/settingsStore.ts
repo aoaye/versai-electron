@@ -157,6 +157,8 @@ export interface SettingsState {
   transcriptRetentionMode: import('../../../shared/serviceTranscript').TranscriptRetentionMode
   transcriptRetentionDays: number
   transcriptRetentionMaxMb: number
+  reviewMarkers?: Record<string, string[]>
+  reviewVocabulary?: string[]
   scriptureSnoozeSeconds: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
@@ -606,6 +608,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           typeof res.data.transcriptRetentionMaxMb === 'number'
             ? Math.max(0, res.data.transcriptRetentionMaxMb)
             : 100,
+        reviewMarkers: res.data.reviewMarkers,
+        reviewVocabulary: res.data.reviewVocabulary,
         scriptureSnoozeSeconds: res.data.scriptureSnoozeSeconds ?? 15,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
