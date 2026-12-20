@@ -4,12 +4,13 @@ import {
   usePresentationStore,
   useMediaStore,
   useSettingsStore,
-  useServiceFlowStore
+  useServiceFlowStore,
+  useScriptureHistoryStore
 } from '../../stores'
 import { selectPreviewSlides } from '../../stores/previewSlides'
 import { GoLiveButton, MediaTransport } from './MonitorControls'
 import { useMonitorSize } from './useMonitorSize'
-import { ArrowClockwise } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise } from '@phosphor-icons/react'
 import { Button, SegmentedControl } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
@@ -87,6 +88,11 @@ export const OutputPreview: React.FC = () => {
       cancelled = true
     }
   }, [previewSource])
+
+  const previousPassage = useScriptureHistoryStore((s) => s.previousPassage)
+  const preStagedNextRef = useScriptureHistoryStore((s) => s.preStagedNextRef)
+  const goBackToPreviousPassage = useScriptureHistoryStore((s) => s.goBackToPreviousPassage)
+  const scriptureFollowAlongMode = useSettingsStore((s) => s.scriptureFollowAlongMode)
 
   const previewSourceIsStale = Boolean(
     previewSource &&
@@ -512,6 +518,36 @@ export const OutputPreview: React.FC = () => {
           )}
         </div>
       </div>
+      {(previousPassage || (preStagedNextRef && scriptureFollowAlongMode === 'pre-stage')) && (
+        <div
+          className="shrink-0 px-xs py-1 border-t border-border/60 flex items-center justify-center gap-xs flex-wrap"
+          data-testid="passage-history-bar"
+        >
+          {previousPassage && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              data-testid="passage-history-back-chip"
+              title={`Return to ${previousPassage.referenceLabel}`}
+              onClick={() => goBackToPreviousPassage()}
+              className="h-6 px-2 text-[11px] font-medium border border-border text-text-secondary hover:text-text-primary gap-1"
+            >
+              <ArrowCounterClockwise className="h-3 w-3 shrink-0" aria-hidden />
+              <span>Back to {previousPassage.referenceLabel}</span>
+            </Button>
+          )}
+          {preStagedNextRef && scriptureFollowAlongMode === 'pre-stage' && (
+            <span
+              data-testid="follow-along-prestaged-badge"
+              className="inline-flex items-center rounded-sm bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-accent"
+              title={`Next verse (${preStagedNextRef}) is staged in Preview`}
+            >
+              Next ready: {preStagedNextRef}
+            </span>
+          )}
+        </div>
+      )}
       <OutputManager />
     </div>
   )

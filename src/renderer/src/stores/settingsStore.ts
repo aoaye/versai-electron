@@ -11,6 +11,10 @@ import {
   type SystemPerformanceMode
 } from '../../../shared/transcription'
 import type { SpokenLanguage } from '../../../shared/transcription/languagePolicy'
+import {
+  normalizeScriptureFollowAlongMode,
+  type ScriptureFollowAlongMode
+} from '../../../shared/liveSuggestions/verseFollowAlong'
 import { create } from 'zustand'
 import {
   PanelStates,
@@ -164,6 +168,7 @@ export interface SettingsState {
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
   autoAddLiveSuggestionsToAgenda: boolean
+  scriptureFollowAlongMode: ScriptureFollowAlongMode
   lyricTrackingDiagnosticsEnabled: boolean
   ltcEnabled: boolean
   ltcAudioDeviceId: string
@@ -322,6 +327,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
+  scriptureFollowAlongMode: 'off',
   lyricTrackingDiagnosticsEnabled: false,
   ltcEnabled: false,
   ltcAudioDeviceId: '',
@@ -617,6 +623,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         autoAddLiveSuggestionsToAgenda: res.data.autoAddLiveSuggestionsToAgenda === true,
+        scriptureFollowAlongMode: normalizeScriptureFollowAlongMode(
+          res.data.scriptureFollowAlongMode
+        ),
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
         ltcEnabled: res.data.ltcEnabled === true,
         ltcAudioDeviceId: res.data.ltcAudioDeviceId ?? '',

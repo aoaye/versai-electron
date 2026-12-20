@@ -105,6 +105,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     transcriptRetentionDays,
     scriptureSnoozeSeconds,
     autoAddLiveSuggestionsToAgenda,
+    scriptureFollowAlongMode,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
     ltcEnabled,
@@ -345,7 +346,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           show('live-custom-hotwords') ||
           show('live-retrieval-quality') ||
           show('scripture-snooze') ||
-          show('live-suggestion-auto-agenda')
+          show('live-suggestion-auto-agenda') ||
+          show('scripture-follow-along-mode')
         }
       >
         <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
@@ -551,6 +553,35 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           }}
           testId="live-suggestion-auto-agenda-toggle"
         />
+
+        <SettingsRow id="scripture-follow-along-mode" visible={show('scripture-follow-along-mode')}>
+          <SettingsFieldLabel
+            label="Scripture verse follow-along"
+            tooltip="Tracks spoken reading of the currently live scripture verse and optionally pre-stages or auto-advances to the next verse. Never advances on silence alone; paused when output is frozen, blacked out, or cleared."
+          />
+          <Select
+            value={scriptureFollowAlongMode ?? 'off'}
+            onValueChange={(value) => {
+              if (value === 'off' || value === 'pre-stage' || value === 'auto-advance') {
+                void updateSettings({ scriptureFollowAlongMode: value })
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="max-w-sm"
+              aria-label="Scripture verse follow-along"
+              data-testid="scripture-follow-along-mode-select"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="off">Off — Manual advance only</SelectItem>
+              <SelectItem value="pre-stage">Pre-stage — Queue next verse in Preview</SelectItem>
+              <SelectItem value="auto-advance">Auto-advance — Move Live to next verse</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup

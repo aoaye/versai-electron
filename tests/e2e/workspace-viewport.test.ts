@@ -39,11 +39,11 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function assertDockviewShellVisible(page: Page): Promise<void> {
   await expect(page.getByTestId('dockview-workspace')).toBeVisible()
-  if(await page.getByRole('button',{name:'Show Compact'}).getAttribute('aria-current')){
+  if (await page.getByRole('button', { name: 'Show Compact' }).getAttribute('aria-current')) {
     await expect(page.getByTestId('workspace-panel-service-flow')).toBeVisible()
     await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
     await expect(page.getByTestId('song-library-browser')).toBeVisible()
-    await page.getByRole('button',{name:'Show Live',exact:true}).click()
+    await page.getByRole('button', { name: 'Show Live', exact: true }).click()
   }
   for (const id of REQUIRED_PANEL_TEST_IDS) {
     await expect(page.getByTestId(id)).toBeVisible()

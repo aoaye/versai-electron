@@ -8,6 +8,7 @@ import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
 import { migrateLegacyAsrSettings } from '../shared/transcription'
 import { normalizeCustomHotwordsSetting } from '../shared/transcription/customHotwords'
+import { normalizeScriptureFollowAlongMode } from '../shared/liveSuggestions/verseFollowAlong'
 import {
   createDefaultWorkspaceLayoutSnapshot,
   migrateLegacyWorkspaceLayout,
@@ -102,6 +103,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           liveSuggestionDiagnosticsEnabled: false,
           autoAddLiveSuggestionsToAgenda: false,
           lyricTrackingDiagnosticsEnabled: false,
+          scriptureFollowAlongMode: 'off',
           ltcEnabled: false,
           ltcAudioDeviceId: '',
           ltcChannelIndex: 0,
@@ -175,6 +177,13 @@ export function getAppSettings(): AppSettings {
   const next: AppSettings = {
     ...settings,
     panelStates,
+    ...(settings.scriptureFollowAlongMode !== undefined
+      ? {
+          scriptureFollowAlongMode: normalizeScriptureFollowAlongMode(
+            settings.scriptureFollowAlongMode
+          )
+        }
+      : {}),
     ...(settings.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(settings.customHotwords) }
       : {}),
@@ -245,6 +254,13 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
   const next: Record<string, unknown> = {
     ...currentSettings,
     ...patch,
+    ...(patch.scriptureFollowAlongMode !== undefined
+      ? {
+          scriptureFollowAlongMode: normalizeScriptureFollowAlongMode(
+            patch.scriptureFollowAlongMode
+          )
+        }
+      : {}),
     ...(patch.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(patch.customHotwords) }
       : {}),
