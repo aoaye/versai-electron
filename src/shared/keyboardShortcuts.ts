@@ -40,7 +40,7 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcuts = {
   jumpSlide9: '9',
   goLive: 'Space',
   suppressScripture: 'Ctrl+Shift+S',
-  freeze: 'Ctrl+Shift+F',
+  freeze: 'Ctrl+Shift+E',
   blackout: 'Ctrl+B',
   logo: 'Ctrl+L',
   clear: 'Escape',
@@ -53,7 +53,7 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcuts = {
   focusOutputPreview: 'Ctrl+Alt+5',
   focusMediaBrowser: 'Ctrl+Alt+6',
   toggleOutputPreview: 'Ctrl+Shift+O',
-  toggleEditorFocus: 'Ctrl+Shift+E',
+  toggleEditorFocus: 'Ctrl+Shift+F',
   maximizeActivePanel: 'Ctrl+Shift+M',
   cycleWorkspacePanel: 'Ctrl+`'
 }

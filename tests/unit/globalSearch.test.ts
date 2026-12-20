@@ -137,6 +137,12 @@ describe('runGlobalSearch', () => {
     expect(results.some((r) => r.type === 'media')).toBe(false)
   })
 
+  it.each(['New Song', 'New Slide Deck'])('finds %s without a prefix', async (query) => {
+    expect((await runGlobalSearch(baseCtx({ query })))[0]).toMatchObject({
+      title: query,
+      type: 'action'
+    })
+  })
   it('lists action stubs for action: prefix', async () => {
     const results = await runGlobalSearch(baseCtx({ query: 'action:live' }))
     expect(results.some((r) => r.type === 'action' && r.actionId === 'go-live')).toBe(true)

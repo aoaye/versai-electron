@@ -1,3 +1,5 @@
+import { createStarterNativeDeckContent } from '../../shared/slideDocuments'
+import { EditorActionsContext } from './workspace/EditorActionsContext'
 import { helpSettings } from './help/operatorManual'
 import { useSongImport } from './hooks/useSongImport'
 import { WorkspaceNavigation } from './workspace/WorkspaceNavigation'
@@ -1289,6 +1291,19 @@ function App(): React.JSX.Element {
     [previewSong, clearTransientPreviewSlides, setActiveSlideId, toast]
   )
 
+  const handleNewDeckAction = useCallback((): void => {
+    setTextEntry({
+      title: 'New Slide Deck',
+      label: 'Deck title',
+      onSubmit: async (title) => {
+        const deck = await useSlideStore
+          .getState()
+          .createSlideDeck(title, createStarterNativeDeckContent({ title, loop: true }))
+        if (deck) handleEditSlideDeck(deck)
+        else toast('Could not create the slide deck.', 'danger')
+      }
+    })
+  }, [handleEditSlideDeck, toast])
   const handleNewSongAction = useCallback((): void => {
     void openNewSongDocument()
   }, [])
@@ -2041,7 +2056,9 @@ function App(): React.JSX.Element {
 
       // A command row has no content target. Only an explicit live chord can take the preview.
       if (result.type === 'action') {
-        if (result.actionId === 'go-live' && action === 'goLive') presentPreview()
+        if (result.actionId === 'new-song') handleNewSongAction()
+        else if (result.actionId === 'new-slide-deck') handleNewDeckAction()
+        else if (result.actionId === 'go-live' && action === 'goLive') presentPreview()
         else if (result.actionId === 'go-live')
           toast('Press Shift+Enter on Go Live to present the current preview.', 'info')
         else toast('Choose a content result and use the shortcut shown.', 'info')
@@ -2067,6 +2084,8 @@ function App(): React.JSX.Element {
     },
     [
       items,
+      handleNewDeckAction,
+      handleNewSongAction,
       handleEditSlideDeck,
       handlePreviewLibrarySong,
       openMediaFromSearch,
@@ -2293,6 +2312,7 @@ function App(): React.JSX.Element {
           />
         )}
         <TitleBar
+          onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
           onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}
@@ -2490,326 +2510,344 @@ function App(): React.JSX.Element {
               </Banner>
             )}
             {settingsHydrated ? (
-              <DockviewWorkspace
-                locked={workspaceLayoutLocked}
-                liveTranscriptVisible={liveTranscriptVisible}
-                layoutSnapshot={workspaceLayout}
-                onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}
-                onControllerReady={handleDockviewControllerReady}
-                onPresenceChange={handleWorkspacePresenceChange}
-                onActivePanelChange={handleWorkspaceActivePanelChange}
-                onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
-                panels={{
-                  'service-flow': (
-                    <PanelErrorBoundary
-                      area="service"
-                      onError={logPanelError}
-                      onRemoveItem={
-                        activeServiceId
-                          ? () => {
-                              handleRemoveItem(activeServiceId)
-                            }
-                          : undefined
-                      }
-                    >
-                      <ServiceFlow
-                        onBrowseLibrary={browseLibrary}
-                        items={items}
-                        activeId={activeServiceId}
-                        liveId={liveId}
-                        onSelect={handleSelectService}
-                        onDoubleClickItem={handleDoubleClickItem}
-                        onUndo={undo}
-                        onRedo={redo}
-                        canUndo={canUndo()}
-                        canRedo={canRedo()}
-                        onAddItem={addFromToolbar}
-                        onDropFiles={addDroppedFiles}
-                        onDropUnresolved={() =>
-                          toast(
-                            'Could not resolve dropped file paths. Try Add Media File… or Add Presentation / Document… instead.',
-                            'warning'
-                          )
+              <EditorActionsContext.Provider
+                value={{
+                  song: handleNewSongAction,
+                  deck: handleNewDeckAction,
+                  focus: handleToggleEditorFocus,
+                  focused: editorFocusActive
+                }}
+              >
+                <DockviewWorkspace
+                  locked={workspaceLayoutLocked}
+                  liveTranscriptVisible={liveTranscriptVisible}
+                  layoutSnapshot={workspaceLayout}
+                  onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}
+                  onControllerReady={handleDockviewControllerReady}
+                  onPresenceChange={handleWorkspacePresenceChange}
+                  onActivePanelChange={handleWorkspaceActivePanelChange}
+                  onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
+                  panels={{
+                    'service-flow': (
+                      <PanelErrorBoundary
+                        area="service"
+                        onError={logPanelError}
+                        onRemoveItem={
+                          activeServiceId
+                            ? () => {
+                                handleRemoveItem(activeServiceId)
+                              }
+                            : undefined
                         }
-                        onRemoveItem={handleRemoveItem}
-                        onReorder={setItems}
-                        onDuplicateItem={handleDuplicateItem}
-                        onRenameItem={handleRenameItem}
-                        onMoveUp={handleMoveUp}
-                        onMoveDown={handleMoveDown}
-                        onEditSong={(id) =>
-                          setEditingSong(items.find((item) => item.id === id) ?? null)
-                        }
-                        onEditNotes={handleOpenEditNotes}
-                        onClearAll={() => setIsClearAllModalOpen(true)}
-                        onApplyTemplate={() => setIsTemplateModalOpen(true)}
-                        onSaveTemplate={() => {
-                          setNewTemplateName('')
-                          setNewTemplateDesc('')
-                          setIsSaveTemplateModalOpen(true)
-                        }}
-                        suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
-                        onAddSuggestedSong={(id) => {
-                          const song = useSongStore.getState().songs.find((s) => s.id === id)
-                          if (song) handleAddSongToFlow(song)
-                        }}
-                        isOpeningProject={isOpeningProject}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  'library-browser': (
-                    <PanelErrorBoundary
-                      area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
-                      onError={logPanelError}
-                    >
-                      <SongLibraryBrowser
-                        onSongAction={runSongAction}
-                        focusSongAction={focusSongAction}
-                        onActionFocused={clearSongFocus}
-                        onSelectSong={handlePreviewLibrarySong}
-                        onDoubleClickSong={handleAddSongToFlow}
-                        onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
-                        onAddSongToFlow={handleAddSongToFlow}
-                        onDeleteSong={handleDeleteSong}
-                        onEditSong={(song) => {
-                          void openSongDocumentFromLibrary(song)
-                        }}
-                        onExportSong={handleExportSong}
-                        activeTab={activeLibraryTab}
-                        onTabChange={selectLibrary}
-                        selectedSongId={previewSong?.id}
-                        onPreviewScripture={handlePreviewScripture}
-                        onAddScriptureToFlow={handleAddScriptureToFlow}
-                        projectId={activeProject?.id}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  'live-transcript': (
-                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                      <LiveTranscriptPanel
-                        separateSuggestions={workspacePresentPanelIds.includes(
-                          'scripture-suggestions'
-                        )}
-                        onShowSuggestions={() =>
-                          handleSelectWorkspacePanel('scripture-suggestions')
-                        }
-                        onAcceptSuggestion={handleAcceptSuggestion}
-                        onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  'scripture-suggestions': (
-                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                      <ScriptureSuggestionsPanel
-                        onShowTranscript={() => handleSelectWorkspacePanel('live-transcript')}
-                        onAcceptSuggestion={handleAcceptSuggestion}
-                        onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  'service-review': (
-                    <PanelErrorBoundary area="service" onError={logPanelError}>
-                      <ServiceReviewWorkspace
-                        onClose={() => dockviewControllerRef.current?.hideActive()}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  archive: (
-                    <PanelErrorBoundary area="service" onError={logPanelError}>
-                      <ArchiveWorkspace
-                        onClose={() => dockviewControllerRef.current?.hideActive()}
-                      />
-                    </PanelErrorBoundary>
-                  ),
-                  diagnostics: (
-                    <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                      <DiagnosticsWorkspacePanel />
-                    </PanelErrorBoundary>
-                  ),
-                  'output-preview': (
-                    <PanelErrorBoundary area="displays" onError={logPanelError}>
-                      <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
-                    </PanelErrorBoundary>
-                  ),
-                  'editor-viewer': (
-                    <PanelErrorBoundary area="editors" onError={logPanelError}>
-                      {activeLibraryTab === 'scriptures' ? (
-                        <ScriptureViewer
-                          key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
-                          onPreviewScripture={handlePreviewScripture}
-                          onDoubleClickVerse={(slides, slideId) =>
-                            presentClickedSlide(slides, slideId, activeServiceId)
+                      >
+                        <ServiceFlow
+                          onBrowseLibrary={browseLibrary}
+                          items={items}
+                          activeId={activeServiceId}
+                          liveId={liveId}
+                          onSelect={handleSelectService}
+                          onDoubleClickItem={handleDoubleClickItem}
+                          onUndo={undo}
+                          onRedo={redo}
+                          canUndo={canUndo()}
+                          canRedo={canRedo()}
+                          onAddItem={addFromToolbar}
+                          onDropFiles={addDroppedFiles}
+                          onDropUnresolved={() =>
+                            toast(
+                              'Could not resolve dropped file paths. Try Add Media File… or Add Presentation / Document… instead.',
+                              'warning'
+                            )
                           }
+                          onRemoveItem={handleRemoveItem}
+                          onReorder={setItems}
+                          onDuplicateItem={handleDuplicateItem}
+                          onRenameItem={handleRenameItem}
+                          onMoveUp={handleMoveUp}
+                          onMoveDown={handleMoveDown}
+                          onEditSong={(id) =>
+                            setEditingSong(items.find((item) => item.id === id) ?? null)
+                          }
+                          onEditNotes={handleOpenEditNotes}
+                          onClearAll={() => setIsClearAllModalOpen(true)}
+                          onApplyTemplate={() => setIsTemplateModalOpen(true)}
+                          onSaveTemplate={() => {
+                            setNewTemplateName('')
+                            setNewTemplateDesc('')
+                            setIsSaveTemplateModalOpen(true)
+                          }}
+                          suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
+                          onAddSuggestedSong={(id) => {
+                            const song = useSongStore.getState().songs.find((s) => s.id === id)
+                            if (song) handleAddSongToFlow(song)
+                          }}
+                          isOpeningProject={isOpeningProject}
+                        />
+                      </PanelErrorBoundary>
+                    ),
+                    'library-browser': (
+                      <PanelErrorBoundary
+                        area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
+                        onError={logPanelError}
+                      >
+                        <SongLibraryBrowser
+                          onSongAction={runSongAction}
+                          focusSongAction={focusSongAction}
+                          onActionFocused={clearSongFocus}
+                          onSelectSong={handlePreviewLibrarySong}
+                          onDoubleClickSong={handleAddSongToFlow}
+                          onAddSelectedToFlow={() =>
+                            previewSong && handleAddSongToFlow(previewSong)
+                          }
+                          onAddSongToFlow={handleAddSongToFlow}
+                          onDeleteSong={handleDeleteSong}
+                          onEditSong={(song) => {
+                            void openSongDocumentFromLibrary(song)
+                          }}
+                          onExportSong={handleExportSong}
+                          activeTab={activeLibraryTab}
+                          onTabChange={selectLibrary}
+                          selectedSongId={previewSong?.id}
+                          onPreviewScripture={handlePreviewScripture}
                           onAddScriptureToFlow={handleAddScriptureToFlow}
                           projectId={activeProject?.id}
                         />
-                      ) : isPlayableMediaPath(previewBackgroundMedia) &&
-                        isForegroundMediaPath(
-                          previewBackgroundMedia,
-                          resolveMediaTypeForBackgroundPath(previewBackgroundMedia)
-                        ) &&
-                        !previewSong &&
-                        !previewSlideDeck ? (
-                        <MediaPreview
-                          mediaPath={previewBackgroundMedia}
-                          slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
-                          activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
-                          isScripture={activeServiceItem?.type === 'scripture'}
-                          contentType={
-                            activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
+                      </PanelErrorBoundary>
+                    ),
+                    'live-transcript': (
+                      <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                        <LiveTranscriptPanel
+                          separateSuggestions={workspacePresentPanelIds.includes(
+                            'scripture-suggestions'
+                          )}
+                          onShowSuggestions={() =>
+                            handleSelectWorkspacePanel('scripture-suggestions')
                           }
-                          onGoLive={() => {
-                            presentPreview()
-                            toast('Sent media live!', 'success')
-                          }}
-                          onClose={() => {
-                            setPreviewBackgroundMedia('')
-                            const activeItem = items.find((it) => it.id === activeServiceId)
-                            if (!activeItem || activeItem.type !== 'media') {
-                              clearTransientPreviewSlides()
-                              setActiveSlideId('')
+                          onAcceptSuggestion={handleAcceptSuggestion}
+                          onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                        />
+                      </PanelErrorBoundary>
+                    ),
+                    'scripture-suggestions': (
+                      <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                        <ScriptureSuggestionsPanel
+                          onShowTranscript={() => handleSelectWorkspacePanel('live-transcript')}
+                          onAcceptSuggestion={handleAcceptSuggestion}
+                          onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                        />
+                      </PanelErrorBoundary>
+                    ),
+                    'service-review': (
+                      <PanelErrorBoundary area="service" onError={logPanelError}>
+                        <ServiceReviewWorkspace
+                          onClose={() => dockviewControllerRef.current?.hideActive()}
+                        />
+                      </PanelErrorBoundary>
+                    ),
+                    archive: (
+                      <PanelErrorBoundary area="service" onError={logPanelError}>
+                        <ArchiveWorkspace
+                          onClose={() => dockviewControllerRef.current?.hideActive()}
+                        />
+                      </PanelErrorBoundary>
+                    ),
+                    diagnostics: (
+                      <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                        <DiagnosticsWorkspacePanel />
+                      </PanelErrorBoundary>
+                    ),
+                    'output-preview': (
+                      <PanelErrorBoundary area="displays" onError={logPanelError}>
+                        <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
+                      </PanelErrorBoundary>
+                    ),
+                    'editor-viewer': (
+                      <PanelErrorBoundary area="editors" onError={logPanelError}>
+                        {activeLibraryTab === 'scriptures' ? (
+                          <ScriptureViewer
+                            key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                            onPreviewScripture={handlePreviewScripture}
+                            onDoubleClickVerse={(slides, slideId) =>
+                              presentClickedSlide(slides, slideId, activeServiceId)
                             }
-                          }}
-                          mediaTitle={
-                            previewBackgroundMedia
-                              .replace(/\\/g, '/')
-                              .split('/')
-                              .pop()
-                              ?.split('.')
-                              .shift() || 'Media File'
-                          }
-                        />
-                      ) : isSongActive || previewSong || previewSlideDeck ? (
-                        <SlideEditor
-                          slides={previewSlides}
-                          activeSlideId={activeSlideId}
-                          liveSlideId={liveSlideId}
-                          onSelectSlide={setActiveSlideId}
-                          onDoubleClickSlide={handleDoubleClickSlide}
-                          serviceTitle={
-                            previewTitle ||
-                            (previewSong
-                              ? `Preview: ${previewSong.title}`
-                              : previewSlideDeck
-                                ? `Preview: ${previewSlideDeck.title}`
-                                : activeServiceItem.title)
-                          }
-                          onEditSlideDeck={
-                            previewSlideDeck && !isImportedSlideDeck(previewSlideDeck)
-                              ? () => handleEditSlideDeck(previewSlideDeck)
-                              : undefined
-                          }
-                          isImported={
-                            previewSlideDeck ? isImportedSlideDeck(previewSlideDeck) : false
-                          }
-                          isPdf={previewSlideDeck ? isPdfSlideDeck(previewSlideDeck) : false}
-                          onConvertToNative={
-                            previewSlideDeck &&
-                            isImportedSlideDeck(previewSlideDeck) &&
-                            !isPdfSlideDeck(previewSlideDeck)
-                              ? () => handleConvertToNative(previewSlideDeck)
-                              : undefined
-                          }
-                        />
-                      ) : (
-                        <section aria-labelledby="plan-start-heading" className="preparation-desk">
-                          <div>
-                            <h2 id="plan-start-heading">
-                              {activeProject || temporaryPlanHasWork
-                                ? 'Select an item to preview'
-                                : 'Start a service plan'}
-                            </h2>
-                            {!activeProject && !temporaryPlanHasWork && (
-                              <div className="flex gap-2 flex-wrap mt-4">
+                            onAddScriptureToFlow={handleAddScriptureToFlow}
+                            projectId={activeProject?.id}
+                          />
+                        ) : isPlayableMediaPath(previewBackgroundMedia) &&
+                          isForegroundMediaPath(
+                            previewBackgroundMedia,
+                            resolveMediaTypeForBackgroundPath(previewBackgroundMedia)
+                          ) &&
+                          !previewSong &&
+                          !previewSlideDeck ? (
+                          <MediaPreview
+                            mediaPath={previewBackgroundMedia}
+                            slideText={
+                              previewSlides.find((s) => s.id === activeSlideId)?.text || ''
+                            }
+                            activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
+                            isScripture={activeServiceItem?.type === 'scripture'}
+                            contentType={
+                              activeServiceItem?.type === 'media'
+                                ? 'media'
+                                : activeServiceItem?.type
+                            }
+                            onGoLive={() => {
+                              presentPreview()
+                              toast('Sent media live!', 'success')
+                            }}
+                            onClose={() => {
+                              setPreviewBackgroundMedia('')
+                              const activeItem = items.find((it) => it.id === activeServiceId)
+                              if (!activeItem || activeItem.type !== 'media') {
+                                clearTransientPreviewSlides()
+                                setActiveSlideId('')
+                              }
+                            }}
+                            mediaTitle={
+                              previewBackgroundMedia
+                                .replace(/\\/g, '/')
+                                .split('/')
+                                .pop()
+                                ?.split('.')
+                                .shift() || 'Media File'
+                            }
+                          />
+                        ) : isSongActive || previewSong || previewSlideDeck ? (
+                          <SlideEditor
+                            slides={previewSlides}
+                            activeSlideId={activeSlideId}
+                            liveSlideId={liveSlideId}
+                            onSelectSlide={setActiveSlideId}
+                            onDoubleClickSlide={handleDoubleClickSlide}
+                            serviceTitle={
+                              previewTitle ||
+                              (previewSong
+                                ? `Preview: ${previewSong.title}`
+                                : previewSlideDeck
+                                  ? `Preview: ${previewSlideDeck.title}`
+                                  : activeServiceItem.title)
+                            }
+                            onEditSlideDeck={
+                              previewSlideDeck && !isImportedSlideDeck(previewSlideDeck)
+                                ? () => handleEditSlideDeck(previewSlideDeck)
+                                : undefined
+                            }
+                            isImported={
+                              previewSlideDeck ? isImportedSlideDeck(previewSlideDeck) : false
+                            }
+                            isPdf={previewSlideDeck ? isPdfSlideDeck(previewSlideDeck) : false}
+                            onConvertToNative={
+                              previewSlideDeck &&
+                              isImportedSlideDeck(previewSlideDeck) &&
+                              !isPdfSlideDeck(previewSlideDeck)
+                                ? () => handleConvertToNative(previewSlideDeck)
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <section
+                            aria-labelledby="plan-start-heading"
+                            className="preparation-desk"
+                          >
+                            <div>
+                              <h2 id="plan-start-heading">
+                                {activeProject || temporaryPlanHasWork
+                                  ? 'Select an item to preview'
+                                  : 'Start a service plan'}
+                              </h2>
+                              {!activeProject && !temporaryPlanHasWork && (
+                                <div className="flex gap-2 flex-wrap mt-4">
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => setIsNewProjectModalOpen(true)}
+                                  >
+                                    <FilePlus />
+                                    Create Plan
+                                  </Button>
+                                  <Button size="sm" variant="secondary" onClick={handleOpenPlan}>
+                                    <FolderOpen />
+                                    Open Plan
+                                  </Button>
+                                </div>
+                              )}
+                              <div className="mt-5 border-t border-border-subtle pt-2">
                                 <Button
-                                  variant="primary"
-                                  size="sm"
-                                  onClick={() => setIsNewProjectModalOpen(true)}
+                                  variant="ghost"
+                                  className="desk-link justify-start"
+                                  onClick={() => browseLibrary('songs')}
                                 >
-                                  <FilePlus />
-                                  Create Plan
+                                  <MusicNotes size={18} />
+                                  Browse songs
                                 </Button>
-                                <Button size="sm" variant="secondary" onClick={handleOpenPlan}>
-                                  <FolderOpen />
-                                  Open Plan
+                                <Button
+                                  variant="ghost"
+                                  className="desk-link justify-start"
+                                  onClick={() => browseLibrary('scriptures')}
+                                >
+                                  <BookOpen size={18} />
+                                  Find scripture
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  className="desk-link justify-start"
+                                  onClick={() => handleSelectWorkspacePanel('media-browser')}
+                                >
+                                  <FilmStrip size={18} />
+                                  Browse media
                                 </Button>
                               </div>
-                            )}
-                            <div className="mt-5 border-t border-border-subtle pt-2">
-                              <Button
-                                variant="ghost"
-                                className="desk-link justify-start"
-                                onClick={() => browseLibrary('songs')}
-                              >
-                                <MusicNotes size={18} />
-                                Browse songs
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                className="desk-link justify-start"
-                                onClick={() => browseLibrary('scriptures')}
-                              >
-                                <BookOpen size={18} />
-                                Find scripture
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                className="desk-link justify-start"
-                                onClick={() => handleSelectWorkspacePanel('media-browser')}
-                              >
-                                <FilmStrip size={18} />
-                                Browse media
-                              </Button>
                             </div>
-                          </div>
-                        </section>
-                      )}
-                    </PanelErrorBoundary>
-                  ),
-                  'media-browser': (
-                    <PanelErrorBoundary area="media" onError={logPanelError}>
-                      <MediaBrowser
-                        onSelectMedia={(selection, options) => {
-                          const asBackground =
-                            !!options?.asBackground ||
-                            options?.mediaType === 'background' ||
-                            isNeatConfigName(selection) ||
-                            !isPlayableMediaPath(selection)
+                          </section>
+                        )}
+                      </PanelErrorBoundary>
+                    ),
+                    'media-browser': (
+                      <PanelErrorBoundary area="media" onError={logPanelError}>
+                        <MediaBrowser
+                          onSelectMedia={(selection, options) => {
+                            const asBackground =
+                              !!options?.asBackground ||
+                              options?.mediaType === 'background' ||
+                              isNeatConfigName(selection) ||
+                              !isPlayableMediaPath(selection)
 
-                          // Motion loops + Background Media tab — Output Preview BG only
-                          if (asBackground) {
+                            // Motion loops + Background Media tab — Output Preview BG only
+                            if (asBackground) {
+                              setPreviewBackgroundMedia(selection)
+                              // The preview and selection ring confirm the change. A toast here can intercept the second click.
+                              return
+                            }
+
+                            // Foreground file media — Media Preview without inventing overlay text
+                            setActiveLibraryTab('songs')
+                            setPreviewSong(null)
+                            setPreviewSlideDeck(null)
+                            setPreviewTitle('')
                             setPreviewBackgroundMedia(selection)
-                            // The preview and selection ring confirm the change. A toast here can intercept the second click.
-                            return
-                          }
-
-                          // Foreground file media — Media Preview without inventing overlay text
-                          setActiveLibraryTab('songs')
-                          setPreviewSong(null)
-                          setPreviewSlideDeck(null)
-                          setPreviewTitle('')
-                          setPreviewBackgroundMedia(selection)
-                          clearTransientPreviewSlides()
-                          setActiveSlideId('')
-                          setActiveServiceId('')
-                          setCenterPaneTab('slides')
-                          const label =
-                            options?.title ||
-                            selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                            'Media File'
-                          toast(`Previewing media "${label}"`, 'success')
-                        }}
-                        onDoubleClickMedia={handleDoubleClickMedia}
-                        onAddMediaToFlow={handleAddMediaToFlow}
-                        onPreviewSlideDeck={handlePreviewSlideDeck}
-                        onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
-                        onEditSlideDeck={handleEditSlideDeck}
-                        onConvertToNative={handleConvertToNative}
-                      />
-                    </PanelErrorBoundary>
-                  )
-                }}
-              />
+                            clearTransientPreviewSlides()
+                            setActiveSlideId('')
+                            setActiveServiceId('')
+                            setCenterPaneTab('slides')
+                            const label =
+                              options?.title ||
+                              selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                              'Media File'
+                            toast(`Previewing media "${label}"`, 'success')
+                          }}
+                          onDoubleClickMedia={handleDoubleClickMedia}
+                          onAddMediaToFlow={handleAddMediaToFlow}
+                          onPreviewSlideDeck={handlePreviewSlideDeck}
+                          onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
+                          onEditSlideDeck={handleEditSlideDeck}
+                          onConvertToNative={handleConvertToNative}
+                        />
+                      </PanelErrorBoundary>
+                    )
+                  }}
+                />
+              </EditorActionsContext.Provider>
             ) : (
               <div
                 className="h-full w-full min-h-0 min-w-0 flex-1"

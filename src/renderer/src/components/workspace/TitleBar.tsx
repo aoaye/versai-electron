@@ -27,6 +27,7 @@ import versaiTextBlack from '../../assets/logos/text-black.png'
 
 interface TitleBarProps {
   projectName: string
+  onNewDeck?: () => void
   onNewPlan: () => void
   onOpenPlan: () => void
   onCheckPlan?: () => void
@@ -72,6 +73,7 @@ export const LiveMicIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   projectName,
+  onNewDeck,
   onNewPlan,
   onOpenPlan,
   onSavePlan,
@@ -157,6 +159,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       label: 'Plan Checkpoints',
       onClick: () => onPlanHistory?.('history')
     },
+    ...(onNewDeck ? [{ id: 'new-slide-deck', label: 'New Slide Deck', onClick: onNewDeck }] : []),
     ...Object.entries(songActions).map(([id, label], index) => ({
       id,
       label,
