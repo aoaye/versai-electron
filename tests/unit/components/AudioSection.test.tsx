@@ -678,4 +678,12 @@ describe('AudioSection', () => {
     fireEvent.keyDown(preStageOption, { key: 'Enter' })
     expect(updateSettings).toHaveBeenCalledWith({ scriptureFollowAlongMode: 'pre-stage' })
   })
+
+  it('renders voice navigation cues toggle defaulting to off and updates settings', () => {
+    render(<AudioSection matchingIds={new Set(['voice-navigation-cues'])} />)
+    const toggle = screen.getByTestId('voice-navigation-cues-toggle')
+    expect(toggle).toHaveAttribute('data-state', 'unchecked')
+    fireEvent.click(toggle)
+    expect(updateSettings).toHaveBeenCalledWith({ voiceNavigationCuesEnabled: true })
+  })
 })

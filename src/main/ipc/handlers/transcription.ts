@@ -142,17 +142,17 @@ export function registerTranscriptionHandlers(): void {
   })
   let pendingPersistence = Promise.resolve()
   host.onHypothesis((rawHypothesis) => {
-    const hypothesis = applyHypothesisHotwordCorrection(
+    const edges = getVadPipeline().getSnapshot().recentEvents
+    const gapMs = precedingSpeechGapMs(edges, rawHypothesis.windowStartMs)
+    const corrected = applyHypothesisHotwordCorrection(
       rawHypothesis,
       host.getContext().mode === 'song',
       hotwordCorrector
     )
+    const hypothesis =
+      gapMs !== undefined ? { ...corrected, precedingSpeechGapMs: gapMs } : corrected
     broadcastHypothesis(hypothesis)
-    const edges = getVadPipeline().getSnapshot().recentEvents
-    const snap = stabilizer.ingest(
-      hypothesis,
-      precedingSpeechGapMs(edges, hypothesis.windowStartMs)
-    )
+    const snap = stabilizer.ingest(hypothesis, gapMs)
     if (snap) {
       broadcastStabilized(snap)
       if (snap.revision) {

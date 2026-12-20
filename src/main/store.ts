@@ -104,6 +104,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           autoAddLiveSuggestionsToAgenda: false,
           lyricTrackingDiagnosticsEnabled: false,
           scriptureFollowAlongMode: 'off',
+          voiceNavigationCuesEnabled: false,
           ltcEnabled: false,
           ltcAudioDeviceId: '',
           ltcChannelIndex: 0,
@@ -184,6 +185,9 @@ export function getAppSettings(): AppSettings {
           )
         }
       : {}),
+    ...(settings.voiceNavigationCuesEnabled !== undefined
+      ? { voiceNavigationCuesEnabled: settings.voiceNavigationCuesEnabled === true }
+      : {}),
     ...(settings.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(settings.customHotwords) }
       : {}),
@@ -260,6 +264,9 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
             patch.scriptureFollowAlongMode
           )
         }
+      : {}),
+    ...(patch.voiceNavigationCuesEnabled !== undefined
+      ? { voiceNavigationCuesEnabled: patch.voiceNavigationCuesEnabled === true }
       : {}),
     ...(patch.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(patch.customHotwords) }

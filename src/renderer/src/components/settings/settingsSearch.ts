@@ -613,6 +613,23 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ]
   },
   {
+    id: 'voice-navigation-cues',
+    section: 'ai',
+    label: 'Voice navigation cues',
+    keywords: [
+      'voice cue',
+      'voice command',
+      'hands free',
+      'next verse',
+      'previous verse',
+      'go back',
+      'jump to verse',
+      'chapter',
+      'navigation',
+      'scripture'
+    ]
+  },
+  {
     id: 'live-suggestion-diagnostics',
     section: 'ai',
     label: 'Diagnostics Mode',

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
+import { resolveAsrNumThreads } from './asrThreads'
 import { updateInferenceMetrics } from '../ml/inferenceDiagnostics'
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import { stripNonSpeechTags } from './nonWordGuard'
@@ -10,9 +11,7 @@ import { MIN_SECOND_PASS_SAMPLES, type SecondPassFinalizer } from './whisperSeco
 export const PARAKEET_DEFAULT_NUM_THREADS = 4
 
 export function dualPassParakeetThreads(cpuCount = cpus().length): number {
-  if (cpuCount <= 4) return 1
-  if (cpuCount <= 8) return 2
-  return Math.min(PARAKEET_DEFAULT_NUM_THREADS, Math.max(2, Math.floor(cpuCount / 4)))
+  return resolveAsrNumThreads('ultra', 'parakeet-second-pass', cpuCount)
 }
 export const PARAKEET_SILENCE_WINDOW_MIN_S = 11
 export const PARAKEET_SILENCE_WINDOW_MAX_S = 18

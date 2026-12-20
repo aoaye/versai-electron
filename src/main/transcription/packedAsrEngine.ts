@@ -13,6 +13,7 @@ import type {
   TranscriptionHypothesis
 } from '../../shared/transcription'
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
+import { resolveAsrNumThreads } from './asrThreads'
 import {
   dualPassParakeetThreads,
   findLowestEnergyCut,
@@ -366,7 +367,9 @@ export class PackedAsrEngine implements TranscriptionEngine {
         : 'auto'
 
     if (this.id === 'parakeet-tdt-en') {
-      const decoder = this.createParakeet(dir)
+      const decoder = this.createParakeet(dir, {
+        numThreads: resolveAsrNumThreads(config.performanceMode, 'parakeet-tdt-en')
+      })
       if (!decoder.isAvailable()) {
         decoder.dispose?.()
         throw new Error(
@@ -408,7 +411,11 @@ export class PackedAsrEngine implements TranscriptionEngine {
       (provider) =>
         new Constructor({
           featConfig: { sampleRate: AUDIO_SAMPLE_RATE, featureDim: 80 },
-          modelConfig: { ...architecture, numThreads: 2, provider },
+          modelConfig: {
+            ...architecture,
+            numThreads: resolveAsrNumThreads(config.performanceMode, this.id),
+            provider
+          },
           decodingMethod: 'greedy_search',
           enableEndpoint: false
         })
@@ -663,9 +670,9 @@ export class PackedAsrEngine implements TranscriptionEngine {
         if (generation !== this.sessionGeneration || sessionSignal.aborted) return
         const finalText = pass2Text || fallbackText
         if (finalText) {
-          this.emitSnapshot(finalText, true, snapshot)
+          this.emitSnapshot(finalText, true, snapshot, { pass: pass2Text ? 'pass2' : 'pass1' })
         } else if (emittedPass1) {
-          this.emitSnapshot('', true, snapshot, { allowEmpty: true })
+          this.emitSnapshot('', true, snapshot, { allowEmpty: true, pass: 'pass2' })
         }
       } finally {
         if (timer) clearTimeout(timer)
@@ -693,7 +700,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
     const parakeet = this.parakeet?.isAvailable() ? this.parakeet : undefined
     const { fullText, deltaText } = this.decodeOnline(remainder, true, hardReset, Boolean(parakeet))
     if (parakeet && !this.emittedPass1ForUtterance && deltaText) {
-      this.emit(deltaText, false)
+      this.emit(deltaText, false, { pass: 'pass1', isPass1Endpoint: true })
     }
     const utterancePcm = parakeet
       ? concatFloat32Arrays(this.utteranceFrames, this.samples)
@@ -749,18 +756,22 @@ export class PackedAsrEngine implements TranscriptionEngine {
     }
   }
 
-  private emit(text: string, final: boolean): void {
+  private emit(
+    text: string,
+    final: boolean,
+    meta?: { pass?: 'pass1' | 'pass2'; isPass1Endpoint?: boolean }
+  ): void {
     if (!text || (!final && this.partial === text)) return
     this.partial = text
     if (!final) this.emittedPass1ForUtterance = true
-    this.emitSnapshot(text, final, this.captureUtteranceSnapshot())
+    this.emitSnapshot(text, final, this.captureUtteranceSnapshot(), meta)
   }
 
   private emitSnapshot(
     text: string,
     final: boolean,
     snapshot: UtteranceSnapshot,
-    options?: { allowEmpty?: boolean }
+    options?: { allowEmpty?: boolean; pass?: 'pass1' | 'pass2'; isPass1Endpoint?: boolean }
   ): void {
     if (!text && !options?.allowEmpty) return
     const isOffline = !ASR_PACKS[this.id].streaming
@@ -778,6 +789,8 @@ export class PackedAsrEngine implements TranscriptionEngine {
       wallTimeMs: Date.now(),
       capturedStartMs: snapshot.capturedStartMs,
       capturedEndMs: snapshot.capturedEndMs,
+      ...(options?.pass ? { pass: options.pass } : {}),
+      ...(options?.isPass1Endpoint ? { isPass1Endpoint: true } : {}),
       hopMs: this.chunkMs > 0 ? this.chunkMs : snapshot.endMs - snapshot.startMs
     }
     for (const listener of this.listeners) listener(event)

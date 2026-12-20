@@ -106,6 +106,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     scriptureSnoozeSeconds,
     autoAddLiveSuggestionsToAgenda,
     scriptureFollowAlongMode,
+    voiceNavigationCuesEnabled,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
     ltcEnabled,
@@ -347,7 +348,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           show('live-retrieval-quality') ||
           show('scripture-snooze') ||
           show('live-suggestion-auto-agenda') ||
-          show('scripture-follow-along-mode')
+          show('scripture-follow-along-mode') ||
+          show('voice-navigation-cues')
         }
       >
         <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
@@ -582,6 +584,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
             </SelectContent>
           </Select>
         </SettingsRow>
+
+        <SettingsToggleRow
+          id="voice-navigation-cues"
+          visible={show('voice-navigation-cues')}
+          htmlFor="voice-navigation-cues-toggle"
+          label="Voice navigation cues"
+          tooltip='Allows spoken commands such as "next verse", "previous verse", "go back", "jump to verse 14", and "beginning/end of the chapter" only while a scripture slide is live. Short cues ("next", "move on") also require a speech pause (or recent verse reading when Follow-Along is enabled).'
+          checked={voiceNavigationCuesEnabled === true}
+          onCheckedChange={(checked) => {
+            void updateSettings({ voiceNavigationCuesEnabled: checked })
+          }}
+          testId="voice-navigation-cues-toggle"
+        />
       </SettingsGroup>
 
       <SettingsGroup

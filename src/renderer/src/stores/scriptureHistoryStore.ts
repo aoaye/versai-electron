@@ -21,6 +21,9 @@ export interface ScriptureHistoryStoreState {
   /** Reference label for the next verse pre-staged in Preview by follow-along (VRS-347). */
   preStagedNextRef: string | null
   setPreStagedNextRef: (ref: string | null) => void
+  /** Last timestamp when VRS-347 detected reading progress on the live verse (for VRS-348). */
+  lastVerseReadingAtMs: number | null
+  recordVerseReadingActivity: (atMs: number) => void
   /** Internal sync handler invoked by the presentationStore subscription. */
   recordLiveState: (
     liveSlides: ReturnType<typeof usePresentationStore.getState>['liveSlides'],
@@ -39,9 +42,14 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
   currentLiveChapterId: null,
   previousPassage: null,
   preStagedNextRef: null,
+  lastVerseReadingAtMs: null,
 
   setPreStagedNextRef: (ref) => {
     if (get().preStagedNextRef !== ref) set({ preStagedNextRef: ref })
+  },
+
+  recordVerseReadingActivity: (atMs) => {
+    set({ lastVerseReadingAtMs: atMs })
   },
 
   recordLiveState: (liveSlides, liveSlideId) => {
@@ -140,7 +148,8 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
       history: createPassageHistoryState(),
       currentLiveChapterId: null,
       previousPassage: null,
-      preStagedNextRef: null
+      preStagedNextRef: null,
+      lastVerseReadingAtMs: null
     })
   }
 }))

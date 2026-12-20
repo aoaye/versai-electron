@@ -122,6 +122,12 @@ export interface TranscriptionHypothesis {
   windowStartMs: number
   windowEndMs: number
   hopMs: number
+  /** VRS-348: indicates whether hypothesis is Pass 1 (fast action) or Pass 2 (reconciled). */
+  pass?: 'pass1' | 'pass2'
+  /** VRS-348: true for the immediate Pass-1 endpoint emitted before async Pass-2 finalization. */
+  isPass1Endpoint?: boolean
+  /** VRS-348: measured VAD speech gap preceding this utterance (ms). */
+  precedingSpeechGapMs?: number
 }
 
 export interface TranscriptionCapabilities {

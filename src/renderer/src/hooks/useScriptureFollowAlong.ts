@@ -2,73 +2,18 @@ import { useEffect, useRef } from 'react'
 import { extractScripturePassageKey } from '../../../shared/liveSuggestions/passageHistory'
 import { VerseFollowAlongTracker } from '../../../shared/liveSuggestions/verseFollowAlong'
 import { isScriptureSlide } from '../../../shared/scriptureSlide'
-import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
+import type { ProjectSlide } from '../../../shared/types'
 import { applyDoubleClickSlideLive } from '../live/goLiveSequences'
+import {
+  fetchNextVerseForSlide,
+  isLiveSongActive,
+  type FetchedScriptureVerse
+} from '../live/scriptureNavigation'
 import { useOutputStore } from '../stores/outputStore'
 import { usePresentationStore } from '../stores/presentationStore'
 import { useScriptureHistoryStore } from '../stores/scriptureHistoryStore'
-import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { buildScriptureSlidesFromCurrentSettings } from './useAlignedScriptureSlides'
-
-async function fetchNextVerseInfo(slide: ProjectSlide): Promise<{
-  verse: ScriptureVerseInfo
-  referenceLabel: string
-} | null> {
-  const api = window.api?.bible
-  if (!api?.getVersesByRange) return null
-  const extracted = extractScripturePassageKey(slide)
-  if (!extracted) return null
-
-  const { key } = extracted
-  const translationId = key.translationId || useSettingsStore.getState().primaryTranslationId
-  if (!translationId) return null
-
-  let bookNumber: number | null = key.bookNumber ?? null
-  if (!bookNumber && api.getBooks) {
-    try {
-      const booksRes = await api.getBooks(translationId)
-      if (booksRes.success && booksRes.data) {
-        const targetName = key.bookKey.toLowerCase()
-        const found = booksRes.data.find(
-          (b) =>
-            b.bookName.trim().toLowerCase() === targetName ||
-            (b.bookAbbreviation?.toLowerCase() ?? '') === targetName
-        )
-        bookNumber = found?.bookNumber ?? null
-      }
-    } catch {
-      return null
-    }
-  }
-  if (!bookNumber) return null
-
-  const nextVerseNumber = key.verseEnd + 1
-  try {
-    const res = await api.getVersesByRange(
-      translationId,
-      bookNumber,
-      key.chapter,
-      nextVerseNumber,
-      nextVerseNumber
-    )
-    if (!res.success || !res.data || res.data.length === 0) return null
-    const verse = res.data[0]!
-    return {
-      verse,
-      referenceLabel: `${verse.bookName} ${verse.chapter}:${verse.verse}`
-    }
-  } catch {
-    return null
-  }
-}
-
-function isLiveSongActive(): boolean {
-  const flow = useServiceFlowStore.getState()
-  if (!flow.liveId) return false
-  const liveItem = flow.items.find((item) => item.id === flow.liveId)
-  return liveItem?.type === 'song'
-}
 
 function isAdvanceStillValid(
   expectedSlideId: string,
@@ -95,7 +40,7 @@ export async function executeFollowAlongAdvance(params: {
   currentSlides: readonly ProjectSlide[]
   currentIndex: number
   currentSlide: ProjectSlide
-  fetchedNext: { verse: ScriptureVerseInfo; referenceLabel: string } | null
+  fetchedNext: FetchedScriptureVerse | null
 }): Promise<boolean> {
   const { mode, currentSlides, currentIndex, currentSlide, fetchedNext } = params
   const hasNextInDeck = currentIndex >= 0 && currentIndex < currentSlides.length - 1
@@ -178,7 +123,7 @@ export function useScriptureFollowAlong(): void {
 
   const trackerRef = useRef<VerseFollowAlongTracker | null>(null)
   const lastCommittedRef = useRef('')
-  const fetchedNextRef = useRef<{ verse: ScriptureVerseInfo; referenceLabel: string } | null>(null)
+  const fetchedNextRef = useRef<FetchedScriptureVerse | null>(null)
   const preStagedForSlideIdRef = useRef<string | null>(null)
   const advancingRef = useRef(false)
 
@@ -230,7 +175,7 @@ export function useScriptureFollowAlong(): void {
     if (nextInDeck) return
 
     let cancelled = false
-    void fetchNextVerseInfo(activeSlide).then((fetched) => {
+    void fetchNextVerseForSlide(activeSlide).then((fetched) => {
       if (cancelled || !fetched) return
       fetchedNextRef.current = fetched
       if (tracker.getAnchorSlideId() === activeSlide.id) {
@@ -276,6 +221,9 @@ export function useScriptureFollowAlong(): void {
         provisionalTail: snapshot.display.provisionalTail,
         nowMs: Date.now()
       })
+      if (decision.tailCoverage >= 0.6) {
+        useScriptureHistoryStore.getState().recordVerseReadingActivity(Date.now())
+      }
       if (decision.action !== 'advance') return
 
       // Immediately clear anchor to prevent double-advance while async build/transition runs.

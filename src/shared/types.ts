@@ -531,6 +531,11 @@ export interface AppSettings {
    * Separate from semantic-search `auto_display_scripture` automation. Default 'off'.
    */
   scriptureFollowAlongMode?: import('./liveSuggestions/verseFollowAlong').ScriptureFollowAlongMode
+  /**
+   * Opt-in context-gated voice navigation cues when a scripture slide is live (VRS-348).
+   * Default false.
+   */
+  voiceNavigationCuesEnabled?: boolean
   /** Dev lyric-tracking diagnostics panel (VRS-169). Default false. */
   lyricTrackingDiagnosticsEnabled?: boolean
   /**
