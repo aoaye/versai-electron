@@ -1,5 +1,93 @@
 import { Keyboard, Snowflake, Eraser, ImageSquare, Moon } from '@phosphor-icons/react'
 import React from 'react'
+import { getScriptureAutomationSuppression } from '../../../../shared/liveSuggestions/scriptureAutomationExecutor'
+import { matchShortcut } from '../../../../shared/keyboardShortcuts'
+import { useSettingsStore } from '../../stores/settingsStore'
+
+function PauseScripture({ binding }: { binding: string }): React.JSX.Element {
+  const pause = getScriptureAutomationSuppression()
+  const [label, setLabel] = React.useState(() => pause.pauseLabel(Date.now()))
+  const refresh = React.useCallback(() => setLabel(pause.pauseLabel(Date.now())), [pause])
+  const start = React.useCallback(() => {
+    pause.press(Date.now())
+    refresh()
+  }, [pause, refresh])
+  const stop = React.useCallback(
+    (cancel = false) => {
+      pause.release(Date.now(), useSettingsStore.getState().scriptureSnoozeSeconds ?? 15, cancel)
+      refresh()
+    },
+    [pause, refresh]
+  )
+  React.useEffect(() => {
+    let code = ''
+    const down = (e: KeyboardEvent): void => {
+      if (
+        e.repeat ||
+        e.defaultPrevented ||
+        (e.target instanceof Element &&
+          e.target.closest('input,textarea,[contenteditable=true],[role=dialog]')) ||
+        !matchShortcut(e, binding)
+      )
+        return
+      e.preventDefault()
+      code = e.code
+      start()
+    }
+    const up = (e: KeyboardEvent): void => {
+      if (code && code === e.code) {
+        code = ''
+        stop()
+      }
+    }
+    const cancel = (): void => {
+      code = ''
+      stop(true)
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', cancel)
+      cancel()
+    }
+  }, [binding, start, stop])
+  React.useEffect(() => {
+    if (label === 'Pause Auto-Live') return
+    const timer = setInterval(refresh, 200)
+    return () => clearInterval(timer)
+  }, [label, refresh])
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      title={
+        'Hold to pause automatic scripture display or tap to snooze. Tap again to resume (' +
+        binding +
+        ')'
+      }
+      aria-pressed={label !== 'Pause Auto-Live'}
+      onPointerDown={(e) => {
+        if (e.button === 0) {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          start()
+        }
+      }}
+      onPointerUp={() => stop()}
+      onPointerCancel={() => stop(true)}
+      onClick={(e) => {
+        if (!e.detail) {
+          start()
+          stop()
+        }
+      }}
+    >
+      {label}
+    </Button>
+  )
+}
 import type { KeyboardShortcuts, OutputProfile } from '../../../../shared/types'
 import { mergeWithDefaults } from '../../../../shared/keyboardShortcuts'
 import { Button } from '../ui'
@@ -123,6 +211,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         <Keyboard size={16} aria-hidden />
         <span className="hidden lg:inline">Shortcuts</span>
       </Button>
+      <PauseScripture binding={mergeWithDefaults(shortcuts).suppressScripture ?? ''} />
       <div
         role="group"
         aria-label="Live output controls"

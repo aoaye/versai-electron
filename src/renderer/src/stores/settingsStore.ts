@@ -156,6 +156,7 @@ export interface SettingsState {
   transcriptRetentionMode: import('../../../shared/serviceTranscript').TranscriptRetentionMode
   transcriptRetentionDays: number
   transcriptRetentionMaxMb: number
+  scriptureSnoozeSeconds: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
   autoAddLiveSuggestionsToAgenda: boolean
@@ -312,6 +313,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   transcriptRetentionMode: 'OFF',
   transcriptRetentionDays: 30,
   transcriptRetentionMaxMb: 100,
+  scriptureSnoozeSeconds: 15,
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
@@ -593,6 +595,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           typeof res.data.transcriptRetentionMaxMb === 'number'
             ? Math.max(0, res.data.transcriptRetentionMaxMb)
             : 100,
+        scriptureSnoozeSeconds: res.data.scriptureSnoozeSeconds ?? 15,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         autoAddLiveSuggestionsToAgenda: res.data.autoAddLiveSuggestionsToAgenda === true,

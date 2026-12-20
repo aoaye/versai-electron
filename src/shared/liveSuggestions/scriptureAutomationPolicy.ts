@@ -28,6 +28,9 @@ export interface ScriptureAutomationPolicyInput {
   score?: number | null
   semanticOutcome?: SemanticOutcome | null
   retrievalPartialSemantic?: boolean
+  outputMode?: string
+  isFrozen?: boolean
+  explicitCitation?: boolean
   suppressionActive?: boolean
   /** Auto-display: Preview already holds this suggestion. */
   previewMatchesCandidate?: boolean
@@ -115,6 +118,12 @@ export function evaluateScriptureAutomationDecision(
     return { ...base, allow: false, reason: 'service_inactive' }
   }
 
+  if (input.action === 'auto_display') {
+    if (input.outputMode !== 'live' || input.isFrozen !== false)
+      return { ...base, allow: false, reason: 'output_protected' }
+    if (input.explicitCitation !== true)
+      return { ...base, allow: false, reason: 'citation_required' }
+  }
   if (input.suppressionActive === true) {
     return { ...base, allow: false, reason: 'manual_suppression' }
   }

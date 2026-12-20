@@ -96,6 +96,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     recordingMaxGb,
     transcriptRetentionMode,
     transcriptRetentionDays,
+    scriptureSnoozeSeconds,
     autoAddLiveSuggestionsToAgenda,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
@@ -322,6 +323,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           show('transcript-display-polish') ||
           show('live-transcription-backend') ||
           show('live-retrieval-quality') ||
+          show('scripture-snooze') ||
           show('live-suggestion-auto-agenda')
         }
       >
@@ -435,6 +437,26 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           ) : null}
         </SettingsRow>
 
+        <SettingsRow id="scripture-snooze" visible={show('scripture-snooze')}>
+          <span>Auto-Live pause duration</span>
+          <Select
+            value={String(scriptureSnoozeSeconds ?? 15)}
+            onValueChange={(value) =>
+              void updateSettings({ scriptureSnoozeSeconds: Number(value) })
+            }
+          >
+            <SelectTrigger aria-label="Auto-Live pause duration">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[5, 10, 15, 30, 60].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n} seconds
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
         <SettingsToggleRow
           id="live-suggestion-auto-agenda"
           visible={show('live-suggestion-auto-agenda')}

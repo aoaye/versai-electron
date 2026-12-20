@@ -22,7 +22,13 @@ export function tryExecuteScriptureAutomation(
   input: ScriptureAutomationPolicyInput,
   hooks: ScriptureAutomationExecutorHooks = {}
 ): ScriptureAutomationDecision {
-  const decision = evaluateScriptureAutomationDecision(input)
+  const evaluate = (): ScriptureAutomationDecision =>
+    evaluateScriptureAutomationDecision({
+      ...input,
+      suppressionActive:
+        input.suppressionActive || getScriptureAutomationSuppression().isActive(Date.now())
+    })
+  const decision = evaluate()
   hooks.onDecision?.(decision)
   if (!decision.allow) return decision
 
@@ -38,7 +44,7 @@ export function tryExecuteScriptureAutomation(
   }
 
   // Re-check immediately before mutating presentation (stale race guard).
-  const revalidated = evaluateScriptureAutomationDecision(input)
+  const revalidated = evaluate()
   if (!revalidated.allow) {
     hooks.onDecision?.(revalidated)
     return revalidated
@@ -57,13 +63,30 @@ export function tryExecuteScriptureAutomation(
  */
 export class ScriptureAutomationSuppression {
   private untilMs = 0
+  private heldSince: number | null = null
+  private snoozeUntil = 0
+  press(now: number): void {
+    this.heldSince ??= now
+  }
+  release(now: number, seconds: number, cancel = false): void {
+    if (this.heldSince == null) return
+    if (!cancel && now - this.heldSince < 350)
+      this.snoozeUntil = this.snoozeUntil > now ? 0 : now + seconds * 1000
+    this.heldSince = null
+  }
+  pauseLabel(now: number): string {
+    if (this.heldSince != null) return 'Paused'
+    return this.snoozeUntil > now
+      ? 'Paused ' + Math.ceil((this.snoozeUntil - now) / 1000) + 's'
+      : 'Pause Auto-Live'
+  }
 
   suppress(nowMs: number, windowMs = SCRIPTURE_AUTOMATION_SUPPRESSION_MS): void {
     this.untilMs = Math.max(this.untilMs, nowMs + windowMs)
   }
 
   isActive(nowMs: number): boolean {
-    return nowMs < this.untilMs
+    return this.heldSince != null || nowMs < this.snoozeUntil || nowMs < this.untilMs
   }
 
   clear(): void {

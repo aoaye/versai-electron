@@ -17,6 +17,9 @@ const healthySelect: ScriptureAutomationPolicyInput = {
   policyVersion: SCRIPTURE_AUTOMATION_POLICY_VERSION,
   automationLevel: 'auto_select_scripture',
   serviceActive: true,
+  outputMode: 'live',
+  isFrozen: false,
+  explicitCitation: true,
   origin: 'live-detection',
   candidateId: 'JHN.3.16',
   candidateVisible: true,
@@ -103,6 +106,41 @@ describe('scripture automation policy fail-closed inputs (simulated PASS)', () =
     )
   })
 
+  it('protects all screen modes and unreferenced quotes', () => {
+    for (const override of [
+      { outputMode: 'clear' },
+      { outputMode: 'blackout' },
+      { outputMode: 'logo' },
+      { isFrozen: true },
+      { explicitCitation: false }
+    ]) {
+      expect(
+        tryExecuteScriptureAutomation({
+          ...healthySelect,
+          action: 'auto_display',
+          automationLevel: 'auto_display_scripture',
+          previewMatchesCandidate: true,
+          ...override
+        }).allow
+      ).toBe(false)
+    }
+  })
+  it('distinguishes holds, timed taps and cancellation', () => {
+    const s = getScriptureAutomationSuppression()
+    s.press(0)
+    expect(s.isActive(500)).toBe(true)
+    s.release(600, 15)
+    expect(s.isActive(601)).toBe(false)
+    s.press(700)
+    s.release(750, 15)
+    expect(s.isActive(15749)).toBe(true)
+    expect(s.isActive(15750)).toBe(false)
+    s.press(16000)
+    s.release(16003, 15)
+    s.press(16010)
+    s.release(16020, 15)
+    expect(s.isActive(16021)).toBe(false)
+  })
   it('requires Preview match for auto-display and uses Take hook only', () => {
     const cuePreview = jest.fn()
     const takeLive = jest.fn()

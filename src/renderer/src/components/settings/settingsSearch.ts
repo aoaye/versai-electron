@@ -569,6 +569,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['automation', 'import', 'export', 'bundle', 'review']
   },
   {
+    id: 'scripture-snooze',
+    section: 'ai',
+    label: 'Auto-Live pause duration',
+    keywords: ['snooze', 'scripture', 'suppress']
+  },
+  {
     id: 'live-suggestion-auto-agenda',
     section: 'ai',
     label: 'Auto-add accepted suggestions to Agenda',

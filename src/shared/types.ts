@@ -307,6 +307,7 @@ export interface KeyboardShortcuts {
   jumpSlide8: string
   jumpSlide9: string
   goLive: string
+  suppressScripture: string
   freeze: string
   blackout: string
   logo: string
@@ -508,6 +509,7 @@ export interface AppSettings {
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
   /** Live suggestion automation ladder (VRS-147 / VRS-217). Only suggestions_only is enabled until calibration PASS. */
+  scriptureSnoozeSeconds?: number
   automationLevel?:
     | 'suggestions_only'
     | 'auto_select_slides'
