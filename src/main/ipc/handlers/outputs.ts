@@ -1,3 +1,4 @@
+import { rememberBrowserStage } from '../../localControl/browserStage'
 import { ipcMain } from 'electron'
 import {
   createAudienceWindow,
@@ -45,6 +46,7 @@ export function registerOutputHandlers(): void {
 
   ipcMain.on('stage:sync-route-payload', (_event, routeId: string, payload) => {
     if (typeof routeId !== 'string' || !routeId) return
+    if (routeId === PRIMARY_STAGE_ROUTE_ID) rememberBrowserStage(payload)
     syncStageRoutePayload(routeId, payload)
   })
 

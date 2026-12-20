@@ -645,6 +645,8 @@ export interface SongWithTags {
 }
 
 export interface StagePayload {
+  browserFrozen?: boolean
+  browserStage?: { next: string; key: string; chords: string[][] }
   /** Route instance this payload targets (VRS-177). */
   routeId: string
   routeName?: string
