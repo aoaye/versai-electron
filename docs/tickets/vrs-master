@@ -2109,41 +2109,41 @@ contending iGPUs, and Windows GPU/iGPU packaged verification so NVIDIA, AMD, and
 
 [Service plan architecture](../service-plan-architecture.md) · [Web architecture proposal](../web-architecture.md)
 
-### VRS-383 — Consolidate plan ownership and recovery validation
+### VRS-383 — Consolidate plan ownership and recovery validation (Complete)
 
 Migration 0037 removed the duplicate service tables. JSON plan files and recovery slots still checked items and slides differently. [Scope and checks](vrs-383.md)
 
-### VRS-384 — Undo Agenda items and slides together
+### VRS-384 — Undo Agenda items and slides together (Complete)
 
 The Agenda store keeps item history separately from slides. This replaces VRS-085. [Scope and checks](vrs-384.md)
 
-### VRS-385 — Edit one occurrence, the service or the library safely
+### VRS-385 — Edit one occurrence, the service or the library safely (Complete)
 
 Library reconciliation can replace active slides. Repeated songs may require distinct arrangements. [Scope and checks](vrs-385.md)
 
-### VRS-386 — Duplicate services and restore named checkpoints
+### VRS-386 — Duplicate services and restore named checkpoints (Complete)
 
 Rotating recovery slots expire and do not give operators durable restore points. [Scope and checks](vrs-386.md)
 
-### VRS-387 — Define a versioned offline service package
+### VRS-387 — Define a versioned offline service package (Complete)
 
 Plan JSON can contain machine-local references. Existing backup and managed-content formats serve other purposes. [Scope and checks](vrs-387.md)
 
-### VRS-388 — Collect and export service dependencies
+### VRS-388 — Collect and export service dependencies (Complete)
 
 Slide imagery, fonts, decks, media and translations may be absent from another computer. [Scope and checks](vrs-388.md)
 
-### VRS-389 — Inspect, run and import portable services
+### VRS-389 — Inspect, run and import portable services (Complete)
 
 A visiting operator should be able to run a package without changing the host library. [Scope and checks](vrs-389.md)
 
-### VRS-390 — Check dependencies and repair missing service assets
+### VRS-390 — Check dependencies and repair missing service assets (Complete)
 
 The current production preflight checks equipment. Individual service dependencies need actionable diagnostics. [Scope and checks](vrs-390.md)
 
 ### VRS-391 — Verify offline service handoff and recovery
 
-Single-machine saves cannot demonstrate portability. [Scope and checks](vrs-391.md)
+[Automated results and physical transfer procedure](logs/vrs-391-log.md) · [Scope and checks](vrs-391.md)
 
 ---
 
