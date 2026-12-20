@@ -124,6 +124,7 @@ import type { WorkspacePanelId } from '../../shared/workspacePanels'
 import { WORKSPACE_PANEL_IDS } from '../../shared/workspacePanels'
 import type { WorkspaceLayoutSnapshot } from '../../shared/workspaceLayoutSnapshot'
 import {
+  BUILTIN_WORKFLOW_PRESETS,
   createBuiltinWorkflowLayoutSnapshot,
   type BuiltinWorkflowPresetId
 } from '../../shared/workspaceLayoutPresets'
@@ -469,6 +470,7 @@ function App(): React.JSX.Element {
     resetWorkspaceLayout,
     workspaceLayout,
     workspaceUserPresets,
+    workspaceLayoutLocked,
     activeWorkflowPresetId,
     setActiveWorkflowPresetId,
     saveWorkspaceUserPreset,
@@ -484,7 +486,13 @@ function App(): React.JSX.Element {
     outputs
   } = useSettingsStore()
 
+  const layoutProtected = useCallback((): boolean => {
+    if (!useSettingsStore.getState().workspaceLayoutLocked) return false
+    toast('Unlock the workspace to change its layout.', 'info')
+    return true
+  }, [toast])
   const handleResetWorkspaceLayout = useCallback(() => {
+    if (layoutProtected()) return
     void (async () => {
       const confirmed = window.confirm(
         'Reset workspace layout to the default arrangement? Your project, Preview, Live, and other settings are not changed.'
@@ -501,15 +509,12 @@ function App(): React.JSX.Element {
       void resetWorkspaceLayout()
       setEditorFocusActive(false)
     })()
-  }, [resetWorkspaceLayout, setActiveWorkflowPresetId])
+  }, [layoutProtected, resetWorkspaceLayout, setActiveWorkflowPresetId])
   const handleWorkspaceLayoutSnapshotChange = useCallback(
     (snapshot: WorkspaceLayoutSnapshot) => {
-      if (snapshot.presetOrigin === 'custom') {
-        void setActiveWorkflowPresetId(null)
-      }
       void updateWorkspaceLayout(snapshot)
     },
-    [updateWorkspaceLayout, setActiveWorkflowPresetId]
+    [updateWorkspaceLayout]
   )
   const handleWorkspacePopoutsMetaChange = useCallback(
     (popouts: WorkspacePopoutPersistedMeta[]) => {
@@ -531,16 +536,18 @@ function App(): React.JSX.Element {
   })
   const handleApplyBuiltinWorkflowPreset = useCallback(
     (presetId: BuiltinWorkflowPresetId) => {
+      if (layoutProtected()) return
       const snapshot = createBuiltinWorkflowLayoutSnapshot(presetId)
       dockviewControllerRef.current?.applyLayoutSnapshot(snapshot)
       void updateWorkspaceLayout(snapshot)
       void setActiveWorkflowPresetId(presetId)
       setEditorFocusActive(false)
     },
-    [updateWorkspaceLayout, setActiveWorkflowPresetId]
+    [layoutProtected, updateWorkspaceLayout, setActiveWorkflowPresetId]
   )
   const handleApplyUserWorkflowPreset = useCallback(
     (presetId: string) => {
+      if (layoutProtected()) return
       const preset = workspaceUserPresets.find((p) => p.id === presetId)
       if (!preset) return
       dockviewControllerRef.current?.applyLayoutSnapshot(preset.snapshot)
@@ -553,8 +560,16 @@ function App(): React.JSX.Element {
       void setActiveWorkflowPresetId(presetId)
       setEditorFocusActive(false)
     },
-    [workspaceUserPresets, updateWorkspaceLayout, setActiveWorkflowPresetId]
+    [layoutProtected, workspaceUserPresets, updateWorkspaceLayout, setActiveWorkflowPresetId]
   )
+  const userBaseline = workspaceUserPresets.find((p) => p.id === activeWorkflowPresetId)
+  const builtinBaseline =
+    BUILTIN_WORKFLOW_PRESETS.find((p) => p.id === activeWorkflowPresetId) ??
+    BUILTIN_WORKFLOW_PRESETS[0]
+  const handleRestorePreset = (): void => {
+    if (userBaseline) handleApplyUserWorkflowPreset(userBaseline.id)
+    else handleApplyBuiltinWorkflowPreset(builtinBaseline.id)
+  }
   const handleSaveWorkflowPreset = useCallback(() => {
     const snapshot = dockviewControllerRef.current?.captureWorkingLayoutSnapshot()
     if (!snapshot) {
@@ -620,10 +635,10 @@ function App(): React.JSX.Element {
   const handleToggleOutput = useCallback(() => {
     const controller = dockviewControllerRef.current
     if (!controller) return
+    if (layoutProtected()) return
     setOutputPreviewVisible(controller.toggleOutputPreview())
     setEditorFocusActive(false)
-    void setActiveWorkflowPresetId(null)
-  }, [setActiveWorkflowPresetId])
+  }, [layoutProtected])
   const handleToggleEditorFocus = useCallback(() => {
     const controller = dockviewControllerRef.current
     if (!controller) return
@@ -2338,9 +2353,15 @@ function App(): React.JSX.Element {
             />
           }
           onOpenSettings={() => setIsSettingsModalOpen(true)}
-          onOpenAudioSettings={() => {
-            setSettingsSection('audio')
-            setIsSettingsModalOpen(true)
+          layoutLocked={workspaceLayoutLocked}
+          onToggleLayoutLock={() =>
+            void updateSettings({ workspaceLayoutLocked: !workspaceLayoutLocked })
+          }
+          presetName={userBaseline?.name ?? builtinBaseline.title}
+          onRestorePreset={handleRestorePreset}
+          onToggleTranscript={() => {
+            if (!liveTranscriptVisible) void updateSettings({ liveTranscriptVisible: true })
+            dockviewControllerRef.current?.toggleTranscript()
           }}
           onOpenAbout={() => {
             setSettingsSection('about')
@@ -2467,6 +2488,7 @@ function App(): React.JSX.Element {
             )}
             {settingsHydrated ? (
               <DockviewWorkspace
+                locked={workspaceLayoutLocked}
                 liveTranscriptVisible={liveTranscriptVisible}
                 layoutSnapshot={workspaceLayout}
                 onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}

@@ -179,7 +179,8 @@
       "steps": [
         "Open the Workspace menu and choose Library. A hidden panel is marked (hidden) in that menu.",
         "Choose Songs or Scriptures in the Library.",
-        "For a simpler preparation view, choose Workspace › Planning & Editing. Choose Workspace › Default / Live Operation to return to the standard layout. To reset the layout, use Workspace › Reset Workspace Layout… and review the confirmation."
+        "For a simpler preparation view, choose Workspace › Planning & Editing. Choose Workspace › Default / Live Operation to return to the standard layout. The checkmark identifies the selected layout.",
+        "Use the lock in the title bar to prevent dragging, resizing or closing panels. Unlock to make changes. The arrow beside the lock restores the selected preset. Workspace › Reset Workspace Layout… restores the factory layout after confirmation."
       ],
       "action": "songs",
       "actionLabel": "Open Songs"
@@ -205,7 +206,7 @@
       "keywords": ["transcription", "captions", "speech", "mic", "microphone", "audio", "sound"],
       "path": "Workspace › Live transcript",
       "steps": [
-        "Choose Workspace › Live transcript to reveal the transcript panel.",
+        "Choose Workspace › Live transcript to reveal the transcript panel. During capture, click the red microphone in the title bar to show or hide the transcript without stopping capture.",
         "Choose Start transcription to follow speech. Stop transcription pauses live suggestions and audio timecode. Service recording continues independently. Hiding the panel leaves transcription unchanged.",
         "Choose Suggestions to dock scripture matches separately. Hide the Suggestions panel to return matches to Transcript.",
         "Open Settings and choose Audio & recording to check the input device. Choose AI & intelligence for transcription quality and spoken language."
