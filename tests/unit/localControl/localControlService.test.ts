@@ -1,3 +1,5 @@
+import { rememberBrowserStage } from '../../../src/main/localControl/browserStage'
+import type { StagePayload } from '../../../src/shared/types'
 import { waitMessage } from './waitMessage'
 import { createServer } from 'http'
 import WebSocket from 'ws'
@@ -217,6 +219,45 @@ describe('LocalControlService', () => {
     await service.applySettings({ enabled: false, port })
     expect(pairing.getActive()).toBeNull()
     expect(service.getStatus().listening).toBe(false)
+  })
+
+  it('restricts browser stage content and controls to explicit device roles', async () => {
+    const service = getLocalControlService()
+    const port = await freePort()
+    await service.applySettings({ enabled: true, port })
+    const address = 'http://127.0.0.1:' + port
+    expect(await (await fetch(address + '/stage')).text()).toContain('VersAI Stage')
+    const script = await (await fetch(address + '/stage.js')).text()
+    expect(script).toContain('stage.current')
+    rememberBrowserStage({
+      liveOutputText: 'Test slide',
+      browserStage: { next: 'Next line', key: 'D', chords: [['D', 'G']] },
+      activeLiveSlide: { notes: 'PRIVATE' }
+    } as unknown as StagePayload)
+    const ws = await openClient(port)
+    await hello(ws)
+    const request = JSON.stringify({
+      v: 1,
+      type: 'query',
+      id: 's',
+      queryId: 'stage.current',
+      params: { numbers: true }
+    })
+    ws.send(request)
+    expect(await waitMessage(ws)).toMatchObject({ type: 'auth_required' })
+    await pairAndAuth(ws, ['browser_stage'])
+    ws.send(request)
+    const feed = await waitMessage(ws)
+    expect(feed).toMatchObject({
+      values: { text: 'Test slide', next: 'Next line', chords: '1   4' }
+    })
+    expect(JSON.stringify(feed)).not.toContain('PRIVATE')
+    ws.send(JSON.stringify({ v: 1, type: 'command', id: 'n', commandId: 'live.next' }))
+    expect(await waitMessage(ws)).toMatchObject({ type: 'auth_required' })
+    rememberBrowserStage({ isBlackout: true, liveOutputText: 'Test slide' } as StagePayload)
+    ws.send(request)
+    expect(await waitMessage(ws)).toMatchObject({ values: { text: '', next: '', chords: '' } })
+    ws.close()
   })
 
   it('does not listen when disabled', async () => {
