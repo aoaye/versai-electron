@@ -1,3 +1,4 @@
+import { clipTime, type Clip } from '../../../shared/clip'
 import { create } from 'zustand'
 import { mediaPathsMatch } from '../../../shared/mediaPath'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
@@ -11,6 +12,7 @@ export interface MediaPlaybackState {
   isMuted: boolean
   isLooping: boolean
   /** Bumped on explicit seeks so followers force-sync even for small deltas */
+  clip?: Clip
   seekEpoch: number
 }
 
@@ -24,6 +26,8 @@ export const createDefaultPlayback = (): MediaPlaybackState => ({
 })
 
 export interface MediaState {
+  clips: Map<string, Clip>
+  configureClip: (clip?: Clip) => void
   activeCategory: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
   currentFolderId: string | null
   folders: MediaFolder[]
@@ -103,9 +107,11 @@ function isPreviewSyncedWithLive(
 function initialPlayback(state: MediaState, path: string, preview: boolean): MediaPlaybackState {
   const match = (item: MediaInfo): boolean => mediaPathsMatch(item.filePath, path)
   const item = state.mediaList.find(match) ?? state.recentUploads.find(match)
+  const clip = state.clips?.get(path)
   const background = item?.mediaType === 'background'
   return {
     ...createDefaultPlayback(),
+    ...(clip ? { clip, currentTime: clip.start } : {}),
     isLooping: item?.loop != null ? Boolean(item.loop) : background,
     isMuted: preview || background
   }
@@ -126,6 +132,24 @@ async function commitMediaChange(
 }
 
 export const useMediaStore = create<MediaState>((set, get) => ({
+  clips: new Map(),
+  configureClip: (clip) =>
+    set((state) => {
+      if (!state.previewBackgroundMedia || isPreviewSyncedWithLive(state)) return state
+      const clips = new Map(state.clips)
+      if (clip) clips.set(state.previewBackgroundMedia, clip)
+      else clips.delete(state.previewBackgroundMedia)
+      return {
+        clips,
+        playback: {
+          ...state.playback,
+          clip,
+          currentTime: clip?.start ?? 0,
+          seekEpoch: state.playback.seekEpoch + 1,
+          isPlaying: false
+        }
+      }
+    }),
   activeCategory: 'loops',
   currentFolderId: null,
   folders: [],
@@ -402,7 +426,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
 
   seekPlayback: (time) =>
     set((state) => {
-      const nextTime = Math.max(0, time)
+      const nextTime = clipTime(time, state.playback.clip)
       const nextPlayback = {
         ...state.playback,
         currentTime: nextTime,
@@ -420,7 +444,12 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         : { playback: nextPlayback }
     }),
 
-  togglePlaybackPlaying: () => get().setPlayback({ isPlaying: !get().playback.isPlaying }),
+  togglePlaybackPlaying: () => {
+    const p = get().playback
+    if (!p.isPlaying && p.clip && p.currentTime >= p.clip.end - 0.001)
+      get().seekPlayback(p.clip.start)
+    get().setPlayback({ isPlaying: !p.isPlaying })
+  },
   togglePlaybackMuted: () => get().setPlayback({ isMuted: !get().playback.isMuted }),
   togglePlaybackLooping: () => get().setPlayback({ isLooping: !get().playback.isLooping }),
 
@@ -434,7 +463,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
 
   seekLivePlayback: (time) =>
     set((state) => {
-      const nextTime = Math.max(0, time)
+      const nextTime = clipTime(time, state.livePlayback.clip)
       const nextLive = {
         ...state.livePlayback,
         currentTime: nextTime,
@@ -452,8 +481,12 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         : { livePlayback: nextLive }
     }),
 
-  toggleLivePlaybackPlaying: () =>
-    get().setLivePlayback({ isPlaying: !get().livePlayback.isPlaying }),
+  toggleLivePlaybackPlaying: () => {
+    const p = get().livePlayback
+    if (!p.isPlaying && p.clip && p.currentTime >= p.clip.end - 0.001)
+      get().seekLivePlayback(p.clip.start)
+    get().setLivePlayback({ isPlaying: !p.isPlaying })
+  },
   toggleLivePlaybackMuted: () => get().setLivePlayback({ isMuted: !get().livePlayback.isMuted }),
   toggleLivePlaybackLooping: () =>
     get().setLivePlayback({ isLooping: !get().livePlayback.isLooping })

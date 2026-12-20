@@ -487,6 +487,19 @@ const api: VersaiAPI = {
       }
     }
   },
+  production: {
+    send: (to, layers) => ipcRenderer.invoke('production:send', to, layers),
+    listen: (callback) => {
+      const handler = (
+        _: Electron.IpcRendererEvent,
+        layers: import('../shared/production').Layers
+      ): void => callback(layers)
+      ipcRenderer.on('production:update', handler)
+      return () => {
+        ipcRenderer.removeListener('production:update', handler)
+      }
+    }
+  },
   audience: {
     sendSyncPayload: (payload) => ipcRenderer.send('audience:sync-payload', payload),
     onSyncPayload: (callback: (payload: AudiencePayload) => void): (() => void) => {
@@ -835,7 +848,10 @@ const api: VersaiAPI = {
 if (process.contextIsolated && process.isMainFrame) {
   const role = process.argv.find((arg) => arg.startsWith('--versai-output='))?.split('=')[1]
   if (role === 'audience' || role === 'stage' || role === 'stream') {
-    contextBridge.exposeInMainWorld('api', { [role]: { onSyncPayload: api[role].onSyncPayload } })
+    contextBridge.exposeInMainWorld('api', {
+      [role]: { onSyncPayload: api[role].onSyncPayload },
+      ...(role === 'stage' ? {} : { production: { listen: api.production!.listen } })
+    })
   } else if (role === undefined) {
     const { electron, chrome, node } = process.versions
     contextBridge.exposeInMainWorld('electron', {

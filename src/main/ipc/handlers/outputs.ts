@@ -1,7 +1,9 @@
 import { rememberBrowserStage } from '../../localControl/browserStage'
+import { z } from 'zod'
 import { ipcMain } from 'electron'
 import {
   createAudienceWindow,
+  getMainWindow,
   getAudienceWindow,
   createStageRouteWindow,
   closeStageRouteWindow,
@@ -18,6 +20,32 @@ import {
 } from '../../entitlements/stageCapabilityGate'
 
 export function registerOutputHandlers(): void {
+  const schema = z
+    .object({
+      image: z
+        .string()
+        .max(250000)
+        .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/)
+        .optional(),
+      inset: z.boolean().optional(),
+      notice: z.string().max(120).optional()
+    })
+    .strict()
+  ipcMain.handle('production:send', (event, to, data) => {
+    const operator = getMainWindow()
+    if (
+      !operator ||
+      operator.isDestroyed() ||
+      event.sender !== operator.webContents ||
+      event.senderFrame !== operator.webContents.mainFrame
+    )
+      return false
+    const win = to === 'Audience' ? getAudienceWindow() : to === 'Stream' ? getStreamWindow() : null
+    const frame = schema.safeParse(data)
+    if (!win || win.isDestroyed() || !frame.success) return false
+    win.webContents.send('production:update', frame.data)
+    return true
+  })
   ipcMain.on('audience:sync-payload', (_event, payload) => {
     const audienceWindow = getAudienceWindow()
     if (audienceWindow && !audienceWindow.isDestroyed()) {

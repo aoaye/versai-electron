@@ -605,6 +605,8 @@ export interface AudiencePayload {
   /** True when another window/engine (operator routing or Audience) owns program audio. */
   muteProgramAudio?: boolean
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number
@@ -681,6 +683,8 @@ export interface StagePayload {
   /** Precomputed widget selector results keyed by widget id. */
   widgetData: import('./stageProfiles/types').StageWidgetDataMap
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number
@@ -708,6 +712,8 @@ export interface StreamPayload {
   /** True when another window/engine (operator routing or Audience) owns program audio. */
   muteProgramAudio?: boolean
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number

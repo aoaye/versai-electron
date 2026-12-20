@@ -120,7 +120,7 @@ export const OutputPreview: React.FC = () => {
     const el = e.currentTarget
     const live = role === 'live'
     const clock = live ? livePlayback : playback
-    el.loop = clock.isLooping
+    el.loop = !clock.clip && clock.isLooping
     el.muted = !live || muteLiveMonitor || clock.isMuted
     try {
       el.currentTime = clock.currentTime
@@ -145,7 +145,13 @@ export const OutputPreview: React.FC = () => {
       el.seeking
     )
       return
-    if (el.ended) setLivePlayback({ currentTime: el.currentTime, isPlaying: false })
+    if (
+      el.ended ||
+      (state.livePlayback.clip &&
+        el.paused &&
+        (el.currentTime >= state.livePlayback.clip.end - 0.001 || state.livePlayback.clip.rewind))
+    )
+      setLivePlayback({ currentTime: el.currentTime, isPlaying: false })
     else if (state.livePlayback.isPlaying && !el.paused && Number.isFinite(el.currentTime))
       setLivePlayback({ currentTime: el.currentTime })
   }

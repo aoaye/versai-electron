@@ -1443,6 +1443,13 @@ export interface VersaiAPI {
   app: VersaiAppApi
   diagnostics: VersaiDiagnosticsApi
   window: VersaiWindowApi
+  production?: {
+    send: (
+      to: import('../production').Destination,
+      layers: import('../production').Layers
+    ) => Promise<boolean>
+    listen: (callback: (layers: import('../production').Layers) => void) => () => void
+  }
   audience: VersaiAudienceApi
   stage: VersaiStageApi
   stageRuntime: VersaiStageRuntimeApi
