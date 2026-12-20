@@ -47,8 +47,13 @@ Verdicts: **PASS**, **CHANGES_REQUIRED**, or **BLOCKED**.
 
 `CHANGES_REQUIRED` sends the ticket back to implementation. Fix, then re-run the
 full implementation review — not just the failed dimension, since fixes introduce
-new risk. Repeat until PASS. Record every iteration in the ticket log with the
-verdict and what changed.
+new risk. Repeat until PASS, **capped at 3 passes**. Record every iteration in
+the ticket log with the verdict and what changed.
+
+If errors or `CHANGES_REQUIRED` verdicts remain after **pass 3**, **break the
+cycle and report to the user** with the remaining issues, what was tried in each
+pass, and concrete options so the user can review before continuing. Do not start
+a 4th fix/review pass without explicit user approval.
 
 `BLOCKED` means the ticket cannot be completed as scoped. Escalate to the user
 with the reason and options rather than working around it.

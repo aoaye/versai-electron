@@ -13,6 +13,8 @@ export interface TranscriptionContextLayers {
   readonly current?: readonly string[]
   /** Recent committed transcript tokens. */
   readonly recent?: readonly string[]
+  /** Persistent user-defined custom hotwords (non-evictable; suppressed in song mode, VRS-346). */
+  readonly customVocabulary?: readonly string[]
   readonly language?: string
 }
 
@@ -23,6 +25,8 @@ export interface TranscriptionContext {
   readonly prompt?: string
   readonly vocabulary?: readonly string[]
   readonly phrases?: readonly string[]
+  /** Persistent custom vocabulary kept outside the dynamic 120-token eviction cap (VRS-346). */
+  readonly customVocabulary?: readonly string[]
   readonly previousTranscript?: string
 }
 
@@ -83,6 +87,8 @@ export function buildTranscriptionContext(
   const current = uniqueLastWins(layers.current ?? [])
   const recent = uniqueLastWins(layers.recent ?? []).slice(-maxRecent)
   const modeLabel = MODE_LABELS[mode]
+  // Suppress church/sermon custom vocabulary during live song/worship mode (VRS-346 / BLW finding).
+  const customVocabulary = mode === 'song' ? [] : uniqueLastWins(layers.customVocabulary ?? [])
 
   const merged = uniqueLastWins([...global, ...session, modeLabel, ...current, ...recent])
   const vocabulary =
@@ -100,6 +106,7 @@ export function buildTranscriptionContext(
     prompt,
     vocabulary: vocabulary.length > 0 ? vocabulary : undefined,
     phrases: vocabulary.length > 0 ? vocabulary : undefined,
+    ...(customVocabulary.length > 0 ? { customVocabulary } : {}),
     previousTranscript: previousTranscript || undefined
   }
 }

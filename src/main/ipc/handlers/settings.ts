@@ -26,7 +26,28 @@ import {
 import { CapabilityDeniedError } from '../../../shared/capabilities/enforce'
 import { requireCapabilityForLiveSession } from '../../entitlements/capabilityGate'
 import { normalizePerformanceMode } from '../../../shared/transcription'
+import {
+  customHotwordCanonicals,
+  parseCustomHotwords
+} from '../../../shared/transcription/customHotwords'
+import { getHotwordCorrector } from '../../transcription/hotwordCorrector'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
+
+function syncCustomHotwordsFromSettings(): void {
+  const parsed = parseCustomHotwords(getAppSettings().customHotwords ?? '')
+  getHotwordCorrector().setEntries(parsed.entries)
+  void getTranscriptionHost()
+    .setCustomVocabulary(customHotwordCanonicals(parsed.entries))
+    .catch((err) => console.warn('[settings] failed to sync custom hotwords', err))
+}
+
+function maybeApplyCustomHotwords(
+  settings: Partial<AppSettings>,
+  clearKeys?: readonly string[]
+): void {
+  if (settings.customHotwords === undefined && !clearKeys?.includes('customHotwords')) return
+  syncCustomHotwordsFromSettings()
+}
 
 function maybeApplyPerformanceMode(settings: Partial<AppSettings>): void {
   if (settings.performanceMode === undefined) return
@@ -154,6 +175,7 @@ export function registerSettingsHandlers(): void {
       maybeApplyLightingControl(patch)
       maybeApplyTimecodeCues(patch)
       maybeApplyPerformanceMode(patch)
+      maybeApplyCustomHotwords(patch, settings.clearKeys)
       await maybeApplyLocalControl(patch)
     })
   )

@@ -460,6 +460,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     const allowlist = new Set<string>()
     const sources = [
       ...this.effectiveBookNames(this.activeContext),
+      ...(this.activeContext?.customVocabulary ?? []),
       ...(this.activeContext?.vocabulary ?? []),
       ...(this.activeContext?.phrases ?? [])
     ]
