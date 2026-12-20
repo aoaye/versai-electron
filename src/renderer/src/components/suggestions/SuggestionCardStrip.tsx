@@ -1,3 +1,4 @@
+import { PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
@@ -42,6 +43,33 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const secondaryTranslationId = useSettingsStore((s) => s.secondaryTranslationId)
   const diagnosticsEnabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled === true)
   const [focusedIndex, setFocusedIndex] = useState(0)
+  const togglePin = useLiveSuggestionStore((s) => s.togglePin)
+  const [shownOnly, setShownOnly] = useState(false)
+  const pins = recentCards.filter((c) => c.pinned)
+  const pinButton = (card: HydratedSuggestion): React.ReactElement => {
+    const pinned = pins.some((c) => c.canonicalVerseId === card.canonicalVerseId)
+    const full = !pinned && pins.length >= 3
+    const label = (pinned ? 'Unpin ' : 'Pin ') + card.referenceLabel
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        type="button"
+        className="p-1 disabled:opacity-40"
+        aria-label={label}
+        aria-pressed={pinned}
+        title={full ? 'Unpin a passage first' : label}
+        disabled={full}
+        onKeyDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          togglePin(card)
+        }}
+      >
+        <PushPin weight={pinned ? 'fill' : 'regular'} size={14} />
+      </Button>
+    )
+  }
   const [recentOpen, setRecentOpen] = useState(false)
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
   const requestSeqRef = useRef<Record<string, number>>({})
@@ -262,25 +290,56 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
         ) : null}
       </div>
 
-      {recentOpen ? (
-        <div className="flex flex-wrap gap-2">
-          {recentCards.map((card) => (
+      {recentOpen && (
+        <div className="flex gap-2 text-xs">
+          {['All', 'Shown'].map((name, i) => (
             <Button
-              key={`recent-${card.canonicalVerseId}`}
-              type="button"
               variant="ghost"
-              size="sm"
-              className="border-border-subtle text-text-primary hover:bg-background-secondary h-auto rounded-md border px-2 py-1 text-left text-xs font-normal"
-              onClick={() => {
-                recallRecent(card)
-                setRecentOpen(false)
-              }}
+              size="xs"
+              type="button"
+              key={name}
+              aria-pressed={shownOnly === Boolean(i)}
+              className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
+              onClick={() => setShownOnly(Boolean(i))}
             >
-              {card.referenceLabel}
+              {name}
             </Button>
           ))}
         </div>
-      ) : null}
+      )}
+      {(recentOpen || pins.length > 0) && (
+        <div className="flex flex-wrap gap-1">
+          {(recentOpen
+            ? recentCards.filter((c) => !shownOnly || c.presentedAtMs != null)
+            : pins
+          ).map((card) => (
+            <div
+              key={card.canonicalVerseId}
+              className="flex items-center rounded border border-border-subtle text-xs"
+            >
+              <Button
+                variant="ghost"
+                size="xs"
+                type="button"
+                className="px-2 py-1"
+                onClick={() => {
+                  recallRecent(card)
+                  setRecentOpen(false)
+                }}
+              >
+                {card.referenceLabel}
+                {card.presentedAtMs != null && (
+                  <span className="ml-1 text-action-primary">✓ Shown</span>
+                )}
+              </Button>
+              {pinButton(card)}
+            </div>
+          ))}
+          {recentOpen && shownOnly && !recentCards.some((c) => c.presentedAtMs != null) && (
+            <span className="text-xs">No passages shown yet</span>
+          )}
+        </div>
+      )}
 
       {cards.length > 0 ? (
         <div className="flex shrink-0 items-end gap-2 overflow-x-auto p-0.5">
@@ -355,6 +414,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
+                      {pinButton(effectiveCard)}
                       {onAddToAgenda ? (
                         <Button
                           type="button"

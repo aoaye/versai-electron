@@ -147,6 +147,7 @@ export interface ScriptureSlideBlock {
 }
 
 export interface ScriptureSlideContent {
+  suggestionId?: string
   arrangement: ScriptureArrangement
   primary: ScriptureSlideBlock
   secondary?: ScriptureSlideBlock

@@ -20,6 +20,7 @@ export interface ScriptureAutomationPolicyInput {
   policyVersion?: string | null
   automationLevel?: string | null
   serviceActive?: boolean
+  origin?: import('./types').SuggestionCardModel['origin']
   candidateId?: string | null
   candidateVisible?: boolean
   candidateStale?: boolean
@@ -123,6 +124,8 @@ export function evaluateScriptureAutomationDecision(
     return { ...base, allow: false, reason: degraded }
   }
 
+  if (input.origin !== 'live-detection')
+    return { ...base, allow: false, reason: 'not_live_detection' }
   if (!input.candidateId) {
     return { ...base, allow: false, reason: 'candidate_missing' }
   }

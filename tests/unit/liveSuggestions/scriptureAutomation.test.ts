@@ -17,6 +17,7 @@ const healthySelect: ScriptureAutomationPolicyInput = {
   policyVersion: SCRIPTURE_AUTOMATION_POLICY_VERSION,
   automationLevel: 'auto_select_scripture',
   serviceActive: true,
+  origin: 'live-detection',
   candidateId: 'JHN.3.16',
   candidateVisible: true,
   candidateStale: false,
@@ -77,6 +78,9 @@ describe('scripture automation policy (VRS-217)', () => {
 })
 
 describe('scripture automation policy fail-closed inputs (simulated PASS)', () => {
+  it.each(['manual-recall', 'memory-hint', undefined] as const)('rejects origin %s', (origin) => {
+    expect(evaluateScriptureAutomationDecision({ ...healthySelect, origin }).allow).toBe(false)
+  })
   beforeEach(() => {
     jest
       .spyOn(scriptureCapability, 'listApprovedScriptureAutomationCapabilities')
