@@ -1,4 +1,3 @@
-import { createBuiltinWorkflowLayoutSnapshot } from '../shared/workspaceLayoutPresets'
 import Store from 'electron-store'
 import { AppSettings, WindowState } from '../shared/types'
 import {
@@ -56,16 +55,15 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
       name: 'window-state',
       defaults: {
         windowState: {
-          width: 1024,
-          height: 768
+          width: 1440,
+          height: 900
         },
         appSettings: {
           theme: 'system',
           language: 'en',
           autoUpdate: false,
           panelStates: DEFAULT_PANEL_STATES,
-          workspaceLayout: createBuiltinWorkflowLayoutSnapshot('planning-editing'),
-          activeWorkflowPresetId: 'planning-editing',
+          workspaceLayout: createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true }),
           selectedTab: 'buttons',
           scriptureVerseLayout: 'per-verse',
           scriptureViewerColumns: 1,

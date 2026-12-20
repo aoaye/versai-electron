@@ -91,6 +91,7 @@ import {
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
 import {
+  createBuiltinWorkflowLayoutSnapshot,
   createUserPresetId,
   EDITOR_FOCUS_PRESET_ID,
   findPresetNameConflict,
@@ -490,6 +491,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.workspaceLayout = workspaceLayout
       }
 
+      if (
+        workspaceLayout.dockview &&
+        typeof workspaceLayout.dockview === 'object' &&
+        '__versaiPendingDefault' in workspaceLayout.dockview
+      ) {
+        const preset = window.innerWidth < 1280 ? 'compact' : 'default-live'
+        workspaceLayout = createBuiltinWorkflowLayoutSnapshot(preset)
+        legacyPatch.workspaceLayout = workspaceLayout
+        legacyPatch.activeWorkflowPresetId = preset
+      }
       const normalizedOutputs = normalizeOutputs(
         (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
         get().outputs || DEFAULT_OUTPUTS
@@ -628,13 +639,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         workspaceUserPresets: normalizeWorkspaceUserPresets(res.data.workspaceUserPresets),
         workspaceLayoutLocked: res.data.workspaceLayoutLocked === true,
         activeWorkflowPresetId:
-          typeof res.data.activeWorkflowPresetId === 'string'
+          legacyPatch.activeWorkflowPresetId ??
+          (typeof res.data.activeWorkflowPresetId === 'string'
             ? res.data.activeWorkflowPresetId === EDITOR_FOCUS_PRESET_ID
               ? null
               : res.data.activeWorkflowPresetId
             : res.data.activeWorkflowPresetId === null
               ? null
-              : null,
+              : null),
         shortcuts: mergeWithDefaults(res.data.shortcuts),
         settingsHydrated: true
       })

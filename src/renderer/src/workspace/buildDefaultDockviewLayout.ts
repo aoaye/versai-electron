@@ -23,7 +23,7 @@ export type BuildDefaultDockviewLayoutOptions = {
   panelStates?: PanelStates
 }
 
-function addOnce(
+export function addOnce(
   api: DockviewApi,
   id: WorkspacePanelId,
   position?: {

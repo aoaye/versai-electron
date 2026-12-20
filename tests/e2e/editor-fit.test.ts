@@ -143,7 +143,7 @@ test('first Bible install fits three-digit references in the compact lookup', as
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
     }, fixture)
-    await page.getByRole('button', { name: 'Show Scripture', exact: true }).click()
+    await page.getByTestId('song-library-browser').getByRole('tab', { name: 'Scriptures' }).click()
     await page.getByRole('button', { name: 'Install Translation', exact: true }).first().click()
     await page.getByLabel('Composed scripture reference').fill('Psalms 119:176')
     const rails = page.getByTestId('scripture-lookup-rails')

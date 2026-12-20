@@ -58,7 +58,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await assertNoHorizontalOverflow(page)
         await assertDockviewShellVisible(page)
         const media = page.getByTestId('workspace-panel-media-browser')
-        await expect(media).toHaveCount(0)
+        await expect(media).toBeHidden()
         await page.getByRole('button', { name: 'Show Media', exact: true }).click()
         await expect(media).toBeVisible()
         await assertNoHorizontalOverflow(page)

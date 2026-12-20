@@ -4,68 +4,49 @@ import {
   BookOpen,
   FilmStrip,
   ListNumbers,
-  Microphone,
   MonitorPlay,
-  MusicNotes,
   Question,
-  type Icon
+  Laptop,
+  CornersOut,
+  PencilSimple
 } from '@phosphor-icons/react'
-import type { WorkspacePanelId } from '../../../shared/workspacePanels'
-
-type LibraryTab = 'songs' | 'scriptures'
-
-interface Destination {
-  panel: WorkspacePanelId
-  tab?: LibraryTab
-  label: string
-  icon: Icon
-}
-
-const destinations: Destination[] = [
-  { panel: 'service-flow', label: 'Agenda', icon: ListNumbers },
-  { panel: 'library-browser', tab: 'songs', label: 'Songs', icon: MusicNotes },
-  { panel: 'library-browser', tab: 'scriptures', label: 'Scripture', icon: BookOpen },
-  { panel: 'media-browser', label: 'Media', icon: FilmStrip },
-  { panel: 'live-transcript', label: 'Transcript', icon: Microphone },
-  { panel: 'output-preview', label: 'Output', icon: MonitorPlay },
-  { panel: 'archive', label: 'Archive', icon: Archive }
-]
-
-interface Props {
-  activePanel: WorkspacePanelId | null
-  libraryTab: LibraryTab
-  onPanel: (panel: WorkspacePanelId) => void
-  onLibrary: (tab: LibraryTab) => void
-  onHelp: () => void
-}
-
+import type { BuiltinWorkflowPresetId } from '../../../shared/workspaceLayoutPresets'
+const modes = [
+  ['default-live', 'Live', MonitorPlay],
+  ['run-show', 'Run', ListNumbers],
+  ['scripture', 'Lookup', BookOpen],
+  ['planning-editing', 'Plan', PencilSimple],
+  ['media', 'Media', FilmStrip],
+  ['editor-focus', 'Focus', CornersOut],
+  ['service-review', 'Review', Archive],
+  ['compact', 'Compact', Laptop]
+] as const
 export function WorkspaceNavigation({
-  activePanel,
-  libraryTab,
-  onPanel,
-  onLibrary,
+  current,
+  onMode,
   onHelp
-}: Props): React.JSX.Element {
+}: {
+  current: string | null
+  onMode: (mode: BuiltinWorkflowPresetId | 'editor-focus') => void
+  onHelp: () => void
+}): React.JSX.Element {
   return (
     <nav className="workspace-rail" aria-label="Workspace shortcuts">
-      {destinations.map(({ panel, tab, label, icon: Symbol }) => {
-        const active = panel === activePanel && (!tab || tab === libraryTab)
-        return (
-          <Button
-            variant="ghost"
-            size="icon"
-            key={tab ?? panel}
-            type="button"
-            title={label}
-            aria-label={'Show ' + label}
-            aria-current={active ? 'location' : undefined}
-            onClick={() => (tab ? onLibrary(tab) : onPanel(panel))}
-          >
-            <Symbol size={20} weight={active ? 'fill' : 'regular'} />
-            {label}
-          </Button>
-        )
-      })}
+      {modes.map(([id, label, Icon]) => (
+        <Button
+          variant="ghost"
+          size="icon"
+          key={id}
+          type="button"
+          title={label + ' workspace'}
+          aria-label={'Show ' + label}
+          aria-current={current === id ? 'location' : undefined}
+          onClick={() => onMode(id)}
+        >
+          <Icon size={20} weight={current === id ? 'fill' : 'regular'} />
+          {label}
+        </Button>
+      ))}
       <Button
         variant="ghost"
         size="icon"

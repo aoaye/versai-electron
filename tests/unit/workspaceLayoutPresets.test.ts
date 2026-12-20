@@ -59,7 +59,10 @@ describe('workspaceLayoutPresets (VRS-194)', () => {
       'default-live',
       'planning-editing',
       'scripture',
-      'media'
+      'media',
+      'run-show',
+      'compact',
+      'service-review'
     ])
   })
 })

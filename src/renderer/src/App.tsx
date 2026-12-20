@@ -2274,7 +2274,7 @@ function App(): React.JSX.Element {
     else void handleImportSongAction()
   }
 
-  const projectName = activeProject?.name || 'Temporary workspace'
+  const projectName = activeProject?.name || ''
   const temporaryPlanHasWork = !activeProject && (items.length > 0 || hasUnsavedChanges)
 
   return (
@@ -2464,10 +2464,13 @@ function App(): React.JSX.Element {
         {/* 2. Main Workspace Layout */}
         <div className="flex flex-1 min-h-0">
           <WorkspaceNavigation
-            activePanel={workspaceActivePanelId}
-            libraryTab={activeLibraryTab}
-            onPanel={handleSelectWorkspacePanel}
-            onLibrary={browseLibrary}
+            current={editorFocusActive ? 'editor-focus' : activeWorkflowPresetId}
+            onMode={(mode) => {
+              if (mode === 'editor-focus') handleToggleEditorFocus()
+              else if (editorFocusActive || mode !== activeWorkflowPresetId)
+                handleApplyBuiltinWorkflowPreset(mode)
+              else if (mode === 'media') handleSelectWorkspacePanel('media-browser')
+            }}
             onHelp={() => setHelpOpen(true)}
           />
           <main className="isolate flex-1 min-w-0 min-h-0 flex flex-col p-1 overflow-hidden relative">

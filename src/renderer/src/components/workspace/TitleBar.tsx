@@ -365,10 +365,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         </div>
       </div>
 
-      {/* Center: Draggable Title Area */}
-      <div className="flex-1 min-w-0 flex items-center justify-center px-sm h-full">
+      {/* Draggable plan name beside file actions */}
+      <div className="flex-1 min-w-0 flex items-center px-sm h-full" title={projectName}>
         <span className="text-xs font-medium text-text-muted select-none truncate">
-          {projectName ? `VersAI - ${projectName}` : 'VersAI'}
+          {projectName}
         </span>
       </div>
 

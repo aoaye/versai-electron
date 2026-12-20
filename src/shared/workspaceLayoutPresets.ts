@@ -27,17 +27,28 @@ export const BUILTIN_WORKFLOW_PRESETS: readonly BuiltinWorkflowPresetDefinition[
   {
     id: 'planning-editing',
     title: 'Planning & Editing',
-    description: 'Prominent Agenda, Library, and Editor; smaller Preview; Media hidden.'
+    description: 'Agenda and Library next to a wide editor with Media below.'
   },
   {
     id: 'scripture',
-    title: 'Scripture',
+    title: 'Songs & Scriptures',
     description: 'Prominent Library and Editor with Output Preview for scripture workflow.'
   },
   {
     id: 'media',
     title: 'Media',
     description: 'Prominent Media Browser with Agenda and Output Preview accessible.'
+  },
+  { id: 'run-show', title: 'Run of Show', description: 'Agenda, viewer and output only.' },
+  {
+    id: 'compact',
+    title: 'Compact / Laptop',
+    description: 'Share the left column between the agenda and library.'
+  },
+  {
+    id: 'service-review',
+    title: 'Service Review',
+    description: 'Browse recordings and review a service.'
   }
 ] as const
 

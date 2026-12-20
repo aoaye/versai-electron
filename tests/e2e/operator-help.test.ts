@@ -199,7 +199,7 @@ test('starts and stops the shared input from Transcript without opening Settings
   try {
     const page = await waitForMainWindow(app)
     await dismissLaunchOverlay(page)
-    await page.getByRole('button', { name: 'Show Transcript', exact: true }).click()
+    await page.getByRole('button', { name: 'Show Live', exact: true }).click()
     const panel = page.getByTestId('live-transcript-panel')
     const start = panel.getByRole('button', { name: 'Start transcription' })
     await panel.getByRole('button', { name: 'Suggestions', exact: true }).click()

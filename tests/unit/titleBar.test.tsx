@@ -73,7 +73,7 @@ describe('TitleBar (UI-12)', () => {
       expect(btn.className).not.toContain('text-[11px]')
     }
 
-    const title = screen.getByText('VersAI - Sunday')
+    const title = screen.getByText('Sunday')
     expect(title.className).toContain('text-xs')
     expect(title.className).not.toContain('text-[10px]')
   })

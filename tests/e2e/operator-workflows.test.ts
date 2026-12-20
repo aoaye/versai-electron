@@ -63,11 +63,11 @@ for (const width of [1440, 1024]) {
           .toBe(true)
         await expect(page.getByTestId('no-plan-banner')).toHaveCount(0)
         await audit.capture('default-workspace')
-        const rail = page.getByRole('navigation', { name: 'Workspace shortcuts' })
-        await rail.getByRole('button', { name: 'Show Scripture' }).click()
+        const rail = page.getByTestId('song-library-browser')
+        await rail.getByRole('tab', { name: 'Scriptures' }).click()
         await expect(page.getByLabel('Search songs', { exact: true })).toBeHidden()
-        await rail.getByRole('button', { name: 'Show Songs' }).click()
-        await expect(page.getByLabel('Search songs', { exact: true })).toBeFocused()
+        await rail.getByRole('tab', { name: 'Songs' }).click()
+        await expect(page.getByLabel('Search songs', { exact: true })).toBeVisible()
         await audit.captureBounds('default-control-bounds', {
           planStart: page.getByRole('region', { name: 'Start a service plan' }),
           goLive: page
