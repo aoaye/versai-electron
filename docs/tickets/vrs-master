@@ -2145,6 +2145,66 @@ The current production preflight checks equipment. Individual service dependenci
 
 [Automated results and physical transfer procedure](logs/vrs-391-log.md) · [Scope and checks](vrs-391.md)
 
+
+---
+
+## EPIC 52: OPERATOR WORKFLOW, WORKSPACE PRESETS & EDITOR OVERHAUL
+
+### VRS-392 — Add clickable Live Mic transcript toggle, Dockview panel lock, 1-click layout reset, and active preset checkmark
+
+Turn the top-bar live mic indicator into a 1-click `Live transcript` toggle, add a Dockview panel Lock toggle and 1-click active-preset Reset button, and show a checkmark on the active preset in `WorkspaceLayoutsMenu`.
+
+### VRS-393 — Add Shown/All Recent filter, 3 pinned anchor passages, Auto-Live recall guard, and Agenda decoupling
+
+Distinguish projected vs. suggested-only verses in Recent with an `All | Shown` filter, allow pinning up to 3 anchor passages inline, tag manual recalls so Auto-Live ignores them, and keep Auto-Live out of the main Service Agenda.
+
+### VRS-394 — Add Auto-Live safeguards (hold-to-suppress, screen-toggle gating, explicit-citation default) and fix Clear Screen
+
+Add hold-to-suppress / configurable timed snooze, suppress Auto-Live during `Blackout`/`Logo`/`Freeze`/`Clear`, default Auto-Live to explicit citations only, and fix Clear Screen to hide text while keeping background media.
+
+### VRS-395 — Normalize 5 single-chapter books and expand spoken and CJB book aliases
+
+Normalize Obadiah, Philemon, 2 John, 3 John, and Jude (`<Book> <N>` / `<Book> verse <N>` → chapter 1) and expand `book-aliases-en.json` for spoken variants and CJB Hebrew/Greek book names.
+
+### VRS-396 — Decouple lyric structure from per-output display formatting (full-screen vs. lower-third)
+
+Store songs once as clean structural sections (verse/chorus/bridge) and apply balanced per-output `maxLinesPerSlide` pagination so main screens show full verses while livestreams show 2–3 line lower thirds.
+
+### VRS-397 — Implement 8-preset workspace system, Compact Mode auto-default (<1280px), and Left Navigation Rail mode switcher
+
+Implement all 8 deliberate workspace presets (Live Operation, Run of Show, Songs & Scriptures, Planning & Editing, Media, Editor Focus, Service Review, Compact Mode), auto-default Compact Mode below `1280px`, and turn the left rail into a Workspace Mode switcher. Blocks VRS-399, VRS-402.
+
+### VRS-398 — Overhaul Live Transcript bottom dock (single-row contextual tab bar, 2-line state-aware ticker, responsive popped-out Suggestions)
+
+Compress Live Transcript controls into a single-row contextual Dockview tab bar, replace the 8-line view with a state-aware 2-line ticker + unclipped 3-card row, and add `@container` (`600px`) responsive layout for popped-out Suggestions.
+
+### VRS-399 — Add Editor creation entry points (+ tab button, File menu, Ctrl+K) and non-destructive Editor Focus toggle (`Ctrl+Shift+F`)
+
+Add `+` (`New Song` / `New Slide Deck`) on the Editor/Viewer tab bar, `File` menu, and `Ctrl+K`, plus a `Ctrl+Shift+F` Focus/Expand toggle that snapshots and restores the prior workspace layout. Blocked by VRS-397.
+
+### VRS-400 — Overhaul Slide Editor into locked 3-pane layout with inline canvas text editing and contextual Properties Inspector
+
+Replace the vertical scroll stack beneath the slide canvas with a locked 3-pane layout (`Slides | Layers`, centered canvas with double-click inline text editing, contextual right Properties Inspector) and header `Manage Styles / Themes`.
+
+### VRS-401 — Overhaul Song Editor into 2-pane split with real-time 16:9 slide thumbnail preview
+
+Split Song Editor inside Editor Focus into a 55% authoring form on the left and a 45% live-updating 2-column grid of themed 16:9 slide thumbnails on the right.
+
+### VRS-402 — Dissolve Archive into unified 3-pane Service Review workspace with audio scrubber, click-to-seek transcript, and Agenda-diff toggle
+
+Fold `Archive` into a unified 3-pane `Service Review` (collapsible Past Services index with inline rename, pinned audio scrubber + click-to-seek diarized transcript + clip/vocab tagging, collapsible Service Log with `Compare to agenda` toggle and zero-render exports). Blocked by VRS-397.
+
+### VRS-403 — Gate all developer/model telemetry and Diagnostics panel behind Diagnostics Mode
+
+Hide the standalone Diagnostics panel (docking below `Output Preview` when enabled), raw evidence logs, and `deletion_gen` / `INDEX Gen` footers whenever Diagnostics Mode is off.
+
+### VRS-404 — Define VersAI Studio companion session bundle, deep-link, and structured JSON clipboard gateway (Post-V1 / Deferred)
+
+Define the versioned on-disk session bundle, `versai-studio://` protocol deep-link (shown only when companion is installed), local deck hot-reload bridge, and structured JSON clipboard for a future post-production companion app. Blocked by VRS-400, VRS-402.
+
+### VRS-405 — Surface Theme/Style Editor globally and run consumer-friendly UI naming and discoverability pass
+
+Expose the Display Template / Theme & Style Editor globally (Media Browser → Themes, top toolbar/menu, `Ctrl+K`, Editor header) instead of hiding it under Scriptures, and standardize consumer-friendly UI names, tooltips, and test selectors.
 ---
 
 # RECOMMENDED MVP CUTOFF
