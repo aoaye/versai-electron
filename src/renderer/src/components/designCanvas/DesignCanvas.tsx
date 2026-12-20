@@ -174,6 +174,7 @@ export function DesignCanvas({
 
   return (
     <InteractiveBoxCanvas
+      fillAvailableHeight
       items={items}
       referenceWidth={referenceWidth}
       referenceHeight={referenceHeight}
@@ -181,7 +182,7 @@ export function DesignCanvas({
       guides={guides}
       safeArea={safeArea}
       className={className}
-      hostClassName="relative aspect-video min-w-0 w-full max-w-[640px] max-h-[max(120px,calc(100cqh-4rem))] flex-[1_1_400px] overflow-hidden rounded border border-border bg-background-secondary touch-none select-none"
+      hostClassName="relative min-w-0 w-full h-full overflow-hidden rounded border border-border bg-background-secondary touch-none select-none"
       stageStyle={stageStyle}
       selectionRef={selectionRef}
       gestureCancelRef={gestureCancelRef}

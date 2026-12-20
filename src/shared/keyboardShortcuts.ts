@@ -83,7 +83,7 @@ export const SHORTCUT_ACTIONS: ShortcutActionMeta[] = [
   { id: 'focusAgenda', label: 'Focus Agenda Panel', category: 'workspace' },
   { id: 'focusLibrary', label: 'Focus Library Panel', category: 'workspace' },
   { id: 'focusLiveTranscript', label: 'Focus Live Transcript Panel', category: 'workspace' },
-  { id: 'focusEditorViewer', label: 'Focus Editor / Viewer Panel', category: 'workspace' },
+  { id: 'focusEditorViewer', label: 'Focus Content editor Panel', category: 'workspace' },
   { id: 'focusOutputPreview', label: 'Focus Output Preview Panel', category: 'workspace' },
   { id: 'focusMediaBrowser', label: 'Focus Media Browser Panel', category: 'workspace' },
   { id: 'toggleOutputPreview', label: 'Toggle Output Preview Visibility', category: 'workspace' },

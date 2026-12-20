@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { EditorActionsContext } from '../../workspace/EditorActionsContext'
 import { SongSlidePreview } from './SongSlidePreview'
 import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { PrepareLyricsDialog } from './PrepareLyricsDialog'
@@ -107,6 +109,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const history = useSongEditorHistory(
       emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
     )
+    const editorActions = useContext(EditorActionsContext)
     const [projection, setProjection] = useState<SongEditorProjectionState>(defaultProjectionState)
     const [isLoading, setIsLoading] = useState(Boolean(song))
     const [isSaving, setIsSaving] = useState(false)
@@ -623,6 +626,17 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     />
                   </div>
                   <div className="flex items-center gap-xs flex-wrap">
+                    {editorActions && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        title="Open Theme & Style Editor"
+                        onClick={editorActions.themes}
+                      >
+                        Output themes
+                      </Button>
+                    )}
                     <div className="flex items-center gap-2xs">
                       <Button
                         type="button"

@@ -27,6 +27,7 @@ import versaiTextBlack from '../../assets/logos/text-black.png'
 
 interface TitleBarProps {
   projectName: string
+  onThemes?: () => void
   onNewDeck?: () => void
   onNewPlan: () => void
   onOpenPlan: () => void
@@ -73,6 +74,7 @@ export const LiveMicIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   projectName,
+  onThemes,
   onNewDeck,
   onNewPlan,
   onOpenPlan,
@@ -199,6 +201,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       }
     },
     {
+      id: 'themes',
+      label: 'Theme & Style Editor',
+      disabled: !onThemes,
+      onClick: () => onThemes?.()
+    },
+    {
       id: 'settings',
       label: 'Settings',
       icon: <Gear size={12} />,
@@ -272,7 +280,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           />
           <Dropdown
             align="left"
-            contentClassName="w-[160px] z-[110]"
+            contentClassName="w-[230px] z-[110]"
             trigger={
               <Button
                 type="button"

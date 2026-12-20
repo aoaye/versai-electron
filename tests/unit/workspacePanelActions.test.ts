@@ -51,7 +51,7 @@ describe('workspace panel actions (VRS-192)', () => {
       'Library',
       'Live transcript',
       'Scripture suggestions',
-      'Editor / Viewer',
+      'Content editor',
       'Output Preview',
       'Media Browser',
       'Service Review',
@@ -129,7 +129,7 @@ describe('workspace panel actions (VRS-192)', () => {
       canMaximize: true,
       canFloat: true,
       canHide: false,
-      title: 'Editor / Viewer'
+      title: 'Content editor'
     })
     expect(workspaceActivePanelActions('service-flow')).toEqual({
       canMaximize: true,

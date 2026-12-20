@@ -73,10 +73,10 @@ describe('WorkspaceHeader', () => {
     const user = userEvent.setup()
     const { rerender } = render(<WorkspaceHeader {...baseProps} />)
     expect(screen.queryByLabelText('New Song')).toBeNull()
-    expect(screen.queryByLabelText('Scripture style')).toBeNull()
+    expect(screen.queryByLabelText('Bible text style')).toBeNull()
     expect(screen.getByTestId('start-service')).toBeVisible()
     rerender(<WorkspaceHeader {...baseProps} activeLibraryTab="scriptures" />)
-    await user.click(screen.getByLabelText('Scripture style'))
+    await user.click(screen.getByLabelText('Bible text style'))
     expect(baseProps.onOpenScriptureStyle).toHaveBeenCalledTimes(1)
   })
 

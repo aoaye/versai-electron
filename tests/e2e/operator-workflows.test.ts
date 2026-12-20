@@ -42,6 +42,8 @@ for (const width of [1440, 1024]) {
         const bounds = (await pane.boundingBox())!
         const hint = (await emptyHint.boundingBox())!
         expect(hint.y + hint.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)
+        if (!(await page.getByTestId('song-library-browser').isVisible()))
+          await page.locator('.versai-dockview-tab[data-panel-id="library-browser"]').click()
         for (const name of ['Songs', 'Scriptures']) {
           await expect(
             page.getByTestId('song-library-browser').getByRole('tab', { name }).getByText(name)
@@ -116,6 +118,8 @@ for (const width of [1440, 1024]) {
               page.getByRole('menuitem', { name: /Open Plan/ })
             )
             await expect(page.getByText('Opened plan: Scratch plan', { exact: true })).toBeVisible()
+            if (!(await pane.isVisible()))
+              await page.locator('.versai-dockview-tab[data-panel-id="service-flow"]').click()
             await expect(pane).toContainText(title)
           })
           await audit.task('Save and reopen a plan', async () => {

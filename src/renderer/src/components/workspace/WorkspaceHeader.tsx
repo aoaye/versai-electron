@@ -370,7 +370,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         disabled={!layoutViewControlsEnabled}
         title={
           layoutViewControlsEnabled
-            ? 'Toggle Editor Focus (maximize Editor / Viewer)'
+            ? 'Toggle Editor Focus (maximize Content editor)'
             : 'Editor focus unavailable in this layout'
         }
         aria-label="Toggle Editor Focus"
@@ -544,11 +544,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               variant="ghost"
               size="xs"
               onClick={onOpenScriptureStyle}
-              title="Scripture style"
-              aria-label="Scripture style"
+              title="Bible text style"
+              aria-label="Bible text style"
             >
               <Sliders size={15} />
-              {!iconOnly && 'Scripture style'}
+              {!iconOnly && 'Bible text style'}
             </Button>
           )}
         </div>

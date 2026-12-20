@@ -355,7 +355,7 @@ function DisplayTemplateEditorSession({
     <Dialog
       isOpen
       onClose={handleClose}
-      title="Display Template Editor"
+      title="Theme & Style Editor"
       size="xl"
       align="top"
       footer={null}

@@ -150,6 +150,10 @@ function allows(filter: SearchTypeFilter, type: GlobalSearchResultType): boolean
  * 059 only surfaces matching action titles so the result model is ready.
  */
 const BUILTIN_ACTIONS: { id: string; title: string; subtitle: string }[] = [
+  { id: 'themes', title: 'Open Theme & Style Editor', subtitle: 'Output themes and lower thirds' },
+  { id: 'scripture-format', title: 'Bible text style', subtitle: 'Scripture formatting' },
+  { id: 'editor-viewer', title: 'Content editor', subtitle: 'Open the editor and viewer' },
+  { id: 'live-transcript', title: 'Live transcript', subtitle: 'Show the transcript panel' },
   { id: 'new-song', title: 'New Song', subtitle: 'Create a song' },
   { id: 'new-slide-deck', title: 'New Slide Deck', subtitle: 'Create a presentation' },
   { id: 'preview', title: 'Preview selection', subtitle: 'Action · Enter' },
@@ -182,7 +186,11 @@ export async function runGlobalSearch(
 
   if (filter === 'all' && query.length >= 2) {
     for (const action of BUILTIN_ACTIONS.filter(
-      (a) => a.id.startsWith('new-') && a.title.toLowerCase().includes(query.toLowerCase())
+      (a) =>
+        (a.id.startsWith('new-') ||
+          ['themes', 'scripture-format', 'editor-viewer', 'live-transcript'].includes(a.id)) &&
+        (a.title.toLowerCase().includes(query.toLowerCase()) ||
+          a.subtitle.toLowerCase().includes(query.toLowerCase()))
     ))
       results.push({
         ...action,

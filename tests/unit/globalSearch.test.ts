@@ -307,3 +307,12 @@ it('skips unrelated libraries and keeps one selectable result for a recent song'
   expect(read).not.toHaveBeenCalled()
   expect(result.map((item) => item.songId)).toEqual(['s'])
 })
+
+it.each([
+  ['theme', 'themes'],
+  ['Bible text style', 'scripture-format'],
+  ['Live transcript', 'live-transcript'],
+  ['Content editor', 'editor-viewer']
+])('finds %s without an action prefix', async (query, id) => {
+  expect((await runGlobalSearch(baseCtx({ query }))).some((row) => row.actionId === id)).toBe(true)
+})

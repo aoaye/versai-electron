@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { EditorActionsContext } from '../../workspace/EditorActionsContext'
 import { useStudio, copyStudio, exportStudio } from '../../studio'
 import React, {
   useState,
@@ -31,6 +33,7 @@ import {
   X,
   Image,
   TextT,
+  Swatches,
   PaintBrush,
   Square
 } from '@phosphor-icons/react'
@@ -283,6 +286,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     const { toast } = useToast()
 
     const [sidebar, setSidebar] = useState('slides')
+    const editorActions = useContext(EditorActionsContext)
     const [styles, setStyles] = useState(false)
     const [editing, setEditing] = useState<string | null>(null)
     const [pane, setPane] = useState('design')
@@ -1289,16 +1293,30 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
               Copy layers
             </Button>
           )}
-          <Button size="xs" variant="ghost" onClick={() => setStyles(true)}>
-            Manage Styles / Themes
-          </Button>
-          <Modal
-            title="Manage Styles / Themes"
-            isOpen={styles}
-            onClose={() => setStyles(false)}
-            size="lg"
+          {editorActions && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-label="Output themes"
+              title="Open Theme & Style Editor"
+              onClick={editorActions.themes}
+            >
+              <Swatches size={15} />
+              <span className="hidden @[590px]/deck:inline">Output themes</span>
+            </Button>
+          )}
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-label="Deck styles"
+            title="Deck styles"
+            onClick={() => setStyles(true)}
           >
-            {' '}
+            <PaintBrush size={15} />
+            <span className="hidden @[590px]/deck:inline">Deck styles</span>
+          </Button>
+          <Modal title="Deck styles" isOpen={styles} onClose={() => setStyles(false)} size="lg">
             <Button size="xs" onClick={() => exportStudio(session())}>
               Export Studio session
             </Button>
@@ -1619,7 +1637,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                 editText(selectedCanvasElement)
               }
             }}
-            className={`flex-1 min-w-0 [container-type:size] bg-background-secondary/10 overflow-hidden justify-center p-xs @[900px]/deck:p-md ${pane === 'design' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col items-center gap-md select-none`}
+            className={`flex-1 min-w-0 [container-type:size] bg-background-secondary/10 overflow-hidden justify-center p-xs @[900px]/deck:p-md ${pane === 'design' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col items-center gap-xs select-none`}
           >
             {activeSlide && activeNativeSlide ? (
               <>
@@ -1675,7 +1693,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                     setCanvasSelectedIds(ids)
                     setLayersSelectionIds(null)
                   }}
-                  className="w-full max-w-[860px] min-h-0"
+                  className="w-full max-w-[860px] min-h-0 flex-1"
                 />
 
                 <div className="order-first max-w-[860px] w-full flex flex-col gap-sm">

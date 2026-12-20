@@ -1,3 +1,4 @@
+import { DisplayTemplateEditor } from './components/displayTemplateEditor'
 import { createStarterNativeDeckContent } from '../../shared/slideDocuments'
 import { EditorActionsContext } from './workspace/EditorActionsContext'
 import { helpSettings } from './help/operatorManual'
@@ -223,6 +224,7 @@ function App(): React.JSX.Element {
 
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
+  const [themesOpen, setThemesOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
   const [checkingPlan, setCheckingPlan] = useState(false)
   const [packageFile, setPackageFile] = useState('')
@@ -2057,6 +2059,10 @@ function App(): React.JSX.Element {
       // A command row has no content target. Only an explicit live chord can take the preview.
       if (result.type === 'action') {
         if (result.actionId === 'new-song') handleNewSongAction()
+        else if (result.actionId === 'themes') setThemesOpen(true)
+        else if (result.actionId === 'scripture-format') setIsScriptureStyleModalOpen(true)
+        else if (result.actionId === 'editor-viewer' || result.actionId === 'live-transcript')
+          handleSelectWorkspacePanel(result.actionId)
         else if (result.actionId === 'new-slide-deck') handleNewDeckAction()
         else if (result.actionId === 'go-live' && action === 'goLive') presentPreview()
         else if (result.actionId === 'go-live')
@@ -2084,6 +2090,7 @@ function App(): React.JSX.Element {
     },
     [
       items,
+      handleSelectWorkspacePanel,
       handleNewDeckAction,
       handleNewSongAction,
       handleEditSlideDeck,
@@ -2294,6 +2301,9 @@ function App(): React.JSX.Element {
   }
 
   const projectName = activeProject?.name || ''
+  useEffect(() => {
+    document.title = projectName ? projectName + ' — VersAI' : 'VersAI'
+  }, [projectName])
   const temporaryPlanHasWork = !activeProject && (items.length > 0 || hasUnsavedChanges)
 
   return (
@@ -2312,6 +2322,7 @@ function App(): React.JSX.Element {
           />
         )}
         <TitleBar
+          onThemes={() => setThemesOpen(true)}
           onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
           onOpenHelp={() => setHelpOpen(true)}
@@ -2513,6 +2524,7 @@ function App(): React.JSX.Element {
               <EditorActionsContext.Provider
                 value={{
                   song: handleNewSongAction,
+                  themes: () => setThemesOpen(true),
                   deck: handleNewDeckAction,
                   focus: handleToggleEditorFocus,
                   focused: editorFocusActive
@@ -3040,6 +3052,7 @@ function App(): React.JSX.Element {
         onRestore={crashRecoveryDialog.onRestore}
       />
 
+      <DisplayTemplateEditor isOpen={themesOpen} onClose={() => setThemesOpen(false)} />
       <ScriptureStyleDialog
         isOpen={isScriptureStyleModalOpen}
         onClose={() => setIsScriptureStyleModalOpen(false)}

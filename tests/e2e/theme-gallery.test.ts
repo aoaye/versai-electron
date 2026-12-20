@@ -57,7 +57,7 @@ test('large labels fit and a template can be duplicated without changing either 
     const gallery = page.getByRole('region', { name: 'Display templates' })
     const selected = 'Scripture Lower Third'
     await expect(gallery.getByText(selected)).toBeVisible()
-    await expect(gallery.getByRole('button', { name: 'Open editor' })).toBeInViewport({
+    await expect(gallery.getByRole('button', { name: 'Edit Theme' })).toBeInViewport({
       ratio: 0.99
     })
     await shot('themes')
@@ -84,6 +84,25 @@ test('large labels fit and a template can be duplicated without changing either 
     await expect(preview).toBeVisible()
     await expect(live).toHaveText(original)
     await expect(live.locator('[data-motion-background]')).toHaveCount(0)
+  } finally {
+    await closeRehearsal(app)
+  }
+})
+test('Edit and search open output themes from the song workspace', async () => {
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    const editor = page.getByTestId('display-template-editor')
+    await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Theme & Style Editor' }).click()
+    await expect(editor).toBeVisible()
+    await editor.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.keyboard.press('Control+k')
+    const query = page.getByLabel('Search workspace', { exact: true })
+    await query.fill('theme')
+    await page.getByText('Open Theme & Style Editor', { exact: true }).first().click()
+    await expect(editor).toBeVisible()
   } finally {
     await closeRehearsal(app)
   }
