@@ -1,3 +1,5 @@
+import type { PersistedSongStructure } from '../../../../shared/songModel/types'
+import { buildProjectionSlidesFromStructure } from '../../../../shared/songModel/projectionSlides'
 import { useDeferredValue, useMemo } from 'react'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { parseLyricsIntoSections } from '../../utils/lyricsParser'
@@ -10,7 +12,13 @@ import { getPresentationFontClass } from '../../utils/outputBranding'
 import { splitSectionForTarget } from '../../../../shared/lyricPages'
 import { SlideStageContent } from './SlideStageContent'
 
-export function SongSlidePreview({ lyrics }: { lyrics: string }): React.JSX.Element {
+export function SongSlidePreview({
+  lyrics,
+  structure
+}: {
+  lyrics: string
+  structure?: PersistedSongStructure
+}): React.JSX.Element {
   const text = useDeferredValue(lyrics)
   const templates = useSettingsStore((s) => s.displayTemplates)
   const assignments = useSettingsStore((s) => s.displayTemplateAssignments)
@@ -28,12 +36,19 @@ export function SongSlidePreview({ lyrics }: { lyrics: string }): React.JSX.Elem
   )
   const pages = useMemo(
     () =>
-      parseLyricsIntoSections(text).flatMap((section) =>
+      (
+        (structure &&
+          buildProjectionSlidesFromStructure(structure, 'preview')?.map((slide) => ({
+            label: 'Slide',
+            content: slide.text ?? ''
+          }))) ??
+        parseLyricsIntoSections(text)
+      ).flatMap((section) =>
         splitSectionForTarget(section.content, limit ?? template.splitRules?.linesPerSlide).map(
           (body) => ({ body, label: section.label })
         )
       ),
-    [text, limit, template]
+    [text, limit, template, structure]
   )
   const bg = template.background
   return (

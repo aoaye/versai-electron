@@ -20,8 +20,8 @@ export function SongEditorHelpModal({
       <div className="space-y-md text-sm leading-relaxed text-text-secondary">
         <section>
           <h3 className="font-semibold text-text-primary">Start with a recording</h3>
-          Choose <strong>Prepare lyrics from a recording</strong> for audio, video, captions or
-          YouTube. Review the words and slide breaks before applying them.
+          Choose <strong>Import lyrics → Recording</strong> for audio, video, captions or YouTube.
+          Review the words and slide breaks before applying them.
         </section>
         <section>
           <h3 className="font-semibold text-text-primary">Type or paste lyrics</h3>

@@ -31,6 +31,7 @@ export async function searchOnlineLyrics(
         typeof row.trackName === 'string' &&
         typeof row.artistName === 'string' &&
         typeof row.plainLyrics === 'string' &&
+        row.plainLyrics.length <= 50000 &&
         row.plainLyrics.trim()
     )
     .slice(0, 12)
