@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { count } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from './schema'
 import { getCanonicalDataDirectory } from './seedCanonicalScripture'
@@ -28,16 +27,20 @@ export function getBookAliasSeedProvenance(): string {
 }
 
 export function seedBookAliases(db: Db): void {
-  const existing = db.select({ count: count() }).from(schema.bookAliases).get()?.count ?? 0
-  if (existing > 0) {
-    return
-  }
+  const existing = new Set(
+    db
+      .select({ id: schema.bookAliases.id })
+      .from(schema.bookAliases)
+      .all()
+      .map((row) => row.id)
+  )
 
   const filePath = path.join(getCanonicalDataDirectory(), 'book-aliases-en.json')
   const data = JSON.parse(readFileSync(filePath, 'utf-8')) as BookAliasSeedFile
 
   db.transaction((tx) => {
     for (const row of data.aliases) {
+      if (existing.has(row.id)) continue
       tx.insert(schema.bookAliases)
         .values({
           id: row.id,

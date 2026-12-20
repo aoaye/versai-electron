@@ -1,5 +1,10 @@
 import { formatCanonicalVerseId } from './retrieval/canonicalRef'
-import { parseReference, splitBookAndNumbers, type BookResolver } from './scriptureReference'
+import {
+  singleChapter,
+  parseReference,
+  splitBookAndNumbers,
+  type BookResolver
+} from './scriptureReference'
 import { tokenizeSpokenReference, type SpokenToken } from './spokenNumbers'
 import type { VerseSegment } from './types'
 
@@ -150,6 +155,9 @@ function restLooksLikeReference(restWords: readonly string[]): boolean {
 function rewriteLeadingBookOrdinal(words: readonly string[]): string[] {
   const first = words[0]?.toLowerCase()
   const map: Record<string, string> = {
+    '1st': '1',
+    '2nd': '2',
+    '3rd': '3',
     first: '1',
     second: '2',
     third: '3',
@@ -324,7 +332,11 @@ export function parseSpokenReference(
     )
   }
 
-  const spec = tokensToNumberPart(tokenizeSpokenReference(extracted.rest))
+  const spec = tokensToNumberPart(
+    tokenizeSpokenReference(
+      singleChapter(extracted.book) ? extracted.rest.replace(/^verses?\s+/i, '') : extracted.rest
+    )
+  )
   if (!spec) {
     const restWords = extracted.rest ? extracted.rest.split(/\s+/).filter(Boolean).length : 0
     const span = spanForWords(trimmed, extracted.bookWordCount, restWords)
@@ -374,7 +386,12 @@ export function parseEmbeddedSpokenReferences(
     const extracted = extractSpokenBook(candidate, resolveBook)
     if (!extracted) continue
 
-    const spec = tokensToNumberPart(tokenizeSpokenReference(extracted.rest), true)
+    const spec = tokensToNumberPart(
+      tokenizeSpokenReference(
+        singleChapter(extracted.book) ? extracted.rest.replace(/^verses?\s+/i, '') : extracted.rest
+      ),
+      true
+    )
     if (!spec) continue
 
     const typed = `${extracted.book.bookName} ${spec}`

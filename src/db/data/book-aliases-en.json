@@ -2176,6 +2176,190 @@
       "alias": "zp",
       "normalisedAlias": "zp",
       "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-GEN-beresheet",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "Beresheet",
+      "normalisedAlias": "beresheet",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-GEN-bereshit",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "Bereshit",
+      "normalisedAlias": "bereshit",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-GEN-b-resheet",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "B'resheet",
+      "normalisedAlias": "b'resheet",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EXO-shemot",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "Shemot",
+      "normalisedAlias": "shemot",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EXO-sh-mot",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "Sh'mot",
+      "normalisedAlias": "sh'mot",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LEV-vayikra",
+      "bookId": "LEV",
+      "languageTag": "en",
+      "alias": "Vayikra",
+      "normalisedAlias": "vayikra",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NUM-bamidbar",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "Bamidbar",
+      "normalisedAlias": "bamidbar",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-DEU-devarim",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "Devarim",
+      "normalisedAlias": "devarim",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PSA-tehillim",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "Tehillim",
+      "normalisedAlias": "tehillim",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-revelations",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "Revelations",
+      "normalisedAlias": "revelations",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-hitgalut",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "Hitgalut",
+      "normalisedAlias": "hitgalut",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MAT-mattityahu",
+      "bookId": "MAT",
+      "languageTag": "en",
+      "alias": "Mattityahu",
+      "normalisedAlias": "mattityahu",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JHN-yohanan",
+      "bookId": "JHN",
+      "languageTag": "en",
+      "alias": "Yohanan",
+      "normalisedAlias": "yohanan",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JHN-yochanan",
+      "bookId": "JHN",
+      "languageTag": "en",
+      "alias": "Yochanan",
+      "normalisedAlias": "yochanan",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-SNG-songs-of-solomon",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "Songs of Solomon",
+      "normalisedAlias": "songs of solomon",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-SNG-shir-hashirim",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "Shir HaShirim",
+      "normalisedAlias": "shir hashirim",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ISA-yeshayahu",
+      "bookId": "ISA",
+      "languageTag": "en",
+      "alias": "Yeshayahu",
+      "normalisedAlias": "yeshayahu",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JER-yirmeyahu",
+      "bookId": "JER",
+      "languageTag": "en",
+      "alias": "Yirmeyahu",
+      "normalisedAlias": "yirmeyahu",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EZK-yechezkel",
+      "bookId": "EZK",
+      "languageTag": "en",
+      "alias": "Yechezkel",
+      "normalisedAlias": "yechezkel",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PRO-mishlei",
+      "bookId": "PRO",
+      "languageTag": "en",
+      "alias": "Mishlei",
+      "normalisedAlias": "mishlei",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ECC-kohelet",
+      "bookId": "ECC",
+      "languageTag": "en",
+      "alias": "Kohelet",
+      "normalisedAlias": "kohelet",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JAS-yaakov",
+      "bookId": "JAS",
+      "languageTag": "en",
+      "alias": "Yaakov",
+      "normalisedAlias": "yaakov",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HEB-messianic-jews",
+      "bookId": "HEB",
+      "languageTag": "en",
+      "alias": "Messianic Jews",
+      "normalisedAlias": "messianic jews",
+      "aliasKind": "COMMON_VARIANT"
     }
   ]
 }
