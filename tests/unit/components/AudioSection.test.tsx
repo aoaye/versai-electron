@@ -631,4 +631,39 @@ describe('AudioSection', () => {
     expect(screen.getByTestId('live-retrieval-quality-select')).toBeInTheDocument()
     expect(screen.queryByTestId('live-audio-capture-toggle')).toBeNull()
   })
+
+  it('edits, saves, counts, and clears custom hotwords in the AI section', () => {
+    render(<AudioSection matchingIds={new Set(['live-custom-hotwords'])} />)
+    const input = screen.getByTestId('live-custom-hotwords-input') as HTMLTextAreaElement
+    expect(screen.getByTestId('live-custom-hotwords-count')).toHaveTextContent('0 / 100')
+
+    fireEvent.change(input, {
+      target: { value: 'Livingstone Church = living stone church\nPastor Adeyemi' }
+    })
+    expect(screen.getByTestId('live-custom-hotwords-count')).toHaveTextContent('2 / 100')
+
+    fireEvent.click(screen.getByTestId('live-custom-hotwords-save'))
+    expect(updateSettings).toHaveBeenCalledWith({
+      customHotwords: 'Livingstone Church = living stone church\nPastor Adeyemi'
+    })
+
+    act(() => {
+      useSettingsStore.setState({
+        customHotwords: 'Livingstone Church = living stone church\nPastor Adeyemi'
+      })
+    })
+    fireEvent.click(screen.getByTestId('live-custom-hotwords-clear'))
+    expect(updateSettings).toHaveBeenCalledWith({ customHotwords: '' })
+  })
+
+  it('commits custom hotwords on blur and displays truncation warning above 100 entries', () => {
+    updateSettings.mockClear()
+    const overLimit = Array.from({ length: 103 }, (_, i) => `Term ${i + 1}`).join('\n')
+    render(<AudioSection matchingIds={new Set(['live-custom-hotwords'])} />)
+    const input = screen.getByTestId('live-custom-hotwords-input') as HTMLTextAreaElement
+    fireEvent.change(input, { target: { value: overLimit } })
+    expect(screen.getByText(/3 extra entries over the 100-entry limit/i)).toBeInTheDocument()
+    fireEvent.blur(input)
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+  })
 })

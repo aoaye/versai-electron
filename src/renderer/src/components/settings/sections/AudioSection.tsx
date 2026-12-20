@@ -7,8 +7,14 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
+  Textarea
 } from '../../ui'
+import {
+  MAX_CUSTOM_HOTWORDS,
+  normalizeCustomHotwordsSetting,
+  parseCustomHotwords
+} from '../../../../../shared/transcription/customHotwords'
 import {
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
   normalizeInputChannelMode,
@@ -87,6 +93,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     audioProcessingEnabled,
     audioChannelMode,
     transcriptDisplayPolish,
+    customHotwords,
     audioVadEnabled,
     audioVadSensitivity,
     performanceMode,
@@ -120,6 +127,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
   const [retrievalBusy, setRetrievalBusy] = React.useState(false)
   const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
   const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
+  const [hotwordsDraftOverride, setHotwordsDraftOverride] = React.useState<string | null>(null)
+  const hotwordsDraft = hotwordsDraftOverride ?? customHotwords ?? ''
+  const parsedHotwords = React.useMemo(() => parseCustomHotwords(hotwordsDraft), [hotwordsDraft])
+  const commitCustomHotwords = React.useCallback(
+    (nextRaw: string) => {
+      const normalized = normalizeCustomHotwordsSetting(nextRaw)
+      setHotwordsDraftOverride(null)
+      if (normalized !== (customHotwords ?? '')) {
+        void updateSettings({ customHotwords: normalized })
+      }
+    },
+    [customHotwords, updateSettings]
+  )
 
   const needsRetrieval = isSettingsRowVisible('live-retrieval-quality', matchingIds)
   React.useEffect(() => {
@@ -321,6 +341,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
         visible={
           show('transcript-display-polish') ||
           show('live-transcription-backend') ||
+          show('live-custom-hotwords') ||
           show('live-retrieval-quality') ||
           show('live-suggestion-auto-agenda')
         }
@@ -343,6 +364,67 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           onCheckedChange={(checked) => void updateSettings({ transcriptDisplayPolish: checked })}
           testId="transcript-display-polish-toggle"
         />
+
+        <SettingsRow id="live-custom-hotwords" visible={show('live-custom-hotwords')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SettingsFieldLabel
+              htmlFor="live-custom-hotwords-input"
+              label="Custom hotwords & vocabulary"
+              tooltip="One church name, pastor name, or ministry term per line. Optional aliases: Livingstone Church = living stone church, livingston church. Takes effect immediately without restarting capture; paused automatically during songs."
+            />
+            <span
+              className="text-[11px] tabular-nums text-text-secondary"
+              data-testid="live-custom-hotwords-count"
+            >
+              {parsedHotwords.entries.length} / {MAX_CUSTOM_HOTWORDS}
+            </span>
+          </div>
+          <Textarea
+            id="live-custom-hotwords-input"
+            value={hotwordsDraft}
+            onChange={(e) => setHotwordsDraftOverride(e.target.value)}
+            onBlur={() => {
+              if (hotwordsDraftOverride !== null) commitCustomHotwords(hotwordsDraftOverride)
+            }}
+            rows={4}
+            placeholder={'Livingstone Church = living stone church\nPastor Adeyemi\nGrace Chapel'}
+            className="font-mono text-xs"
+            data-testid="live-custom-hotwords-input"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-text-secondary">
+              {parsedHotwords.truncatedCount > 0
+                ? `${parsedHotwords.truncatedCount} extra ${parsedHotwords.truncatedCount === 1 ? 'entry' : 'entries'} over the ${MAX_CUSTOM_HOTWORDS}-entry limit will be ignored.`
+                : 'Syntax: Canonical Name = misheard alias, another alias'}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 text-xs"
+                disabled={hotwordsDraft === (customHotwords ?? '')}
+                data-testid="live-custom-hotwords-save"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => commitCustomHotwords(hotwordsDraft)}
+              >
+                Save
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                disabled={!hotwordsDraft && !(customHotwords ?? '')}
+                data-testid="live-custom-hotwords-clear"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => commitCustomHotwords('')}
+              >
+                Clear
+              </Button>
+            </div>
+          </div>
+        </SettingsRow>
         <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>
           <SettingsFieldLabel
             label="Scripture search quality"

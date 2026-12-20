@@ -132,6 +132,12 @@ export class TranscriptionHost {
     return context
   }
 
+  async setCustomVocabulary(terms: readonly string[]): Promise<TranscriptionContext> {
+    const context = this.contextStack.setCustomVocabulary(terms)
+    await this.forwardContext(context)
+    return context
+  }
+
   setCapturePaused(paused: boolean): void {
     if (this.capturePaused === paused) return
     this.capturePaused = paused

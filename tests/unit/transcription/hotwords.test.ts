@@ -40,6 +40,18 @@ describe('hotwords builder', () => {
     expect(hashHotwordsContent(content)).toMatch(/^[a-f0-9]{64}$/)
   })
 
+  it('boosts customVocabulary at 2.6 while capping single-word homograph books at 1.5', () => {
+    const content = buildHotwordsContent(
+      {
+        customVocabulary: ['Livingstone Church', 'Pastor Mark', 'Mark']
+      },
+      []
+    )
+    expect(content).toContain('LIVINGSTONE CHURCH :2.6')
+    expect(content).toContain('PASTOR MARK :2.6')
+    expect(content).toContain('MARK :1.5')
+  })
+
   it('writes hotwords.txt cleanly to disk', () => {
     const dir = mkdtempSync(join(tmpdir(), 'versai-hotwords-'))
     try {
