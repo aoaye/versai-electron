@@ -149,13 +149,15 @@
         "setlist",
         "queue",
         "playlist",
-        "service order"
+        "service order", "running order", "rehearse", "pre-service loop", "timing"
       ],
       "path": "Library › Songs › Add to Agenda",
       "steps": [
         "Open a service plan or start with a temporary agenda. In Library › Songs, search for the title and select the song once.",
         "Choose Add to Agenda beside the Songs and Scriptures tabs. In a narrow Library, look for + Agenda. The song’s More options menu also offers Add to Agenda.",
-        "Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it."
+        "Check the item in the Agenda. For a temporary agenda, choose Save Plan in the warning and choose a file to keep these items. Double-clicking an Agenda item can send it live, so use a single click to select it.",
+        "In Agenda, open Running order. Enter owners, planned starts and minutes. Cycle No loop to assign a pre-service or post-service group. Choose Apply timing and save the plan. Print the congregation copy to omit owners and notes.",
+        "Choose Rehearse to time the plan without changing Live. Hold pauses timing, +1 min extends it and Skip advances. Start Auto Live sends the first slide of each timed item after confirmation. A loop repeats until stopped. Minimise keeps controls on screen. Stop leaves the last output in place."
       ],
       "action": "songs",
       "actionLabel": "Open Songs"

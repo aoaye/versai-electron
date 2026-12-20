@@ -1,3 +1,4 @@
+import { RunningOrder } from './components/workspace/RunningOrder'
 import { DisplayTemplateEditor } from './components/displayTemplateEditor'
 import { createStarterNativeDeckContent } from '../../shared/slideDocuments'
 import { EditorActionsContext } from './workspace/EditorActionsContext'
@@ -226,6 +227,7 @@ function App(): React.JSX.Element {
 
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
+  const [timingOpen, setTimingOpen] = useState(false)
   const [themesOpen, setThemesOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
   const [checkingPlan, setCheckingPlan] = useState(false)
@@ -2555,6 +2557,7 @@ function App(): React.JSX.Element {
                         }
                       >
                         <ServiceFlow
+                          onTiming={() => setTimingOpen(true)}
                           onBrowseLibrary={browseLibrary}
                           items={items}
                           activeId={activeServiceId}
@@ -2945,6 +2948,18 @@ function App(): React.JSX.Element {
             handleProjectOpenSuccess(data)
             toast('Opened local copy. Live unchanged.', 'success')
           }}
+        />
+      )}
+      {timingOpen && (
+        <RunningOrder
+          key={activeProject?.id}
+          items={items}
+          close={() => setTimingOpen(false)}
+          save={(next) => {
+            setItems(next)
+            setHasUnsavedChanges(true)
+          }}
+          take={handleDoubleClickItem}
         />
       )}
       {exportOpen && activeProject && (
