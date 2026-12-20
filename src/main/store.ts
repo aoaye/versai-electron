@@ -1,5 +1,5 @@
 import Store from 'electron-store'
-import { AppSettings, WindowState } from '../shared/types'
+import { AppSettings, WindowState, normalizeInferenceDevicePreference } from '../shared/types'
 import {
   DEFAULT_OUTPUT_ASPECT_RATIO,
   normalizeOutputAspectRatio
@@ -101,6 +101,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           desiredEmbeddingTier: 'balanced',
           automationLevel: 'suggestions_only',
           liveSuggestionDiagnosticsEnabled: false,
+          inferenceDevicePreference: 'auto',
           autoAddLiveSuggestionsToAgenda: false,
           lyricTrackingDiagnosticsEnabled: false,
           scriptureFollowAlongMode: 'off',
@@ -188,6 +189,13 @@ export function getAppSettings(): AppSettings {
     ...(settings.voiceNavigationCuesEnabled !== undefined
       ? { voiceNavigationCuesEnabled: settings.voiceNavigationCuesEnabled === true }
       : {}),
+    ...(settings.inferenceDevicePreference !== undefined
+      ? {
+          inferenceDevicePreference: normalizeInferenceDevicePreference(
+            settings.inferenceDevicePreference
+          )
+        }
+      : {}),
     ...(settings.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(settings.customHotwords) }
       : {}),
@@ -267,6 +275,13 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
       : {}),
     ...(patch.voiceNavigationCuesEnabled !== undefined
       ? { voiceNavigationCuesEnabled: patch.voiceNavigationCuesEnabled === true }
+      : {}),
+    ...(patch.inferenceDevicePreference !== undefined
+      ? {
+          inferenceDevicePreference: normalizeInferenceDevicePreference(
+            patch.inferenceDevicePreference
+          )
+        }
       : {}),
     ...(patch.customHotwords !== undefined
       ? { customHotwords: normalizeCustomHotwordsSetting(patch.customHotwords) }

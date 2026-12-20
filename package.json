@@ -19,6 +19,8 @@
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
+    "inference:stage-win-directml": "node scripts/stage-win-directml.mjs",
+    "build:win:dml": "npm run inference:stage-win-directml && npm run build:win",
     "build:mac": "electron-vite build && electron-builder --mac",
     "inference:stage-linux-cuda": "node scripts/stage-linux-cuda.mjs",
     "build:linux:cuda": "npm run inference:stage-linux-cuda && npm run build:linux",

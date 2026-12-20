@@ -1,12 +1,65 @@
 import { recordInference } from './inferenceDiagnostics'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import {
+  normalizeInferenceDevicePreference,
+  type InferenceDevicePreference
+} from '../../shared/types'
+
+export { normalizeInferenceDevicePreference, type InferenceDevicePreference }
 
 type Device = 'cuda' | 'dml' | 'coreml' | 'cpu'
 
+export const INFERENCE_DEVICE_PREFERENCE_ENV = 'VERSAI_INFERENCE_DEVICE_PREFERENCE'
+
+let devicePreference: InferenceDevicePreference = normalizeInferenceDevicePreference(
+  process.env[INFERENCE_DEVICE_PREFERENCE_ENV]
+)
+
+/**
+ * Update the local inference device preference for this process and propagate it via
+ * `process.env` so newly forked utility processes inherit the setting (VRS-349).
+ */
+export function setInferenceDevicePreference(preference: InferenceDevicePreference): void {
+  const normalized = normalizeInferenceDevicePreference(preference)
+  devicePreference = normalized
+  process.env[INFERENCE_DEVICE_PREFERENCE_ENV] = normalized
+}
+
+export function getInferenceDevicePreference(): InferenceDevicePreference {
+  return devicePreference
+}
+
+export type PackageResolver = (id: string) => string
+const defaultPackageResolver: PackageResolver = (id) => require.resolve(id)
+
+function resolveSherpaWinDir(resolvePkg: PackageResolver = defaultPackageResolver): string | null {
+  try {
+    const pkgPath = resolvePkg('sherpa-onnx-win-x64/package.json')
+    return dirname(pkgPath).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked')
+  } catch {
+    return null
+  }
+}
+
+/** Check whether DirectML binaries are staged inside `sherpa-onnx-win-x64` (VRS-349). */
+export function isSherpaDirectMlStaged(
+  resolvePkg: PackageResolver = defaultPackageResolver
+): boolean {
+  const dir = resolveSherpaWinDir(resolvePkg)
+  return dir !== null && existsSync(join(dir, 'DirectML.dll'))
+}
+
 /** Sherpa owns a separate ONNX Runtime from Transformers.js. Never infer one from the other. */
-export function preferredProvider(runtime: 'sherpa' | 'transformers'): Device {
-  if (process.platform === 'win32') return 'dml'
+export function preferredProvider(
+  runtime: 'sherpa' | 'transformers',
+  resolvePkg: PackageResolver = defaultPackageResolver
+): Device {
+  if (devicePreference === 'cpu') return 'cpu'
+  if (process.platform === 'win32') {
+    if (runtime === 'transformers') return 'dml'
+    return isSherpaDirectMlStaged(resolvePkg) ? 'dml' : 'cpu'
+  }
   if (process.platform === 'darwin') return runtime === 'sherpa' ? 'coreml' : 'cpu'
   if (process.platform !== 'linux' || process.arch !== 'x64') return 'cpu'
   try {

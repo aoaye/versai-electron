@@ -64,6 +64,7 @@ const ADVANCED_ROW_IDS = [
   'live-audio-processing',
   'live-audio-vad',
   'live-audio-vad-sensitivity',
+  'inference-device-preference',
   'live-suggestion-diagnostics',
   'lyric-tracking-diagnostics',
   'time-code-diagnostics',
@@ -107,6 +108,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     autoAddLiveSuggestionsToAgenda,
     scriptureFollowAlongMode,
     voiceNavigationCuesEnabled,
+    inferenceDevicePreference,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
     ltcEnabled,
@@ -812,11 +814,42 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
 
       <SettingsGroup
         visible={
+          showAdvanced('inference-device-preference') ||
           showAdvanced('live-suggestion-diagnostics') ||
           showAdvanced('lyric-tracking-diagnostics') ||
           showAdvanced('time-code-diagnostics')
         }
       >
+        <SettingsRow
+          id="inference-device-preference"
+          visible={showAdvanced('inference-device-preference')}
+        >
+          <SettingsFieldLabel
+            label="Inference acceleration"
+            tooltip="Auto uses DirectML/CUDA/CoreML GPU acceleration when staged binaries are available. Choose CPU only if an integrated GPU contends with live presentation rendering. Applies to newly started sessions."
+          />
+          <Select
+            value={inferenceDevicePreference ?? 'auto'}
+            onValueChange={(value) => {
+              if (value === 'auto' || value === 'cpu') {
+                void updateSettings({ inferenceDevicePreference: value })
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="max-w-sm"
+              aria-label="Inference acceleration"
+              data-testid="inference-device-preference-select"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto (GPU when available)</SelectItem>
+              <SelectItem value="cpu">CPU only</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
         <SettingsToggleRow
           id="live-suggestion-diagnostics"
           visible={showAdvanced('live-suggestion-diagnostics')}

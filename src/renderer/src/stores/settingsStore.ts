@@ -27,7 +27,9 @@ import {
   LeftPanelId,
   DisplayTemplate,
   DisplayTemplateAssignments,
-  PresentationMode
+  PresentationMode,
+  InferenceDevicePreference,
+  normalizeInferenceDevicePreference
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
@@ -171,6 +173,7 @@ export interface SettingsState {
   autoAddLiveSuggestionsToAgenda: boolean
   scriptureFollowAlongMode: ScriptureFollowAlongMode
   voiceNavigationCuesEnabled: boolean
+  inferenceDevicePreference: InferenceDevicePreference
   lyricTrackingDiagnosticsEnabled: boolean
   ltcEnabled: boolean
   ltcAudioDeviceId: string
@@ -331,6 +334,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   autoAddLiveSuggestionsToAgenda: false,
   scriptureFollowAlongMode: 'off',
   voiceNavigationCuesEnabled: false,
+  inferenceDevicePreference: 'auto',
   lyricTrackingDiagnosticsEnabled: false,
   ltcEnabled: false,
   ltcAudioDeviceId: '',
@@ -630,6 +634,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.scriptureFollowAlongMode
         ),
         voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true,
+        inferenceDevicePreference: normalizeInferenceDevicePreference(
+          res.data.inferenceDevicePreference
+        ),
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
         ltcEnabled: res.data.ltcEnabled === true,
         ltcAudioDeviceId: res.data.ltcAudioDeviceId ?? '',

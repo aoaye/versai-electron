@@ -474,6 +474,21 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ]
   },
   {
+    id: 'inference-device-preference',
+    section: 'ai',
+    label: 'Inference acceleration',
+    keywords: [
+      'gpu',
+      'cpu',
+      'directml',
+      'cuda',
+      'coreml',
+      'hardware acceleration',
+      'inference',
+      'device preference'
+    ]
+  },
+  {
     id: 'live-retrieval-quality',
     section: 'ai',
     label: 'Scripture search quality',
