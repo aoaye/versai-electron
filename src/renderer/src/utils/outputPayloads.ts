@@ -92,7 +92,10 @@ function projected(
   profile: OutputProfile
 ): Pick<StreamPayload, 'activeLiveSlide' | 'liveOutputText'> {
   const slide = activeSlide(snapshot)
-  if (slide && snapshot.liveContentType === 'song' && profile.maxLinesPerSlide) {
+  if (
+    slide &&
+    (slide.alternateLyrics || (snapshot.liveContentType === 'song' && profile.maxLinesPerSlide))
+  ) {
     const page = lyricPage(
       slide,
       profile,
@@ -250,7 +253,19 @@ export function buildStagePayloadForRoute(
   const operatorMessage = runtime != null ? targetedMessage : (snapshot.operatorMessage ?? null)
   const selectorCtx: StageSelectorContext = {
     liveSlideId: snapshot.liveSlideId,
-    liveSlides: snapshot.liveSlides,
+    liveSlides: snapshot.liveSlides.map((s) =>
+      s.alternateLyrics
+        ? {
+            ...lyricPage(
+              s,
+              profile,
+              s.id === snapshot.liveSlideId ? (snapshot.lyricStep ?? 0) : 0,
+              lyricSteps(s, snapshot.outputs)
+            ),
+            id: s.id
+          }
+        : s
+    ),
     lyricTracking: snapshot.lyricTracking,
     songStructure: snapshot.songStructure,
     suggestedSlideId: snapshot.suggestedSlideId,

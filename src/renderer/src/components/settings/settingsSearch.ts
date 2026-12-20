@@ -161,6 +161,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['pinned', 'recent slides', 'frequent', 'favorites', 'decks']
   },
   {
+    id: 'operator-language',
+    section: 'general',
+    label: 'Live control language',
+    keywords: ['language', 'operator', 'français', 'español', 'localisation']
+  },
+  {
     id: 'startup',
     section: 'general',
     label: 'Preferred Startup Behavior',
@@ -289,6 +295,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     label: 'Display Routing & Outputs',
     keywords: [
       'routing',
+      'translation',
+      'transliteration',
+      'bilingual',
+      'song language',
       'monitor',
       'screen',
       'audience',

@@ -29,12 +29,43 @@ export function lyricPage(
   steps: number
 ): ProjectSlide {
   const pages = splitSectionForTarget(slide.text, profile.maxLinesPerSlide)
-  if (pages.length === 1) return slide
+  const mode = profile.lyricLanguage ?? 'original'
+  const variants = slide.alternateLyrics
+  const alternate =
+    mode === 'original'
+      ? undefined
+      : mode === 'phonetic' || mode === 'transliteration'
+        ? variants?.transliteration
+        : variants?.translation
+  if (pages.length === 1 && !alternate?.trim()) return slide
   const index = Math.min(pages.length - 1, Math.floor((step * pages.length) / Math.max(1, steps)))
-  const text = pages[index]
+  const primary = pages[index]
+  const lines = alternate
+    ?.trim()
+    .split(/\r?\n/)
+    .filter((s) => s.trim())
+  const start = pages.slice(0, index).reduce((n, page) => n + page.split('\n').length, 0)
+  const secondary =
+    lines?.length === slide.text.split(/\r?\n/).filter((s) => s.trim()).length
+      ? lines.slice(start, start + primary.split('\n').length).join('\n')
+      : pages.length === 1
+        ? alternate?.trim()
+        : undefined
+  const both = mode === 'bilingual' || mode === 'phonetic'
+  const text = secondary ? (both ? primary + '\n' + secondary : secondary) : primary
   return {
     ...slide,
-    id: slide.id + '-page-' + index,
+    ...(secondary
+      ? {
+          projectedLyrics: {
+            primary: both ? primary : '',
+            secondary,
+            color: variants?.color ?? '#b4dcff',
+            scale: variants?.scale ?? 0.85
+          }
+        }
+      : {}),
+    id: pages.length === 1 ? slide.id : slide.id + '-page-' + index,
     text,
     richText: undefined,
     roleContent: { ...slide.roleContent, body: text }

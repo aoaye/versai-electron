@@ -1,4 +1,5 @@
 import { Keyboard, Snowflake, Eraser, ImageSquare, Moon } from '@phosphor-icons/react'
+import { useLiveLabels } from '../../liveLabels'
 import React from 'react'
 import { getScriptureAutomationSuppression } from '../../../../shared/liveSuggestions/scriptureAutomationExecutor'
 import { matchShortcut } from '../../../../shared/keyboardShortcuts'
@@ -132,6 +133,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
   onToggleBlackout,
   onToggleFreeze
 }) => {
+  const labels = useLiveLabels()
   const ndiOn = ndiPhase === 'live' || ndiPhase === 'degraded' || ndiPhase === 'starting'
   const keys = mergeWithDefaults(shortcuts)
   const controls = [
@@ -167,7 +169,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
       toggle: onToggleBlackout,
       active: 'bg-status-recording text-white hover:bg-status-recording hover:text-white'
     }
-  ]
+  ] as const
   return (
     <footer className="h-10 border-t border-border-subtle bg-background-elevated px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
       {/* Left: Output status */}
@@ -186,7 +188,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
                 className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-status-streaming' : 'bg-status-disconnected'}`}
               />
               <span>
-                {role.label}: {on ? 'On' : 'Off'}
+                {labels[role.label]}: {on ? labels.On : labels.Off}
               </span>
             </div>
           )
@@ -209,7 +211,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         className="ml-auto h-7 gap-1.5 px-2 text-[11px] text-text-secondary"
       >
         <Keyboard size={16} aria-hidden />
-        <span className="hidden lg:inline">Shortcuts</span>
+        <span className="hidden lg:inline">{labels.Shortcuts}</span>
       </Button>
       <PauseScripture binding={mergeWithDefaults(shortcuts).suppressScripture ?? ''} />
       <div
@@ -226,12 +228,12 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
                 variant="ghost"
                 size="xs"
                 aria-pressed={pressed}
-                title={`${label} (${shortcut})`}
+                title={`${labels[label]} (${shortcut})`}
                 onClick={() => toggle()}
                 className={`h-7 gap-1.5 rounded-md px-2.5 text-xs font-semibold ${pressed ? active : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary'}`}
               >
                 <Icon aria-hidden size={14} weight={pressed ? 'fill' : 'regular'} />
-                {label === 'Freeze' && pressed ? 'Frozen' : label}
+                {label === 'Freeze' && pressed ? labels.Frozen : labels[label]}
               </Button>
             )
         )}

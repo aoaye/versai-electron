@@ -39,6 +39,14 @@ const element = z.strictObject({
 const slide = z.strictObject({
   id,
   text: z.string(),
+  alternateLyrics: z
+    .strictObject({
+      translation: z.string().optional(),
+      transliteration: z.string().optional(),
+      color: color.optional(),
+      scale: z.number().min(0.5).max(1.5).optional()
+    })
+    .optional(),
   textColor: color.optional(),
   textAlign: align.optional(),
   layout: z

@@ -15,6 +15,45 @@ import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
 import { getPresentationFontClass } from '../../utils/outputBranding'
 import { ScriptureSlideBody } from './ScriptureSlideBody'
 
+function ParallelLyrics({
+  value
+}: {
+  value: NonNullable<ProjectSlide['projectedLyrics']>
+}): React.JSX.Element {
+  const box = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const node = box.current
+    if (!node || !node.parentElement || typeof ResizeObserver === 'undefined') return
+    const parent = node.parentElement
+    const fit = (): void => {
+      if (!parent.clientHeight || !parent.clientWidth) return
+      const style = getComputedStyle(parent)
+      const height =
+        parent.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      let low = 0,
+        high = 1
+      for (let i = 0; i < 8; i++) {
+        const ratio = (high + low) / 2
+        node.style.fontSize = ratio + 'em'
+        if (node.scrollHeight <= height && node.scrollWidth <= node.clientWidth + 1) low = ratio
+        else high = ratio
+      }
+      node.style.fontSize = Math.max(low, 0.01) + 'em'
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(parent)
+    fit()
+    return () => observer.disconnect()
+  }, [value.primary, value.secondary, value.scale])
+  return (
+    <div ref={box} className="w-full whitespace-pre-line [overflow-wrap:anywhere] shrink-0">
+      {value.primary && <div dir="auto">{value.primary}</div>}
+      <div dir="auto" style={{ color: value.color, fontSize: value.scale + 'em' }}>
+        {value.secondary}
+      </div>
+    </div>
+  )
+}
 export interface SlideStageContentProps {
   slide?: ProjectSlide | null
   text?: string
@@ -320,13 +359,17 @@ export function SlideStageContent({
               fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
             }}
           >
-            {renderRegionText(
-              displayValue,
-              'w-full max-w-full break-words whitespace-pre-line',
-              region.role === 'body' ? richText : undefined,
-              undefined,
-              region.textStyle.highlight,
-              regionContentBox(region)
+            {region.role === 'body' && slide?.projectedLyrics ? (
+              <ParallelLyrics value={slide.projectedLyrics} />
+            ) : (
+              renderRegionText(
+                displayValue,
+                'w-full max-w-full break-words whitespace-pre-line',
+                region.role === 'body' ? richText : undefined,
+                undefined,
+                region.textStyle.highlight,
+                regionContentBox(region)
+              )
             )}
           </div>
         )

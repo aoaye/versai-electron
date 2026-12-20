@@ -1,3 +1,4 @@
+import { useLiveLabels } from '../../liveLabels'
 import {
   Pause,
   Play,
@@ -18,6 +19,7 @@ export function GoLiveButton({
   onClick: () => void
   ready?: boolean
 }): React.JSX.Element {
+  const labels = useLiveLabels()
   return (
     <Button
       type="button"
@@ -27,7 +29,7 @@ export function GoLiveButton({
       className="h-[30px] shrink-0 gap-1.5 px-2.5 text-xs font-semibold"
     >
       <Play size={14} weight="fill" aria-hidden />
-      Go Live
+      {labels.goLive}
     </Button>
   )
 }

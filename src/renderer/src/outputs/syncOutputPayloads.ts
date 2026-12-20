@@ -1,3 +1,4 @@
+import { lyricPage, lyricSteps } from '../../../shared/lyricPages'
 import {
   buildAudiencePayload,
   buildStagePayloadForRoute,
@@ -161,8 +162,12 @@ export function syncOutputPayloads(): void {
             })
           : null
       const rows = model && 'value' in model ? model.value?.rows : []
+      const upcoming = idx < 0 ? undefined : effectiveLiveSlides[idx + 1]
       payload.browserStage = {
-        next: idx < 0 ? '' : (effectiveLiveSlides[idx + 1]?.text ?? ''),
+        next:
+          upcoming?.alternateLyrics && outputs?.stage
+            ? lyricPage(upcoming, outputs.stage, 0, lyricSteps(upcoming, outputs)).text
+            : (upcoming?.text ?? ''),
         key:
           snapshot.itemDisplayKey ??
           structure?.version.meta.defaultKey ??
