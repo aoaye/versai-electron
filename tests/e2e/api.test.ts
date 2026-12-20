@@ -72,11 +72,17 @@ test('dedicated output windows expose only their own read-only feed', async () =
           (role) => [
             Object.keys(window.api),
             Object.keys(window.api[role]),
-            typeof window.electron
+            typeof window.electron,
+            Object.keys(window.api.production ?? {})
           ],
           role
         )
-      ).toEqual([[role], ['onSyncPayload'], 'undefined'])
+      ).toEqual([
+        role === 'stage' ? [role] : [role, 'production'],
+        ['onSyncPayload'],
+        'undefined',
+        role === 'stage' ? [] : ['listen']
+      ])
       await output.evaluate((role) => {
         window.api[role].onSyncPayload(() => (document.body.dataset.received = 'yes'))
       }, role)
