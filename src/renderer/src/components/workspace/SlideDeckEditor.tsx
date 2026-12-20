@@ -1261,7 +1261,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     return (
       <div
         {...deckEditorScope}
-        className="@container/deck flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
+        className="@container/deck editor-frame bg-background select-none border border-border-subtle rounded-md"
       >
         <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap items-center gap-xs shrink-0">
           {studio && (
@@ -1817,7 +1817,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
 
           {/* Right column: Slide properties sidebar */}
           <div
-            className={`w-full @[900px]/deck:w-[18%] shrink-0 border-l border-border-subtle bg-background-elevated/40 ${pane === 'properties' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-y-auto`}
+            className={`w-full @[900px]/deck:w-[18%] shrink-0 border-l border-border-subtle bg-background-elevated/40 ${pane === 'properties' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col editor-pane`}
           >
             <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 shrink-0">
               <span className="text-[11px] font-bold text-text-secondary uppercase">

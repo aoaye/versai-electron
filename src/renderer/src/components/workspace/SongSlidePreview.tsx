@@ -54,7 +54,7 @@ export function SongSlidePreview({
   return (
     <aside
       aria-label="Song slide preview"
-      className="min-w-0 overflow-auto border-l border-border-subtle bg-background-secondary p-3"
+      className="editor-pane border-l border-border-subtle bg-background-secondary p-3"
     >
       <h3 className="text-sm font-semibold">Slide preview</h3>
       {!pages.length && (

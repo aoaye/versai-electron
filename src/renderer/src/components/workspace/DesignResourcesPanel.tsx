@@ -234,7 +234,7 @@ export function DesignResourcesPanel({
             Create text style
           </Button>
         </div>
-        <ul className="max-h-24 overflow-y-auto text-xs text-text-primary">
+        <ul className="text-xs text-text-primary">
           {styles.map((style) => (
             <li key={style.id} className="flex items-center gap-2xs py-3xs">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -299,7 +299,7 @@ export function DesignResourcesPanel({
             Create theme
           </Button>
         </div>
-        <ul className="max-h-20 overflow-y-auto text-xs">
+        <ul className="text-xs">
           {themes.map((theme) => (
             <li key={theme.id} className="flex items-center gap-2xs py-3xs">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -344,7 +344,7 @@ export function DesignResourcesPanel({
             Create layout
           </Button>
         </div>
-        <ul className="max-h-24 overflow-y-auto text-xs">
+        <ul className="text-xs">
           {layouts.map((layout) => (
             <li key={layout.id} className="flex items-center gap-2xs py-3xs">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

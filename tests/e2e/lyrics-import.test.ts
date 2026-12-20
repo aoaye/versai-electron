@@ -41,6 +41,8 @@ test('caption import preserves a reference and the reviewed slide boundaries', a
     await expect(dialog.getByLabel('Reference lyrics for comparison')).toHaveValue('Reference')
     await page.screenshot({ path: test.info().outputPath('review.png') })
     await button('Apply reviewed slides').click()
+    await button('Preview slides').click()
+    await expect(page.getByLabel('Song slide preview')).toBeVisible()
     await expect(page.getByLabel('Song slide preview').locator('figure')).toHaveCount(2)
     await button('Save Song').click()
     await page

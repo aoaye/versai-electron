@@ -133,7 +133,7 @@ export function ReviewTranscript({
           recordingSampleRate={audio?.recordingSampleRate}
           clockMappingSegments={audio?.clockMappingSegments}
         />
-        <div className="max-h-[42vh] overflow-auto">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           {!transcript.length && <p>No retained transcript.</p>}
           {transcript
             .filter((s) => s.text.toLowerCase().includes(query.toLowerCase()))
@@ -247,7 +247,7 @@ export function ReviewTranscript({
             </Button>
           </div>
         )}
-        <ol className="max-h-[42vh] overflow-auto">
+        <ol className="min-w-0 [overflow-wrap:anywhere]">
           {log.map((e) => (
             <li key={e.id} className="border-b border-border-subtle py-2">
               {formatElapsedMs(e.at)} · {e.title}{' '}

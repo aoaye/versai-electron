@@ -19,7 +19,7 @@
       "path": "Library › Songs › New Song",
       "steps": [
         "Choose New Song in the Songs tab of the Library, or choose File › New Song from any tab. A new editor tab opens. You can switch back to it after previewing another song.",
-        "Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics.",
+        "Enter a title and paste your words into Bulk lyrics. Save Song includes the pasted text. To edit chords or individual sections first, choose Apply lyrics. In a narrow editor, choose Preview slides to check the draft and Edit lyrics to return.",
         "Choose Save Song. Find the title in the Library when you want to preview it or add it to the Agenda."
       ],
       "action": "new-song",
@@ -105,7 +105,7 @@
       "steps": [
         "Choose a template, or open Edit › Theme & Style Editor from any workspace. Ctrl+K also finds it by name. Opening it leaves Preview and Live unchanged.",
         "Choose Duplicate to customise a built-in template, or New to start from scratch. To load a saved template, choose Import / Export › Import JSON…",
-        "Name the template, edit the layout and choose Save. Check Output Assignment before changing an active feed. Saving changes to an assigned template can affect Live."
+        "Name the template. In Canvas & Layout, choose a layer to edit its properties. Toggle Templates or Properties for extra canvas space. Choose Save. Check Output Assignment before changing an active feed. Saving changes to an assigned template can affect Live."
       ],
       "action": "media-browser",
       "actionLabel": "Open Media for templates"

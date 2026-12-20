@@ -65,10 +65,8 @@ export function MultiOutputPreview({
   return (
     <div data-testid="multi-output-preview" className="flex flex-col gap-2xs">
       <div className="flex items-center justify-between gap-2xs">
-        <h3 className="text-[10px] font-bold uppercase text-text-secondary">
-          Assigned output preview
-        </h3>
-        <span className="text-[9px] text-text-muted" data-testid="pagination-authority-label">
+        <h3 className="text-xs font-bold uppercase text-text-secondary">Sample output previews</h3>
+        <span className="text-xs text-text-muted" data-testid="pagination-authority-label">
           Pagination authority: {validation.paginationAuthority}
         </span>
       </div>
@@ -84,19 +82,19 @@ export function MultiOutputPreview({
               key={`${diagnostic.code}-${diagnostic.outputId ?? ''}-${index}`}
               data-testid={`pre-service-warning-${diagnostic.code}`}
               data-severity={diagnostic.severity}
-              className="text-[10px] text-status-warning"
+              className="text-xs text-status-warning"
             >
               {formatWarning(diagnostic)}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-[9px] text-text-muted" data-testid="pre-service-warnings-empty">
-          No aspect / fit warnings for current outputs.
+        <p className="text-xs text-text-muted" data-testid="pre-service-warnings-empty">
+          No aspect warnings. Check the actual content on each output before presenting.
         </p>
       )}
 
-      <div className="grid grid-cols-3 gap-2xs">
+      <div className="grid grid-cols-3 gap-3">
         {validation.results.map((result) => (
           <div
             key={result.outputId}
@@ -104,13 +102,13 @@ export function MultiOutputPreview({
             data-resolution-kind={result.resolution.kind}
             className="flex flex-col gap-3xs rounded border border-border-subtle p-2xs"
           >
-            <div className="flex items-center justify-between gap-3xs">
-              <span className="text-[9px] font-semibold uppercase text-text-primary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase text-text-primary">
                 {result.outputId}
               </span>
-              <span className="text-[8px] uppercase text-text-muted">{result.resolution.kind}</span>
+              <span className="text-xs uppercase text-text-muted">{result.resolution.kind}</span>
             </div>
-            <p className="text-[8px] text-text-muted">
+            <p className="text-xs text-text-muted">
               {describeOutputCanvas(
                 outputs?.find((o) => o.outputId === result.outputId) ?? {
                   outputId: result.outputId,
@@ -121,14 +119,15 @@ export function MultiOutputPreview({
             </p>
             <div className="flex items-center justify-center overflow-hidden rounded border border-border bg-black/90 p-1">
               <TemplatePreviewFixtures
+                viewport={outputs?.find((o) => o.outputId === result.outputId)}
                 template={result.resolution.template}
                 fixture={fixture}
-                className="w-full max-w-full"
+                className="w-full max-w-full items-center"
               />
             </div>
             {validation.pageCounts ? (
               <span
-                className="text-[8px] text-text-secondary"
+                className="text-xs text-text-secondary"
                 data-testid={`output-page-count-${result.outputId}`}
               >
                 Pages: {validation.pageCounts[result.outputId]}
