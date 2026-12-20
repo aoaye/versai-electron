@@ -214,6 +214,7 @@ export async function collectService(
       const slide: PortableCue['slides'][number] = {
         id: identity(cue.id, JSON.stringify([page.id, cue.slides.length])),
         text,
+        alternateLyrics: page.alternateLyrics,
         textColor,
         textAlign,
         layout,

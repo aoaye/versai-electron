@@ -1,3 +1,5 @@
+import { ClipEditor } from './ClipEditor'
+import { followClip } from '../../../../shared/clip'
 import React, { useRef, useEffect, useCallback } from 'react'
 import { GoLiveButton, MediaTransport } from './MonitorControls'
 import { useMonitorSize } from './useMonitorSize'
@@ -82,12 +84,23 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     }
   }, [mediaPath])
 
+  useEffect(() => {
+    const el = getActiveElement()
+    if (!el) return
+    if (!playback.clip) {
+      el.volume = 1
+      return
+    }
+    return followClip(el, playback.clip, playback.isLooping, () =>
+      setPlayback({ isPlaying: false })
+    )
+  }, [playback.clip, playback.isLooping, mediaPath, getActiveElement, setPlayback])
   // Apply play/pause, loop, and mute to the master element (not currentTime every tick)
   useEffect(() => {
     const el = getActiveElement()
     if (!el) return
 
-    el.loop = playback.isLooping
+    el.loop = !playback.clip && playback.isLooping
     el.muted = elementMuted
 
     if (playback.isPlaying && el.paused) {
@@ -107,6 +120,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
       el.pause()
     }
   }, [
+    playback.clip,
     playback.isPlaying,
     playback.isLooping,
     elementMuted,
@@ -200,6 +214,9 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         >
           {mediaTitle}
         </span>
+        {!sameMediaIsLive && (isAudio || isVideo) && (
+          <ClipEditor clip={playback.clip} duration={playback.duration} />
+        )}
         {sameMediaIsLive && <span className="text-xs font-semibold text-status-live">Live</span>}
         <GoLiveButton onClick={onGoLive} />
         <Button

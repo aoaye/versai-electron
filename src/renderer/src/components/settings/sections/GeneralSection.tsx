@@ -28,6 +28,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   const { toast } = useToast()
   const {
     recentProjects,
+    language,
     startupBehavior,
     autoUpdate,
     updateSettings,
@@ -135,6 +136,25 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       title="General"
       description="Startup behavior, presentation mode, updates, and plan defaults."
     >
+      <SettingsRow id="operator-language" visible={show('operator-language')}>
+        <SettingsFieldLabel
+          label="Live control language"
+          tooltip="Preview translated output controls. Other menus and help remain in English."
+        />
+        <SegmentedControl
+          aria-label="Live control language"
+          value={language ?? 'en'}
+          onChange={(value) => updateSettings({ language: value })}
+          items={[
+            { id: 'en', label: 'English' },
+            { id: 'es', label: 'Español' },
+            { id: 'fr', label: 'Français' }
+          ]}
+        />
+        <p className="text-xs text-text-muted">
+          Preview for live controls only. Menus and help remain in English.
+        </p>
+      </SettingsRow>
       <SettingsGroup visible={show('startup')}>
         <SettingsRow id="startup" visible={show('startup')}>
           <SettingsFieldLabel label="Preferred Startup Behavior" />

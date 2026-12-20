@@ -1,3 +1,4 @@
+import { lyricPage, lyricSteps } from '../../../shared/lyricPages'
 import {
   buildAudiencePayload,
   buildStagePayloadForRoute,
@@ -11,7 +12,10 @@ import {
   getStageRoute,
   normaliseStageRouteLibrary
 } from '../../../shared/stageRoutes'
-import { normaliseStageProfileLibrary } from '../../../shared/stageProfiles'
+import {
+  buildMusicianChordViewModel,
+  normaliseStageProfileLibrary
+} from '../../../shared/stageProfiles'
 import {
   useMediaStore,
   useOutputStore,
@@ -133,8 +137,10 @@ export function syncOutputPayloads(): void {
     serviceMs: runtime.serviceMs
   }
 
-  window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))
-  window.api.stream?.sendSyncPayload(buildStreamPayload(snapshot))
+  const until = useOutputStore.getState().testUntil
+  const pattern = until && until > Date.now() && isBlackout ? { testUntil: until } : {}
+  window.api.audience.sendSyncPayload({ ...buildAudiencePayload(snapshot), ...pattern })
+  window.api.stream?.sendSyncPayload({ ...buildStreamPayload(snapshot), ...pattern })
 
   const enabledRoutes = routeLibrary.routes.filter((route) => route.enabled)
   const routesToSync =
@@ -144,7 +150,39 @@ export function syncOutputPayloads(): void {
 
   for (const route of routesToSync) {
     const payload = buildStagePayloadForRoute(snapshot, route, runtimeSlice)
-    window.api.stage?.sendRouteSyncPayload(route.id, payload)
+    if (route.id === PRIMARY_STAGE_ROUTE_ID && !isBlackout && !isClear && !isLogoOnly) {
+      const idx = effectiveLiveSlides.findIndex((s) => s.id === effectiveLiveSlideId)
+      const structure = snapshot.songStructure
+      const model =
+        structure && snapshot.lyricTracking
+          ? buildMusicianChordViewModel({
+              structure,
+              lyricTracking: snapshot.lyricTracking,
+              liveSlideId: effectiveLiveSlideId,
+              options: { lookAheadOccurrences: 0, capo: 0, notationSystem: 'letter' },
+              itemDisplayKey: snapshot.itemDisplayKey
+            })
+          : null
+      const rows = model && 'value' in model ? model.value?.rows : []
+      const upcoming = idx < 0 ? undefined : effectiveLiveSlides[idx + 1]
+      payload.browserStage = {
+        next:
+          upcoming?.alternateLyrics && outputs?.stage
+            ? lyricPage(upcoming, outputs.stage, 0, lyricSteps(upcoming, outputs)).text
+            : (upcoming?.text ?? ''),
+        key:
+          snapshot.itemDisplayKey ??
+          structure?.version.meta.defaultKey ??
+          structure?.version.meta.originalKey ??
+          '',
+        chords: (rows ?? [])
+          .filter((row) => row.kind === 'current' && row.chords.length)
+          .slice(0, 16)
+          .map((row) => row.chords.slice(0, 16).map((c) => c.rendered))
+      }
+    }
+    if (route.id === PRIMARY_STAGE_ROUTE_ID && holdFrozen) payload.browserFrozen = true
+    window.api.stage?.sendRouteSyncPayload(route.id, { ...payload, ...pattern })
   }
 }
 

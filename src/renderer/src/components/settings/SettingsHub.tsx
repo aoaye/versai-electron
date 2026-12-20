@@ -33,6 +33,7 @@ import { SettingsSectionChrome, SettingsToggleRow } from './sections/SettingsSec
 import { useSettingsStore } from '../../stores/settingsStore'
 import { AppearanceSection, ChurchLogoSettings } from './sections/AppearanceSection'
 import { OutputsSection } from './sections/OutputsSection'
+import { LibraryReview } from './sections/LibraryReview'
 import { MediaSection } from './sections/MediaSection'
 import { AudioSection } from './sections/AudioSection'
 import { LocalControlSection } from './sections/LocalControlSection'
@@ -291,6 +292,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
               {(activeSection === 'songs' || activeSection === 'scripture') && (
                 <MediaSection matchingIds={pageRows} />
               )}
+              {pageRows.has('library-review') && <LibraryReview />}
               {(['songs', 'media', 'slides'] as const).map((library) =>
                 pageRows.has('quick-' + library) ? (
                   <QuickAccessSetting key={library} library={library} />

@@ -988,6 +988,7 @@ export interface VersaiWorkspacePopoutApi {
 }
 
 export interface VersaiWindowApi {
+  standby?: (hold?: boolean) => Promise<boolean>
   minimize: () => Promise<IpcResponse<void>>
   maximize: () => Promise<IpcResponse<void>>
   close: () => Promise<IpcResponse<void>>
@@ -1277,6 +1278,8 @@ export interface VersaiMediaApi {
     channelId: string,
     patch: { name?: string; role?: string }
   ) => Promise<IpcResponse<MediaInfo>>
+  removeDuplicate: (id: string, file: string, original: string) => Promise<IpcResponse<void>>
+  inspectLibrary: () => Promise<IpcResponse<import('../libraryReview').AssetReview[]>>
   checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
   relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
   autoRelinkFolder: (folderPath?: string) => Promise<
@@ -1441,6 +1444,13 @@ export interface VersaiAPI {
   app: VersaiAppApi
   diagnostics: VersaiDiagnosticsApi
   window: VersaiWindowApi
+  production?: {
+    send: (
+      to: import('../production').Destination,
+      layers: import('../production').Layers
+    ) => Promise<boolean>
+    listen: (callback: (layers: import('../production').Layers) => void) => () => void
+  }
   audience: VersaiAudienceApi
   stage: VersaiStageApi
   stageRuntime: VersaiStageRuntimeApi

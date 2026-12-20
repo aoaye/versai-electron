@@ -384,7 +384,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
               return (
                 <div
                   key={outputType.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors"
                 >
                   <div className="flex items-center gap-xs min-w-0">
                     <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
@@ -400,6 +400,36 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                       </span>
                     </div>
                   </div>
+                  <Select
+                    value={profile?.lyricLanguage ?? 'original'}
+                    onValueChange={(value) =>
+                      void updateSettings({
+                        outputs: {
+                          ...ROLE_DEFAULTS,
+                          ...outputs,
+                          [outputType.id]: {
+                            ...ROLE_DEFAULTS[outputType.id],
+                            ...profile,
+                            lyricLanguage: value
+                          }
+                        }
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label={outputType.label + ' song language'}
+                      className="w-48"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="original">Original lyrics</SelectItem>
+                      <SelectItem value="translation">Translation</SelectItem>
+                      <SelectItem value="transliteration">Transliteration</SelectItem>
+                      <SelectItem value="bilingual">Original + translation</SelectItem>
+                      <SelectItem value="phonetic">Original + phonetic</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Select
                     value={String(profile?.maxLinesPerSlide ?? 'full')}
                     onValueChange={(value) =>

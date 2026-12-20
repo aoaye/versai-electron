@@ -473,6 +473,7 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('outputs:window-ready', handler)
       }
     },
+    standby: (hold) => ipcRenderer.invoke('outputs:standby', hold),
     getOpenOutputWindows: () => ipcRenderer.invoke('window:getOpenOutputWindows'),
     onOutputWindowsChanged: (
       callback: (state: { audience: boolean; stage: boolean; stream: boolean }) => void
@@ -484,6 +485,19 @@ const api: VersaiAPI = {
       ipcRenderer.on('outputs:windows-changed', handler)
       return () => {
         ipcRenderer.removeListener('outputs:windows-changed', handler)
+      }
+    }
+  },
+  production: {
+    send: (to, layers) => ipcRenderer.invoke('production:send', to, layers),
+    listen: (callback) => {
+      const handler = (
+        _: Electron.IpcRendererEvent,
+        layers: import('../shared/production').Layers
+      ): void => callback(layers)
+      ipcRenderer.on('production:update', handler)
+      return () => {
+        ipcRenderer.removeListener('production:update', handler)
       }
     }
   },
@@ -791,6 +805,9 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('media:updateAudioTopology', id, topologyJson),
     updateAudioChannel: (id, channelId, patch) =>
       ipcRenderer.invoke('media:updateAudioChannel', id, channelId, patch),
+    removeDuplicate: (id, file, original) =>
+      ipcRenderer.invoke('media:removeDuplicate', id, file, original),
+    inspectLibrary: () => ipcRenderer.invoke('media:inspectLibrary'),
     checkMissing: () => ipcRenderer.invoke('media:checkMissing'),
     relinkItem: (id, newPath) => ipcRenderer.invoke('media:relinkFile', id, newPath),
     autoRelinkFolder: (folderPath) => ipcRenderer.invoke('media:autoRelinkFolder', folderPath),
@@ -832,7 +849,10 @@ const api: VersaiAPI = {
 if (process.contextIsolated && process.isMainFrame) {
   const role = process.argv.find((arg) => arg.startsWith('--versai-output='))?.split('=')[1]
   if (role === 'audience' || role === 'stage' || role === 'stream') {
-    contextBridge.exposeInMainWorld('api', { [role]: { onSyncPayload: api[role].onSyncPayload } })
+    contextBridge.exposeInMainWorld('api', {
+      [role]: { onSyncPayload: api[role].onSyncPayload },
+      ...(role === 'stage' ? {} : { production: { listen: api.production!.listen } })
+    })
   } else if (role === undefined) {
     const { electron, chrome, node } = process.versions
     contextBridge.exposeInMainWorld('electron', {

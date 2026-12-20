@@ -1,3 +1,7 @@
+import { Recovery } from './components/workspace/Recovery'
+import { Production } from './components/workspace/Production'
+import { VolunteerGuide } from './components/workspace/VolunteerGuide'
+import { RunningOrder } from './components/workspace/RunningOrder'
 import { DisplayTemplateEditor } from './components/displayTemplateEditor'
 import { createStarterNativeDeckContent } from '../../shared/slideDocuments'
 import { EditorActionsContext } from './workspace/EditorActionsContext'
@@ -228,6 +232,7 @@ function App(): React.JSX.Element {
 
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
+  const [timingOpen, setTimingOpen] = useState(false)
   const [themesOpen, setThemesOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
   const [checkingPlan, setCheckingPlan] = useState(false)
@@ -254,6 +259,16 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
+  const [recovery, showRecovery] = useState(false)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    void window.api.window
+      ?.standby?.()
+      .then(setHeld)
+      .catch(() => setHeld(true))
+  }, [])
+  const [production, setProduction] = useState(false)
+  const [guide, setGuide] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
   const clearSongFocus = useCallback(() => setFocusSongAction(null), [])
@@ -2314,6 +2329,30 @@ function App(): React.JSX.Element {
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
         {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
+        {held && !recovery && (
+          <Button
+            className="fixed bottom-8 left-1/2 z-50 -translate-x-1/2"
+            onClick={() => showRecovery(true)}
+          >
+            Displays on standby · Review
+          </Button>
+        )}
+        {recovery && (
+          <Recovery
+            screens={screens}
+            held={held}
+            setHeld={setHeld}
+            close={() => showRecovery(false)}
+            exportService={() => {
+              if (activeProject) {
+                showRecovery(false)
+                setExportOpen(true)
+              } else toast('Save your plan before exporting.', 'info')
+            }}
+          />
+        )}
+        {production && <Production close={() => setProduction(false)} />}
+        {guide && <VolunteerGuide close={() => setGuide(false)} />}
         {helpOpen && (
           <OperatorHelp
             context={
@@ -2329,6 +2368,9 @@ function App(): React.JSX.Element {
           onThemes={() => setThemesOpen(true)}
           onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
+          onRecovery={() => showRecovery(true)}
+          onProduction={() => setProduction(true)}
+          onGuide={() => setGuide(true)}
           onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}
           onNewPlan={() => setIsNewProjectModalOpen(true)}
@@ -2557,6 +2599,7 @@ function App(): React.JSX.Element {
                         }
                       >
                         <ServiceFlow
+                          onTiming={() => setTimingOpen(true)}
                           onBrowseLibrary={browseLibrary}
                           items={items}
                           activeId={activeServiceId}
@@ -2947,6 +2990,18 @@ function App(): React.JSX.Element {
             handleProjectOpenSuccess(data)
             toast('Opened local copy. Live unchanged.', 'success')
           }}
+        />
+      )}
+      {timingOpen && (
+        <RunningOrder
+          key={activeProject?.id}
+          items={items}
+          close={() => setTimingOpen(false)}
+          save={(next) => {
+            setItems(next)
+            setHasUnsavedChanges(true)
+          }}
+          take={handleDoubleClickItem}
         />
       )}
       {exportOpen && activeProject && (

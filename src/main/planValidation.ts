@@ -13,6 +13,17 @@ const items = z
     z.object({
       id: z.string().min(1),
       title: z.string(),
+      timing: z
+        .object({
+          owner: z.string().max(120).optional(),
+          start: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .optional(),
+          minutes: z.number().int().min(1).max(1440).optional(),
+          loopGroup: z.enum(['pre', 'post']).optional()
+        })
+        .optional(),
       serviceLyrics: z.string().optional(),
       type: z.enum(['song', 'scripture', 'presentation', 'media', 'other'])
     })

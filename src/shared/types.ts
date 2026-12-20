@@ -80,6 +80,12 @@ export interface VerseAnchor {
 }
 
 export interface ProjectItem {
+  timing?: {
+    owner?: string
+    start?: string
+    minutes?: number
+    loopGroup?: 'pre' | 'post'
+  }
   portableSource?: { sourceId?: string; revisionId?: string; issues: string }
   id: string
   title: string
@@ -160,6 +166,13 @@ export interface ScriptureSlideContent {
 export type ProjectSlideContentKind = 'scripture' | 'default'
 
 export interface ProjectSlide {
+  alternateLyrics?: {
+    translation?: string
+    transliteration?: string
+    color?: string
+    scale?: number
+  }
+  projectedLyrics?: { primary: string; secondary: string; color: string; scale: number }
   id: string
   text: string
   contentKind?: ProjectSlideContentKind
@@ -343,6 +356,7 @@ export interface ServiceTemplate {
 export type TranslationDisplayMode = 'primary' | 'secondary' | 'both'
 
 export interface OutputProfile {
+  lyricLanguage?: 'original' | 'translation' | 'transliteration' | 'bilingual' | 'phonetic'
   maxLinesPerSlide?: 2 | 3 | 4 | 6
   id: 'audience' | 'stage' | 'stream'
   /**
@@ -360,6 +374,7 @@ export interface OutputProfile {
 }
 
 export interface AppSettings {
+  venues?: import('./venue').Venue[]
   theme: 'light' | 'dark' | 'system'
   operatorAppearance?: import('./operatorAppearance').OperatorAppearance
   language: string
@@ -574,6 +589,7 @@ export interface OpenOutputWindowsState {
 }
 
 export interface AudiencePayload {
+  testUntil?: number
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
@@ -596,6 +612,8 @@ export interface AudiencePayload {
   /** True when another window/engine (operator routing or Audience) owns program audio. */
   muteProgramAudio?: boolean
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number
@@ -644,6 +662,9 @@ export interface SongWithTags {
 }
 
 export interface StagePayload {
+  testUntil?: number
+  browserFrozen?: boolean
+  browserStage?: { next: string; key: string; chords: string[][] }
   /** Route instance this payload targets (VRS-177). */
   routeId: string
   routeName?: string
@@ -670,6 +691,8 @@ export interface StagePayload {
   /** Precomputed widget selector results keyed by widget id. */
   widgetData: import('./stageProfiles/types').StageWidgetDataMap
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number
@@ -679,6 +702,7 @@ export interface StagePayload {
 }
 
 export interface StreamPayload {
+  testUntil?: number
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
@@ -697,6 +721,8 @@ export interface StreamPayload {
   /** True when another window/engine (operator routing or Audience) owns program audio. */
   muteProgramAudio?: boolean
   playback?: {
+    clip?: import('./clip').Clip
+    seekEpoch?: number
     isPlaying: boolean
     currentTime: number
     duration: number

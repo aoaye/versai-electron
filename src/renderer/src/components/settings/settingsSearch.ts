@@ -134,6 +134,21 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['pinned', 'recent songs', 'frequent', 'favorites']
   },
   {
+    id: 'library-review',
+    section: 'media',
+    label: 'Library check and migration',
+    keywords: [
+      'duplicates',
+      'repair',
+      'missing',
+      'relink',
+      'storage',
+      'migration',
+      'import',
+      'cleanup'
+    ]
+  },
+  {
     id: 'quick-media',
     section: 'media',
     label: 'Expand media quick access',
@@ -144,6 +159,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'media',
     label: 'Expand slide quick access',
     keywords: ['pinned', 'recent slides', 'frequent', 'favorites', 'decks']
+  },
+  {
+    id: 'operator-language',
+    section: 'general',
+    label: 'Live control language',
+    keywords: ['language', 'operator', 'français', 'español', 'localisation']
   },
   {
     id: 'startup',
@@ -274,6 +295,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     label: 'Display Routing & Outputs',
     keywords: [
       'routing',
+      'translation',
+      'transliteration',
+      'bilingual',
+      'song language',
       'monitor',
       'screen',
       'audience',
@@ -481,7 +506,16 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'local-control-pairing',
     section: 'localControl',
     label: 'Pairing codes',
-    keywords: ['pair', 'token', 'read-only', 'scopes']
+    keywords: [
+      'pair',
+      'token',
+      'read-only',
+      'scopes',
+      'mobile remote',
+      'browser stage',
+      'QR code',
+      'presenter'
+    ]
   },
   {
     id: 'local-control-clients',

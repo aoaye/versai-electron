@@ -6,6 +6,7 @@ import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } fr
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
 import { formatCountdownSeconds as formatTime } from '../../../../shared/timeFormat'
+import { PublicLayers } from './PublicLayers'
 import { resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
 import { useMediaStore } from '../../stores/mediaStore'
@@ -62,6 +63,7 @@ export function LiveRenderer({
   className = '',
   liveVideoRef,
   liveAudioRef,
+  publicLayers = false,
   compact = false,
   muteProgramAudio = false,
   onMediaLoadedMetadata,
@@ -72,6 +74,7 @@ export function LiveRenderer({
   liveVideoRef?: React.RefObject<HTMLVideoElement | null>
   liveAudioRef?: React.RefObject<HTMLAudioElement | null>
   /** In-app miniature: size like Output Preview, not viewport-fullscreen vw units */
+  publicLayers?: boolean
   compact?: boolean
   /** Audience / secondary windows: silence HTML media; operator interface owns program audio. */
   muteProgramAudio?: boolean
@@ -300,6 +303,7 @@ export function LiveRenderer({
     >
       {!isBlackout && renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture)}
 
+      {publicLayers && !isBlackout && !isLogoOnly && !isClear && <PublicLayers />}
       {/* Output text / imported slide visuals */}
       {!isClear && (
         <AnimatePresence mode={animMode}>

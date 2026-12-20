@@ -1,3 +1,4 @@
+import { browserStageValues, remotePage, remoteScript } from './browserStage'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'http'
 import { networkInterfaces } from 'os'
 import { WebSocketServer, type WebSocket } from 'ws'
@@ -141,6 +142,10 @@ export class LocalControlService {
         return
       }
       const url = new URL(req.url ?? '/', `http://${host}`)
+      if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
+        socket.destroy()
+        return
+      }
       if (url.pathname !== '/ws') {
         socket.destroy()
         return
@@ -345,6 +350,18 @@ export class LocalControlService {
     if (req.method !== 'GET') {
       res.writeHead(405, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'method_not_allowed' }))
+      return
+    }
+    if (url.pathname === '/stage' || url.pathname === '/stage.js') {
+      const js = url.pathname === '/stage.js'
+      res.writeHead(200, {
+        'Content-Type': js ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy':
+          "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        'X-Content-Type-Options': 'nosniff'
+      })
+      res.end(js ? remoteScript : remotePage)
       return
     }
     if (url.pathname === '/health') {
@@ -713,7 +730,13 @@ export class LocalControlService {
         const required = definition
           ? requiredScopeForCommand(definition)
           : ('presentation' as LocalControlPermissionScope)
-        if (!this.sessionMay(session, required)) {
+        const navigation =
+          (msg.commandId === 'live.next' || msg.commandId === 'live.previous') &&
+          this.sessionMay(session, 'slide_navigation')
+        const directing =
+          ['live.blackout', 'live.clear', 'live.freeze'].includes(msg.commandId) &&
+          this.sessionMay(session, 'browser_director')
+        if (!directing && !navigation && !this.sessionMay(session, required)) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
@@ -766,7 +789,20 @@ export class LocalControlService {
         return
       }
       case 'query': {
-        if (!this.sessionMay(session, requiredScopeForQuery(msg.queryId))) {
+        if (msg.queryId === 'stage.current' && this.sessionMay(session, 'browser_stage')) {
+          this.enqueue(session, {
+            v: LOCAL_CONTROL_PROTOCOL_VERSION,
+            type: 'query_result',
+            id: msg.id,
+            queryId: msg.queryId,
+            values: browserStageValues(msg.params)
+          })
+          return
+        }
+        if (
+          msg.queryId === 'stage.current' ||
+          !this.sessionMay(session, requiredScopeForQuery(msg.queryId))
+        ) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
