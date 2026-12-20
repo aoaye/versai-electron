@@ -11,6 +11,7 @@ const NUMBER_PREFIX_WORDS: Record<string, string> = {
 }
 
 const DISTINCTIVE_BOOK_SCORE = 3.0
+const CUSTOM_HOTWORD_SCORE = 2.6
 const HOMOGRAPH_BOOK_SCORE = 1.5
 const HOMOGRAPH_BIGRAM_SCORE = 2.8
 const SCRIPTURE_CUE_SCORE = 2.2
@@ -87,6 +88,15 @@ export function buildHotwordsContent(
     if (phrase) {
       scores.set(phrase, Math.max(scores.get(phrase) ?? 0, DEFAULT_CONTEXT_SCORE))
     }
+  }
+
+  // Persistent custom church hotwords (VRS-346): boost above transient context,
+  // while capping single-word Bible homographs so church terms do not hijack book detection.
+  for (const customRaw of context?.customVocabulary ?? []) {
+    const phrase = normalizeHotwordPhrase(customRaw)
+    if (!phrase) continue
+    const score = HOMOGRAPH_BOOKS.has(phrase) ? HOMOGRAPH_BOOK_SCORE : CUSTOM_HOTWORD_SCORE
+    scores.set(phrase, Math.max(scores.get(phrase) ?? 0, score))
   }
 
   if (scores.size === 0) return ''

@@ -14,6 +14,7 @@ export type BookDisplayNamesFn = (languageTag?: string) => string[]
  */
 export class TranscriptionContextStack {
   private layers: TranscriptionContextLayers = emptyTranscriptionContextLayers()
+  private customVocabulary: readonly string[] = []
   private songOverride: { lyricLines: readonly string[]; songTitle?: string } | null = null
   private lastContext: TranscriptionContext = buildTranscriptionContext(this.layers)
   private readonly listBooks: BookDisplayNamesFn
@@ -43,8 +44,21 @@ export class TranscriptionContextStack {
     }
     const language = this.layers.language ?? 'en'
     const bookDisplayNames = this.layers.mode === 'scripture' ? this.listBooks(language) : undefined
-    this.lastContext = buildTranscriptionContext(this.layers, { bookDisplayNames })
+    this.lastContext = buildTranscriptionContext(
+      { ...this.layers, customVocabulary: this.customVocabulary },
+      { bookDisplayNames }
+    )
     return this.lastContext
+  }
+
+  /** Set persistent user custom hotwords (survives reset and transient layer churn; suppressed in song mode). */
+  setCustomVocabulary(terms: readonly string[]): TranscriptionContext {
+    this.customVocabulary = [...terms]
+    return this.rebuildContext()
+  }
+
+  getCustomVocabulary(): readonly string[] {
+    return this.customVocabulary
   }
 
   /** Patch layers and rebuild. Does not restart transcription. */
@@ -75,7 +89,6 @@ export class TranscriptionContextStack {
   reset(): TranscriptionContext {
     this.layers = emptyTranscriptionContextLayers()
     this.songOverride = null
-    this.lastContext = buildTranscriptionContext(this.layers)
-    return this.lastContext
+    return this.rebuildContext()
   }
 }

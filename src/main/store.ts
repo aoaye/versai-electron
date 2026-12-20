@@ -7,6 +7,7 @@ import {
 import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
 import { migrateLegacyAsrSettings } from '../shared/transcription'
+import { normalizeCustomHotwordsSetting } from '../shared/transcription/customHotwords'
 import {
   createDefaultWorkspaceLayoutSnapshot,
   migrateLegacyWorkspaceLayout,
@@ -131,6 +132,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           timecodeCues: {
             enabled: false
           },
+          customHotwords: '',
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }
@@ -173,6 +175,9 @@ export function getAppSettings(): AppSettings {
   const next: AppSettings = {
     ...settings,
     panelStates,
+    ...(settings.customHotwords !== undefined
+      ? { customHotwords: normalizeCustomHotwordsSetting(settings.customHotwords) }
+      : {}),
     ...(settings.outputAspectRatio !== undefined
       ? { outputAspectRatio: normalizeOutputAspectRatio(settings.outputAspectRatio) }
       : {}),
@@ -240,6 +245,9 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
   const next: Record<string, unknown> = {
     ...currentSettings,
     ...patch,
+    ...(patch.customHotwords !== undefined
+      ? { customHotwords: normalizeCustomHotwordsSetting(patch.customHotwords) }
+      : {}),
     ...(rawAspectRatio !== undefined
       ? { outputAspectRatio: normalizeOutputAspectRatio(rawAspectRatio) }
       : {}),

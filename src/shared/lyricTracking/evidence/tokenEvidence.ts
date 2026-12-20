@@ -1,3 +1,4 @@
+import { levenshteinDistance } from '../../textDistance'
 import type { MatchedTokenSpan } from './types'
 
 export interface OrderedTokenEvidence {
@@ -75,24 +76,6 @@ export function scoreEditSimilarity(a: string, b: string): number {
   // Cap expensive DP for long windows
   const aTrim = a.length > 96 ? a.slice(-96) : a
   const bTrim = b.length > 96 ? b.slice(0, 96) : b
-  const dist = levenshtein(aTrim, bTrim)
+  const dist = levenshteinDistance(aTrim, bTrim)
   return Math.max(0, 1 - dist / Math.max(aTrim.length, bTrim.length))
-}
-
-function levenshtein(a: string, b: string): number {
-  const rows = a.length + 1
-  const cols = b.length + 1
-  const prev = new Array<number>(cols)
-  const curr = new Array<number>(cols)
-  for (let j = 0; j < cols; j += 1) prev[j] = j
-
-  for (let i = 1; i < rows; i += 1) {
-    curr[0] = i
-    for (let j = 1; j < cols; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      curr[j] = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + cost)
-    }
-    for (let j = 0; j < cols; j += 1) prev[j] = curr[j]!
-  }
-  return prev[b.length]!
 }

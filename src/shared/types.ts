@@ -471,6 +471,8 @@ export interface AppSettings {
   audioChannelMode?: import('./audioCapture').InputChannelMode
   /** Voice activity detection on the live PCM path. Timing evidence only. */
   transcriptDisplayPolish?: boolean
+  /** Persistent custom church hotwords / alias mappings (newline-delimited, VRS-346). */
+  customHotwords?: string
   audioVadEnabled?: boolean
   /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */
   audioVadSensitivity?: number

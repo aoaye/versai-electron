@@ -24,6 +24,14 @@ import { selectTranscriptionLanguageProfile } from '../../../shared/transcriptio
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../../shared/transcription'
 import type { TranscriptionContextLayers } from '../../../shared/transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
+import {
+  customHotwordCanonicals,
+  parseCustomHotwords
+} from '../../../shared/transcription/customHotwords'
+import {
+  applyHypothesisHotwordCorrection,
+  getHotwordCorrector
+} from '../../transcription/hotwordCorrector'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
 import { getAppSettings } from '../../store'
@@ -122,12 +130,23 @@ function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
 export function registerTranscriptionHandlers(): void {
   const host = getTranscriptionHost()
   const stabilizer = getTranscriptStabilizer()
+  const hotwordCorrector = getHotwordCorrector()
+  const initialHotwords = parseCustomHotwords(getAppSettings().customHotwords ?? '')
+  hotwordCorrector.setEntries(initialHotwords.entries)
+  void host
+    .setCustomVocabulary(customHotwordCanonicals(initialHotwords.entries))
+    .catch((err) => console.warn('[transcription] failed to hydrate custom hotwords', err))
   host.onStatus((status) => {
     const main = getMainWindow()
     if (main && !main.isDestroyed()) main.webContents.send('transcription:status', status)
   })
   let pendingPersistence = Promise.resolve()
-  host.onHypothesis((hypothesis) => {
+  host.onHypothesis((rawHypothesis) => {
+    const hypothesis = applyHypothesisHotwordCorrection(
+      rawHypothesis,
+      host.getContext().mode === 'song',
+      hotwordCorrector
+    )
     broadcastHypothesis(hypothesis)
     const edges = getVadPipeline().getSnapshot().recentEvents
     const snap = stabilizer.ingest(

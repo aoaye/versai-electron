@@ -410,6 +410,23 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['polish', 'punctuation', 'language model', 'corrections']
   },
   {
+    id: 'live-custom-hotwords',
+    section: 'ai',
+    label: 'Custom hotwords & vocabulary',
+    keywords: [
+      'hotwords',
+      'vocabulary',
+      'custom words',
+      'church name',
+      'pastor',
+      'names',
+      'pronunciation',
+      'alias',
+      'spelling',
+      'correction'
+    ]
+  },
+  {
     id: 'live-transcription-backend',
     section: 'ai',
     label: 'Transcription mode and spoken language',
