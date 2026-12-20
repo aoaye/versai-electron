@@ -71,6 +71,7 @@ describe('Unified System Performance Mode & TranscriptDisplayPolisher (AI-14)', 
     const basicEngine = createEngine()
     await basicEngine.start(defaultTranscriptionConfig({ performanceMode: 'basic' }))
     basicEngine.pushAudio(new Float32Array(8000))
+    await basicEngine.flushPending()
     expect(transcribeSpy).toHaveBeenCalledTimes(1)
   })
 

@@ -170,6 +170,7 @@ export interface SettingsState {
   liveSuggestionDiagnosticsEnabled: boolean
   autoAddLiveSuggestionsToAgenda: boolean
   scriptureFollowAlongMode: ScriptureFollowAlongMode
+  voiceNavigationCuesEnabled: boolean
   lyricTrackingDiagnosticsEnabled: boolean
   ltcEnabled: boolean
   ltcAudioDeviceId: string
@@ -329,6 +330,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
   scriptureFollowAlongMode: 'off',
+  voiceNavigationCuesEnabled: false,
   lyricTrackingDiagnosticsEnabled: false,
   ltcEnabled: false,
   ltcAudioDeviceId: '',
@@ -627,6 +629,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureFollowAlongMode: normalizeScriptureFollowAlongMode(
           res.data.scriptureFollowAlongMode
         ),
+        voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true,
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
         ltcEnabled: res.data.ltcEnabled === true,
         ltcAudioDeviceId: res.data.ltcAudioDeviceId ?? '',

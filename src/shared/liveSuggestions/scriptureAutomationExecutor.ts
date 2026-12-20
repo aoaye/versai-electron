@@ -89,6 +89,11 @@ export class ScriptureAutomationSuppression {
     return this.heldSince != null || nowMs < this.snoozeUntil || nowMs < this.untilMs
   }
 
+  /** True only during operator hold-to-pause or timed snooze (excludes 5 s manual-click suppression). */
+  isHeldOrSnoozed(nowMs: number): boolean {
+    return this.heldSince != null || nowMs < this.snoozeUntil
+  }
+
   clear(): void {
     this.untilMs = 0
   }

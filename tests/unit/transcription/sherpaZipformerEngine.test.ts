@@ -205,6 +205,7 @@ describe('SherpaZipformerEngine', () => {
       engine.pushAudio(f32.subarray(i, i + chunk))
     }
     engine.notifySpeechEnd()
+    await engine.flushPending()
     const decodeMs = performance.now() - t0
     const audioMs = (f32.length / 16000) * 1000
     const rtf = decodeMs / audioMs
@@ -216,7 +217,7 @@ describe('SherpaZipformerEngine', () => {
     expect(finals.join(' ').toLowerCase()).toContain('americans')
     expect(finals.join(' ')).toMatch(/[,.!?]/)
     await engine.stop()
-  })
+  }, 30_000)
 
   it('uses second-pass finalizer on endpoint when available and falls back to Pass 1 if empty', async () => {
     let resultText = 'OCCASIONAL HOLIDAY'
@@ -254,7 +255,10 @@ describe('SherpaZipformerEngine', () => {
 
     endpoint = true
     engine.pushAudio(new Float32Array(1600))
-    expect(emitted[1]).toEqual({ kind: 'final', text: 'We had an occasional holiday.' })
+    // VRS-348: Pass-1 endpoint emits immediately BEFORE async Pass-2 Whisper runs
+    expect(emitted[1]).toEqual({ kind: 'partial', text: 'occasional holiday' })
+    await engine.flushPending()
+    expect(emitted[2]).toEqual({ kind: 'final', text: 'We had an occasional holiday.' })
     expect(traces[0]).toMatchObject({
       pass1Text: 'occasional holiday',
       secondPassText: 'We had an occasional holiday.',
@@ -268,15 +272,31 @@ describe('SherpaZipformerEngine', () => {
     resultText = 'IN THE BEGINNING'
     engine.pushAudio(new Float32Array(4800))
     engine.notifySpeechEnd()
+    await engine.flushPending()
     const last = emitted[emitted.length - 1]
     expect(last?.kind).toBe('final')
     expect(last?.text.toLowerCase()).toMatch(/^in the beginning[.,!?]?$/)
+
+    // Falls back to Pass 1 and still emits retiring final when second-pass throws
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    ;(fakeSecondPass.transcribe as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('simulated whisper crash')
+    })
+    endpoint = false
+    resultText = 'GRACE AND PEACE'
+    engine.pushAudio(new Float32Array(4800))
+    engine.notifySpeechEnd()
+    await engine.flushPending()
+    expect(emitted[emitted.length - 1]?.kind).toBe('final')
+    expect(emitted[emitted.length - 1]?.text.toLowerCase()).toMatch(/^grace and peace[.,!?]?$/)
+    warnSpy.mockRestore()
 
     // Preserves Pass 1 when Pass 2 drops a hotworded Bible book
     ;(fakeSecondPass.transcribe as jest.Mock).mockReturnValueOnce('Open to file from book 3.')
     endpoint = true
     resultText = 'OPEN TO HABAKKUK 3'
     engine.pushAudio(new Float32Array(4800))
+    await engine.flushPending()
     const preserved = emitted[emitted.length - 1]
     expect(preserved?.kind).toBe('final')
     expect(preserved?.text.toLowerCase()).toContain('habakkuk')

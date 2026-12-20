@@ -17,6 +17,7 @@ import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { buildHotwordsContent, hashHotwordsContent, writeHotwordsFile } from './hotwords'
 import { cleanDisplayTranscriptWords, stripNonSpeechTags } from './nonWordGuard'
 import { OnlinePunctuationService } from './onlinePunctuation'
+import { resolveAsrNumThreads } from './asrThreads'
 import {
   MAX_SECOND_PASS_SAMPLES,
   MIN_SECOND_PASS_SAMPLES,
@@ -221,6 +222,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private contextPending = false
   private running = false
   private secondPassDisabled = false
+  private sessionGeneration = 0
+  private pendingFinal: Promise<void> = Promise.resolve()
 
   constructor(options: SherpaZipformerEngineOptions = {}) {
     this.options = options
@@ -372,7 +375,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     } else {
       this.secondPassFinalizer ??=
         this.options.secondPass ??
-        (this.options.onFinalizationAudio ? undefined : new WhisperSecondPassFinalizer())
+        (this.options.onFinalizationAudio
+          ? undefined
+          : new WhisperSecondPassFinalizer(undefined, undefined, {
+              performanceMode: this.config.performanceMode
+            }))
     }
   }
 
@@ -383,7 +390,12 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
   }
 
+  async flushPending(): Promise<void> {
+    await this.pendingFinal
+  }
+
   async stop(): Promise<void> {
+    this.sessionGeneration += 1
     this.running = false
     this.stream = null
     this.recognizer = null
@@ -412,7 +424,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     const modelConfig: Record<string, unknown> = {
       transducer: { encoder, decoder, joiner },
       tokens,
-      numThreads: 2,
+      numThreads: resolveAsrNumThreads(this.config.performanceMode, 'zipformer-en'),
       debug: 0
     }
     if (bpeVocab) {
@@ -512,41 +524,145 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.options.onFinalizationAudio?.(segmentAudio, this.allowlist)
     }
     const trace = this.options.onFinalization
-    let secondPassText: string | undefined
-    let secondPassMs: number | undefined
-    let finalText = { text: pass1Text, fromSecondPass: false }
-    if (
+    const finalizer = this.secondPassFinalizer
+    const shouldRunSecondPass =
       completeAudio &&
       !this.secondPassDisabled &&
-      this.secondPassFinalizer?.isAvailable() &&
+      Boolean(finalizer?.isAvailable()) &&
       segmentAudio.length >= MIN_SECOND_PASS_SAMPLES
-    ) {
-      const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
-      const durationMs = Math.round((segmentAudio.length / sampleRate) * 1000)
-      const started = trace ? performance.now() : undefined
-      secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
-      if (started !== undefined) secondPassMs = performance.now() - started
-      const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist, {
-        durationMs
+
+    if (!shouldRunSecondPass || !finalizer) {
+      trace?.({
+        pass1Text,
+        secondPassText: undefined,
+        reconciledText: pass1Text,
+        fromSecondPass: false,
+        secondPassMs: undefined
       })
-      if (reconciled.text) finalText = reconciled
+      if (pass1Text) this.emit('final', pass1Text, true, { pass: 'pass1' })
+      return
     }
-    trace?.({
-      pass1Text,
-      secondPassText,
-      reconciledText: finalText.text,
-      fromSecondPass: finalText.fromSecondPass,
-      secondPassMs
-    })
-    if (finalText.text) this.emit('final', finalText.text, !finalText.fromSecondPass)
+
+    // VRS-348: Capture snapshot and emit Pass-1 endpoint immediately BEFORE Pass-2 Whisper runs
+    // so voice cues, follow-along, and explicit reference lookups respond in < 500 ms.
+    const snapshot = {
+      utteranceId: this.segmentOpen ? this.utteranceId : undefined,
+      revision: this.segmentOpen ? ++this.revision : undefined,
+      capturedStartMs: this.capturedStartMs,
+      capturedEndMs: this.capturedEndMs,
+      windowStartMs: Math.round(this.segmentStartMs),
+      windowEndMs: Math.round(this.audioTimeMs),
+      audioTimeMs: Math.round(this.audioTimeMs),
+      allowlist: new Set(this.allowlist)
+    }
+    const emittedPass1 = Boolean(stripNonSpeechTags(pass1Text))
+    if (emittedPass1) {
+      this.emitWithSnapshot('partial', pass1Text, snapshot, {
+        applyPunctuation: false,
+        pass: 'pass1',
+        isPass1Endpoint: true
+      })
+    }
+
+    const generation = this.sessionGeneration
+    const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
+    const durationMs = Math.round((segmentAudio.length / sampleRate) * 1000)
+    const nextRevision = snapshot.revision !== undefined ? snapshot.revision + 1 : undefined
+    this.pendingFinal = this.pendingFinal
+      .then(
+        () =>
+          new Promise<void>((resolve) => {
+            setImmediate(() => {
+              if (generation !== this.sessionGeneration) {
+                resolve()
+                return
+              }
+              const started = trace ? performance.now() : undefined
+              let secondPassText = ''
+              try {
+                secondPassText = finalizer.transcribe(segmentAudio, sampleRate)
+              } catch (err) {
+                console.warn(
+                  '[sherpa-zipformer] second-pass transcribe failed; falling back to Pass 1',
+                  err
+                )
+              }
+              const secondPassMs = started !== undefined ? performance.now() - started : undefined
+              const reconciled = reconcileDualPassText(
+                pass1Text,
+                secondPassText,
+                snapshot.allowlist,
+                { durationMs }
+              )
+              const finalText = reconciled.text
+                ? reconciled
+                : { text: pass1Text, fromSecondPass: false }
+              trace?.({
+                pass1Text,
+                secondPassText,
+                reconciledText: finalText.text,
+                fromSecondPass: finalText.fromSecondPass,
+                secondPassMs
+              })
+              const finalSnapshot = { ...snapshot, revision: nextRevision }
+              this.emitWithSnapshot('final', finalText.text, finalSnapshot, {
+                applyPunctuation: !finalText.fromSecondPass,
+                pass: 'pass2',
+                allowEmpty: emittedPass1
+              })
+              resolve()
+            })
+          })
+      )
+      .catch(() => {
+        /* Never leave pendingFinal rejected. */
+      })
   }
 
-  private emit(kind: 'partial' | 'final', text: string, applyPunctuation = true): void {
+  private emit(
+    kind: 'partial' | 'final',
+    text: string,
+    applyPunctuation = true,
+    meta?: { pass?: 'pass1' | 'pass2'; isPass1Endpoint?: boolean }
+  ): void {
+    const snapshot = {
+      utteranceId: this.segmentOpen ? this.utteranceId : undefined,
+      revision: this.segmentOpen ? ++this.revision : undefined,
+      capturedStartMs: this.capturedStartMs,
+      capturedEndMs: this.capturedEndMs,
+      windowStartMs: Math.round(this.segmentStartMs),
+      windowEndMs: Math.round(this.audioTimeMs),
+      audioTimeMs: Math.round(this.audioTimeMs),
+      allowlist: this.allowlist
+    }
+    this.emitWithSnapshot(kind, text, snapshot, { applyPunctuation, ...meta })
+  }
+
+  private emitWithSnapshot(
+    kind: 'partial' | 'final',
+    text: string,
+    snapshot: {
+      utteranceId?: string
+      revision?: number
+      capturedStartMs?: number
+      capturedEndMs?: number
+      windowStartMs: number
+      windowEndMs: number
+      audioTimeMs: number
+      allowlist: Set<string>
+    },
+    options: {
+      applyPunctuation?: boolean
+      pass?: 'pass1' | 'pass2'
+      isPass1Endpoint?: boolean
+      allowEmpty?: boolean
+    } = {}
+  ): void {
     let outputText = text
     if (kind === 'final') {
-      outputText = cleanDisplayTranscriptWords(outputText, this.allowlist)
-      if (!outputText) return
-      if (applyPunctuation && this.punctuationService) {
+      outputText = cleanDisplayTranscriptWords(outputText, snapshot.allowlist)
+      if (!outputText && !options.allowEmpty) return
+      if (outputText && options.applyPunctuation !== false && this.punctuationService) {
         outputText = this.punctuationService.punctuate(outputText)
       }
     } else {
@@ -556,19 +672,21 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
     const hypothesis: TranscriptionHypothesis = {
       text: outputText,
-      utteranceId: this.segmentOpen ? this.utteranceId : undefined,
-      revision: this.segmentOpen ? ++this.revision : undefined,
-      capturedStartMs: this.capturedStartMs,
-      capturedEndMs: this.capturedEndMs,
+      utteranceId: snapshot.utteranceId,
+      revision: snapshot.revision,
+      capturedStartMs: snapshot.capturedStartMs,
+      capturedEndMs: snapshot.capturedEndMs,
       kind,
-      audioTimeMs: Math.round(this.audioTimeMs),
+      audioTimeMs: snapshot.audioTimeMs,
       wallTimeMs: Date.now(),
       backendId: this.config.backendId,
       profileId: this.config.profileId,
       hypothesisContract: this.config.hypothesisContract,
-      windowStartMs: Math.round(this.segmentStartMs),
-      windowEndMs: Math.round(this.audioTimeMs),
-      hopMs: this.config.hopMs
+      windowStartMs: snapshot.windowStartMs,
+      windowEndMs: snapshot.windowEndMs,
+      hopMs: this.config.hopMs,
+      ...(options.pass ? { pass: options.pass } : {}),
+      ...(options.isPass1Endpoint ? { isPass1Endpoint: true } : {})
     }
     for (const listener of this.listeners) {
       listener(hypothesis)

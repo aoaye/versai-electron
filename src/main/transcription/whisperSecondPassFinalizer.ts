@@ -1,8 +1,9 @@
 import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import { existsSync } from 'node:fs'
-import { cpus } from 'node:os'
 import { basename, join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
+import type { SystemPerformanceMode } from '../../shared/transcription'
+import { resolveAsrNumThreads } from './asrThreads'
 import { stripNonSpeechTags } from './nonWordGuard'
 
 export const WHISPER_SECOND_PASS_MODEL_DIR = 'sherpa-onnx-whisper-tiny.en'
@@ -100,7 +101,11 @@ export class WhisperSecondPassFinalizer implements SecondPassFinalizer {
   private recognizer: SherpaModel<SherpaOfflineRecognizer> | null = null
   private readonly available: boolean
 
-  constructor(modelDir?: string | null, sherpaModule?: SherpaOfflineAsrModule) {
+  constructor(
+    modelDir?: string | null,
+    sherpaModule?: SherpaOfflineAsrModule,
+    options?: { performanceMode?: SystemPerformanceMode; numThreads?: number }
+  ) {
     const resolved = modelDir === undefined ? resolveWhisperSecondPassModelDir() : modelDir
     if (!resolved) {
       this.available = false
@@ -131,7 +136,9 @@ export class WhisperSecondPassFinalizer implements SecondPassFinalizer {
                 tailPaddings: basename(files.encoder) === 'small.en-encoder.int8.onnx' ? 3000 : -1
               },
               tokens: files.tokens,
-              numThreads: Math.min(4, Math.max(2, Math.floor(cpus().length / 2))),
+              numThreads:
+                options?.numThreads ??
+                resolveAsrNumThreads(options?.performanceMode, 'whisper-second-pass'),
               provider,
               debug: 0
             }

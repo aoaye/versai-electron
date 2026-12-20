@@ -33,6 +33,7 @@ import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { LiveDiagnosticsFeedBridge } from './hooks/useLiveDiagnosticsFeed'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { useScriptureFollowAlong } from './hooks/useScriptureFollowAlong'
+import { useFastPass1LiveActions } from './hooks/useFastPass1LiveActions'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
@@ -214,6 +215,7 @@ function App(): React.JSX.Element {
   useLiveSuggestions()
   useTranscriptionContext()
   useScriptureFollowAlong()
+  useFastPass1LiveActions(toast)
 
   const { fetchInstalled } = useBibleStore()
 
