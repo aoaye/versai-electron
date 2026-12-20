@@ -1,3 +1,4 @@
+import { useStudio, copyStudio, exportStudio } from '../../studio'
 import React, {
   useState,
   useEffect,
@@ -297,6 +298,28 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       )
     )
     const history = useDeckEditorHistory(initialDocument)
+    const studio = useStudio()
+    const launched = useRef<typeof history.document | null>(null)
+    useEffect(
+      () =>
+        window.api?.studio?.onDeck((before, next) => {
+          if (!launched.current || JSON.stringify(launched.current) !== JSON.stringify(before))
+            return
+          if (history.document !== launched.current) {
+            toast('Local edits kept. Reopen Studio to sync again.', 'warning')
+            launched.current = null
+            return
+          }
+          launched.current = next
+          history.dispatch({ type: 'replaceDeck', document: next })
+        }),
+      [history, toast]
+    )
+    const session = (): import('../../../../shared/studio').StudioSession => ({
+      version: 1,
+      deck: history.document,
+      service: null
+    })
     const [richTextRange, setRichTextRange] = useState<DocumentRange>({
       start: { blockIndex: 0, offset: 0 },
       end: { blockIndex: 0, offset: 0 }
@@ -1237,6 +1260,35 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         className="@container/deck flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
       >
         <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap items-center gap-xs shrink-0">
+          {studio && (
+            <Button
+              size="xs"
+              onClick={() => {
+                launched.current = history.document
+                void window.api.studio?.open(session()).catch(() => {
+                  launched.current = null
+                  toast('Could not open Studio', 'warning')
+                })
+              }}
+            >
+              Open in Studio
+            </Button>
+          )}
+          {hasElementSelection && activeNativeSlide && (
+            <Button
+              size="xs"
+              onClick={() =>
+                void copyStudio({
+                  kind: 'elements',
+                  elements: activeNativeSlide.elements.filter((e) =>
+                    selectedElementIds.includes(e.id)
+                  )
+                }).catch(() => toast('Copy failed', 'warning'))
+              }
+            >
+              Copy layers
+            </Button>
+          )}
           <Button size="xs" variant="ghost" onClick={() => setStyles(true)}>
             Manage Styles / Themes
           </Button>
@@ -1247,6 +1299,9 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             size="lg"
           >
             {' '}
+            <Button size="xs" onClick={() => exportStudio(session())}>
+              Export Studio session
+            </Button>
             <DesignResourcesPanel
               document={history.document}
               onDispatch={(command) => history.dispatch(command)}

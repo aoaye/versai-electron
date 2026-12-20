@@ -244,6 +244,18 @@ const api: VersaiAPI = {
     exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
   },
+  studio: {
+    available: () => ipcRenderer.invoke('studio:available'),
+    open: (session) => ipcRenderer.invoke('studio:open', session),
+    onDeck: (callback) => {
+      const handle = (_: Electron.IpcRendererEvent, ...args: Parameters<typeof callback>): void =>
+        callback(...args)
+      ipcRenderer.on('studio:deck', handle)
+      return () => {
+        ipcRenderer.removeListener('studio:deck', handle)
+      }
+    }
+  },
   serviceArchive: {
     rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),

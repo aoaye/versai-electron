@@ -1,3 +1,4 @@
+import { useStudio, copyStudio, exportStudio } from '../../studio'
 import { useEffect, useState } from 'react'
 import { Button, Input, useToast } from '../ui'
 import { SpeakerAudioStrip } from '../serviceReview/SpeakerAudioStrip'
@@ -69,6 +70,33 @@ export function ReviewTranscript({
     audio?.turns.flatMap((t) => t.transcriptSegmentIds.map((id) => [id, t] as const))
   )
   const clips = transcript.filter((s) => times.includes(s.id))
+  const studio = useStudio()
+  function session(): import('../../../../shared/studio').StudioSession {
+    const lines = transcript.map(({ id, startServiceUs, endServiceUs, text }) => ({
+      id,
+      startServiceUs,
+      endServiceUs,
+      text
+    }))
+    return {
+      version: 1,
+      deck: null,
+      service: {
+        runId,
+        transcript: lines,
+        clips: lines.filter((s) => times.includes(s.id)),
+        audio: audio
+          ? {
+              recordingOriginUs: audio.recordingOriginUs,
+              recordingSampleRate: audio.recordingSampleRate,
+              clockMappingSegments: audio.clockMappingSegments,
+              playbackUri: audio.playbackUri,
+              turns: audio.turns
+            }
+          : null
+      }
+    }
+  }
   function save(guide: boolean): void {
     const chapters = [
       ...log,
@@ -115,6 +143,25 @@ export function ReviewTranscript({
               const marked = times.includes(s.id)
               return (
                 <div key={s.id} className="border-b border-border-subtle py-1 text-xs">
+                  {mayExport && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() =>
+                        void copyStudio({
+                          kind: 'quote',
+                          line: {
+                            id: s.id,
+                            text: s.text,
+                            startServiceUs: s.startServiceUs,
+                            endServiceUs: s.endServiceUs
+                          }
+                        }).catch(() => toast('Copy failed', 'warning'))
+                      }
+                    >
+                      Copy quote
+                    </Button>
+                  )}
                   <Button
                     size="xs"
                     variant="ghost"
@@ -177,6 +224,21 @@ export function ReviewTranscript({
         <h3>Service log</h3>
         {mayExport && (
           <div className="flex flex-wrap">
+            <Button size="xs" onClick={() => exportStudio(session())}>
+              Export Studio session
+            </Button>
+            {studio && (
+              <Button
+                size="xs"
+                onClick={() =>
+                  void window.api.studio
+                    ?.open(session())
+                    .catch(() => toast('Could not open Studio', 'warning'))
+                }
+              >
+                Create Highlights
+              </Button>
+            )}
             <Button size="xs" disabled={!log.length && !clips.length} onClick={() => save(false)}>
               YouTube chapters
             </Button>

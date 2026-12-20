@@ -12,6 +12,7 @@ export type SlideFieldPatch = Partial<Omit<NativeSlide, 'id' | 'elements'>>
 export type ElementFieldPatch = Partial<Omit<NativeElement, 'id' | 'kind'>>
 
 export type DeckCommand =
+  | { type: 'replaceDeck'; document: import('../types').NativeDeckDocument }
   | { type: 'insertSlide'; slide: NativeSlide; index: number }
   | { type: 'removeSlide'; slideId: string }
   | { type: 'updateSlide'; slideId: string; slide: NativeSlide }

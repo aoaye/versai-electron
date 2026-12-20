@@ -1428,6 +1428,7 @@ export interface VersaiAPI {
   serviceNotes: VersaiServiceNotesApi
   speakerDiarization: VersaiSpeakerDiarizationApi
   speakerIdentity: VersaiSpeakerIdentityApi
+  studio?: import('../studio').StudioApi
   serviceArchive: VersaiServiceArchiveApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
