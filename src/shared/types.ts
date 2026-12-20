@@ -166,6 +166,13 @@ export interface ScriptureSlideContent {
 export type ProjectSlideContentKind = 'scripture' | 'default'
 
 export interface ProjectSlide {
+  alternateLyrics?: {
+    translation?: string
+    transliteration?: string
+    color?: string
+    scale?: number
+  }
+  projectedLyrics?: { primary: string; secondary: string; color: string; scale: number }
   id: string
   text: string
   contentKind?: ProjectSlideContentKind
@@ -349,6 +356,7 @@ export interface ServiceTemplate {
 export type TranslationDisplayMode = 'primary' | 'secondary' | 'both'
 
 export interface OutputProfile {
+  lyricLanguage?: 'original' | 'translation' | 'transliteration' | 'bilingual' | 'phonetic'
   maxLinesPerSlide?: 2 | 3 | 4 | 6
   id: 'audience' | 'stage' | 'stream'
   /**

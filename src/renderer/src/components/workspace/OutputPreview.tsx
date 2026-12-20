@@ -1,3 +1,4 @@
+import { lyricPage, lyricSteps } from '../../../../shared/lyricPages'
 import React from 'react'
 import {
   useOutputStore,
@@ -43,8 +44,14 @@ import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outpu
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, isFrozen, frozenSnapshot, liveOutputText } =
     useOutputStore()
-  const { transientPreviewSlides, activeSlideId, liveSlides, liveSlideId, previewSource } =
-    usePresentationStore()
+  const {
+    transientPreviewSlides,
+    activeSlideId,
+    liveSlides,
+    liveSlideId,
+    lyricStep,
+    previewSource
+  } = usePresentationStore()
   const countdownDisplay = useStageRuntimeStore((s) => s.countdownDisplay)
   const isTimerActive = countdownDisplay.isActive
   const countdownTimeLeft = countdownDisplay.secondsLeft
@@ -172,7 +179,7 @@ export const OutputPreview: React.FC = () => {
   const holdFrozen = isFrozen && frozenSnapshot !== null
   const effectiveLiveSlides = holdFrozen ? frozenSnapshot.liveSlides : liveSlides
   const effectiveLiveSlideId = holdFrozen ? frozenSnapshot.liveSlideId : liveSlideId
-  const effectiveLiveOutputText = holdFrozen ? frozenSnapshot.liveOutputText : liveOutputText
+  const originalLiveOutputText = holdFrozen ? frozenSnapshot.liveOutputText : liveOutputText
   const effectiveLiveBackgroundMedia = holdFrozen
     ? frozenSnapshot.liveBackgroundMedia
     : liveBackgroundMedia
@@ -184,8 +191,21 @@ export const OutputPreview: React.FC = () => {
       activeSlideId
     })
 
-  const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
-  const activeLiveSlide = effectiveLiveSlides.find((slide) => slide.id === effectiveLiveSlideId)
+  const project = (slide: (typeof slides)[number] | undefined, step: number): typeof slide =>
+    slide?.alternateLyrics && outputs?.audience
+      ? lyricPage(slide, outputs.audience, step, lyricSteps(slide, outputs))
+      : slide
+  const activePreviewSlide = project(
+    slides.find((slide) => slide.id === activeSlideId),
+    0
+  )
+  const activeLiveSlide = project(
+    effectiveLiveSlides.find((slide) => slide.id === effectiveLiveSlideId),
+    lyricStep
+  )
+  const effectiveLiveOutputText = activeLiveSlide?.alternateLyrics
+    ? activeLiveSlide.text
+    : originalLiveOutputText
   const activePreviewText = activePreviewSlide?.text || ''
 
   const isPreviewScripture = isScriptureSlide(activePreviewSlide)
