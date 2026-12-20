@@ -1,3 +1,4 @@
+import { expectEditorLayout } from './helpers/editorLayout'
 import { test, expect, type Locator } from '@playwright/test'
 import {
   launchVersai,
@@ -70,6 +71,30 @@ test('large labels fit and a template can be duplicated without changing either 
     )
     await shot('editor')
     await editor.getByTestId('template-duplicate').click()
+    await editor.locator('[data-testid^="layer-"]').first().click()
+    for (const [width, height] of [
+      [1024, 768],
+      [1440, 900]
+    ]) {
+      await setMainWindowSize(page, app, { width, height })
+      for (const tab of ['Canvas & Layout', 'Style & Typography', 'Output Assignment']) {
+        await editor.getByRole('tab', { name: tab }).click()
+        await shot(tab.split(' ')[0] + width)
+        await expectEditorLayout(editor)
+        await editor.getByRole('button', { name: 'Close', exact: true }).click({ trial: true })
+        if (tab === 'Output Assignment') {
+          const stream = editor
+            .getByTestId('output-preview-stream')
+            .getByTestId('template-compositor-preview')
+          expect(await stream.evaluate((el) => el.clientWidth / el.clientHeight)).toBeCloseTo(
+            9 / 16,
+            1
+          )
+        }
+      }
+    }
+    await editor.getByRole('tab', { name: 'Canvas & Layout' }).click()
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
     const name = 'Sunday evening captions for the overflow room'
     await editor.getByTestId('template-rename').fill(name)
     await editor.getByTestId('template-save').click()

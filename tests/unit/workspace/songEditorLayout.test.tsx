@@ -86,7 +86,7 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     localStorage.clear()
   })
 
-  it('places Title, Artist, Composer, Tags, and Save Song in the pinned top header above the lyrics body', async () => {
+  it('pins Title and Save Song and keeps optional details in the lyrics scroll area', async () => {
     render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
     await waitFor(() => expect(listModels).toHaveBeenCalled())
 
@@ -95,9 +95,9 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
 
     expect(header.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(header.contains(screen.getByLabelText('Title *'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Artist'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Composer'))).toBe(true)
-    expect(header.contains(screen.getByLabelText('Tags (comma-separated)'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Artist'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Composer'))).toBe(true)
+    expect(body.contains(screen.getByLabelText('Tags (comma-separated)'))).toBe(true)
     expect(header.contains(screen.getByRole('button', { name: /Save Song/i }))).toBe(true)
   })
 

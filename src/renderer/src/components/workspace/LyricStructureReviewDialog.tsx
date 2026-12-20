@@ -108,7 +108,7 @@ export const LyricStructureReviewDialog: React.FC<LyricStructureReviewDialogProp
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Original source
             </span>
-            <pre className="max-h-64 overflow-auto rounded-md border border-border-subtle bg-surface-2 p-sm text-[11px] whitespace-pre-wrap text-text-secondary">
+            <pre className="min-w-0 [overflow-wrap:anywhere] rounded-md border border-border-subtle bg-surface-2 p-sm text-[11px] whitespace-pre-wrap text-text-secondary">
               {sourceDocument?.atoms.map((atom) => `${atom.id}: ${atom.text}`).join('\n') ?? ''}
             </pre>
           </div>
@@ -116,7 +116,7 @@ export const LyricStructureReviewDialog: React.FC<LyricStructureReviewDialogProp
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Proposed structure
             </span>
-            <div className="max-h-64 overflow-auto rounded-md border border-border-subtle bg-surface-2 p-sm">
+            <div className="min-w-0 [overflow-wrap:anywhere] rounded-md border border-border-subtle bg-surface-2 p-sm">
               {proposal?.sections.map((section, index) => (
                 <div key={`section-${index}`} className="mb-sm last:mb-0">
                   <div className="mb-2xs flex flex-wrap items-center gap-2xs">

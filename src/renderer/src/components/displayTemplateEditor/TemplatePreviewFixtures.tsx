@@ -8,6 +8,7 @@ export interface TemplatePreviewFixturesProps {
   template: DisplayTemplate
   fixture: PreviewFixtureKind
   fontClass?: string
+  viewport?: { width: number; height: number }
   className?: string
 }
 
@@ -102,9 +103,12 @@ export function TemplatePreviewFixtures({
   template,
   fixture,
   fontClass = 'font-sans',
+  viewport,
   className
 }: TemplatePreviewFixturesProps): React.JSX.Element {
   const { slide, text, isScripture } = fixtureSlide(fixture)
+  const width = Math.max(1, viewport?.width ?? template.referenceWidth)
+  const height = Math.max(1, viewport?.height ?? template.referenceHeight)
   const rolesPresent = new Set(template.regions.map((region) => region.role))
   const missingRoles = ALL_ROLES.filter((role) => !rolesPresent.has(role))
 
@@ -117,17 +121,14 @@ export function TemplatePreviewFixtures({
       <div
         className="relative w-full overflow-hidden rounded border border-border bg-black"
         style={{
-          aspectRatio: `${Math.max(1, template.referenceWidth)} / ${Math.max(1, template.referenceHeight)}`,
+          maxWidth: viewport
+            ? `min(100%, ${((height > width ? 30 : 36) * width) / height}vh)`
+            : undefined,
+          aspectRatio: `${width} / ${height}`,
           containerType: 'inline-size'
         }}
         data-testid="template-compositor-preview"
-        data-aspect-family={
-          template.referenceWidth === template.referenceHeight
-            ? 'square'
-            : template.referenceWidth > template.referenceHeight
-              ? 'landscape'
-              : 'portrait'
-        }
+        data-aspect-family={width === height ? 'square' : width > height ? 'landscape' : 'portrait'}
       >
         <SlideStageContent
           slide={slide}

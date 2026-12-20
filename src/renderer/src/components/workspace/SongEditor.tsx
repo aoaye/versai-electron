@@ -17,6 +17,7 @@ import { Button, Input, Textarea } from '../ui'
 import {
   FloppyDisk,
   MusicNotes,
+  Swatches,
   Waveform,
   X,
   Trash,
@@ -114,6 +115,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const [isLoading, setIsLoading] = useState(Boolean(song))
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
+    const [showSlides, setShowSlides] = useState(false)
     const [prepareOpen, setPrepareOpen] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
@@ -591,22 +593,19 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           }}
         />
 
-        <div
-          {...editorScope}
-          className="@container flex flex-col h-full bg-background overflow-hidden"
-        >
-          <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] @[900px]:grid-cols-[55%_45%] @[900px]:grid-rows-1">
+        <div {...editorScope} className="editor-frame song-workspace bg-background">
+          <div data-preview={showSlides} className="song-workspace-grid">
             <form
               noValidate
               onSubmit={(e) => {
                 e.preventDefault()
                 void handleSave()
               }}
-              className="flex flex-col flex-1 min-h-0 overflow-hidden"
+              className="editor-frame"
             >
               <div
                 data-testid="song-editor-header"
-                className="shrink-0 max-h-[50%] overflow-y-auto border-b border-border-subtle bg-background px-md py-sm flex flex-col gap-xs"
+                className="shrink-0 border-b border-border-subtle bg-background px-md py-sm flex flex-col gap-xs"
               >
                 <div className="flex flex-wrap items-end justify-between gap-sm">
                   <div className="flex-1 min-w-[min(100%,180px)]">
@@ -625,16 +624,28 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                       required
                     />
                   </div>
-                  <div className="flex items-center gap-xs flex-wrap">
+                  <div className="editor-tools">
+                    <Button
+                      className="song-preview-toggle"
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      aria-pressed={showSlides}
+                      onClick={() => setShowSlides((v) => !v)}
+                    >
+                      {showSlides ? 'Edit lyrics' : 'Preview slides'}
+                    </Button>
                     {editorActions && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="xs"
+                        aria-label="Output themes"
                         title="Open Theme & Style Editor"
                         onClick={editorActions.themes}
                       >
-                        Output themes
+                        <Swatches size={15} />
+                        <span className="song-theme-label">Output themes</span>
                       </Button>
                     )}
                     <div className="flex items-center gap-2xs">
@@ -675,28 +686,66 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         <Trash size={16} />
                       </Button>
                     ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={onCancel}
-                      disabled={isSaving || isDeleting}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      isLoading={isSaving}
-                      disabled={isSaving || isDeleting}
-                      leftIcon={<FloppyDisk size={12} weight="bold" />}
-                    >
-                      Save Song
-                    </Button>
+                    <div className="editor-tools ml-auto">
+                      {' '}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={onCancel}
+                        disabled={isSaving || isDeleting}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        isLoading={isSaving}
+                        disabled={isSaving || isDeleting}
+                        leftIcon={<FloppyDisk size={12} weight="bold" />}
+                      >
+                        Save Song
+                      </Button>
+                    </div>
                   </div>
                 </div>
 
+                {error ? (
+                  <div
+                    className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md"
+                    role="alert"
+                  >
+                    {error}
+                  </div>
+                ) : null}
+
+                {history.lastConflicts.length > 0 ? (
+                  <div
+                    className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
+                    role="status"
+                  >
+                    Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
+                    Remove or relocate the chord before deleting that lyric span.
+                  </div>
+                ) : null}
+
+                {movingChordId ? (
+                  <div
+                    className="p-sm bg-action-primary/10 border border-action-primary/30 text-action-primary text-xs rounded-md"
+                    role="status"
+                  >
+                    Move mode: click a lyric caret position to place the chord. Press Esc or the ↦
+                    button again to cancel.
+                  </div>
+                ) : null}
+              </div>
+
+              <div
+                data-testid="song-editor-body"
+                className="editor-pane flex-1 px-3 py-3 flex flex-col gap-3"
+              >
+                {' '}
                 <details className="text-xs text-text-secondary">
                   <summary className="cursor-pointer py-xs hover:text-text-primary truncate">
                     Artist, composer &amp; tags{doc.artist ? ' · ' + doc.artist : ''}
@@ -739,42 +788,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     />
                   </div>
                 </details>
-                {error ? (
-                  <div
-                    className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md"
-                    role="alert"
-                  >
-                    {error}
-                  </div>
-                ) : null}
-
-                {history.lastConflicts.length > 0 ? (
-                  <div
-                    className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
-                    role="status"
-                  >
-                    Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
-                    Remove or relocate the chord before deleting that lyric span.
-                  </div>
-                ) : null}
-
-                {movingChordId ? (
-                  <div
-                    className="p-sm bg-action-primary/10 border border-action-primary/30 text-action-primary text-xs rounded-md"
-                    role="status"
-                  >
-                    Move mode: click a lyric caret position to place the chord. Press Esc or the ↦
-                    button again to cancel.
-                  </div>
-                ) : null}
-              </div>
-
-              <div
-                data-testid="song-editor-body"
-                className="flex-1 min-h-0 overflow-y-auto px-md py-md flex flex-col gap-sm"
-              >
                 <div className="flex items-center justify-between gap-sm flex-wrap">
-                  <div className="flex items-center gap-xs flex-wrap">
+                  <div className="editor-tools">
                     <span className="text-sm font-semibold text-text-primary">
                       Lyrics &amp; chords
                     </span>
@@ -830,7 +845,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     ))}
                   </div>
                 </div>
-
                 <div className="flex flex-col gap-sm">
                   <Textarea
                     ref={bulkTextareaRef}
@@ -887,7 +901,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     </Button>
                   </div>
                 </div>
-
                 {hasAnyAiTool ? (
                   <div
                     className="flex flex-wrap gap-xs items-center"
@@ -942,7 +955,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     )}
                   </div>
                 ) : null}
-
                 <div
                   inert={hasDraft}
                   className="flex flex-col gap-md min-w-0 shrink-0 inert:opacity-50"
@@ -1188,7 +1200,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     )
                   })}
                 </div>
-
                 <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
                   {orderedOccurrences.length > 0 ? (
                     <>
@@ -1213,7 +1224,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     </>
                   ) : null}
                 </div>
-
                 <SongMusicControls
                   document={doc}
                   projection={projection}
@@ -1222,7 +1232,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 />
               </div>
             </form>
-            <div className="min-w-0 min-h-0 grid max-h-40 @[900px]:max-h-none">
+            <div className="song-preview-pane">
               <SongSlidePreview
                 lyrics={bulkLyricsDraft}
                 structure={hasDraft ? undefined : doc.structure}

@@ -1,3 +1,4 @@
+import { expectEditorLayout } from './helpers/editorLayout'
 import { writeFile } from 'node:fs/promises'
 import { test, expect, type Locator } from '@playwright/test'
 import {
@@ -51,6 +52,13 @@ test('document tabs preserve the draft and output controls in a compact workspac
     await fits(button('Import lyrics'))
     const draft = page.getByLabel('Bulk lyrics paste field')
     await draft.fill('Keep this unsaved verse')
+    const song = page.locator('.song-workspace')
+    await page.screenshot({ path: test.info().outputPath('song.png') })
+    await expectEditorLayout(song)
+    await song.getByRole('button', { name: 'Preview slides' }).click()
+    await expect(song.locator('.song-preview-pane')).toBeVisible()
+    await song.getByRole('button', { name: 'Edit lyrics' }).click()
+    await expect(draft).toHaveValue('Keep this unsaved verse')
     await page
       .getByTestId('song-library-browser')
       .getByText('Amazing Grace', { exact: true })
@@ -100,6 +108,7 @@ test('document tabs preserve the draft and output controls in a compact workspac
     await view('Slides').click()
     await deck.getByRole('button', { name: 'Add Slide' }).click()
     await expect(stage).toBeVisible()
+    await expectEditorLayout(deck)
     await fits(deck.getByRole('button', { name: 'Save', exact: true }))
     const card = page
       .getByTitle('Right-click for options. Double-click to add to agenda.')
