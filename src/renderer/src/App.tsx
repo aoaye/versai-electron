@@ -1,3 +1,4 @@
+import { Production } from './components/workspace/Production'
 import { VolunteerGuide } from './components/workspace/VolunteerGuide'
 import { RunningOrder } from './components/workspace/RunningOrder'
 import { DisplayTemplateEditor } from './components/displayTemplateEditor'
@@ -255,6 +256,7 @@ function App(): React.JSX.Element {
 
   // Song Editing States
   const [textEntry, setTextEntry] = useState<TextEntryRequest | null>(null)
+  const [production, setProduction] = useState(false)
   const [guide, setGuide] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
@@ -2316,6 +2318,7 @@ function App(): React.JSX.Element {
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
         {textEntry && <TextEntryDialog request={textEntry} onClose={() => setTextEntry(null)} />}
+        {production && <Production close={() => setProduction(false)} />}
         {guide && <VolunteerGuide close={() => setGuide(false)} />}
         {helpOpen && (
           <OperatorHelp
@@ -2332,6 +2335,7 @@ function App(): React.JSX.Element {
           onThemes={() => setThemesOpen(true)}
           onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
+          onProduction={() => setProduction(true)}
           onGuide={() => setGuide(true)}
           onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}

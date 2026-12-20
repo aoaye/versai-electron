@@ -35,6 +35,7 @@ export default function AudienceApp(): React.JSX.Element {
         resetKey={`${payload.activeLiveSlide?.id ?? ''}|${payload.liveOutputText ?? ''}|${payload.isBlackout}|${payload.isClear}|${payload.isLogoOnly}`}
       >
         <LiveRenderer
+          publicLayers
           payload={payload}
           liveVideoRef={liveVideoRef}
           liveAudioRef={liveAudioRef}

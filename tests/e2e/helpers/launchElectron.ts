@@ -33,10 +33,12 @@ export function createE2eUserDataDir(prefix = 'versai-e2e-'): string {
 export async function launchVersai(options?: {
   userDataDir?: string
   microphoneFixture?: string
+  fakeCamera?: boolean
 }): Promise<ElectronApplication> {
   const userDataDir = options?.userDataDir ?? createE2eUserDataDir()
   return electron.launch({
     args: [
+      ...(options?.fakeCamera ? ['--use-fake-device-for-media-stream'] : []),
       `--user-data-dir=${userDataDir}`,
       ...(options?.microphoneFixture
         ? [

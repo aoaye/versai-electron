@@ -1,3 +1,4 @@
+import { followClip, type Clip } from '../../../shared/clip'
 import { useEffect, useRef, type RefObject } from 'react'
 
 export interface MediaPlaybackState {
@@ -5,6 +6,7 @@ export interface MediaPlaybackState {
   currentTime: number
   isMuted?: boolean
   isLooping?: boolean
+  clip?: Clip
   seekEpoch?: number
 }
 
@@ -19,6 +21,39 @@ export function useMediaPlaybackFollower(
 
   const lastClock = useRef<{ element: HTMLMediaElement; time: number; epoch?: number } | null>(null)
 
+  const control = useRef<{
+    el: HTMLMediaElement
+    clip: Clip
+    loop: boolean
+    stop: () => void
+  } | null>(null)
+  useEffect(
+    () => () => {
+      control.current?.stop()
+      control.current = null
+    },
+    []
+  )
+  useEffect(() => {
+    const old = control.current
+    const el = ref.current
+    const clip = playback?.clip
+    const loop = !!playback?.isLooping
+    if (
+      old &&
+      (old.el !== el ||
+        !enabled ||
+        !clip ||
+        old.loop !== loop ||
+        JSON.stringify(old.clip) !== JSON.stringify(clip))
+    ) {
+      old.stop()
+      old.el.volume = 1
+      control.current = null
+    }
+    if (el && enabled && clip && !control.current)
+      control.current = { el, clip, loop, stop: followClip(el, clip, loop) }
+  })
   useEffect(() => {
     if (!enabled || !playback) return
     const el = ref.current
@@ -28,7 +63,7 @@ export function useMediaPlaybackFollower(
       el.muted = Boolean(muteProgramAudio || playback.isMuted)
     }
     if (playback.isLooping !== undefined) {
-      el.loop = playback.isLooping
+      el.loop = !playback.clip && playback.isLooping
     }
 
     // Timer, slide and routing payloads can repeat the last sampled media clock.

@@ -1,4 +1,4 @@
-import { session, type PermissionRequest, type WebContents } from 'electron'
+import { dialog, session, type PermissionRequest, type WebContents } from 'electron'
 import { getMainWindow } from '../windowManager'
 
 function isOperatorWindow(webContents: WebContents): boolean {
@@ -53,12 +53,42 @@ export function decideMediaPermissionCheck(input: {
 }
 
 /**
- * Allow microphone capture from the operator window only. Camera, output
+ * Allow microphone capture from the operator window only. Prompt for video-only preview. Output
  * windows, and any permission this policy does not explicitly allow are denied.
  */
 export function installMediaPermissionHandler(): void {
   session.defaultSession.setPermissionRequestHandler(
     (webContents, permission, callback, details) => {
+      const types = mediaTypesOf(details)
+      if (
+        permission === 'media' &&
+        types.length === 1 &&
+        types[0] === 'video' &&
+        details.isMainFrame &&
+        isOperatorWindow(webContents) &&
+        details.requestingUrl === webContents.getURL()
+      ) {
+        void dialog
+          .showMessageBox(getMainWindow()!, {
+            type: 'question',
+            message: 'Allow a camera preview in VersAI?',
+            detail: 'Video only. Sending video to an output requires another action.',
+            buttons: ['Cancel', 'Allow preview'],
+            defaultId: 0,
+            cancelId: 0
+          })
+          .then(
+            ({ response }) =>
+              callback(
+                response === 1 &&
+                  !webContents.isDestroyed() &&
+                  isOperatorWindow(webContents) &&
+                  details.requestingUrl === webContents.getURL()
+              ),
+            () => callback(false)
+          )
+        return
+      }
       callback(
         decideMediaPermissionRequest({
           isOperator: isOperatorWindow(webContents),

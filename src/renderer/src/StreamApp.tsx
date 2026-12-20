@@ -36,6 +36,7 @@ export default function StreamApp(): React.JSX.Element {
         resetKey={`${payload.activeLiveSlide?.id ?? ''}|${payload.liveOutputText ?? ''}|${payload.isBlackout}|${payload.isClear}|${payload.isLogoOnly}`}
       >
         <LiveRenderer
+          publicLayers
           payload={{
             ...payload,
             defaultTransition: 'fade',

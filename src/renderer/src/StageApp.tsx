@@ -128,9 +128,15 @@ export default function StageApp(): React.JSX.Element {
               Video Playing
             </span>
             <span className="text-white font-mono text-8xl font-bold">
-              {formatDurationSeconds(Math.max(0, playback.duration - (playback.currentTime || 0)), {
-                padMinutes: true
-              })}
+              {formatDurationSeconds(
+                Math.max(
+                  0,
+                  (playback.clip?.end ?? playback.duration) - (playback.currentTime || 0)
+                ),
+                {
+                  padMinutes: true
+                }
+              )}
             </span>
           </div>
         ) : null}

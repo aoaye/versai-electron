@@ -42,6 +42,7 @@ interface TitleBarProps {
   canRedo: boolean
   workspaceMenu?: React.ReactNode
   onSongAction: (action: SongAction) => void
+  onProduction?: () => void
   onGuide?: () => void
   onOpenHelp: () => void
   onOpenSettings: () => void
@@ -91,6 +92,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   workspaceMenu,
   onSongAction,
   onOpenHelp,
+  onProduction,
   onGuide,
   onOpenSettings,
   onOpenAbout,
@@ -201,6 +203,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       onClick: () => {
         if (canRedo) onRedo()
       }
+    },
+    {
+      id: 'production',
+      label: 'Camera and notices',
+      disabled: !onProduction,
+      onClick: () => onProduction?.()
     },
     {
       id: 'themes',
