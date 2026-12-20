@@ -88,6 +88,8 @@ import {
 import { useToast } from '../ui/Toast'
 import {
   Button,
+  Dropdown,
+  Modal,
   Checkbox,
   SegmentedControl,
   Input,
@@ -102,6 +104,7 @@ import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { useDeckEditorHistory } from '../../hooks/useDeckEditorHistory'
 import { useOrderedSelection } from '../../hooks/useOrderedSelection'
 import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from '../../keyboard'
+import { TransformInspector } from '../designCanvas/TransformInspector'
 import { DesignCanvas } from '../designCanvas'
 import type { useCanvasElementSelection } from '../designCanvas'
 import type { Transform } from '../../../../shared/slideDocuments'
@@ -278,6 +281,9 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
   ({ deck, onSave, onClose, onDirtyChange }, ref) => {
     const { toast } = useToast()
 
+    const [sidebar, setSidebar] = useState('slides')
+    const [styles, setStyles] = useState(false)
+    const [editing, setEditing] = useState<string | null>(null)
     const [pane, setPane] = useState('design')
     const [initialDeck] = useState(() =>
       parseSlideDeckContent(deck.content, {
@@ -1202,6 +1208,25 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       [handleSave, history, isDirty]
     )
 
+    const editText = (element?: NativeElement): void => {
+      if (!activeNativeSlide || element?.locked || element?.hidden) return
+      if (element?.kind === 'richText') {
+        setCanvasSelectedElementId(element.id)
+        setLayersSelectionIds([element.id])
+        setEditing(element.id)
+        return
+      }
+      if (element && element.kind !== 'shape') return
+      const id = mintEditorId('text', 'inline')
+      insertNativeElement({
+        id,
+        kind: 'richText',
+        content: documentFromPlainText(''),
+        transform: element?.transform ?? { x: 15, y: 35, w: 70, h: 30 },
+        zIndex: Math.max(0, ...activeNativeSlide.elements.map((e) => e.zIndex)) + 1
+      })
+      setEditing(id)
+    }
     const handleClose = (): void => {
       onClose()
     }
@@ -1212,6 +1237,27 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         className="@container/deck flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
       >
         <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap items-center gap-xs shrink-0">
+          <Button size="xs" variant="ghost" onClick={() => setStyles(true)}>
+            Manage Styles / Themes
+          </Button>
+          <Modal
+            title="Manage Styles / Themes"
+            isOpen={styles}
+            onClose={() => setStyles(false)}
+            size="lg"
+          >
+            {' '}
+            <DesignResourcesPanel
+              document={history.document}
+              onDispatch={(command) => history.dispatch(command)}
+              onApplyLayout={(layoutId) => {
+                const layout = (history.document.layouts ?? []).find((item) => item.id === layoutId)
+                if (!layout || !activeNativeSlide) return
+                setLayoutApplyTarget(layout)
+                setLayoutApplyOpen(true)
+              }}
+            />
+          </Modal>
           <Input
             type="text"
             data-deck-meta="title"
@@ -1253,300 +1299,25 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Left column: Slide thumbnails */}
           <div
-            className={`w-full @[900px]/deck:w-56 shrink-0 border-r border-border-subtle bg-background-elevated/40 ${pane === 'slides' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-hidden`}
+            className={`w-full @[900px]/deck:w-[18%] shrink-0 border-r border-border-subtle bg-background-elevated/40 ${pane === 'slides' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-hidden`}
           >
             <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 flex items-center justify-between shrink-0">
-              <span className="text-[11px] font-bold text-text-secondary uppercase">Slides</span>
+              <SegmentedControl
+                aria-label="Slide navigation"
+                value={sidebar}
+                onChange={setSidebar}
+                items={[
+                  { id: 'slides', label: 'Slides' },
+                  { id: 'layers', label: 'Layers' }
+                ]}
+              />
               <span className="text-[11px] text-text-muted font-mono">
                 {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
               </span>
             </div>
-
-            <div className="sr-only" aria-live="polite" aria-atomic="true">
-              {selectedCount === 0
-                ? 'No slides selected'
-                : `${selectedCount} slide${selectedCount === 1 ? '' : 's'} selected`}
-            </div>
-
-            {selectedCount > 1 && (
-              <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap gap-2xs shrink-0">
-                <span className="w-full text-[11px] font-semibold text-text-secondary mb-3xs">
-                  {selectedCount} slides selected
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBulkDuplicate}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
-                >
-                  <Copy size={10} className="mr-3xs inline" />
-                  Duplicate
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleBulkCopy()}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
-                >
-                  Copy
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBulkDelete}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-status-danger cursor-pointer"
-                >
-                  <Trash size={10} className="mr-3xs inline" />
-                  Delete
-                </Button>
-                {activeSlide && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        applyFieldsToSelection(
-                          {
-                            textColor: activeSlide.textColor,
-                            layout: activeSlide.layout,
-                            transition: activeSlide.transition,
-                            transitionDuration: activeSlide.transitionDuration,
-                            duration: activeSlide.duration
-                          },
-                          'style'
-                        )
-                      }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
-                      title="Apply primary slide style to selection"
-                    >
-                      <PaintBrush size={10} className="mr-3xs inline" />
-                      Style
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        applyFieldsToSelection(
-                          {
-                            backgroundType: activeSlide.backgroundType,
-                            backgroundColor: activeSlide.backgroundColor,
-                            backgroundImage: activeSlide.backgroundImage
-                          },
-                          'background'
-                        )
-                      }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
-                      title="Apply primary slide background to selection"
-                    >
-                      <Square size={10} className="mr-3xs inline" />
-                      Background
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-
-            <div
-              className="flex-1 overflow-y-auto p-sm grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-sm content-start scrollbar-thin"
-              role="listbox"
-              aria-label="Slide thumbnails"
-              aria-multiselectable="true"
-            >
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDragEnd={handleDragEnd}
-                onDragCancel={handleDragCancel}
-              >
-                <SortableContext items={orderedIds} strategy={rectSortingStrategy}>
-                  {slides.map((slide, idx) => {
-                    const isSelected = selection.isSelected(slide.id)
-                    const activeIndex =
-                      activeDragId !== null ? orderedIds.indexOf(activeDragId) : -1
-                    const overIndex = overDragId !== null ? orderedIds.indexOf(overDragId) : -1
-                    const isDropTarget =
-                      activeDragId !== null &&
-                      overDragId === slide.id &&
-                      !selection.isSelected(slide.id)
-                    const showInsertBefore = isDropTarget && activeIndex > overIndex
-                    const showInsertAfter = isDropTarget && activeIndex < overIndex
-                    return (
-                      <SortableSlideCard
-                        key={slide.id}
-                        slide={slide}
-                        index={idx}
-                        total={slides.length}
-                        isSelected={isSelected}
-                        isCursor={selection.cursorId === slide.id}
-                        showInsertBefore={showInsertBefore}
-                        showInsertAfter={showInsertAfter}
-                        isDragActive={activeDragId !== null}
-                        onSelect={(e) => {
-                          // Avoid selecting when the click is on an action button.
-                          if ((e.target as HTMLElement).closest('button')) return
-                          selection.applyPointerEvent(slide.id, orderedIds, e)
-                          if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setPane('design')
-                        }}
-                        onMove={(direction, e) => handleMoveSlide(slide.id, direction, e)}
-                        onDuplicate={(e) => handleDuplicateSlide(slide, e)}
-                        onDelete={(e) => handleDeleteSlide(slide.id, e)}
-                      />
-                    )
-                  })}
-                </SortableContext>
-                <DragOverlay>
-                  {activeDragId ? (
-                    <div className="aspect-video w-48 rounded border border-action-primary bg-background shadow-md p-xs text-[11px] font-semibold text-text-secondary flex items-center justify-center">
-                      {selectedCount > 1 ? `Moving ${selectedCount} slides` : 'Moving slide'}
-                    </div>
-                  ) : null}
-                </DragOverlay>
-              </DndContext>
-            </div>
-
-            <div className="p-sm border-t border-border-subtle shrink-0">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleAddSlide}
-                className="h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[11px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
-              >
-                <Plus size={12} weight="bold" />
-                Add Slide
-              </Button>
-            </div>
-          </div>
-
-          {/* Center Panel: Design canvas & Content form */}
-          <div
-            className={`flex-1 min-w-0 [container-type:size] bg-background-secondary/10 overflow-y-auto p-xs @[900px]/deck:p-md ${pane === 'design' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col items-center gap-md select-none`}
-          >
-            {activeSlide && activeNativeSlide ? (
-              <>
-                <DesignCanvas
-                  key={activeNativeSlide.id}
-                  slide={activeNativeSlide}
-                  document={history.document}
-                  referenceWidth={history.document.referenceWidth}
-                  referenceHeight={history.document.referenceHeight}
-                  onCommitTransforms={commitElementTransforms}
-                  selectionRef={elementSelectionRef}
-                  gestureCancelRef={gestureCancelRef}
-                  externalSelectionIds={layersSelectionIds}
-                  assetExists={assetExists}
-                  onRelinkAsset={(elementId) => {
-                    void handleRelinkAsset(elementId)
-                  }}
-                  onSelectionChange={(ids, primaryId) => {
-                    setCanvasSelectedElementId(primaryId)
-                    setCanvasSelectedIds(ids)
-                    setLayersSelectionIds(null)
-                  }}
-                  className="w-full max-w-[860px] shrink-0"
-                />
-
-                <div className="max-w-[860px] w-full flex flex-col gap-sm">
-                  <div
-                    className="flex flex-wrap items-center gap-2xs"
-                    data-testid="element-insert-toolbar"
-                  >
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-rect"
-                      onClick={() => handleInsertShape('rect')}
-                    >
-                      Rectangle
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-ellipse"
-                      onClick={() => handleInsertShape('ellipse')}
-                    >
-                      Ellipse
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-line"
-                      onClick={() => handleInsertShape('line')}
-                    >
-                      Line
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-image"
-                      onClick={() => {
-                        void handleInsertImage()
-                      }}
-                    >
-                      Image
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-video"
-                      onClick={() => {
-                        void handleInsertVideo()
-                      }}
-                    >
-                      Video
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="duplicate-element"
-                      disabled={selectedElementIds.length === 0}
-                      onClick={() => {
-                        duplicateSelectedElements()
-                      }}
-                    >
-                      Duplicate
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="delete-element"
-                      disabled={
-                        selectedElementIds.length === 0 ||
-                        !selectedElementIds.some((id) => {
-                          const el = activeNativeSlide.elements.find(
-                            (candidate) => candidate.id === id
-                          )
-                          return el && !el.locked
-                        })
-                      }
-                      onClick={() => {
-                        deleteSelectedElements()
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+            {sidebar === 'layers' ? (
+              <div className="overflow-auto">
+                {activeNativeSlide && (
                   <LayersPanel
                     slide={activeNativeSlide}
                     selectedIds={selectedElementIds}
@@ -1611,20 +1382,335 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       if (result.ok) history.dispatch(result.command)
                     }}
                   />
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="sr-only" aria-live="polite" aria-atomic="true">
+                  {selectedCount === 0
+                    ? 'No slides selected'
+                    : `${selectedCount} slide${selectedCount === 1 ? '' : 's'} selected`}
                 </div>
 
-                <DesignResourcesPanel
+                {selectedCount > 1 && (
+                  <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap gap-2xs shrink-0">
+                    <span className="w-full text-[11px] font-semibold text-text-secondary mb-3xs">
+                      {selectedCount} slides selected
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleBulkDuplicate}
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
+                    >
+                      <Copy size={10} className="mr-3xs inline" />
+                      Duplicate
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void handleBulkCopy()}
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
+                    >
+                      Copy
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleBulkDelete}
+                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-status-danger cursor-pointer"
+                    >
+                      <Trash size={10} className="mr-3xs inline" />
+                      Delete
+                    </Button>
+                    {activeSlide && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            applyFieldsToSelection(
+                              {
+                                textColor: activeSlide.textColor,
+                                layout: activeSlide.layout,
+                                transition: activeSlide.transition,
+                                transitionDuration: activeSlide.transitionDuration,
+                                duration: activeSlide.duration
+                              },
+                              'style'
+                            )
+                          }
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
+                          title="Apply primary slide style to selection"
+                        >
+                          <PaintBrush size={10} className="mr-3xs inline" />
+                          Style
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            applyFieldsToSelection(
+                              {
+                                backgroundType: activeSlide.backgroundType,
+                                backgroundColor: activeSlide.backgroundColor,
+                                backgroundImage: activeSlide.backgroundImage
+                              },
+                              'background'
+                            )
+                          }
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[11px] font-semibold text-text-primary cursor-pointer"
+                          title="Apply primary slide background to selection"
+                        >
+                          <Square size={10} className="mr-3xs inline" />
+                          Background
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className="flex-1 overflow-y-auto p-sm grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-sm content-start scrollbar-thin"
+                  role="listbox"
+                  aria-label="Slide thumbnails"
+                  aria-multiselectable="true"
+                >
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragStart={handleDragStart}
+                    onDragOver={handleDragOver}
+                    onDragEnd={handleDragEnd}
+                    onDragCancel={handleDragCancel}
+                  >
+                    <SortableContext items={orderedIds} strategy={rectSortingStrategy}>
+                      {slides.map((slide, idx) => {
+                        const isSelected = selection.isSelected(slide.id)
+                        const activeIndex =
+                          activeDragId !== null ? orderedIds.indexOf(activeDragId) : -1
+                        const overIndex = overDragId !== null ? orderedIds.indexOf(overDragId) : -1
+                        const isDropTarget =
+                          activeDragId !== null &&
+                          overDragId === slide.id &&
+                          !selection.isSelected(slide.id)
+                        const showInsertBefore = isDropTarget && activeIndex > overIndex
+                        const showInsertAfter = isDropTarget && activeIndex < overIndex
+                        return (
+                          <SortableSlideCard
+                            key={slide.id}
+                            slide={slide}
+                            index={idx}
+                            total={slides.length}
+                            isSelected={isSelected}
+                            isCursor={selection.cursorId === slide.id}
+                            showInsertBefore={showInsertBefore}
+                            showInsertAfter={showInsertAfter}
+                            isDragActive={activeDragId !== null}
+                            onSelect={(e) => {
+                              // Avoid selecting when the click is on an action button.
+                              if ((e.target as HTMLElement).closest('button')) return
+                              selection.applyPointerEvent(slide.id, orderedIds, e)
+                              if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setPane('design')
+                            }}
+                            onMove={(direction, e) => handleMoveSlide(slide.id, direction, e)}
+                            onDuplicate={(e) => handleDuplicateSlide(slide, e)}
+                            onDelete={(e) => handleDeleteSlide(slide.id, e)}
+                          />
+                        )
+                      })}
+                    </SortableContext>
+                    <DragOverlay>
+                      {activeDragId ? (
+                        <div className="aspect-video w-48 rounded border border-action-primary bg-background shadow-md p-xs text-[11px] font-semibold text-text-secondary flex items-center justify-center">
+                          {selectedCount > 1 ? `Moving ${selectedCount} slides` : 'Moving slide'}
+                        </div>
+                      ) : null}
+                    </DragOverlay>
+                  </DndContext>
+                </div>
+
+                <div className="p-sm border-t border-border-subtle shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleAddSlide}
+                    className="h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[11px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
+                  >
+                    <Plus size={12} weight="bold" />
+                    Add Slide
+                  </Button>
+                </div>
+              </>
+            )}{' '}
+          </div>
+
+          {/* Center Panel: Design canvas & Content form */}
+          <div
+            onKeyDownCapture={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !isTextEntryTarget(e.target) &&
+                selectedCanvasElement &&
+                (e.target as Element).closest('[data-testid="design-canvas"]')
+              ) {
+                e.preventDefault()
+                editText(selectedCanvasElement)
+              }
+            }}
+            className={`flex-1 min-w-0 [container-type:size] bg-background-secondary/10 overflow-hidden justify-center p-xs @[900px]/deck:p-md ${pane === 'design' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col items-center gap-md select-none`}
+          >
+            {activeSlide && activeNativeSlide ? (
+              <>
+                <DesignCanvas
+                  onEditText={editText}
+                  inlineId={editing === primaryRichText?.id ? editing : null}
+                  inlineEditor={
+                    <RichTextEditor
+                      key={richTextResetKey}
+                      value={primaryRichDocument}
+                      disabled={primaryRichText?.locked === true}
+                      pendingMarks={pendingMarks}
+                      onPendingMarksChange={setPendingMarks}
+                      placeholder="Enter slide lyrics, notice, or scriptural text..."
+                      className="w-full min-h-10 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary"
+                      onChange={(next, meta) => {
+                        setRichTextRange(meta.range)
+                        updatePrimaryRichText({ content: next }, meta.selectionKey)
+                      }}
+                      onSelectionChange={(range) => {
+                        setRichTextRange((prev) => {
+                          const key = `${range.start.blockIndex}:${range.start.offset}-${range.end.blockIndex}:${range.end.offset}`
+                          const prevKey = `${prev.start.blockIndex}:${prev.start.offset}-${prev.end.blockIndex}:${prev.end.offset}`
+                          if (key !== prevKey) history.breakTypingCoalescing()
+                          return range
+                        })
+                      }}
+                      autoFocus
+                      onBlur={() => {
+                        history.breakTypingCoalescing()
+                        setEditing(null)
+                      }}
+                      onRequestExit={() => {
+                        history.breakTypingCoalescing()
+                      }}
+                    />
+                  }
+                  key={activeNativeSlide.id}
+                  slide={activeNativeSlide}
                   document={history.document}
-                  onDispatch={(command) => history.dispatch(command)}
-                  onApplyLayout={(layoutId) => {
-                    const layout = (history.document.layouts ?? []).find(
-                      (item) => item.id === layoutId
-                    )
-                    if (!layout || !activeNativeSlide) return
-                    setLayoutApplyTarget(layout)
-                    setLayoutApplyOpen(true)
+                  referenceWidth={history.document.referenceWidth}
+                  referenceHeight={history.document.referenceHeight}
+                  onCommitTransforms={commitElementTransforms}
+                  selectionRef={elementSelectionRef}
+                  gestureCancelRef={gestureCancelRef}
+                  externalSelectionIds={layersSelectionIds}
+                  assetExists={assetExists}
+                  onRelinkAsset={(elementId) => {
+                    void handleRelinkAsset(elementId)
                   }}
+                  onSelectionChange={(ids, primaryId) => {
+                    setCanvasSelectedElementId(primaryId)
+                    setCanvasSelectedIds(ids)
+                    setLayersSelectionIds(null)
+                  }}
+                  className="w-full max-w-[860px] min-h-0"
                 />
+
+                <div className="order-first max-w-[860px] w-full flex flex-col gap-sm">
+                  <div
+                    className="flex flex-wrap items-center gap-2xs"
+                    data-testid="element-insert-toolbar"
+                  >
+                    <Button size="xs" variant="ghost" onClick={() => editText()}>
+                      Text
+                    </Button>
+                    <Dropdown
+                      trigger={
+                        <Button size="xs" variant="ghost">
+                          Shape ▾
+                        </Button>
+                      }
+                      items={[
+                        {
+                          id: 'rect',
+                          label: 'Rectangle',
+                          onClick: () => handleInsertShape('rect')
+                        },
+                        {
+                          id: 'ellipse',
+                          label: 'Ellipse',
+                          onClick: () => handleInsertShape('ellipse')
+                        },
+                        { id: 'line', label: 'Line', onClick: () => handleInsertShape('line') }
+                      ]}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px]"
+                      data-testid="insert-image"
+                      onClick={() => {
+                        void handleInsertImage()
+                      }}
+                    >
+                      Image
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px]"
+                      data-testid="insert-video"
+                      onClick={() => {
+                        void handleInsertVideo()
+                      }}
+                    >
+                      Video
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px]"
+                      data-testid="duplicate-element"
+                      disabled={selectedElementIds.length === 0}
+                      onClick={() => {
+                        duplicateSelectedElements()
+                      }}
+                    >
+                      Duplicate
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px]"
+                      data-testid="delete-element"
+                      disabled={
+                        selectedElementIds.length === 0 ||
+                        !selectedElementIds.some((id) => {
+                          const el = activeNativeSlide.elements.find(
+                            (candidate) => candidate.id === id
+                          )
+                          return el && !el.locked
+                        })
+                      }
+                      onClick={() => {
+                        deleteSelectedElements()
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
 
                 {layoutApplyTarget && activeNativeSlide ? (
                   <LayoutApplyDialog
@@ -1648,8 +1734,26 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                     }}
                   />
                 ) : null}
+              </>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-text-muted">
+                <span>Select or add a slide to start editing</span>
+              </div>
+            )}
+          </div>
 
-                {/* Edit Properties Form */}
+          {/* Right column: Slide properties sidebar */}
+          <div
+            className={`w-full @[900px]/deck:w-[18%] shrink-0 border-l border-border-subtle bg-background-elevated/40 ${pane === 'properties' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-y-auto`}
+          >
+            <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 shrink-0">
+              <span className="text-[11px] font-bold text-text-secondary uppercase">
+                Properties
+              </span>
+            </div>
+
+            {activeSlide && activeNativeSlide && selectedCanvasElement ? (
+              <>
                 <div className="max-w-[500px] w-full bg-background border border-border-subtle p-md rounded-md flex flex-col gap-md">
                   {selectedCanvasElement && selectedCanvasElement.kind !== 'richText' ? (
                     <ShapeMediaInspector
@@ -1668,195 +1772,362 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       }}
                     />
                   ) : null}
-                  {/* 1. Slide Text */}
-                  <div className="flex flex-col gap-2xs">
-                    <label className="text-[11px] font-bold text-text-secondary uppercase">
-                      Slide Text
-                    </label>
-                    <TextFormatToolbar
-                      document={primaryRichDocument}
-                      range={richTextRange}
-                      disabled={primaryRichText?.locked === true}
-                      pendingMarks={pendingMarks}
-                      onPendingMarksChange={setPendingMarks}
-                      onDocumentChange={(next) => {
-                        history.breakTypingCoalescing()
-                        setPendingMarks([])
-                        updatePrimaryRichText({ content: next })
-                      }}
-                    />
-                    <RichTextEditor
-                      key={richTextResetKey}
-                      value={primaryRichDocument}
-                      disabled={primaryRichText?.locked === true}
-                      pendingMarks={pendingMarks}
-                      onPendingMarksChange={setPendingMarks}
-                      placeholder="Enter slide lyrics, notice, or scriptural text..."
-                      className="w-full min-h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary"
-                      onChange={(next, meta) => {
-                        setRichTextRange(meta.range)
-                        updatePrimaryRichText({ content: next }, meta.selectionKey)
-                      }}
-                      onSelectionChange={(range) => {
-                        setRichTextRange((prev) => {
-                          const key = `${range.start.blockIndex}:${range.start.offset}-${range.end.blockIndex}:${range.end.offset}`
-                          const prevKey = `${prev.start.blockIndex}:${prev.start.offset}-${prev.end.blockIndex}:${prev.end.offset}`
-                          if (key !== prevKey) history.breakTypingCoalescing()
-                          return range
-                        })
-                      }}
-                      onBlur={history.breakTypingCoalescing}
-                      onRequestExit={() => {
-                        history.breakTypingCoalescing()
-                      }}
-                    />
-                    <TextBoxInspector
-                      boxStyle={primaryResolvedStyles.boxStyle ?? primaryRichText?.boxStyle}
-                      textStyle={primaryResolvedStyles.textStyle ?? primaryRichText?.textStyle}
-                      resolvedFontSizePt={overflowStatus?.resolvedFontSizePt}
-                      overflowWarning={overflowStatus?.warning}
-                      unresolvedOverflow={overflowStatus?.unresolvedOverflow}
-                      disabled={primaryRichText?.locked === true}
-                      textStyleId={primaryRichText?.textStyleId ?? null}
-                      boxStyleId={primaryRichText?.boxStyleId ?? null}
-                      colorStyleId={primaryRichText?.colorStyleId ?? null}
-                      namedStyleOptions={(history.document.namedStyles ?? []).map((style) => ({
-                        id: style.id,
-                        name: style.name,
-                        kind: style.kind
-                      }))}
-                      onAttachStyle={(patch) => {
-                        if (!activeNativeSlide || !primaryRichText) return
-                        history.breakTypingCoalescing()
-                        history.dispatch({
-                          type: 'attachElementStyle',
-                          slideId: activeNativeSlide.id,
-                          elementId: primaryRichText.id,
-                          ...patch
-                        })
-                      }}
-                      onDetachStyles={() => {
-                        if (!activeNativeSlide || !primaryRichText) return
-                        history.breakTypingCoalescing()
-                        history.dispatch({
-                          type: 'detachElementStyles',
-                          slideId: activeNativeSlide.id,
-                          elementId: primaryRichText.id
-                        })
-                      }}
-                      onClearOverrides={() => {
-                        if (!activeNativeSlide || !primaryRichText) return
-                        history.breakTypingCoalescing()
-                        history.dispatch({
-                          type: 'setElementStyleOverrides',
-                          slideId: activeNativeSlide.id,
-                          elementId: primaryRichText.id,
-                          textStyleOverrides: null,
-                          boxStyleOverrides: null
-                        })
-                      }}
-                      onChange={({ boxStyle, textStyle }) => {
-                        if (!activeNativeSlide || !primaryRichText) return
-                        history.breakTypingCoalescing()
-                        const attachedText = Boolean(primaryRichText.textStyleId)
-                        const attachedBox = Boolean(primaryRichText.boxStyleId)
-
-                        if (!attachedText && !attachedBox) {
-                          updatePrimaryRichText({ boxStyle, textStyle })
-                          return
-                        }
-
-                        let baseText: TextStyle = {}
-                        if (attachedText && primaryRichText.textStyleId) {
-                          try {
-                            const named = resolveNamedStyle(
-                              history.document,
-                              primaryRichText.textStyleId,
-                              'text'
-                            )
-                            if (named.kind === 'text') baseText = { ...named.textStyle }
-                          } catch {
-                            baseText = {}
-                          }
-                        }
-                        if (primaryRichText.colorStyleId) {
-                          try {
-                            const named = resolveNamedStyle(
-                              history.document,
-                              primaryRichText.colorStyleId,
-                              'color'
-                            )
-                            if (named.kind === 'color') {
-                              baseText = { ...baseText, color: named.color }
-                            }
-                          } catch {
-                            /* keep baseText */
-                          }
-                        }
-
-                        let baseBox: BoxStyle = {}
-                        if (attachedBox && primaryRichText.boxStyleId) {
-                          try {
-                            const named = resolveNamedStyle(
-                              history.document,
-                              primaryRichText.boxStyleId,
-                              'box'
-                            )
-                            if (named.kind === 'box') baseBox = { ...named.boxStyle }
-                          } catch {
-                            baseBox = {}
-                          }
-                        }
-
-                        const localPatch: {
-                          boxStyle?: BoxStyle
-                          textStyle?: TextStyle
-                        } = {}
-                        if (!attachedText && textStyle) localPatch.textStyle = textStyle
-                        if (!attachedBox && boxStyle) localPatch.boxStyle = boxStyle
-                        if (Object.keys(localPatch).length > 0) {
-                          updatePrimaryRichText(localPatch)
-                        }
-
-                        history.dispatch({
-                          type: 'setElementStyleOverrides',
-                          slideId: activeNativeSlide.id,
-                          elementId: primaryRichText.id,
-                          ...(attachedText && textStyle
-                            ? {
-                                textStyleOverrides: styleOverridesFromBase(baseText, textStyle)
-                              }
-                            : {}),
-                          ...(attachedBox && boxStyle
-                            ? {
-                                boxStyleOverrides: styleOverridesFromBase(baseBox, boxStyle)
-                              }
-                            : {})
-                        })
-                      }}
-                    />
-                    <div className="flex flex-col gap-2xs mt-2xs">
-                      <label className="text-[11px] font-bold text-text-secondary uppercase">
-                        Text Color
-                      </label>
-                      <div className="flex items-center gap-xs">
-                        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
-                        <input
-                          type="color"
-                          value={
-                            primaryResolvedStyles.textStyle?.color ||
-                            activeSlide.textColor ||
-                            '#ffffff'
-                          }
-                          onChange={(e) => {
-                            applyPrimaryTextColor(e.target.value)
+                  {selectedCanvasElement?.kind === 'richText' && (
+                    <>
+                      <div className="flex flex-col gap-2xs">
+                        <label className="text-[11px] font-bold text-text-secondary uppercase">
+                          Style
+                        </label>
+                        <TextFormatToolbar
+                          document={primaryRichDocument}
+                          range={richTextRange}
+                          disabled={primaryRichText?.locked === true}
+                          pendingMarks={pendingMarks}
+                          onPendingMarksChange={setPendingMarks}
+                          onDocumentChange={(next) => {
+                            history.breakTypingCoalescing()
+                            setPendingMarks([])
+                            updatePrimaryRichText({ content: next })
                           }}
-                          className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
                         />
-                        <span className="text-[11px] font-mono text-text-secondary">
-                          {primaryResolvedStyles.textStyle?.color ||
-                            activeSlide.textColor ||
-                            '#ffffff'}
+                        <TextBoxInspector
+                          boxStyle={primaryResolvedStyles.boxStyle ?? primaryRichText?.boxStyle}
+                          textStyle={primaryResolvedStyles.textStyle ?? primaryRichText?.textStyle}
+                          resolvedFontSizePt={overflowStatus?.resolvedFontSizePt}
+                          overflowWarning={overflowStatus?.warning}
+                          unresolvedOverflow={overflowStatus?.unresolvedOverflow}
+                          disabled={primaryRichText?.locked === true}
+                          textStyleId={primaryRichText?.textStyleId ?? null}
+                          boxStyleId={primaryRichText?.boxStyleId ?? null}
+                          colorStyleId={primaryRichText?.colorStyleId ?? null}
+                          namedStyleOptions={(history.document.namedStyles ?? []).map((style) => ({
+                            id: style.id,
+                            name: style.name,
+                            kind: style.kind
+                          }))}
+                          onAttachStyle={(patch) => {
+                            if (!activeNativeSlide || !primaryRichText) return
+                            history.breakTypingCoalescing()
+                            history.dispatch({
+                              type: 'attachElementStyle',
+                              slideId: activeNativeSlide.id,
+                              elementId: primaryRichText.id,
+                              ...patch
+                            })
+                          }}
+                          onDetachStyles={() => {
+                            if (!activeNativeSlide || !primaryRichText) return
+                            history.breakTypingCoalescing()
+                            history.dispatch({
+                              type: 'detachElementStyles',
+                              slideId: activeNativeSlide.id,
+                              elementId: primaryRichText.id
+                            })
+                          }}
+                          onClearOverrides={() => {
+                            if (!activeNativeSlide || !primaryRichText) return
+                            history.breakTypingCoalescing()
+                            history.dispatch({
+                              type: 'setElementStyleOverrides',
+                              slideId: activeNativeSlide.id,
+                              elementId: primaryRichText.id,
+                              textStyleOverrides: null,
+                              boxStyleOverrides: null
+                            })
+                          }}
+                          onChange={({ boxStyle, textStyle }) => {
+                            if (!activeNativeSlide || !primaryRichText) return
+                            history.breakTypingCoalescing()
+                            const attachedText = Boolean(primaryRichText.textStyleId)
+                            const attachedBox = Boolean(primaryRichText.boxStyleId)
+
+                            if (!attachedText && !attachedBox) {
+                              updatePrimaryRichText({ boxStyle, textStyle })
+                              return
+                            }
+
+                            let baseText: TextStyle = {}
+                            if (attachedText && primaryRichText.textStyleId) {
+                              try {
+                                const named = resolveNamedStyle(
+                                  history.document,
+                                  primaryRichText.textStyleId,
+                                  'text'
+                                )
+                                if (named.kind === 'text') baseText = { ...named.textStyle }
+                              } catch {
+                                baseText = {}
+                              }
+                            }
+                            if (primaryRichText.colorStyleId) {
+                              try {
+                                const named = resolveNamedStyle(
+                                  history.document,
+                                  primaryRichText.colorStyleId,
+                                  'color'
+                                )
+                                if (named.kind === 'color') {
+                                  baseText = { ...baseText, color: named.color }
+                                }
+                              } catch {
+                                /* keep baseText */
+                              }
+                            }
+
+                            let baseBox: BoxStyle = {}
+                            if (attachedBox && primaryRichText.boxStyleId) {
+                              try {
+                                const named = resolveNamedStyle(
+                                  history.document,
+                                  primaryRichText.boxStyleId,
+                                  'box'
+                                )
+                                if (named.kind === 'box') baseBox = { ...named.boxStyle }
+                              } catch {
+                                baseBox = {}
+                              }
+                            }
+
+                            const localPatch: {
+                              boxStyle?: BoxStyle
+                              textStyle?: TextStyle
+                            } = {}
+                            if (!attachedText && textStyle) localPatch.textStyle = textStyle
+                            if (!attachedBox && boxStyle) localPatch.boxStyle = boxStyle
+                            if (Object.keys(localPatch).length > 0) {
+                              updatePrimaryRichText(localPatch)
+                            }
+
+                            history.dispatch({
+                              type: 'setElementStyleOverrides',
+                              slideId: activeNativeSlide.id,
+                              elementId: primaryRichText.id,
+                              ...(attachedText && textStyle
+                                ? {
+                                    textStyleOverrides: styleOverridesFromBase(baseText, textStyle)
+                                  }
+                                : {}),
+                              ...(attachedBox && boxStyle
+                                ? {
+                                    boxStyleOverrides: styleOverridesFromBase(baseBox, boxStyle)
+                                  }
+                                : {})
+                            })
+                          }}
+                        />
+                        <div className="flex flex-col gap-2xs mt-2xs">
+                          <label className="text-[11px] font-bold text-text-secondary uppercase">
+                            Text Color
+                          </label>
+                          <div className="flex items-center gap-xs">
+                            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
+                            <input
+                              type="color"
+                              value={
+                                primaryResolvedStyles.textStyle?.color ||
+                                activeSlide.textColor ||
+                                '#ffffff'
+                              }
+                              onChange={(e) => {
+                                applyPrimaryTextColor(e.target.value)
+                              }}
+                              className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
+                            />
+                            <span className="text-[11px] font-mono text-text-secondary">
+                              {primaryResolvedStyles.textStyle?.color ||
+                                activeSlide.textColor ||
+                                '#ffffff'}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                applyFieldsToAllSlides({
+                                  textColor: activeSlide.textColor || '#ffffff'
+                                })
+                              }
+                              className="h-auto min-h-0 [&_svg]:size-[unset] ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                            >
+                              Apply to all
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-5 gap-3xs">
+                            {TEXT_COLOR_PRESETS.map((preset) => (
+                              <Button
+                                key={preset.value}
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  applyPrimaryTextColor(preset.value)
+                                }}
+                                className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
+                                style={{ backgroundColor: preset.value }}
+                                title={preset.name}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <details>
+                  <summary className="p-2 cursor-pointer text-xs">Transform</summary>
+                  <TransformInspector
+                    transform={selectedCanvasElement.transform}
+                    disabled={selectedCanvasElement.locked === true}
+                    onChange={(t) =>
+                      commitElementTransforms(new Map([[selectedCanvasElement.id, t]]))
+                    }
+                  />
+                </details>
+              </>
+            ) : (
+              <>
+                {activeSlide && (
+                  <div className="p-2">
+                    {
+                      <>
+                        {' '}
+                        {/* 2. Layout Selection */}
+                        <div className="flex flex-col gap-2xs">
+                          <label className="text-[11px] font-bold text-text-secondary uppercase">
+                            Layout Preset
+                          </label>
+                          <div className="grid grid-cols-[repeat(auto-fit,minmax(86px,1fr))] gap-2xs">
+                            {(
+                              [
+                                { id: 'text-only', label: 'Text Only', icon: <TextT size={12} /> },
+                                {
+                                  id: 'image-only',
+                                  label: 'Image Only',
+                                  icon: <Image size={12} />
+                                },
+                                {
+                                  id: 'split-horizontal',
+                                  label: 'Horizontal',
+                                  icon: <span className="text-[11px] font-bold font-mono">◧</span>
+                                },
+                                {
+                                  id: 'split-vertical',
+                                  label: 'Vertical',
+                                  icon: <span className="text-[11px] font-bold font-mono">◰</span>
+                                },
+                                {
+                                  id: 'lower-third',
+                                  label: 'Lower 3rd',
+                                  icon: (
+                                    <span className="text-[11px] font-bold border-b border-text-primary px-[1px]">
+                                      L3
+                                    </span>
+                                  )
+                                }
+                              ] as const
+                            ).map((l) => (
+                              <Button
+                                key={l.id}
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => updateActiveSlide({ layout: l.id })}
+                                className={`h-auto min-h-0 [&_svg]:size-[unset] flex flex-col items-center justify-center py-sm px-xs gap-3xs border rounded text-[11px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
+                                  activeSlide.layout === l.id
+                                    ? 'border-action-primary bg-action-primary/10 text-action-primary'
+                                    : 'border-border bg-background-secondary/20 text-text-secondary hover:text-text-primary hover:border-border-strong'
+                                }`}
+                              >
+                                {l.icon}
+                                <span>{l.label}</span>
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                        {/* 3. Image Link selector */}
+                        {activeSlide.layout !== 'text-only' &&
+                          activeSlide.layout !== 'lower-third' && (
+                            <div className="flex flex-col gap-2xs">
+                              <div className="flex items-center justify-between gap-xs">
+                                <label className="text-[11px] font-bold text-text-secondary uppercase">
+                                  Slide Graphic Asset (QR, Flyer)
+                                </label>
+                                {activeSlide.imagePath && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      applyFieldsToAllSlides({ imagePath: activeSlide.imagePath })
+                                    }
+                                    className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                                  >
+                                    Apply to all
+                                  </Button>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-xs">
+                                <div className="flex-1 min-w-0">
+                                  <Input
+                                    type="text"
+                                    value={activeSlide.imagePath || ''}
+                                    readOnly
+                                    placeholder="No graphic asset loaded"
+                                    className="h-auto min-h-0 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[11px] text-text-muted focus:outline-none truncate"
+                                  />
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={handleBrowseImage}
+                                  className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                                >
+                                  Browse
+                                </Button>
+                                {activeSlide.imagePath && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => updateActiveSlide({ imagePath: undefined })}
+                                    className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                                  >
+                                    Clear
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                      </>
+                    }
+                  </div>
+                )}
+                {/* Deck properties */}
+                <div className="p-md border-b border-border-subtle flex flex-col gap-xs shrink-0 bg-background-secondary/10">
+                  <span className="text-[11px] font-bold text-text-secondary uppercase">
+                    Deck Settings
+                  </span>
+                  <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
+                    <Checkbox
+                      checked={loop}
+                      onCheckedChange={(checked) => setLoop(checked === true)}
+                      className="h-3.5 w-3.5 rounded border-border bg-background focus:ring-action-primary text-action-primary cursor-pointer"
+                    />
+                    <span>Loop Presentation</span>
+                  </label>
+                  <span className="text-[11px] text-text-muted leading-tight mt-3xs">
+                    When enabled, the presentation loops back to the first slide automatically.
+                  </span>
+                </div>
+
+                {activeSlide ? (
+                  <div className="p-md flex flex-col gap-lg">
+                    {/* Background Color/Image controls */}
+                    <div className="flex flex-col gap-xs">
+                      <div className="flex items-center justify-between gap-xs">
+                        <span className="text-[11px] font-bold text-text-secondary uppercase">
+                          Background
                         </span>
                         <Button
                           type="button"
@@ -1864,380 +2135,206 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                           size="sm"
                           onClick={() =>
                             applyFieldsToAllSlides({
-                              textColor: activeSlide.textColor || '#ffffff'
+                              backgroundType: activeSlide.backgroundType,
+                              backgroundColor: activeSlide.backgroundColor,
+                              backgroundImage: activeSlide.backgroundImage
                             })
                           }
-                          className="h-auto min-h-0 [&_svg]:size-[unset] ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                         >
                           Apply to all
                         </Button>
                       </div>
-                      <div className="grid grid-cols-5 gap-3xs">
-                        {TEXT_COLOR_PRESETS.map((preset) => (
-                          <Button
-                            key={preset.value}
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              applyPrimaryTextColor(preset.value)
-                            }}
-                            className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
-                            style={{ backgroundColor: preset.value }}
-                            title={preset.name}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 2. Layout Selection */}
-                  <div className="flex flex-col gap-2xs">
-                    <label className="text-[11px] font-bold text-text-secondary uppercase">
-                      Layout Preset
-                    </label>
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(86px,1fr))] gap-2xs">
-                      {(
-                        [
-                          { id: 'text-only', label: 'Text Only', icon: <TextT size={12} /> },
-                          { id: 'image-only', label: 'Image Only', icon: <Image size={12} /> },
-                          {
-                            id: 'split-horizontal',
-                            label: 'Horizontal',
-                            icon: <span className="text-[11px] font-bold font-mono">◧</span>
-                          },
-                          {
-                            id: 'split-vertical',
-                            label: 'Vertical',
-                            icon: <span className="text-[11px] font-bold font-mono">◰</span>
-                          },
-                          {
-                            id: 'lower-third',
-                            label: 'Lower 3rd',
-                            icon: (
-                              <span className="text-[11px] font-bold border-b border-text-primary px-[1px]">
-                                L3
-                              </span>
-                            )
-                          }
-                        ] as const
-                      ).map((l) => (
-                        <Button
-                          key={l.id}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => updateActiveSlide({ layout: l.id })}
-                          className={`h-auto min-h-0 [&_svg]:size-[unset] flex flex-col items-center justify-center py-sm px-xs gap-3xs border rounded text-[11px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
-                            activeSlide.layout === l.id
-                              ? 'border-action-primary bg-action-primary/10 text-action-primary'
-                              : 'border-border bg-background-secondary/20 text-text-secondary hover:text-text-primary hover:border-border-strong'
-                          }`}
-                        >
-                          {l.icon}
-                          <span>{l.label}</span>
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 3. Image Link selector */}
-                  {activeSlide.layout !== 'text-only' && activeSlide.layout !== 'lower-third' && (
-                    <div className="flex flex-col gap-2xs">
-                      <div className="flex items-center justify-between gap-xs">
-                        <label className="text-[11px] font-bold text-text-secondary uppercase">
-                          Slide Graphic Asset (QR, Flyer)
-                        </label>
-                        {activeSlide.imagePath && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              applyFieldsToAllSlides({ imagePath: activeSlide.imagePath })
-                            }
-                            className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
-                          >
-                            Apply to all
-                          </Button>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-xs">
-                        <div className="flex-1 min-w-0">
-                          <Input
-                            type="text"
-                            value={activeSlide.imagePath || ''}
-                            readOnly
-                            placeholder="No graphic asset loaded"
-                            className="h-auto min-h-0 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[11px] text-text-muted focus:outline-none truncate"
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={handleBrowseImage}
-                          className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
-                        >
-                          Browse
-                        </Button>
-                        {activeSlide.imagePath && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => updateActiveSlide({ imagePath: undefined })}
-                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
-                          >
-                            Clear
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-text-muted">
-                <span>Select or add a slide to start editing</span>
-              </div>
-            )}
-          </div>
-
-          {/* Right column: Slide properties sidebar */}
-          <div
-            className={`w-full @[900px]/deck:w-56 shrink-0 border-l border-border-subtle bg-background-elevated/40 ${pane === 'properties' ? 'flex' : 'hidden'} @[900px]/deck:flex flex-col overflow-y-auto`}
-          >
-            <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 shrink-0">
-              <span className="text-[11px] font-bold text-text-secondary uppercase">
-                Properties
-              </span>
-            </div>
-
-            {/* Deck properties */}
-            <div className="p-md border-b border-border-subtle flex flex-col gap-xs shrink-0 bg-background-secondary/10">
-              <span className="text-[11px] font-bold text-text-secondary uppercase">
-                Deck Settings
-              </span>
-              <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
-                <Checkbox
-                  checked={loop}
-                  onCheckedChange={(checked) => setLoop(checked === true)}
-                  className="h-3.5 w-3.5 rounded border-border bg-background focus:ring-action-primary text-action-primary cursor-pointer"
-                />
-                <span>Loop Presentation</span>
-              </label>
-              <span className="text-[11px] text-text-muted leading-tight mt-3xs">
-                When enabled, the presentation loops back to the first slide automatically.
-              </span>
-            </div>
-
-            {activeSlide ? (
-              <div className="p-md flex flex-col gap-lg">
-                {/* Background Color/Image controls */}
-                <div className="flex flex-col gap-xs">
-                  <div className="flex items-center justify-between gap-xs">
-                    <span className="text-[11px] font-bold text-text-secondary uppercase">
-                      Background
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        applyFieldsToAllSlides({
-                          backgroundType: activeSlide.backgroundType,
-                          backgroundColor: activeSlide.backgroundColor,
-                          backgroundImage: activeSlide.backgroundImage
-                        })
-                      }
-                      className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
-                    >
-                      Apply to all
-                    </Button>
-                  </div>
-                  <Select
-                    value={activeSlide.backgroundType || 'none'}
-                    onValueChange={(value) =>
-                      updateActiveSlide({
-                        backgroundType: value as 'color' | 'image' | 'video' | 'none'
-                      })
-                    }
-                  >
-                    <SelectTrigger
-                      className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
-                      aria-label="Background type"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No custom background</SelectItem>
-                      <SelectItem value="color">Solid color</SelectItem>
-                      <SelectItem value="image">Custom image</SelectItem>
-                      <SelectItem value="video">Motion / Video loop</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  {activeSlide.backgroundType === 'color' && (
-                    <div className="flex flex-col gap-2xs mt-2xs">
-                      <div className="flex items-center gap-xs">
-                        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
-                        <input
-                          type="color"
-                          value={activeSlide.backgroundColor || '#000000'}
-                          onChange={(e) => updateActiveSlide({ backgroundColor: e.target.value })}
-                          className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
-                        />
-                        <span className="text-[11px] font-mono text-text-secondary">
-                          {activeSlide.backgroundColor || '#000000'}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-5 gap-3xs mt-3xs">
-                        {BG_PRESETS.map((preset) => (
-                          <Button
-                            key={preset.value}
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => updateActiveSlide({ backgroundColor: preset.value })}
-                            className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
-                            style={{ backgroundColor: preset.value }}
-                            title={preset.name}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {(activeSlide.backgroundType === 'image' ||
-                    activeSlide.backgroundType === 'video') && (
-                    <div className="flex flex-col gap-2xs mt-2xs">
-                      <Input
-                        type="text"
-                        value={activeSlide.backgroundImage || ''}
-                        readOnly
-                        placeholder="No media file selected"
-                        className="h-auto min-h-0 w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[11px] text-text-muted focus:outline-none truncate"
-                      />
-                      <div className="flex justify-between items-center gap-xs mt-3xs">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={handleBrowseBackground}
-                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
-                        >
-                          Browse File
-                        </Button>
-                        {activeSlide.backgroundImage && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => updateActiveSlide({ backgroundImage: undefined })}
-                            className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
-                          >
-                            Clear
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Timing settings */}
-                <div className="flex flex-col gap-xs">
-                  <span className="text-[11px] font-bold text-text-secondary uppercase">
-                    Timer / Advanced
-                  </span>
-                  <div className="flex flex-col gap-3xs">
-                    <label className="text-[11px] text-text-secondary font-semibold">
-                      Auto-Advance (seconds)
-                    </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      max="600"
-                      value={activeSlide.duration || 0}
-                      onChange={(e) =>
-                        updateActiveSlide({ duration: Math.max(0, parseInt(e.target.value) || 0) })
-                      }
-                      className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
-                      placeholder="0 = manual"
-                    />
-                    <span className="text-[11px] text-text-muted leading-tight">
-                      Set to 0 to advance manually, or set duration to auto-advance during live
-                      loops.
-                    </span>
-                  </div>
-                </div>
-
-                {/* Transition settings */}
-                <div className="flex flex-col gap-xs">
-                  <span className="text-[11px] font-bold text-text-secondary uppercase">
-                    Transition
-                  </span>
-                  <Select
-                    value={activeSlide.transition || 'fade'}
-                    onValueChange={(value) =>
-                      updateActiveSlide({ transition: value as 'cut' | 'fade' })
-                    }
-                  >
-                    <SelectTrigger
-                      className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
-                      aria-label="Transition"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="fade">Fade (Dissolve)</SelectItem>
-                      <SelectItem value="cut">Cut (Instant)</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  {activeSlide.transition !== 'cut' && (
-                    <div className="flex flex-col gap-3xs mt-2xs">
-                      <div className="flex justify-between items-center text-[11px] text-text-secondary font-semibold">
-                        <span>Transition Speed (ms)</span>
-                        <span className="font-mono text-text-muted">
-                          {activeSlide.transitionDuration ?? 300}ms
-                        </span>
-                      </div>
-                      {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range for transition duration */}
-                      <input
-                        type="range"
-                        min="100"
-                        max="3000"
-                        step="50"
-                        value={activeSlide.transitionDuration ?? 300}
-                        onChange={(e) =>
-                          updateActiveSlide({ transitionDuration: parseInt(e.target.value) || 300 })
-                        }
-                        className="w-full h-1 bg-border rounded-lg appearance-none cursor-pointer accent-action-primary"
-                      />
-                      <Input
-                        type="number"
-                        min="100"
-                        max="3000"
-                        step="50"
-                        value={activeSlide.transitionDuration ?? 300}
-                        onChange={(e) =>
+                      <Select
+                        value={activeSlide.backgroundType || 'none'}
+                        onValueChange={(value) =>
                           updateActiveSlide({
-                            transitionDuration: Math.max(0, parseInt(e.target.value) || 0)
+                            backgroundType: value as 'color' | 'image' | 'video' | 'none'
                           })
                         }
-                        className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
-                        placeholder="300 ms"
-                      />
+                      >
+                        <SelectTrigger
+                          className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
+                          aria-label="Background type"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No custom background</SelectItem>
+                          <SelectItem value="color">Solid color</SelectItem>
+                          <SelectItem value="image">Custom image</SelectItem>
+                          <SelectItem value="video">Motion / Video loop</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {activeSlide.backgroundType === 'color' && (
+                        <div className="flex flex-col gap-2xs mt-2xs">
+                          <div className="flex items-center gap-xs">
+                            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
+                            <input
+                              type="color"
+                              value={activeSlide.backgroundColor || '#000000'}
+                              onChange={(e) =>
+                                updateActiveSlide({ backgroundColor: e.target.value })
+                              }
+                              className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
+                            />
+                            <span className="text-[11px] font-mono text-text-secondary">
+                              {activeSlide.backgroundColor || '#000000'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-5 gap-3xs mt-3xs">
+                            {BG_PRESETS.map((preset) => (
+                              <Button
+                                key={preset.value}
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => updateActiveSlide({ backgroundColor: preset.value })}
+                                className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
+                                style={{ backgroundColor: preset.value }}
+                                title={preset.name}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {(activeSlide.backgroundType === 'image' ||
+                        activeSlide.backgroundType === 'video') && (
+                        <div className="flex flex-col gap-2xs mt-2xs">
+                          <Input
+                            type="text"
+                            value={activeSlide.backgroundImage || ''}
+                            readOnly
+                            placeholder="No media file selected"
+                            className="h-auto min-h-0 w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[11px] text-text-muted focus:outline-none truncate"
+                          />
+                          <div className="flex justify-between items-center gap-xs mt-3xs">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleBrowseBackground}
+                              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[11px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                            >
+                              Browse File
+                            </Button>
+                            {activeSlide.backgroundImage && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => updateActiveSlide({ backgroundImage: undefined })}
+                                className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[11px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="p-md text-center text-text-muted text-[11px]">
-                No slide properties active
-              </div>
+
+                    {/* Timing settings */}
+                    <div className="flex flex-col gap-xs">
+                      <span className="text-[11px] font-bold text-text-secondary uppercase">
+                        Timer / Advanced
+                      </span>
+                      <div className="flex flex-col gap-3xs">
+                        <label className="text-[11px] text-text-secondary font-semibold">
+                          Auto-Advance (seconds)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="600"
+                          value={activeSlide.duration || 0}
+                          onChange={(e) =>
+                            updateActiveSlide({
+                              duration: Math.max(0, parseInt(e.target.value) || 0)
+                            })
+                          }
+                          className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
+                          placeholder="0 = manual"
+                        />
+                        <span className="text-[11px] text-text-muted leading-tight">
+                          Set to 0 to advance manually, or set duration to auto-advance during live
+                          loops.
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Transition settings */}
+                    <div className="flex flex-col gap-xs">
+                      <span className="text-[11px] font-bold text-text-secondary uppercase">
+                        Transition
+                      </span>
+                      <Select
+                        value={activeSlide.transition || 'fade'}
+                        onValueChange={(value) =>
+                          updateActiveSlide({ transition: value as 'cut' | 'fade' })
+                        }
+                      >
+                        <SelectTrigger
+                          className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
+                          aria-label="Transition"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fade">Fade (Dissolve)</SelectItem>
+                          <SelectItem value="cut">Cut (Instant)</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {activeSlide.transition !== 'cut' && (
+                        <div className="flex flex-col gap-3xs mt-2xs">
+                          <div className="flex justify-between items-center text-[11px] text-text-secondary font-semibold">
+                            <span>Transition Speed (ms)</span>
+                            <span className="font-mono text-text-muted">
+                              {activeSlide.transitionDuration ?? 300}ms
+                            </span>
+                          </div>
+                          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range for transition duration */}
+                          <input
+                            type="range"
+                            min="100"
+                            max="3000"
+                            step="50"
+                            value={activeSlide.transitionDuration ?? 300}
+                            onChange={(e) =>
+                              updateActiveSlide({
+                                transitionDuration: parseInt(e.target.value) || 300
+                              })
+                            }
+                            className="w-full h-1 bg-border rounded-lg appearance-none cursor-pointer accent-action-primary"
+                          />
+                          <Input
+                            type="number"
+                            min="100"
+                            max="3000"
+                            step="50"
+                            value={activeSlide.transitionDuration ?? 300}
+                            onChange={(e) =>
+                              updateActiveSlide({
+                                transitionDuration: Math.max(0, parseInt(e.target.value) || 0)
+                              })
+                            }
+                            className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
+                            placeholder="300 ms"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-md text-center text-text-muted text-[11px]">
+                    No slide properties active
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { TransformInspector } from './TransformInspector'
 import { useMemo } from 'react'
 import { type SafeAreaInsets, type SnapGuide } from '@shared/designCanvas'
 import {
@@ -17,10 +18,13 @@ import {
   renderNativeVideoPlaceholder
 } from '../../utils/renderNativeElements'
 import { InteractiveBoxCanvas, type InteractiveBoxItem } from './InteractiveBoxCanvas'
-import { TransformInspector } from './TransformInspector'
+
 import { useCanvasElementSelection } from './useCanvasElementSelection'
 
 export interface DesignCanvasProps {
+  onEditText?: (element: NativeElement) => void
+  inlineId?: string | null
+  inlineEditor?: React.ReactNode
   slide: NativeSlide
   /** When provided, named style refs are resolved for on-canvas rendering while editing. */
   document?: NativeDeckDocument
@@ -122,6 +126,9 @@ function renderElementContent(
 }
 
 export function DesignCanvas({
+  onEditText,
+  inlineId,
+  inlineEditor,
   slide,
   document,
   referenceWidth,
@@ -186,6 +193,7 @@ export function DesignCanvas({
       zoomTestId="canvas-zoom"
       canvasAriaLabel="Slide design canvas"
       getItemProps={({ element }, { selected }) => ({
+        onDoubleClick: () => onEditText?.(element),
         'data-testid': `canvas-element-${element.id}`,
         'data-element-id': element.id,
         'data-locked': element.locked ? 'true' : 'false',
@@ -197,22 +205,35 @@ export function DesignCanvas({
           pointerEvents: element.locked ? 'none' : undefined
         }
       })}
-      renderItem={({ element }) =>
-        renderElementContent(element, referenceWidth, referenceHeight, {
-          onRelinkAsset,
-          assetExists,
-          document
-        })
+      renderInspector={
+        onEditText
+          ? undefined
+          : ({ primaryId, primaryTransform, commitTransform }) =>
+              primaryId ? (
+                <TransformInspector
+                  transform={primaryTransform}
+                  onChange={commitTransform}
+                  disabled={Boolean(slide.elements.find((el) => el.id === primaryId)?.locked)}
+                />
+              ) : null
       }
-      renderInspector={({ primaryId, primaryTransform, commitTransform }) => (
-        <div className="min-w-0 flex-[1_1_180px]">
-          <TransformInspector
-            transform={primaryTransform}
-            onChange={commitTransform}
-            disabled={Boolean(slide.elements.find((el) => el.id === primaryId)?.locked)}
-          />
-        </div>
-      )}
+      renderItem={({ element }) =>
+        inlineId === element.id ? (
+          <div
+            className="h-full overflow-auto select-text"
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            {inlineEditor}
+          </div>
+        ) : (
+          renderElementContent(element, referenceWidth, referenceHeight, {
+            onRelinkAsset,
+            assetExists,
+            document
+          })
+        )
+      }
     />
   )
 }
