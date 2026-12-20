@@ -80,6 +80,12 @@ export interface VerseAnchor {
 }
 
 export interface ProjectItem {
+  timing?: {
+    owner?: string
+    start?: string
+    minutes?: number
+    loopGroup?: 'pre' | 'post'
+  }
   portableSource?: { sourceId?: string; revisionId?: string; issues: string }
   id: string
   title: string

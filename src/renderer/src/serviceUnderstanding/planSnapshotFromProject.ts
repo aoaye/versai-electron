@@ -24,7 +24,7 @@ export function projectItemsToPlanSnapshot(
         title: item.title,
         linkedResourceId,
         linkedResourceKind: item.type,
-        plannedDurationServiceUs: null
+        plannedDurationServiceUs: item.timing?.minutes ? item.timing.minutes * 60_000_000 : null
       }
     })
   }
