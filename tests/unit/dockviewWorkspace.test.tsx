@@ -158,12 +158,13 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(trigger.textContent).toContain('Panels')
   })
 
-  it('exposes DnD/float contract (no disable flags; bounded floating)', () => {
+  it('exposes DnD/float contract (lock-controlled drag and bounded floating)', () => {
     const src = fs.readFileSync(
       path.join(__dirname, '../../src/renderer/src/workspace/DockviewWorkspace.tsx'),
       'utf8'
     )
-    expect(src).not.toMatch(/\bdisableDnd\b/)
+    expect(src).toContain('disableDnd={locked}')
+    expect(src).toContain('locked={locked}')
     expect(src).not.toMatch(/\bdisableFloatingGroups\b/)
     expect(src).toMatch(/floatingGroupBounds=["']boundedWithinViewport["']/)
     expect(src).toMatch(/\bkeyboardNavigation\b/)
