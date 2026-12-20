@@ -1,4 +1,4 @@
-import {clockTarget} from '../../../../shared/runningOrder'
+import { clockTarget } from '../../../../shared/runningOrder'
 import React, { useState } from 'react'
 import { ArrowCounterClockwise, Pause, Play, Plus, Timer, Trash, X } from '@phosphor-icons/react'
 import { formatCountdownSeconds } from '../../../../shared/timeFormat'
@@ -54,7 +54,7 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
   onNotify
 }) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [target,setTarget]=useState('')
+  const [target, setTarget] = useState('')
   const [customMin, setCustomMin] = useState('5')
   const [customSec, setCustomSec] = useState('0')
   const [trackedDurationSec, setTrackedDurationSec] = useState<number | null>(null)
@@ -258,16 +258,32 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
         </div>
       </div>
 
-<div className="flex items-end gap-xs">
-<Input type="time" label="Count down to" inputSize="sm" value={target} onChange={e=>setTarget(e.target.value)}/>
-<Button size="sm" disabled={!target} onClick={()=>{
- const now=Date.now()
- const end=clockTarget(target,now)
- if(new Date(end).getDate()!==new Date(now).getDate()&&!window.confirm('This time has passed. Count down to tomorrow?'))return
- onStartTimer(Math.ceil((end-now)/1000))
- setIsOpen(false)
-}}>Start until</Button>
-</div>
+      <div className="flex items-end gap-xs">
+        <Input
+          type="time"
+          label="Count down to"
+          inputSize="sm"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        />
+        <Button
+          size="sm"
+          disabled={!target}
+          onClick={() => {
+            const now = Date.now()
+            const end = clockTarget(target, now)
+            if (
+              new Date(end).getDate() !== new Date(now).getDate() &&
+              !window.confirm('This time has passed. Count down to tomorrow?')
+            )
+              return
+            onStartTimer(Math.ceil((end - now) / 1000))
+            setIsOpen(false)
+          }}
+        >
+          Start until
+        </Button>
+      </div>
       {/* Custom Duration */}
       <div className="flex flex-col gap-2xs border-t border-border-subtle pt-xs">
         <div className="text-2xs font-bold text-text-muted uppercase tracking-wider">

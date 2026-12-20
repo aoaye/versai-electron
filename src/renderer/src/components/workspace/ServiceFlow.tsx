@@ -48,6 +48,7 @@ export interface ServiceFlowProps {
   liveId: string
   onSelect: (id: string) => void
   onDoubleClickItem?: (id: string) => void
+  onTiming?: () => void
   onReorder?: (newItems: ProjectItem[]) => void
   onUndo?: () => void
   onRedo?: () => void
@@ -328,6 +329,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   liveId,
   onSelect,
   onDoubleClickItem,
+  onTiming,
   onReorder,
   onUndo,
   onRedo,
@@ -568,6 +570,11 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         </div>
       </div>
 
+      {onTiming && !collapsed && items.length > 0 && (
+        <Button variant="ghost" size="xs" className="shrink-0 self-start mx-xs" onClick={onTiming}>
+          Running order
+        </Button>
+      )}
       {!collapsed && (
         <div
           className={`flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto ${PANE_DENSITY_CLASS.padding}`}
