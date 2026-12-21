@@ -952,7 +952,7 @@ export function resolveSettingsSearch(
   }
 
   const phraseMatch = matches.find(
-    (m) => normalize(m.label).includes(trimmed) || m.keywords.some((k) => normalize(k) === trimmed)
+    (m) => normalize(m.label).includes(trimmed) || m.keywords?.some((k) => normalize(k) === trimmed)
   )
 
   return {
