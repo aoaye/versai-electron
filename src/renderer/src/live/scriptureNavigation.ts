@@ -15,6 +15,11 @@ export interface FetchedScriptureVerse {
   readonly referenceLabel: string
 }
 
+export interface FetchedScriptureRange {
+  readonly verses: ScriptureVerseInfo[]
+  readonly referenceLabel: string
+}
+
 export function isLiveSongActive(): boolean {
   const flow = useServiceFlowStore.getState()
   if (!flow.liveId) return false
@@ -135,5 +140,69 @@ export async function presentFetchedVerseIfValid(
   if (nextSlides.length === 0) return false
   if (!isLiveNavigationStillValid(expectedSlideId)) return false
   applyDoubleClickSlideLive(nextSlides, nextSlides[0]!.id, '')
+  return true
+}
+
+export async function fetchVersesRangeForTranslation(
+  translationId: string,
+  bookNumber: number,
+  chapter: number,
+  verseStart: number,
+  verseEnd: number
+): Promise<FetchedScriptureRange | null> {
+  if (chapter < 1 || verseStart < 1 || verseEnd < verseStart) return null
+  const api = window.api?.bible
+  if (!api?.getVersesByRange) return null
+  try {
+    const res = await api.getVersesByRange(translationId, bookNumber, chapter, verseStart, verseEnd)
+    if (!res.success || !res.data || res.data.length === 0) return null
+    const first = res.data[0]!
+    const last = res.data[res.data.length - 1]!
+    const referenceLabel =
+      first.verse === last.verse
+        ? `${first.bookName} ${first.chapter}:${first.verse}`
+        : `${first.bookName} ${first.chapter}:${first.verse}-${last.verse}`
+    return {
+      verses: res.data,
+      referenceLabel
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Build slides for a fetched verse range using an explicit primary translation
+ * override (VRS-361) and either take Live (`direct-live`) or stage to Preview
+ * (`preview-live`) if the live navigation guard is still valid.
+ */
+export async function presentFetchedVersesIfValid(
+  fetched: FetchedScriptureRange,
+  expectedSlideId: string,
+  primaryTranslationIdOverride: string,
+  mode: 'direct-live' | 'preview-live'
+): Promise<boolean> {
+  let nextSlides: ProjectSlide[]
+  try {
+    nextSlides = await buildScriptureSlidesFromCurrentSettings(
+      fetched.verses,
+      fetched.referenceLabel,
+      primaryTranslationIdOverride
+    )
+  } catch {
+    return false
+  }
+  if (nextSlides.length === 0) return false
+  if (!isLiveNavigationStillValid(expectedSlideId)) return false
+  const currentMode =
+    useSettingsStore.getState().presentationMode === 'direct-live' ? 'direct-live' : 'preview-live'
+  if (mode === 'direct-live' && currentMode === 'direct-live') {
+    applyDoubleClickSlideLive(nextSlides, nextSlides[0]!.id, '')
+    return true
+  }
+  const presentation = usePresentationStore.getState()
+  presentation.setTransientPreviewSlides(nextSlides)
+  presentation.clearPreviewSource()
+  presentation.setActiveSlideId(nextSlides[0]!.id)
   return true
 }

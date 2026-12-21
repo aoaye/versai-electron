@@ -80,25 +80,37 @@ export async function buildAlignedAndFittedScriptureSlides(args: {
  */
 export async function buildScriptureSlidesFromCurrentSettings(
   verses: ScriptureVerseInfo[],
-  referenceLabel?: string
+  referenceLabel?: string,
+  primaryTranslationIdOverride?: string
 ): Promise<ProjectSlide[]> {
   if (verses.length === 0) return []
   const bounds = verseBoundsFromList(verses)
   const settings = useSettingsStore.getState()
   const { installedBibles } = useBibleStore.getState()
-  const primaryTranslation = installedBibles.find((b) => b.id === settings.primaryTranslationId)
-  const secondaryTranslation = installedBibles.find((b) => b.id === settings.secondaryTranslationId)
-  const translationLabel = formatTranslationLabel(
-    primaryTranslation,
-    settings.translationLabelFormat
-  )
-  const secondaryTranslationLabel = formatTranslationLabel(
-    secondaryTranslation,
-    settings.translationLabelFormat
-  )
+  const effectivePrimaryId =
+    primaryTranslationIdOverride ?? verses[0]?.translationId ?? settings.primaryTranslationId
+  const effectiveSecondaryId =
+    settings.secondaryTranslationId &&
+    effectivePrimaryId &&
+    settings.secondaryTranslationId.toUpperCase() === effectivePrimaryId.toUpperCase()
+      ? null
+      : settings.secondaryTranslationId
+  const primaryTranslation = effectivePrimaryId
+    ? installedBibles.find((b) => b.id.toUpperCase() === effectivePrimaryId.toUpperCase())
+    : undefined
+  const secondaryTranslation = effectiveSecondaryId
+    ? installedBibles.find((b) => b.id.toUpperCase() === effectiveSecondaryId.toUpperCase())
+    : undefined
+  const translationLabel =
+    formatTranslationLabel(primaryTranslation, settings.translationLabelFormat) ||
+    effectivePrimaryId?.toUpperCase() ||
+    ''
+  const secondaryTranslationLabel = secondaryTranslation
+    ? formatTranslationLabel(secondaryTranslation, settings.translationLabelFormat)
+    : undefined
   return buildAlignedAndFittedScriptureSlides({
     verses,
-    secondaryTranslationId: settings.secondaryTranslationId,
+    secondaryTranslationId: effectiveSecondaryId,
     layout: settings.scriptureVerseLayout,
     translationLabel,
     rangeStart: bounds.rangeStart,

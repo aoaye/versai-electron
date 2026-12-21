@@ -36,6 +36,7 @@ export function syncOutputPayloads(): void {
     isFrozen,
     frozenSnapshot,
     liveOutputText,
+    stageNotice,
     openOutputWindows
   } = useOutputStore.getState()
   const { liveBackgroundMedia, livePlayback } = useMediaStore.getState()
@@ -123,6 +124,7 @@ export function syncOutputPayloads(): void {
     slideNotes: holdFrozen ? frozenSnapshot.slideNotes : (liveSlide?.notes ?? null),
     serviceElapsedMs: runtime.serviceMs,
     operatorMessage: null, // per-route targeting applied in buildStagePayloadForRoute
+    stageNotice,
     lyricTracking: holdFrozen ? frozenSnapshot.lyricTracking : chordCtx.lyricTracking,
     songStructure: holdFrozen ? frozenSnapshot.songStructure : chordCtx.songStructure,
     suggestedSlideId: holdFrozen ? frozenSnapshot.suggestedSlideId : chordCtx.suggestedSlideId,

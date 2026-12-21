@@ -143,6 +143,20 @@ export default function StageApp(): React.JSX.Element {
             </span>
           </div>
         ) : null}
+        {!isBlackout && !isLogoOnly && payload.stageNotice?.text ? (
+          <div
+            data-testid="stage-notice-pill"
+            role="status"
+            aria-live="polite"
+            className={`absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-1.5 rounded-full text-sm font-medium shadow-lg border backdrop-blur-sm ${
+              payload.stageNotice.tone === 'warning'
+                ? 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+                : 'bg-zinc-900/90 border-white/20 text-white'
+            }`}
+          >
+            {payload.stageNotice.text}
+          </div>
+        ) : null}
         <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
       </div>
     </PanelErrorBoundary>

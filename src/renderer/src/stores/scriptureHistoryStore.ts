@@ -24,6 +24,9 @@ export interface ScriptureHistoryStoreState {
   /** Last timestamp when VRS-347 detected reading progress on the live verse (for VRS-348). */
   lastVerseReadingAtMs: number | null
   recordVerseReadingActivity: (atMs: number) => void
+  /** Previous live Bible translation id for VRS-361 "previous version" voice cue. */
+  previousTranslationId: string | null
+  setPreviousTranslationId: (id: string | null) => void
   /** Internal sync handler invoked by the presentationStore subscription. */
   recordLiveState: (
     liveSlides: ReturnType<typeof usePresentationStore.getState>['liveSlides'],
@@ -43,6 +46,7 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
   previousPassage: null,
   preStagedNextRef: null,
   lastVerseReadingAtMs: null,
+  previousTranslationId: null,
 
   setPreStagedNextRef: (ref) => {
     if (get().preStagedNextRef !== ref) set({ preStagedNextRef: ref })
@@ -50,6 +54,10 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
 
   recordVerseReadingActivity: (atMs) => {
     set({ lastVerseReadingAtMs: atMs })
+  },
+
+  setPreviousTranslationId: (previousTranslationId) => {
+    set({ previousTranslationId })
   },
 
   recordLiveState: (liveSlides, liveSlideId) => {
@@ -149,7 +157,8 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
       currentLiveChapterId: null,
       previousPassage: null,
       preStagedNextRef: null,
-      lastVerseReadingAtMs: null
+      lastVerseReadingAtMs: null,
+      previousTranslationId: null
     })
   }
 }))

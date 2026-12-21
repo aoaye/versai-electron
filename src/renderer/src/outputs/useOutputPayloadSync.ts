@@ -41,6 +41,7 @@ export function useOutputPayloadSync(): void {
         state.isFrozen !== prev.isFrozen ||
         state.frozenSnapshot !== prev.frozenSnapshot ||
         state.liveOutputText !== prev.liveOutputText ||
+        state.stageNotice !== prev.stageNotice ||
         state.openOutputWindows !== prev.openOutputWindows
       ) {
         scheduleSync()

@@ -5,7 +5,8 @@ import type {
   OpenOutputWindowsState,
   OutputMode,
   ProjectItem,
-  ProjectSlide
+  ProjectSlide,
+  StageNotice
 } from '../../../shared/types'
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
@@ -37,6 +38,7 @@ export interface OutputState {
   isFrozen: boolean
   frozenSnapshot: FrozenOutputSnapshot | null
   liveOutputText: string
+  stageNotice: StageNotice | null
   isNdiConnected: boolean
   openOutputWindows: OpenOutputWindowsState
 
@@ -47,9 +49,16 @@ export interface OutputState {
   setClear: () => void
   setFrozen: (active: boolean, snapshot?: FrozenOutputSnapshot | null) => void
   setLiveOutputText: (text: string) => void
+  showStageNotice: (
+    text: string,
+    options?: { tone?: 'info' | 'warning'; durationMs?: number }
+  ) => void
+  clearStageNotice: () => void
   setNdiConnected: (connected: boolean) => void
   setOpenOutputWindows: (windows: OpenOutputWindowsState) => void
 }
+
+let stageNoticeTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useOutputStore = create<OutputState>((set, get) => ({
   outputMode: 'live',
@@ -59,6 +68,7 @@ export const useOutputStore = create<OutputState>((set, get) => ({
   isFrozen: false,
   frozenSnapshot: null,
   liveOutputText: '',
+  stageNotice: null,
   isNdiConnected: false,
   openOutputWindows: { audience: false, stage: false, stream: false },
 
@@ -160,6 +170,31 @@ export const useOutputStore = create<OutputState>((set, get) => ({
         previousMode: 'clear'
       })
     }
+  },
+
+  showStageNotice: (text, options) => {
+    if (stageNoticeTimer) {
+      clearTimeout(stageNoticeTimer)
+      stageNoticeTimer = null
+    }
+    const notice: StageNotice = { text, tone: options?.tone ?? 'info' }
+    set({ stageNotice: notice })
+    const durationMs = options?.durationMs ?? 6000
+    if (durationMs > 0) {
+      stageNoticeTimer = setTimeout(() => {
+        stageNoticeTimer = null
+        set({ stageNotice: null })
+      }, durationMs)
+      stageNoticeTimer.unref?.()
+    }
+  },
+
+  clearStageNotice: () => {
+    if (stageNoticeTimer) {
+      clearTimeout(stageNoticeTimer)
+      stageNoticeTimer = null
+    }
+    set({ stageNotice: null })
   },
 
   setNdiConnected: (isNdiConnected) => set({ isNdiConnected }),

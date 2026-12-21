@@ -666,6 +666,11 @@ export interface SongWithTags {
   tags: SongTagInfo[]
 }
 
+export interface StageNotice {
+  readonly text: string
+  readonly tone?: 'info' | 'warning'
+}
+
 export interface StagePayload {
   testUntil?: number
   browserFrozen?: boolean
@@ -688,6 +693,8 @@ export interface StagePayload {
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   translationDisplay: TranslationDisplayMode
+  /** Ephemeral non-blocking notice pill (e.g. missing requested translation, VRS-361). */
+  stageNotice?: StageNotice | null
   /** Resolved display template for this output + live content (VRS-118). */
   template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile

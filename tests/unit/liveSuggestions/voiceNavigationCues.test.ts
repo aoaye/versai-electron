@@ -143,4 +143,68 @@ describe('voiceNavigationCues', () => {
       guard.evaluate('next verse', { ...baseCtx, utteranceId: 'utt-3', nowMs: 2300 })?.intent
     ).toEqual({ type: 'next_verse' })
   })
+
+  it('detects switch_translation and prev_translation cues with endpoint gating and no false cooldowns (VRS-361)', () => {
+    const installed = [
+      { id: 'kjv', name: 'King James Version' },
+      { id: 'niv', name: 'New International Version' },
+      { id: 'nlt', name: 'New Living Translation' }
+    ]
+    const ctx = { ...baseCtx, installedTranslations: installed, isEndpointOrFinal: true }
+
+    expect(detectVoiceNavigationCue("let's see that in the NIV", ctx)?.intent).toEqual({
+      type: 'switch_translation',
+      targetTranslationQuery: 'niv'
+    })
+    expect(detectVoiceNavigationCue('show that in NLT', ctx)?.intent).toEqual({
+      type: 'switch_translation',
+      targetTranslationQuery: 'nlt'
+    })
+    expect(detectVoiceNavigationCue('open that in n i v', ctx)?.intent).toEqual({
+      type: 'switch_translation',
+      targetTranslationQuery: 'n i v'
+    })
+    expect(
+      detectVoiceNavigationCue('read this in the New International Version', ctx)?.intent
+    ).toEqual({
+      type: 'switch_translation',
+      targetTranslationQuery: 'new international version'
+    })
+    expect(detectVoiceNavigationCue('switch to Douay-Rheims', ctx)?.intent).toEqual({
+      type: 'switch_translation',
+      targetTranslationQuery: 'douay rheims'
+    })
+    expect(detectVoiceNavigationCue('go back to the previous version', ctx)?.intent).toEqual({
+      type: 'prev_translation'
+    })
+    expect(detectVoiceNavigationCue('previous translation', ctx)?.intent).toEqual({
+      type: 'prev_translation'
+    })
+
+    // Partials must wait for endpoint/final so "New" doesn't misfire before "New International Version"
+    expect(
+      detectVoiceNavigationCue("let's see that in the NIV", { ...ctx, isEndpointOrFinal: false })
+    ).toBeNull()
+
+    // Adversarial preaching phrases must return null AND not consume guard cooldown
+    const guard = new VoiceNavigationCueGuard({ cooldownMs: 1200 })
+    const negatives = [
+      'switch to the next point',
+      'read that in your heart',
+      'show that in the version of the story',
+      'open that in faith'
+    ]
+    for (const phrase of negatives) {
+      expect(guard.evaluate(phrase, { ...ctx, utteranceId: phrase, nowMs: 1000 })).toBeNull()
+    }
+    // Immediately following valid cue is NOT blocked by cooldown
+    expect(
+      guard.evaluate('switch to NIV', { ...ctx, utteranceId: 'valid-1', nowMs: 1050 })?.intent
+    ).toEqual({ type: 'switch_translation', targetTranslationQuery: 'niv' })
+
+    // Duplicate Pass-2 final for the same utteranceId must NOT double-fire
+    expect(
+      guard.evaluate('Switch to NIV.', { ...ctx, utteranceId: 'valid-1', nowMs: 3000 })
+    ).toBeNull()
+  })
 })
