@@ -2339,3 +2339,8 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-423 — Rebuild Service Review as a cohesive 3-pane workspace with real YouTube chapters and study guides (Not started)
 - ### VRS-424 — Log non-Agenda live songs, bind live lyric tracking across all entry points, and surface lyric tracking on SlideEditor (Not started)
 - ### VRS-425 — Ship downloadable speaker diarization model pack and real Speaker Detection toggle in Settings (Not started)
+- ### VRS-426 — Polish Live Transcript dock, Recent strip, Media Browser header, and rail spacing (Not started)
+- ### VRS-427 — Extend voice navigation cues (chapters & previous scripture), auto-switch live translations, and sync Editor view (Not started)
+- ### VRS-428 — Polish AI & Transcription Settings UX (hotword chips, Basic/Standard/High/Ultra labels, Auto-Live selector, defaults) (Not started)
+- ### VRS-429 — Unify Song Editor lyric parser with Import Lyrics and fix web search, YouTube link button, and Tesseract OCR UX (Not started)
+- ### VRS-430 — Debounce chapter-only scripture references by 3 seconds before emitting verse 1 (Not started)
