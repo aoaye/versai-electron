@@ -2,7 +2,7 @@ import { ipcMain, dialog } from 'electron'
 import fs from 'fs/promises'
 import path from 'path'
 import { z } from 'zod'
-import { parseBibleFile } from '../../bibleIO'
+import { BIBLE_INSTALL_EXTENSIONS, MAX_RAW_BIBLE_BYTES, parseBibleBuffer } from '../../bibleIO'
 import {
   getInstalledBibles,
   uninstallBible,
@@ -43,9 +43,7 @@ export function registerBibleHandlers(): void {
     wrapHandler(async (taskId: string) => {
       const result = await dialog.showOpenDialog({
         title: 'Install Bible Translation',
-        filters: [
-          { name: 'Bible Translations', extensions: ['xml', 'usx', 'osis', 'usfm', 'txt'] }
-        ],
+        filters: [{ name: 'Bible Translations', extensions: [...BIBLE_INSTALL_EXTENSIONS] }],
         properties: ['openFile']
       })
 
@@ -54,17 +52,32 @@ export function registerBibleHandlers(): void {
       }
 
       const filePath = result.filePaths[0]
-      const fileContent = await fs.readFile(filePath, 'utf-8')
+      const stats = await fs.stat(filePath)
+      if (!stats.isFile()) {
+        throw new Error('Selected path is not a regular file.')
+      }
+      if (stats.size > MAX_RAW_BIBLE_BYTES) {
+        throw new Error(
+          `Bible file exceeds maximum supported size (${Math.round(MAX_RAW_BIBLE_BYTES / (1024 * 1024))} MiB).`
+        )
+      }
+      const fileBuffer = await fs.readFile(filePath)
       const fileName = path.basename(filePath)
 
-      const parsed = parseBibleFile(fileContent, fileName)
+      const parsed = parseBibleBuffer(fileBuffer, fileName)
       const fileNameWithoutExt = path.basename(filePath, path.extname(filePath))
       let translationId = parsed.translationAbbreviation
-        ? parsed.translationAbbreviation.replace(/[^a-z0-9]/gi, '').toUpperCase()
+        ? parsed.translationAbbreviation
+            .replace(/[^a-z0-9]/gi, '')
+            .substring(0, 32)
+            .toUpperCase()
         : ''
       if (!translationId || translationId.length < 2) {
         const nameParts = fileNameWithoutExt.split(/[\s_-]+/)
-        translationId = nameParts[0].replace(/[^a-z0-9]/gi, '').toUpperCase()
+        translationId = nameParts[0]
+          .replace(/[^a-z0-9]/gi, '')
+          .substring(0, 32)
+          .toUpperCase()
         if (!translationId || translationId.length < 2) {
           translationId = fileNameWithoutExt
             .replace(/[^a-z0-9]/gi, '')

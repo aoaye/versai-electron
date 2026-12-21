@@ -18,6 +18,7 @@ let bookIdToNumberCache: Map<string, number> | null = null
 let displayNameCache: Map<string, string> | null = null
 let abbreviationCache: Map<string, string> | null = null
 const loadedAbbreviationLanguages = new Set<string>()
+const loadedDisplayNameLanguages = new Set<string>()
 
 function pickPreferredAbbreviation(aliases: string[]): string {
   const upper = aliases.find((alias) => alias === alias.toUpperCase() && alias.length >= 3)
@@ -70,11 +71,7 @@ function ensureBookCaches(): void {
 }
 
 function ensureDisplayNameCache(languageTag: string): void {
-  const cacheKeyPrefix = `${languageTag}:`
-  if (
-    displayNameCache &&
-    [...displayNameCache.keys()].some((key) => key.startsWith(cacheKeyPrefix))
-  ) {
+  if (loadedDisplayNameLanguages.has(languageTag)) {
     return
   }
 
@@ -94,6 +91,7 @@ function ensureDisplayNameCache(languageTag: string): void {
   for (const row of rows) {
     displayNameCache.set(`${languageTag}:${row.bookId}`, row.alias)
   }
+  loadedDisplayNameLanguages.add(languageTag)
 }
 
 function bookNumberForId(bookId: string): number | null {
@@ -151,6 +149,23 @@ export function getBookNumberForId(bookId: string): number | null {
   return bookIdToNumberCache?.get(bookId) ?? null
 }
 
+/** Resolve a canonical 1-based book number to its alias metadata (VRS-362). */
+export function resolveBookByNumber(
+  bookNumber: number,
+  languageTag = 'en'
+): ResolvedBookAlias | null {
+  if (!Number.isInteger(bookNumber) || bookNumber <= 0) return null
+  ensureBookCaches()
+  const bookId = bookNumberToIdCache?.get(bookNumber)
+  if (!bookId) return null
+  return {
+    bookId,
+    bookNumber,
+    displayName: getBookDisplayNameForNumber(bookNumber, languageTag),
+    aliasKind: 'DISPLAY_NAME'
+  }
+}
+
 export function getBookAbbreviationForNumber(bookNumber: number, languageTag = 'en'): string {
   ensureBookCaches()
   const bookId = bookNumberToIdCache?.get(bookNumber)
@@ -202,4 +217,5 @@ export function resetBookAliasCaches(): void {
   displayNameCache = null
   abbreviationCache = null
   loadedAbbreviationLanguages.clear()
+  loadedDisplayNameLanguages.clear()
 }
