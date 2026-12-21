@@ -76,6 +76,20 @@ describe('matchInstalledTranslation (VRS-361)', () => {
     expect(matchInstalledTranslation('the message', installed)).toEqual({
       status: 'unrecognized'
     })
+    expect(matchInstalledTranslation('good news', installed)).toEqual({
+      status: 'unrecognized'
+    })
+    expect(matchInstalledTranslation('passion', installed)).toEqual({
+      status: 'unrecognized'
+    })
+    expect(matchInstalledTranslation('net', installed)).toEqual({
+      status: 'unrecognized'
+    })
+    expect(matchInstalledTranslation('NET Bible', installed)).toEqual({
+      status: 'not_installed',
+      requestedCode: 'NET',
+      requestedName: 'New English Translation'
+    })
     expect(matchInstalledTranslation('the message bible', installed)).toEqual({
       status: 'not_installed',
       requestedCode: 'MSG',

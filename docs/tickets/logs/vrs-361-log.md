@@ -55,6 +55,19 @@
 
 - **Reviewer 1 (7-dimension):** **`PASS`** across all 7 dimensions (`UX`, `Correctness`, `Edge cases`, `Performance`, `Testing`, `Architecture`, `Consistency`).
 - **Reviewer 2 (defect-first & security):** **`PASS`** (0 blocking defects, security issues, or regressions).
+- **Additional polish applied:** gated ambiguous bare aliases (`good news`, `passion`, `net`, `the message`) behind `requireSuffix: true` in `translationMentions.ts` and made `installedBibles.find` case-insensitive in `useAlignedScriptureSlides.ts`.
+
+### Pass 3 (Final Allowed Pass)
+
+- **Reviewer 1 (7-dimension):** `CHANGES_REQUIRED` (`UX`, `Performance`, `Testing`, `Architecture`, `Consistency`: `PASS`; `Correctness`, `Edge cases`: `CHANGES_REQUIRED`).
+  - **Remaining item:** Bare `'net'` still matches `entry.code === 'NET'` because `matchesCode` (`translationMentions.ts:274-275`) doesn't check `entry.requireSuffix` for `NET`.
+- **Reviewer 2 (defect-first & security):** **`PASS`** (0 blocking defects, security issues, or regressions).
+- **Cycle broken per `.agents/rules/agentic-review.md` §3.** Awaiting user decision before starting a 4th fix/review pass.
+
+### Pass 4 (User-Approved — Option 1)
+
+- **Fix applied:** Updated `matchesCode` in `src/shared/liveSuggestions/translationMentions.ts:275-277` to require `!entry.requireSuffix || hasExplicitSuffix || entry.aliases.includes(entryCode)` so bare `'net'` returns `'unrecognized'` while `'NET Bible'`, `'MSG'`, `'GNT'`, and `'TPT'` behave accurately. Added assertions for `'good news'`, `'passion'`, `'net'`, and `'NET Bible'` in `tests/unit/spokenTranslationMentions.test.ts`.
+- **Reviewer (7-dimension):** **`PASS`** (0 regressions, Pass 3 blocker cleanly resolved).
 
 ## Completion Summary
 

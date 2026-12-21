@@ -272,7 +272,9 @@ export function matchInstalledTranslation(
   const hasExplicitSuffix = /\b(?:bible|version|translation)\s*$/i.test(trimmed)
   for (const entry of KNOWN_BIBLE_TRANSLATIONS) {
     const entryCode = compactKey(entry.code)
-    const matchesCode = compact === entryCode
+    const matchesCode =
+      compact === entryCode &&
+      (!entry.requireSuffix || hasExplicitSuffix || entry.aliases.includes(entryCode))
     const matchesNameOrAlias =
       (!entry.requireSuffix || hasExplicitSuffix) &&
       (norm === normalizeTranslationKey(entry.displayName) ||
