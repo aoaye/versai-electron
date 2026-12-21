@@ -1,6 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { RecordingRetentionResult, RecordingWipeResult } from '../../shared/serviceRecording'
+import {
+  isRecordingAudioFileName,
+  sidecarPathForRecording,
+  type RecordingRetentionResult,
+  type RecordingWipeResult
+} from '../../shared/serviceRecording'
 
 export interface RetentionOptions {
   recordingsDir: string
@@ -26,7 +31,7 @@ function listRecordingEntries(recordingsDir: string): RecordingEntry[] {
   const names = fs.readdirSync(recordingsDir)
   const entries: RecordingEntry[] = []
   for (const name of names) {
-    if (!name.endsWith('.wav')) continue
+    if (!isRecordingAudioFileName(name)) continue
     const wavPath = path.join(recordingsDir, name)
     let stat: fs.Stats
     try {
@@ -35,7 +40,7 @@ function listRecordingEntries(recordingsDir: string): RecordingEntry[] {
       continue
     }
     if (!stat.isFile()) continue
-    const metaPath = path.join(recordingsDir, name.replace(/\.wav$/i, '.json'))
+    const metaPath = path.join(recordingsDir, sidecarPathForRecording(name))
     let byteLength = stat.size
     let metaExists = false
     try {
@@ -131,7 +136,7 @@ export function wipeRecordings(recordingsDir: string): RecordingWipeResult {
   // Also remove orphan sidecars / partials
   if (fs.existsSync(recordingsDir)) {
     for (const name of fs.readdirSync(recordingsDir)) {
-      if (!name.endsWith('.json') && !name.endsWith('.wav')) continue
+      if (!name.endsWith('.json') && !isRecordingAudioFileName(name)) continue
       const filePath = path.join(recordingsDir, name)
       try {
         const stat = fs.statSync(filePath)

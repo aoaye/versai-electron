@@ -341,7 +341,13 @@ export function ArchiveServiceDetail({
       ) : null}
 
       {data && runId && (
-        <ReviewTranscript key={runId} runId={runId} mayExport={summary.mayExport} data={data} />
+        <ReviewTranscript
+          key={runId}
+          runId={runId}
+          mayExport={summary.mayExport}
+          data={data}
+          onTranscriptReload={reload}
+        />
       )}
       <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(!compare)}>
         Compare to agenda

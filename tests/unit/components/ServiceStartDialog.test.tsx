@@ -81,8 +81,9 @@ describe('ServiceStartDialog (UI-20)', () => {
     expect(screen.getByTestId('service-start-confirm')).toHaveTextContent('Start & Record')
     const disclosure = screen.getByTestId('recording-policy-disclosure')
     expect(disclosure).toHaveTextContent(
-      'Recordings stay on this computer under the app data folder.'
+      'Recordings are saved locally as compact .m4a audio under the app data folder and are never uploaded automatically.'
     )
+    expect(screen.getByTestId('service-start-save-transcript')).toBeChecked()
 
     await user.click(screen.getByTestId('service-start-confirm'))
     expect(startServiceSession).toHaveBeenCalledWith(
@@ -90,7 +91,8 @@ describe('ServiceStartDialog (UI-20)', () => {
         title: 'Sunday Service',
         planId: 'plan-1',
         startSource: 'EXPLICIT',
-        record: true
+        record: true,
+        transcriptRetentionMode: 'SAVE_LOCAL'
       })
     )
   })

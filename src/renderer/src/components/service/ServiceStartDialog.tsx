@@ -18,10 +18,12 @@ export const ServiceStartDialog: React.FC = () => {
   const pendingPlanId = useServiceStartPromptStore((s) => s.pendingPlanId)
   const setPendingTitle = useServiceStartPromptStore((s) => s.setPendingTitle)
   const recordAudio = useServiceStartPromptStore((s) => s.recordAudio)
+  const saveTranscript = useServiceStartPromptStore((s) => s.saveTranscript)
   const dontAskAgain = useServiceStartPromptStore((s) => s.dontAskAgain)
   const busy = useServiceStartPromptStore((s) => s.busy)
   const error = useServiceStartPromptStore((s) => s.error)
   const setRecordAudio = useServiceStartPromptStore((s) => s.setRecordAudio)
+  const setSaveTranscript = useServiceStartPromptStore((s) => s.setSaveTranscript)
   const setDontAskAgain = useServiceStartPromptStore((s) => s.setDontAskAgain)
   const close = useServiceStartPromptStore((s) => s.close)
   const confirm = useServiceStartPromptStore((s) => s.confirm)
@@ -123,10 +125,20 @@ export const ServiceStartDialog: React.FC = () => {
             data-testid="recording-policy-disclosure"
           >
             <p className="text-text-secondary leading-snug">
-              Recordings stay on this computer under the app data folder. They preserve every
-              channel from the selected input device and are never uploaded automatically.
+              Recordings are saved locally as compact .m4a audio under the app data folder and are
+              never uploaded automatically.
             </p>
             <p className="text-[11px] font-semibold text-text-primary">{policyLabel}</p>
+            {!isAlreadyActive ? (
+              <label className="mt-2xs flex items-center gap-xs text-xs text-text-primary cursor-pointer select-none">
+                <Checkbox
+                  checked={saveTranscript}
+                  onCheckedChange={(checked) => setSaveTranscript(checked === true)}
+                  data-testid="service-start-save-transcript"
+                />
+                <span>Save transcript locally for this service</span>
+              </label>
+            ) : null}
           </div>
         ) : null}
 

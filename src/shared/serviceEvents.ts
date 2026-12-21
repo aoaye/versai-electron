@@ -297,6 +297,11 @@ export interface StartServiceRunInput {
     planId?: string | null
     items: StartServiceRunPlanSnapshotItem[]
   }
+  /**
+   * Optional per-session transcript retention override from the Start Service dialog (VRS-422).
+   * When omitted, the global `transcriptRetentionMode` setting applies.
+   */
+  transcriptRetentionMode?: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL'
 }
 
 export interface ListServiceEventsOptions {

@@ -1,4 +1,5 @@
 import { createSherpaModel } from '../ml/inferenceProvider'
+import { decodeAudioMono16k } from '../recording/recordingDecoder'
 import fs from 'node:fs'
 import path from 'node:path'
 import { downsampleTo16kHz } from '../../shared/audioPcm'
@@ -368,8 +369,10 @@ export async function runSherpaDiarizationInProcess(
     }
   }
 
-  const wavPath = path.join(options.recordingsDir, input.recording.fileName)
-  const audio = options.audioLoader ? options.audioLoader(wavPath) : readWavMono16k(wavPath)
+  const audioPath = path.join(options.recordingsDir, input.recording.fileName)
+  const audio = options.audioLoader
+    ? options.audioLoader(audioPath)
+    : ((await decodeAudioMono16k(audioPath, input.signal)) ?? readWavMono16k(audioPath))
   if (!audio || audio.samples.length === 0) {
     return {
       output: await manualBaselineAdapter.run(input),

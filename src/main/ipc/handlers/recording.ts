@@ -10,6 +10,11 @@ import {
   type StartServiceRecordingInput
 } from '../../../shared/serviceRecording'
 import { asAudioTopology } from '../../../shared/audioTopology'
+import { resolveFfmpegPath } from '../../../media/ffmpegService'
+import {
+  cancelRecordingTranscription,
+  transcribeServiceRecording
+} from '../../transcription/serviceRecordingTranscriber'
 import {
   addClockMappingSegmentId,
   appendRecordingFloat32,
@@ -19,7 +24,7 @@ import {
   recordDiscontinuity,
   runRetention,
   startRecording,
-  stopRecording,
+  stopRecordingAsync,
   wipeAllRecordings
 } from '../../recording/recordingService'
 
@@ -94,7 +99,13 @@ export function registerRecordingHandlers(): void {
         ...input,
         topology: asAudioTopology(input.topology)
       }
-      const status = startRecording(startInput)
+      let ffmpegBin: string | null = null
+      try {
+        ffmpegBin = await resolveFfmpegPath()
+      } catch {
+        ffmpegBin = null
+      }
+      const status = startRecording(startInput, { ffmpegBin })
       // Best-effort prune of older files after each successful start.
       try {
         runRetention(retentionFromSettings())
@@ -108,7 +119,7 @@ export function registerRecordingHandlers(): void {
   ipcMain.handle('recording:stop', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
-      const metadata = stopRecording()
+      const metadata = await stopRecordingAsync()
       try {
         runRetention(retentionFromSettings())
       } catch {
@@ -157,6 +168,35 @@ export function registerRecordingHandlers(): void {
         recordDiscontinuity(reason)
         return getRecordingStatus()
       }, discontinuitySchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle('recording:transcribe', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      async (serviceRunId: string, options?: { force?: boolean }) => {
+        return transcribeServiceRecording(serviceRunId, {
+          force: options?.force,
+          onProgress: (progress) => {
+            const main = getMainWindow()
+            if (main && !main.isDestroyed()) {
+              main.webContents.send('recording:transcribe-progress', progress)
+            }
+          }
+        })
+      },
+      z.tuple([z.string().min(1), z.object({ force: z.boolean().optional() }).optional()])
+    )(event, ...raw)
+  })
+
+  ipcMain.handle(
+    'recording:transcribeCancel',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string) => cancelRecordingTranscription(serviceRunId),
+        segmentIdSchema
+      )(event, ...raw)
     }
   )
 

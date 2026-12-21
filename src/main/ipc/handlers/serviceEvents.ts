@@ -43,6 +43,11 @@ import {
   onStructuredGenerationServiceRunStarted
 } from './structuredGeneration'
 import {
+  clearSessionTranscriptRetentionOverride,
+  getEffectiveTranscriptRetentionMode,
+  setSessionTranscriptRetentionOverride
+} from '../../transcription/sessionRetentionOverride'
+import {
   bindRunCapabilityFreeze,
   releaseRunCapabilityFreeze
 } from '../../entitlements/runCapabilityFreeze'
@@ -67,10 +72,11 @@ function isOperatorSender(event: { sender: { id: number } }): boolean {
 
 async function stopActiveRecordingForRun(runId: string, context: string): Promise<void> {
   try {
-    const { getRecordingStatus, stopRecording } = await import('../../recording/recordingService')
+    const { getRecordingStatus, stopRecordingAsync } =
+      await import('../../recording/recordingService')
     const recStatus = getRecordingStatus()
     if (recStatus.active && recStatus.serviceRunId === runId) {
-      await stopRecording()
+      await stopRecordingAsync()
     }
   } catch (err) {
     console.warn(`[recording] auto-stop on ${context} failed`, err)
@@ -100,7 +106,8 @@ const startRunSchema = z.tuple([
         planId: z.string().min(1).nullable().optional(),
         items: z.array(planSnapshotItemInputSchema)
       })
-      .optional()
+      .optional(),
+    transcriptRetentionMode: z.enum(['OFF', 'SESSION_ONLY', 'SAVE_LOCAL']).optional()
   })
 ])
 
@@ -183,6 +190,9 @@ export function registerServiceEventsHandlers(): void {
         planSnapshot: input.planSnapshot
       }
       const run = await serviceEventRepository.startRun(body)
+      if (input.transcriptRetentionMode) {
+        setSessionTranscriptRetentionOverride(run.id, input.transcriptRetentionMode)
+      }
       const capabilitySnapshot = bindRunCapabilityFreeze(run, {
         preflight: input.preflight
       })
@@ -211,12 +221,8 @@ export function registerServiceEventsHandlers(): void {
       let retentionMode: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL' = 'OFF'
       try {
         const { getSessionForRun } = await import('../../../db/repositories/transcriptRepository')
-        const { parseTranscriptRetentionMode } = await import('../../../shared/serviceTranscript')
-        const { getAppSettings } = await import('../../store')
         const session = await getSessionForRun(runId)
-        retentionMode =
-          session?.retentionMode ??
-          parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
+        retentionMode = session?.retentionMode ?? getEffectiveTranscriptRetentionMode(runId)
       } catch {
         // Default OFF
       }
@@ -238,6 +244,7 @@ export function registerServiceEventsHandlers(): void {
         scheduleDiarizationForRun(runId)
         await flushDiarization()
       }
+      clearSessionTranscriptRetentionOverride(runId)
       try {
         const { archiveService } = await import('../../../shared/serviceArchive/policy')
         const { upsertArchivedService } =
@@ -265,6 +272,7 @@ export function registerServiceEventsHandlers(): void {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (runId) => {
         await stopActiveRecordingForRun(runId, 'discardRun')
+        clearSessionTranscriptRetentionOverride(runId)
         await serviceEventRepository.discardRun(runId)
         releaseRunCapabilityFreeze()
         syncNdiAfterFreezeRelease()

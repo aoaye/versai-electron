@@ -785,7 +785,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   },
   {
     id: 'transcript-retention-mode',
-    section: 'storage',
+    section: 'audio',
     label: 'Transcript retention',
     keywords: [
       'transcript',
@@ -804,7 +804,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   },
   {
     id: 'transcript-retention-days',
-    section: 'storage',
+    section: 'audio',
     label: 'Saved transcript retention days',
     keywords: ['transcript', 'retention', 'days', 'delete', 'expire', 'save local']
   },

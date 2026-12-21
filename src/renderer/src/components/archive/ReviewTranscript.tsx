@@ -7,22 +7,29 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { listAllBounded, sequenceCursor } from '../../stores/loadServiceReviewRunData'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 import type { ServiceEvent } from '../../../../shared/serviceEvents'
+import type { TranscribeRecordingProgress } from '../../../../shared/serviceRecording'
 import type { SpeakerTurn } from '../../../../shared/speakerDiarization'
 import type { ArchiveDetailData } from './useArchiveDetailData'
 
 export function ReviewTranscript({
   data,
   runId,
-  mayExport
+  mayExport,
+  onTranscriptReload
 }: {
   data: ArchiveDetailData
   runId: string
   mayExport: boolean
+  onTranscriptReload?: () => void | Promise<void>
 }): React.JSX.Element {
   const [query, search] = useState('')
   const [turn, seek] = useState<SpeakerTurn | null>(null)
   const [term, setTerm] = useState('')
   const [events, setEvents] = useState<ServiceEvent[]>([])
+  const [transcribeProgress, setTranscribeProgress] = useState<TranscribeRecordingProgress | null>(
+    null
+  )
+  const [transcribing, setTranscribing] = useState(false)
   const { toast } = useToast()
   const markers = useSettingsStore((s) => s.reviewMarkers)
   const update = useSettingsStore((s) => s.updateSettings)
@@ -46,6 +53,52 @@ export function ReviewTranscript({
       stale = true
     }
   }, [runId, toast])
+  useEffect(() => {
+    const subscribe = window.api?.recording?.onTranscribeProgress
+    if (!subscribe) return
+    return subscribe((progress) => {
+      if (progress.serviceRunId !== runId) return
+      setTranscribeProgress(progress)
+      if (
+        progress.phase === 'done' ||
+        progress.phase === 'cancelled' ||
+        progress.phase === 'error'
+      ) {
+        setTranscribing(false)
+      }
+    })
+  }, [runId])
+  const startTranscribe = async (): Promise<void> => {
+    if (!window.api?.recording?.transcribe || transcribing) return
+    setTranscribing(true)
+    setTranscribeProgress({
+      serviceRunId: runId,
+      phase: 'decoding',
+      completed: 0,
+      total: 1,
+      message: 'Starting local transcription…'
+    })
+    try {
+      const res = await window.api.recording.transcribe(runId)
+      if (!res.success) {
+        toast(res.error?.message ?? 'Could not transcribe recording.', 'warning')
+        setTranscribing(false)
+        return
+      }
+      if (res.data?.cancelled) {
+        toast('Transcription cancelled.', 'info')
+      } else if ((res.data?.segmentCount ?? 0) === 0) {
+        toast('No speech detected in this recording.', 'info')
+      } else {
+        toast(`Transcribed ${res.data?.segmentCount ?? 0} phrases. Reloading…`, 'info')
+        await onTranscriptReload?.()
+      }
+    } catch {
+      toast('Could not transcribe recording.', 'warning')
+    } finally {
+      setTranscribing(false)
+    }
+  }
   const log = events.flatMap((event) => {
     const p = event.payload
     if (
@@ -166,7 +219,38 @@ export function ReviewTranscript({
           clockMappingSegments={audio?.clockMappingSegments}
         />
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          {!transcript.length && <p>No retained transcript.</p>}
+          {!transcript.length && (
+            <div className="flex flex-col gap-2 py-2 text-xs text-text-secondary">
+              <p>No retained transcript.</p>
+              {audio?.playbackUri && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    disabled={transcribing}
+                    data-testid="transcribe-recording-button"
+                    onClick={() => void startTranscribe()}
+                  >
+                    {transcribing ? 'Transcribing…' : 'Transcribe Recording'}
+                  </Button>
+                  {transcribing && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => void window.api?.recording?.cancelTranscribe?.(runId)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  {transcribeProgress?.message && (
+                    <span className="text-[11px] text-text-muted">
+                      {transcribeProgress.message}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {transcript
             .filter((s) => s.text.toLowerCase().includes(query.toLowerCase()))
             .map((s) => {

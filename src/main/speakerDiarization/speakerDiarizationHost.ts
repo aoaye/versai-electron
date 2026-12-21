@@ -24,8 +24,6 @@ import {
   type DiarizationTranscriptSegmentInput,
   type SpeakerTurn
 } from '../../shared/speakerDiarization'
-import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
-import { getAppSettings } from '../store'
 import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import {
   assignTurnToCluster,
@@ -52,11 +50,10 @@ import {
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
 import * as serviceTimelineRepository from '../../db/repositories/serviceTimelineRepository'
 import * as transcriptRepository from '../../db/repositories/transcriptRepository'
-import { getRecordingsDir } from '../recording/recordingService'
+import { getEffectiveTranscriptRetentionMode } from '../transcription/sessionRetentionOverride'
+import { getRecordingsDir, readRecordingSidecarSync } from '../recording/recordingService'
 import { toLocalFileUrl } from '../../shared/utils'
 import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
-import { serviceRecordingMetadataSchema } from '../../shared/serviceRecording'
-import { asAudioTopology } from '../../shared/audioTopology'
 import {
   purgeRunClusterCentroids,
   saveRunClusterCentroids,
@@ -97,21 +94,11 @@ function clearRunController(serviceRunId: string, controller: AbortController): 
   }
 }
 
-function retentionAllowsDiarization(): boolean {
-  const mode = parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
-  return mode !== 'OFF'
+function retentionAllowsDiarization(serviceRunId?: string | null): boolean {
+  return getEffectiveTranscriptRetentionMode(serviceRunId) !== 'OFF'
 }
 
-function readSidecarSync(metaPath: string): ServiceRecordingMetadata | null {
-  try {
-    const raw = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
-    const parsed = serviceRecordingMetadataSchema.safeParse(raw)
-    if (!parsed.success) return null
-    return { ...parsed.data, topology: asAudioTopology(parsed.data.topology) }
-  } catch {
-    return null
-  }
-}
+const readSidecarSync = readRecordingSidecarSync
 
 /**
  * Locate a finalized recording sidecar for a service run. Retention gate
@@ -286,7 +273,7 @@ async function runDiarizationOnce(
 ): Promise<DiarizationRunOutcome> {
   assertPostServiceOnly('post_service')
 
-  if (!retentionAllowsDiarization()) {
+  if (!retentionAllowsDiarization(serviceRunId)) {
     return { status: 'skipped', reason: 'transcript-retention-off' }
   }
   const recording = findFinalizedRecordingForRun(serviceRunId)
