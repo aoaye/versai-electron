@@ -2344,3 +2344,4 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-428 — Polish AI & Transcription Settings UX (hotword chips, Basic/Standard/High/Ultra labels, Auto-Live selector, defaults) (Not started)
 - ### VRS-429 — Unify Song Editor lyric parser with Import Lyrics and fix web search, YouTube link button, and Tesseract OCR UX (Not started)
 - ### VRS-430 — Debounce chapter-only scripture references by 3 seconds before emitting verse 1 (Not started)
+- ### VRS-431 — Adopt `spokenly/cleanup-1` for optional post-service transcript cleanup with chunking and diff guard (Not started)
