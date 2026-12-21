@@ -150,4 +150,71 @@ describe('selectSuggestionGroup (VRS-359)', () => {
     ]
     expect(selectSuggestionGroup(outsideMargin).map((c) => c.id)).toEqual(['A'])
   })
+
+  it('surfaces tied 0.0164 pairs together and breaks same-tick ties by lexical/overlap evidence (VRS-363)', () => {
+    expect(GROUP_ALTERNATIVE_MIN_SCORE).toBe(0.55)
+    expect(GROUP_ALTERNATIVE_MAX_MARGIN).toBe(0.15)
+
+    const now = 5000
+    const tracker = new SuggestionTracker({}, { nowMs: () => now })
+
+    // James 1:19 vs Philippians 4:1 (same RRF 0.0164, same promotion score 0.60, James has higher overlap)
+    const cards = tracker.ingest({
+      candidates: [
+        {
+          canonicalVerseId: 'PHP.4.1',
+          spanEndVerseId: 'PHP.4.1',
+          score: 0.0164,
+          sources: ['semantic'],
+          sourceRanks: { semantic: 1 },
+          agreementCount: 1,
+          lexicalOverlapCount: 2,
+          lexicalOverlap: 0.4
+        },
+        {
+          canonicalVerseId: 'JAS.1.19',
+          spanEndVerseId: 'JAS.1.19',
+          score: 0.0164,
+          sources: ['semantic'],
+          sourceRanks: { semantic: 1 },
+          agreementCount: 1,
+          lexicalOverlapCount: 4,
+          lexicalOverlap: 0.75
+        }
+      ]
+    })
+    const group = selectSuggestionGroup(cards)
+    expect(group.map((c) => c.canonicalVerseId)).toEqual(['JAS.1.19', 'PHP.4.1'])
+
+    // James 1:25 vs Luke 12:43 (0.60 vs 0.60) both clear new 0.55 floor and 0.15 margin
+    const tracker2 = new SuggestionTracker({}, { nowMs: () => now })
+    const pair2 = tracker2.ingest({
+      candidates: [
+        {
+          canonicalVerseId: 'LUK.12.43',
+          spanEndVerseId: 'LUK.12.43',
+          score: 0.0164,
+          sources: ['semantic'],
+          sourceRanks: { semantic: 1 },
+          agreementCount: 1,
+          lexicalOverlapCount: 2,
+          lexicalOverlap: 0.4
+        },
+        {
+          canonicalVerseId: 'JAS.1.25',
+          spanEndVerseId: 'JAS.1.25',
+          score: 0.0164,
+          sources: ['semantic'],
+          sourceRanks: { semantic: 1 },
+          agreementCount: 1,
+          lexicalOverlapCount: 3,
+          lexicalOverlap: 0.65
+        }
+      ]
+    })
+    expect(selectSuggestionGroup(pair2).map((c) => c.canonicalVerseId)).toEqual([
+      'JAS.1.25',
+      'LUK.12.43'
+    ])
+  })
 })

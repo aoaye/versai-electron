@@ -241,7 +241,11 @@ async function runLiveSearch(
     candidates: mergedCandidates,
     referenceLabels: labels,
     snippets,
-    rrfK: lastFusion?.rrfK
+    rrfK: lastFusion?.rrfK,
+    queryContext: {
+      wordCount: trigger.window.queryWordCount,
+      triggerReason: trigger.reason
+    }
   })
 
   const currentCandidateIds = new Set(mergedCandidates.map((c) => c.canonicalVerseId))
