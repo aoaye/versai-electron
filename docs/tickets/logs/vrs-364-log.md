@@ -1,5 +1,9 @@
 # VRS-364 implementation notes
 
+## Design Review
+
+Not recorded in original log.
+
 The branch starts from main at 2cf03d24. It keeps existing plan files, dock identities and output behaviour. The workspace uses the same navigation handlers for the rail, empty editor and help destinations. The compact rail uses icons with titles and accessible names. The rail costs 68 pixels on wider screens and 48 on compact screens.
 
 ## Design references
@@ -51,19 +55,19 @@ I checked the compact desktop with default settings and with Large text, Spaciou
 
 One pass of `tests/e2e/operator-workflows.test.ts` per width. The times include Playwright actions, view transitions and assertions on this machine. File pickers use fixture paths. These observations cannot establish input latency or human completion time.
 
-| Task | 1024 px clicks | 1024 px ms | 1440 px clicks | 1440 px ms |
-| --- | ---: | ---: | ---: | ---: |
-| Open a plan draft and cancel | 2 | 653 | 2 | 734 |
-| Prepare a song in the temporary agenda | 5 | 666 | 5 | 621 |
-| Save and reopen a plan | 8 | 1659 | 8 | 1828 |
-| Start and end a rehearsal service | 5 | 1663 | 3 | 1109 |
-| Inspect the audio settings | 2 | 904 | 2 | 893 |
-| Find the full keyboard shortcut list | 1 | 458 | 1 | 475 |
-| Reveal diagnostics from Workspace | 2 | 346 | 2 | 362 |
-| Search a service archive without presenting it | 5 | 682 | 5 | 736 |
-| Find scripture help and restore the lookup | 4 | 667 | 4 | 738 |
-| Present a prepared deck | 6 | 1029 | 6 | 972 |
-| Freeze and release the output | 2 | 553 | 2 | 522 |
+| Task                                           | 1024 px clicks | 1024 px ms | 1440 px clicks | 1440 px ms |
+| ---------------------------------------------- | -------------: | ---------: | -------------: | ---------: |
+| Open a plan draft and cancel                   |              2 |        653 |              2 |        734 |
+| Prepare a song in the temporary agenda         |              5 |        666 |              5 |        621 |
+| Save and reopen a plan                         |              8 |       1659 |              8 |       1828 |
+| Start and end a rehearsal service              |              5 |       1663 |              3 |       1109 |
+| Inspect the audio settings                     |              2 |        904 |              2 |        893 |
+| Find the full keyboard shortcut list           |              1 |        458 |              1 |        475 |
+| Reveal diagnostics from Workspace              |              2 |        346 |              2 |        362 |
+| Search a service archive without presenting it |              5 |        682 |              5 |        736 |
+| Find scripture help and restore the lookup     |              4 |        667 |              4 |        738 |
+| Present a prepared deck                        |              6 |       1029 |              6 |        972 |
+| Freeze and release the output                  |              2 |        553 |              2 |        522 |
 
 The clearest difference was starting and ending the service. At 1024 px the operator had to open the header menu twice. Test a persistent compact service control with a visible state in the next rehearsal. Keep confirmation for ending a service. In both themes the lowest sampled solid text contrast for Freeze, Frozen, Clear, Logo and Blackout was 5.62 to 1. This measurement is limited to those controls.
 
@@ -76,3 +80,11 @@ The minimum layout still has a dense toolbar, and several controls depend on ico
 The CI restart test exposed a narrow Library header. The restored pane can be narrower than its nominal 220 px width. At 260 px, the longer Agenda action could force a second row. The compact header now reserves space for the action, keeps both tab names visible and adds the full action label and tab icons at wider breakpoints. The restart test checks both row alignment and clipping across the breakpoints. All 18 settings pages are checked for horizontal overflow and control text clipping at Large text and Spacious spacing.
 
 The [overflow guidance](../../ui-primitives.md#text-overflow-and-narrow-panes) describes the shared controls and test expectations. The [desktop roadmap](../../non-ai-roadmap.md) distinguishes remaining backlog items from new proposals and hardware checks.
+
+## Implementation Review
+
+Not recorded in original log.
+
+## Completion Summary
+
+See log entries above for recorded implementation details.

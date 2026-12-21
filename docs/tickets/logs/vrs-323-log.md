@@ -46,7 +46,7 @@ priorities duplicated vs thresholds; missing abort / synthetic budget / structur
 **Date:** 2026-09-02  
 **Verdict:** PASS (quality gates; splice + review-gap fixes landed)
 
-## Completion summary
+## Completion Summary
 
 Replaced the FIFO ML lock with a priority scheduler (`scheduleMl`) that cancels stale queued embeddings,
 bounds the embed queue, and exposes wait/run/cancel diagnostics with a policy profile.

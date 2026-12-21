@@ -143,7 +143,7 @@
   scale fixtures land.
 - Ticket left in **In review**; not marked Complete.
 
-## Implementation review fixes (pre-PR)
+## Implementation Review fixes (pre-PR)
 
 Addressed Bugbot findings (security review: no medium+ issues):
 
@@ -153,7 +153,7 @@ Addressed Bugbot findings (security review: no medium+ issues):
 3. **Stale saved query on export** — clearing/editing search text or filters clears
    `activeSavedQueryId` so exports do not attach a superseded query.
 
-## Completion summary
+## Completion Summary
 
 **PR:** https://github.com/aoaye/versai-electron/pull/189 (merged)
 

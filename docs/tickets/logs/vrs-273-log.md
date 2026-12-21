@@ -131,7 +131,7 @@
 - VRS-274 (fault/privacy fixtures) should exercise this host end-to-end with a
   synthetic large corpus and injected disk pressure.
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 **Bugbot:** CHANGES_REQUIRED (2 findings)
 
@@ -152,7 +152,7 @@ canonical-only rebuild + deletionGeneration pin; backup guard cancels in-flight 
 - Targeted unit tests for maintenance host + store (see commit).
 - Full `npm test` / typecheck / lint before PR.
 
-## Completion summary
+## Completion Summary
 
 Shipped one-pass PR #190 (`e68f018` merge). Archive maintenance host reuses the VRS-269
 build/activate/reconcile/cascade pipeline for integrity audit, resumable scoped/full rebuild,

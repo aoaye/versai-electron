@@ -22,7 +22,7 @@
 
 Revision rollback, service reset, hour-long monologue, stale-text isolation, existing throttle/pause/max-interval cases.
 
-## Implementation review
+## Implementation Review
 
 **Date:** 2026-09-02  
 **Verdict:** PASS (quality gates)
@@ -31,7 +31,7 @@ Revision rollback, service reset, hour-long monologue, stale-text isolation, exi
 - `npm run lint` — 0 warnings
 - `npm test` — 1916 passed
 
-## Completion summary
+## Completion Summary
 
 Bounded live scripture retrieval queries to recent committed + provisional text (48 words / 400 chars default) via `boundedQueryWindow.ts` and extended `UtteranceAssembler`.
 

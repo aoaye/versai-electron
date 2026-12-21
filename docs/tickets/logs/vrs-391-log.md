@@ -1,5 +1,9 @@
 # Offline handoff verification
 
+## Design Review
+
+Not recorded in original log.
+
 ## Automated evidence
 
 Local verification passed 123 focused tests across 18 suites and seven Electron workflows in 44 seconds, plus lint, type checks and the Electron build.
@@ -14,13 +18,13 @@ For the larger transfer, run from the repository root with a disk-backed tempora
 VERSAI_HANDOFF_MIB=256 node_modules/.bin/jest --coverage=false --runInBand tests/unit/servicePackage/handoff.test.ts
 ```
 
-| Measurement | Result |
-| --- | ---: |
-| Synthetic payload, two uses | 256 MiB |
-| Collection through publication, inspection and local copy | 2.202 s |
-| Starting process RSS | 313,356,288 bytes |
-| Peak process RSS | 325,724 KiB |
-| Logical bytes across source, package, cached media and plan | 805,308,284 |
+| Measurement                                                 |            Result |
+| ----------------------------------------------------------- | ----------------: |
+| Synthetic payload, two uses                                 |           256 MiB |
+| Collection through publication, inspection and local copy   |           2.202 s |
+| Starting process RSS                                        | 313,356,288 bytes |
+| Peak process RSS                                            |       325,724 KiB |
+| Logical bytes across source, package, cached media and plan |       805,308,284 |
 
 This is one local SSD run. RSS includes Jest and its prior work. The sample measures data transfer, not video decoding or playback. The normal CI fixture uses 16 MiB. The source and receiver shared one computer. Removable storage and a second physical host remain unverified.
 
@@ -33,3 +37,11 @@ Use two disposable profiles on different computers and an authorised, playable v
 3. Check plan dependencies. Confirm the reading is clearly marked and replace it locally. Preview the song occurrences in order. Take each resolved cue explicitly and play the video from both positions. Check the stage and audience independently.
 4. In the disposable cache, move the video aside while stopped. Check again, cancel a replacement, then repair one cue. Verify only the other cue remains broken. Undo, repair both and save. Leave the original library unchanged.
 5. After a successful autosave, interrupt the disposable app, restart offline and recover. Compare words, order, local paths and output state before resuming. Record any lost edit, unexpected take, library write or unresolved cue as a failure. Verify importing a same-name song only adds it after explicit selection.
+
+## Implementation Review
+
+Not recorded in original log.
+
+## Completion Summary
+
+See log entries above for recorded implementation details.

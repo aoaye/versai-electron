@@ -43,7 +43,7 @@ Fail-closed field freeze shipped without inventing PASS from synthetic evidence:
 Quality gates: typecheck, lint, and unit coverage for calibration + automation green.
 One unrelated `DisplayTemplateEditor` timeout on a full `npm test` run; isolated re-run passed.
 
-## Completion summary
+## Completion Summary
 
 **Date:** 2026-09-03  
 **PR:** https://github.com/aoaye/versai-electron/pull/164 (merged)
@@ -54,3 +54,7 @@ denial (`calibration_not_approved`) so Auto-select/display cannot enable on synt
 evidence. Packaged/held-out worship corpus measurement remains deferred
 (`heldOut.minCaseCount: 0`, empty `packagedProfiles`). Bugbot found no defects; CI
 `build-and-test` passed.
+
+## Implementation Review
+
+Not recorded in original log.

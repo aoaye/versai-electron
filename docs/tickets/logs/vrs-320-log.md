@@ -163,7 +163,7 @@ Fail-closed Auto-select graduation freeze shipped without canary or Preview muta
 
 Quality gates: typecheck, lint, lyricFieldCalibration + automation tests, validate-only CLI green.
 
-## Completion summary
+## Completion Summary
 
 **Date:** 2026-09-03  
 **PR:** https://github.com/aoaye/versai-electron/pull/166 (merged)
@@ -172,3 +172,7 @@ Shipped a fail-closed Auto-select graduation freeze: `auto-select-gates.v1.json`
 shadow floors, `canaryAllowed: false`, evaluate helper that never PASS/canary-enable without
 shadow evidence, and empty approved capabilities. Auto-select remains BLOCKED; Auto-display
 untouched. CI `build-and-test` passed.
+
+## Implementation Review
+
+Not recorded in original log.

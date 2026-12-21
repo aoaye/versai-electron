@@ -1,5 +1,9 @@
 # VRS-405 review
 
+## Design Review
+
+Not recorded in original log.
+
 Make output themes discoverable across the workspace and fit the compact editor
 
 243 targeted tests passed. Electron flows exercised Edit and Ctrl+K access, large labels, template duplication and unchanged live content. The compact deck canvas now fits below wrapped controls.
@@ -14,3 +18,11 @@ Make output themes discoverable across the workspace and fit the compact editor
 | Repeated application title | Plan name            | Beside file controls with full name on hover and in the native title |
 
 At 1024px Compact shares the left column between Agenda and Library. At narrow deck widths style actions have icon buttons with tooltips and accessible names.
+
+## Implementation Review
+
+Not recorded in original log.
+
+## Completion Summary
+
+See log entries above for recorded implementation details.

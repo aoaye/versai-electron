@@ -199,7 +199,7 @@ defence-in-depth alongside the Zod schemas.
 - `npm run lint` — 0 errors, 0 warnings.
 - `npm test` — 384 suites pass (1 skipped, unchanged); 2559 tests pass.
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 Independent reviews after the implement pass:
 
@@ -236,7 +236,7 @@ Independent reviews after the implement pass:
 - `npm test` — 384 suites pass (1 skipped, unchanged); **2560** tests pass
   (+1 hard-delete consent revocation case).
 
-## Completion summary
+## Completion Summary
 
 Merged PR [#199](https://github.com/aoaye/versai-electron/pull/199) into `main`
 (`6cc2c58`). Shipped reviewed speaker identity contracts + migration `0036` +

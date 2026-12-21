@@ -44,7 +44,7 @@ First slice: hypotheses/snapshot entry + scripted retrieval. PCM/DecodeScheduler
 **Date:** 2026-09-02  
 **Verdict:** PASS (CI build-and-test green on PR #161)
 
-## Completion summary
+## Completion Summary
 
 Shipped a virtual-clock live-scripture end-to-end replay harness that drives production
 `UtteranceAssembler` and `SuggestionTracker` with scripted retrieval responses.

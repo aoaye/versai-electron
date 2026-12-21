@@ -377,7 +377,7 @@ Remap keyboard shortcuts, add useful keys (e.g. 1–9 slide jump), conflicts, re
 
 ## EPIC 18: AI FEATURES (POST-MVP)
 
-### VRS-072 — Implement Smart Lyric Parsing
+### VRS-072 — Implement Smart Lyric Parsing (Superseded by Epic 37)
 
 Convert pasted raw lyrics into structured sections. **Superseded 2026-08-20 → Epic 37 / VRS-211**
 for reviewed, content-conserving lyric formatting over the canonical song/editor model.
@@ -388,11 +388,11 @@ Hybrid lexical/semantic search over canonical song versions with a separate exac
 artifact, incremental indexing, honest fallback, and ordinary preview/edit/agenda actions. Scripture
 was superseded 2026-08-17 → Epic 27 (VRS-125–133).
 
-### VRS-074 — Add Live Scripture Suggestions
+### VRS-074 — Add Live Scripture Suggestions (Superseded by Epic 29)
 
 Speech/transcript driven verse suggestions during preaching. **Superseded 2026-08-17 → Epics 28 and 29 (VRS-134–148).**
 
-### VRS-075 — Add Local AI Settings + Model Manager
+### VRS-075 — Add Local AI Settings + Model Manager (Superseded by VRS-127 / VRS-343)
 
 Manage downloads and CPU-friendly model options. **Superseded 2026-08-17 → VRS-127 (model manager) and VRS-134 (backend choice).**
 
@@ -436,11 +436,11 @@ Deploy to selected churches and gather structured feedback.
 > Epic 13 (Outputs) still owns real projector/stream windows and display routing.
 > Do **not** treat missing NDI/audience windows as Epic 21 work — that remains VRS-054–058.
 
-### VRS-082 — Harden Electron IPC and Local Media Serving
+### VRS-082 — Harden Electron IPC and Local Media Serving (Superseded by VRS-098 / VRS-252)
 
 Re-enable sensible Chromium security defaults, remove or gate raw SQL/FS IPC, and allowlist `local-file://` to known media/export roots.
 
-### VRS-083 — Consolidate Persistence and Settings Sources
+### VRS-083 — Consolidate Persistence and Settings Sources (Superseded by VRS-099 / VRS-383)
 
 Plan ownership resolved by migration 0037 and [VRS-383](vrs-383.md). Settings moved to VRS-099.
 
@@ -450,7 +450,7 @@ Unify settings and file-vs-DB service-plan ownership. (Plan slides→store for a
 
 Stop advertising NDI/live output as active until Epic 13 windows exist; wire status to real display/output state when VRS-054–057 land.
 
-### VRS-085 — Extend Undo / Redo to Slide Payloads
+### VRS-085 — Extend Undo / Redo to Slide Payloads (Superseded by VRS-384)
 
 Superseded by [VRS-384](vrs-384.md).
 
@@ -2297,3 +2297,38 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | 3 divergent verse-selection models; viewer selection never reaches the store, so agenda `scriptureRef` can disagree with its slides    | **Epic 23 (VRS-104)** — found by audit 2026-08-17                                                                                                                     |
 | Scripture viewer hardcoded `grid-cols-2`; picker rails fixed at 72px / `grid-cols-2` and ignore panel width; 8px truncated book labels | **Epic 23 (VRS-105)**                                                                                                                                                 |
 | No cross-chapter pointer selection; verse queries are chapter-scoped with no book-wide query                                           | **Epic 23 (VRS-106)** — opt-in pending evaluation                                                                                                                     |
+
+## Retroactively Synced Entries (2026-12-21 Audit)
+
+- VRS-327 — Polish dock chrome, default layout, and pop-out reliability (Superseded (unmerged branch `origin/vrs-327`))
+- VRS-328 — Preserve the live transcript timeline and gate the English baseline (Complete)
+- VRS-332 — Suggest the next lyric slide from provisional words (Complete)
+- VRS-333 — Compare continuous Whisper lyric input against the same split deck (Complete)
+- VRS-334 — Acquire and recover the sung slide on real recordings (Complete)
+- VRS-335 — Preserve repeated lyric page positions and replay LoveWorld recordings (Complete)
+- VRS-336 — Preserve the expanded ASR corpus and prepare editable LoveWorld review labels (Complete)
+- VRS-337 — Prepare lyric slides from recordings and known songs (Complete)
+- VRS-338 — Review lyrics against the performance (Complete)
+- VRS-339 — Test recording imports across worship styles (Complete)
+- VRS-340 — Automatically accelerate the selected local inference model (Complete)
+- VRS-341 — Find operator workflows and named controls (Complete)
+- VRS-342 — Scripture search and live suggestion quality (Complete)
+- VRS-343 — Local speech model packs and desktop evaluation (Complete)
+- VRS-344 — Scripture suggestions across spoken boundaries (Complete)
+- VRS-345 — Audit desktop operator workflows (Complete)
+- VRS-406 — Find and prepare lyrics (Complete)
+- VRS-407 — Keep editor actions visible and give each pane one scrollbar (Complete)
+- VRS-408 — Agenda timing (Complete)
+- VRS-409 — Running order (Complete)
+- VRS-410 — Stage clock targets (Complete)
+- VRS-411 — Service loops (Complete)
+- VRS-412 — Timing controls (Complete)
+- VRS-413 — Print running order (Complete)
+- VRS-414 — Plan versus actual (Complete)
+- VRS-415 — Rehearsal and regression (Complete)
+- VRS-416 — Epic 54 · Mobile remote and browser Stage (Complete)
+- VRS-417 — Epic 55 · Library maintenance and local usage review (Complete)
+- VRS-418 — Epic 56 · Multilingual song presentation (Complete)
+- VRS-419 — Epic 57 · Guided volunteer operation (Complete)
+- VRS-420 — Epic 58 · Media playback and public layers (Complete)
+- VRS-421 — Epic 59 · Venue recovery and display standby (Complete)

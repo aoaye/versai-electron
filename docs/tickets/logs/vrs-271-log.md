@@ -171,7 +171,7 @@
 - Disk usage meter omitted — no read-only IPC exists yet, and a fake
   reading would violate the honesty criterion.
 
-## Implementation review fixes (pre-PR)
+## Implementation Review fixes (pre-PR)
 
 Addressed Bugbot findings (security review: no medium+ issues):
 
@@ -183,7 +183,7 @@ Addressed Bugbot findings (security review: no medium+ issues):
 3. **Manual selection sticky** — clear `manualSelection` when `selectedHit` or
    `runId` changes so subsequent hits update the inspector.
 
-## Completion summary
+## Completion Summary
 
 **PR:** https://github.com/aoaye/versai-electron/pull/188 (merged)
 

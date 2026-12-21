@@ -161,7 +161,7 @@ lexical > semantic > chunkId` so scripture/song/date hits are provably not
   cap (5 000 rows) so the in-memory pipeline is well inside the profile. A
   benchmarked report belongs with VRS-268's own soak evidence.
 
-## Implementation review fixes (pre-PR)
+## Implementation Review fixes (pre-PR)
 
 Addressed Bugbot findings (security review: no medium+ issues):
 
@@ -177,7 +177,7 @@ Addressed Bugbot findings (security review: no medium+ issues):
 5. **FTS sanitization** — `buildArchiveFtsMatchQuery` aligns with scripture/song
    token sanitize + explicit `AND`.
 
-## Completion summary
+## Completion Summary
 
 **PR:** https://github.com/aoaye/versai-electron/pull/187 (merged)
 

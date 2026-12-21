@@ -25,7 +25,7 @@
 
 Unavailable returns immediately with outcome; timeout vs failed vs included; lexical preserved; gates reject zero hashes; diagnostics expose outcome.
 
-## Implementation review
+## Implementation Review
 
 **Date:** 2026-09-02  
 **Verdict:** PASS (quality gates)
@@ -34,7 +34,7 @@ Unavailable returns immediately with outcome; timeout vs failed vs included; lex
 - `npm run lint` — 0 warnings
 - `npm test` — 1943 passed
 
-## Completion summary
+## Completion Summary
 
 Made live semantic retrieval observable and non-blocking when the index is unavailable.
 

@@ -150,7 +150,7 @@ Unit adapters + gates + profile invariants; fixture byte parity; leakGuard; type
 - Status moved `In progress` → `In review`.
 - No PR opened yet (per instructions).
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 **Bugbot:** CHANGES_REQUIRED (1 medium)
 
@@ -163,7 +163,7 @@ Unit adapters + gates + profile invariants; fixture byte parity; leakGuard; type
 real_model cannot fabricate PASS; harness excluded from electron-builder;
 leakGuard meaningful for fetch on CI path.
 
-## Completion summary
+## Completion Summary
 
 Shipped one-pass PR #195 (`6482e39` merge). Offline diarization benchmark +
 `SELECTED_DIARIZATION_PROFILE` freeze to `manual_baseline`; live diarization

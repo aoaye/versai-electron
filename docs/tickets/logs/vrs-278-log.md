@@ -195,7 +195,7 @@ component renders identically for the mutable reviewer flow and the read-only ar
 - Voice enrolment / recognition UI (VRS-279/280).
 - Multi-select column in the turn list (candidate for the merge/relabel iteration ticket).
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 Independent reviews after the implement pass:
 
@@ -226,7 +226,7 @@ Independent reviews after the implement pass:
 - `npm test` — 395 suites (1 skipped); **2611** tests pass (+2: non-adjacent merge,
   cross-run appendAssignment).
 
-## Completion summary
+## Completion Summary
 
 Merged PR [#201](https://github.com/aoaye/versai-electron/pull/201) into `main`
 (`9b27c74`). Shipped Speakers panel (Review + Archive), identity IPC, reviewer diarization

@@ -167,7 +167,7 @@ Adapter honesty; repository versioning + cascade; host preempt/cancel/rerun/stal
   shippable per VRS-275; `energy_vad_heuristic` and
   `agglomerative_local_stub` remain DEFER and unwired.
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 **Bugbot:** CHANGES_REQUIRED (2 findings)
 
@@ -181,7 +181,7 @@ Adapter honesty; repository versioning + cascade; host preempt/cancel/rerun/stal
 **Security review:** PASS (no medium+). Operator IPC gate; post-service only;
 retention fail-closed; anonymous cluster assert; parameterized SQL; cascade purge.
 
-## Completion summary
+## Completion Summary
 
 Shipped one-pass PR #197 (`fc20efc` merge). Post-service `speaker.diarize` with
 migration 0035, CURRENT/SUPERSEDED versioning, honest `manual_baseline` adapter,

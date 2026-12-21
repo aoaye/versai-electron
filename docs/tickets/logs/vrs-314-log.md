@@ -24,7 +24,7 @@
 
 Shifting overlapping window sequences; monotonic LA-2 commits; profile resolution; gate manifest parse.
 
-## Implementation review
+## Implementation Review
 
 **Date:** 2026-09-02  
 **Verdict:** PASS (quality gates)
@@ -33,7 +33,7 @@ Shifting overlapping window sequences; monotonic LA-2 commits; profile resolutio
 - `npm run lint` — 0 warnings
 - `npm test` — 1926 passed
 
-## Completion summary
+## Completion Summary
 
 Aligned English live ASR scheduling with LocalAgreement-2 via versioned profiles, hypothesis provenance, and sliding-window text merge before stabilization.
 

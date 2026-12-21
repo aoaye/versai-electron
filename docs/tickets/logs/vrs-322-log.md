@@ -25,7 +25,7 @@
 
 Semantic-only rank-1 promotes; weak/noisy/stale abstain; reference precedence; hysteresis/dwell; gate artifact sync.
 
-## Implementation review
+## Implementation Review
 
 **Date:** 2026-09-02  
 **Verdict:** PASS (quality gates)
@@ -34,7 +34,7 @@ Semantic-only rank-1 promotes; weak/noisy/stale abstain; reference precedence; h
 - `npm run lint` — 0 warnings
 - `npm test` — 1938 passed
 
-## Completion summary
+## Completion Summary
 
 Normalized live scripture promotion away from raw RRF thresholds so rank-one semantic paraphrases can promote while weak single-source hits abstain.
 

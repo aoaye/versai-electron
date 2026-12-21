@@ -192,7 +192,7 @@ EXIT=0
 - `sqliteVecPackaging` — BLOCKED (independent packaging ticket required; no sqlite-vec in the app).
 - `graphPrivacyGate` — DEFER; graph privacy assertion owned by VRS-283.
 
-## Implementation review — iteration 1
+## Implementation Review — iteration 1
 
 **Bugbot:** PASS (no findings).
 
@@ -208,7 +208,7 @@ EXIT=0
 - Targeted `archiveEpic44Gates` tests including platformRecordFromShape cases.
 - Full typecheck / lint / test / `benchmark:archive-epic44:gates` before PR.
 
-## Completion summary
+## Completion Summary
 
 Shipped one-pass PR #191 (`2a5aa6b` merge). Epic 44 verification gate
 (`archiveEpic44Gates`) composes VRS-268 retrieval with a Jest e2e soak over

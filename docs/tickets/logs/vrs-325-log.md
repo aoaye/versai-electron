@@ -168,7 +168,7 @@ Restored bulk lyrics paste alongside VRS-173 chord authoring:
 
 Quality gates: typecheck, lint, songEditorCommands tests green.
 
-## Completion summary
+## Completion Summary
 
 **Date:** 2026-09-03  
 **PR:** https://github.com/aoaye/versai-electron/pull/168 (merged)
@@ -176,3 +176,7 @@ Quality gates: typecheck, lint, songEditorCommands tests green.
 Restored bulk lyrics paste via draft textarea + Apply + `[section]` palette, with
 `apply_bulk_lyrics` remounting matching chords or surfacing conflicts. VRS-173 chord lane and
 `saveContentVersion` path retained. CI `build-and-test` passed.
+
+## Implementation Review
+
+Not recorded in original log.
