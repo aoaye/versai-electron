@@ -804,6 +804,14 @@ export interface VersaiRecordingApi {
   recordDiscontinuity: (reason: string) => Promise<IpcResponse<ServiceRecordingStatus>>
   /** Fire-and-forget interleaved Float32 (preferred) or Int16 PCM frames. */
   pushFrame: (interleaved: Float32Array | Int16Array) => void
+  transcribe?: (
+    serviceRunId: string,
+    options?: { force?: boolean }
+  ) => Promise<IpcResponse<import('../serviceRecording').TranscribeRecordingResult>>
+  cancelTranscribe?: (serviceRunId: string) => Promise<IpcResponse<boolean>>
+  onTranscribeProgress?: (
+    callback: (progress: import('../serviceRecording').TranscribeRecordingProgress) => void
+  ) => () => void
 }
 
 export interface VersaiProjectApi {

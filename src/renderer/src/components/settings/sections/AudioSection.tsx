@@ -1,5 +1,5 @@
 import { AsrModelControl } from './AsrModelControl'
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Button,
   Input,
@@ -130,6 +130,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     null
   )
   const [retrievalBusy, setRetrievalBusy] = React.useState(false)
+  const [recordingsRefreshKey, setRecordingsRefreshKey] = React.useState(0)
   const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
   const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
   const [hotwordsDraftOverride, setHotwordsDraftOverride] = React.useState<string | null>(null)
@@ -625,7 +626,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           <SettingsFieldLabel
             label="Transcript retention"
             htmlFor="transcript-retention-mode"
-            tooltip="Controls whether committed live transcript text is saved locally. Separate from audio recording; nothing is uploaded."
+            tooltip="Default for new services. When recording is enabled in the Start Service dialog, transcript saving defaults on and can be overridden per service. Nothing is uploaded."
           />
           <Select
             value={transcriptRetentionMode}
@@ -1134,11 +1135,12 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
 
       <SettingsGroup
         visible={
-          showAdvanced('service-recording-retention-days') ||
-          showAdvanced('service-recording-max-gb') ||
-          showAdvanced('service-recording-wipe')
+          show('service-recording-retention-days') ||
+          show('service-recording-max-gb') ||
+          show('service-recording-wipe')
         }
       >
+        <RecordingsStorageOverview refreshKey={recordingsRefreshKey} />
         <SettingsRow
           id="service-recording-retention-days"
           visible={showAdvanced('service-recording-retention-days')}
@@ -1211,7 +1213,9 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
               )
               if (!ok) return
               void wipeAllRecordings().then((success) => {
-                if (!success && recordingError) {
+                if (success) {
+                  setRecordingsRefreshKey((k) => k + 1)
+                } else if (recordingError) {
                   window.alert(recordingError)
                 }
               })
@@ -1222,6 +1226,96 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
         </SettingsRow>
       </SettingsGroup>
     </SettingsSectionChrome>
+  )
+}
+
+/** Compact storage usage overview for local service recordings (VRS-422). */
+function RecordingsStorageOverview({ refreshKey }: { refreshKey: number }): React.JSX.Element {
+  const [summary, setSummary] = useState<{ count: number; bytes: number } | null>(null)
+  const [pruning, setPruning] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const load = async (): Promise<void> => {
+    try {
+      const res = await window.api?.recording?.list?.()
+      if (!res?.success || !Array.isArray(res.data)) return
+      const bytes = res.data.reduce((sum, item) => sum + (item.byteLength ?? 0), 0)
+      setSummary({ count: res.data.length, bytes })
+    } catch {
+      setSummary(null)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    const listFn = window.api?.recording?.list
+    if (!listFn) return
+    void listFn()
+      .then((res) => {
+        if (!active || !res?.success || !Array.isArray(res.data)) return
+        const bytes = res.data.reduce((sum, item) => sum + (item.byteLength ?? 0), 0)
+        setSummary({ count: res.data.length, bytes })
+      })
+      .catch(() => {
+        if (active) setSummary(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [refreshKey])
+
+  const formatBytes = (bytes: number): string => {
+    if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GiB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
+  }
+
+  const handlePrune = async (): Promise<void> => {
+    if (!window.api?.recording?.prune || pruning) return
+    setPruning(true)
+    setMessage(null)
+    try {
+      const res = await window.api.recording.prune()
+      if (res.success && res.data) {
+        const freed = formatBytes(res.data.freedBytes)
+        setMessage(
+          res.data.deletedFiles.length > 0
+            ? `Removed ${res.data.deletedFiles.length} file(s), freed ${freed}.`
+            : 'All recordings are within your retention policy.'
+        )
+        await load()
+      }
+    } finally {
+      setPruning(false)
+    }
+  }
+
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-sm rounded-md border border-border-subtle bg-background-secondary/40 px-sm py-xs"
+      data-testid="recordings-storage-overview"
+    >
+      <div className="flex flex-col gap-2xs">
+        <span className="text-xs font-semibold text-text-primary">Service recordings</span>
+        <span className="text-[11px] text-text-secondary">
+          {summary
+            ? `${summary.count} file(s) · ${formatBytes(summary.bytes)} used · new recordings use compact .m4a audio (~25–35 MiB/hr)`
+            : 'New recordings use compact .m4a audio (~25–35 MiB/hr).'}
+        </span>
+        {message ? <span className="text-[10px] text-text-muted">{message}</span> : null}
+      </div>
+      <div className="flex items-center gap-xs">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={pruning}
+          onClick={() => void handlePrune()}
+          data-testid="recordings-prune-now"
+        >
+          {pruning ? 'Pruning…' : 'Prune now'}
+        </Button>
+      </div>
+    </div>
   )
 }
 

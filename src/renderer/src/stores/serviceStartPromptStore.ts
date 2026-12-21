@@ -7,10 +7,7 @@ import { useServiceRecordingStore } from './serviceRecordingStore'
 import { useSettingsStore } from './settingsStore'
 
 export type ServiceStartPromptTrigger =
-  | 'explicit'
-  | 'auto-live'
-  | 'auto-transcription'
-  | 'record-audio'
+  'explicit' | 'auto-live' | 'auto-transcription' | 'record-audio'
 
 export interface OpenServiceStartPromptOptions {
   trigger: ServiceStartPromptTrigger
@@ -25,6 +22,8 @@ interface ServiceStartPromptState {
   pendingTitle: string
   pendingPlanId: string | null
   recordAudio: boolean
+  saveTranscript: boolean
+  saveTranscriptTouched: boolean
   dontAskAgain: boolean
   busy: boolean
   error: string | null
@@ -32,6 +31,7 @@ interface ServiceStartPromptState {
   openPrompt: (opts: OpenServiceStartPromptOptions) => void
   setPendingTitle: (value: string) => void
   setRecordAudio: (record: boolean) => void
+  setSaveTranscript: (save: boolean) => void
   setDontAskAgain: (dontAsk: boolean) => void
   close: () => void
   confirm: () => Promise<boolean>
@@ -43,6 +43,8 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
   pendingTitle: 'Untitled service',
   pendingPlanId: null,
   recordAudio: false,
+  saveTranscript: false,
+  saveTranscriptTouched: false,
   dontAskAgain: false,
   busy: false,
   error: null,
@@ -58,6 +60,9 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
         : opts.trigger === 'record-audio'
           ? true
           : settings.recordingEnabledDefault === true
+    const defaultSaveTranscript =
+      settings.transcriptRetentionMode === 'SAVE_LOCAL' ||
+      (defaultRecord && settings.transcriptRetentionMode !== 'SESSION_ONLY')
 
     set({
       open: true,
@@ -65,6 +70,8 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
       pendingTitle: title,
       pendingPlanId: planId,
       recordAudio: defaultRecord,
+      saveTranscript: defaultSaveTranscript,
+      saveTranscriptTouched: false,
       dontAskAgain: false,
       busy: false,
       error: null
@@ -72,7 +79,18 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
   },
 
   setPendingTitle: (pendingTitle) => set({ pendingTitle }),
-  setRecordAudio: (recordAudio) => set({ recordAudio }),
+  setRecordAudio: (recordAudio) =>
+    set((state) => {
+      if (state.saveTranscriptTouched) return { recordAudio }
+      const settings = useSettingsStore.getState()
+      return {
+        recordAudio,
+        saveTranscript:
+          settings.transcriptRetentionMode === 'SAVE_LOCAL' ||
+          (recordAudio && settings.transcriptRetentionMode !== 'SESSION_ONLY')
+      }
+    }),
+  setSaveTranscript: (saveTranscript) => set({ saveTranscript, saveTranscriptTouched: true }),
   setDontAskAgain: (dontAskAgain) => set({ dontAskAgain }),
 
   close: () => {
@@ -81,7 +99,16 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
   },
 
   confirm: async () => {
-    const { trigger, pendingTitle, pendingPlanId, recordAudio, dontAskAgain, busy } = get()
+    const {
+      trigger,
+      pendingTitle,
+      pendingPlanId,
+      recordAudio,
+      saveTranscript,
+      saveTranscriptTouched,
+      dontAskAgain,
+      busy
+    } = get()
     if (busy || !pendingTitle.trim()) return false
 
     set({ busy: true, error: null })
@@ -116,12 +143,23 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
               ? 'TRANSCRIPTION'
               : 'EXPLICIT'
 
+      const globalRetention = useSettingsStore.getState().transcriptRetentionMode
+      const transcriptRetentionMode =
+        saveTranscriptTouched || recordAudio
+          ? saveTranscript
+            ? 'SAVE_LOCAL'
+            : globalRetention === 'SESSION_ONLY'
+              ? 'SESSION_ONLY'
+              : 'OFF'
+          : undefined
+
       const run = await startServiceSession({
         title: pendingTitle.trim(),
         planId: pendingPlanId,
         startSource,
         planSnapshot,
-        record: recordAudio
+        record: recordAudio,
+        ...(transcriptRetentionMode !== undefined ? { transcriptRetentionMode } : {})
       })
       if (!run) {
         set({

@@ -373,7 +373,19 @@ const api: VersaiAPI = {
     prune: () => ipcRenderer.invoke('recording:prune'),
     addMappingSegment: (segmentId) => ipcRenderer.invoke('recording:addMappingSegment', segmentId),
     recordDiscontinuity: (reason) => ipcRenderer.invoke('recording:recordDiscontinuity', reason),
-    pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
+    pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved),
+    transcribe: (serviceRunId, options) =>
+      ipcRenderer.invoke('recording:transcribe', serviceRunId, options),
+    cancelTranscribe: (serviceRunId) =>
+      ipcRenderer.invoke('recording:transcribeCancel', serviceRunId),
+    onTranscribeProgress: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        progress: import('../shared/serviceRecording').TranscribeRecordingProgress
+      ): void => callback(progress)
+      ipcRenderer.on('recording:transcribe-progress', listener)
+      return () => ipcRenderer.removeListener('recording:transcribe-progress', listener)
+    }
   },
   project: {
     checkFiles: (files) => ipcRenderer.invoke('project:checkFiles', files),

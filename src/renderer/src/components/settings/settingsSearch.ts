@@ -775,7 +775,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'service-recording-retention-days',
     section: 'storage',
     label: 'Recording retention days',
-    keywords: ['recording', 'retention', 'days', 'delete', 'expire']
+    keywords: ['recording', 'recording retention', 'retention', 'days', 'delete', 'expire']
   },
   {
     id: 'service-recording-max-gb',
@@ -785,26 +785,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   },
   {
     id: 'transcript-retention-mode',
-    section: 'storage',
+    section: 'audio',
     label: 'Transcript retention',
-    keywords: [
-      'transcript',
-      'retention',
-      'privacy',
-      'session',
-      'save local',
-      'asr',
-      'speech recognition',
-      'whisper',
-      'voice language',
-      'speech to text',
-      'models',
-      'service intelligence'
-    ]
+    keywords: ['transcript', 'retention', 'privacy', 'session', 'save local']
   },
   {
     id: 'transcript-retention-days',
-    section: 'storage',
+    section: 'audio',
     label: 'Saved transcript retention days',
     keywords: ['transcript', 'retention', 'days', 'delete', 'expire', 'save local']
   },
@@ -964,9 +951,14 @@ export function resolveSettingsSearch(
     }
   }
 
+  const phraseMatch = matches.find(
+    (m) => normalize(m.label).includes(trimmed) || m.keywords?.some((k) => normalize(k) === trimmed)
+  )
+
   return {
     section:
       SETTINGS_SECTIONS.find((s) => counts.has(s.id) && normalize(s.label) === trimmed)?.id ??
+      phraseMatch?.section ??
       bestSection,
     matchingIds: new Set(matches.map((m) => m.id))
   }

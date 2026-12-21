@@ -1,6 +1,5 @@
 import type { TranscriptionHypothesis } from '../../shared/transcription'
 import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabilization'
-import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
 import { assertServiceTimeUs } from '../../shared/serviceClockMapping'
 import { getServiceClockSnapshot, nowServiceUs } from '../serviceEvents/serviceClock'
 import { getOpenRun } from '../../db/repositories/serviceEventRepository'
@@ -9,7 +8,7 @@ import {
   getLatestSegment,
   openOrGetTranscriptSession
 } from '../../db/repositories/transcriptRepository'
-import { getAppSettings } from '../store'
+import { getEffectiveTranscriptRetentionMode } from './sessionRetentionOverride'
 import { getTranscriptionHost } from './transcriptionHost'
 
 /**
@@ -20,11 +19,12 @@ export function prepareStabilizedRevision(input: {
   hypothesis: TranscriptionHypothesis
   snapshot: StabilizedTranscriptSnapshot
 }): () => Promise<void> {
-  const retention = parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
   const revision = input.snapshot.revision
-  if (retention === 'OFF' || !revision) return async () => {}
+  if (!revision) return async () => {}
 
   const clock = getServiceClockSnapshot()
+  const initialRetention = getEffectiveTranscriptRetentionMode(clock.runId)
+  if (initialRetention === 'OFF') return async () => {}
   const atReceipt = clock.serviceUs
   const epochAtReceipt = performance.timeOrigin + performance.now()
   const status = getTranscriptionHost().getStatus()
@@ -32,6 +32,8 @@ export function prepareStabilizedRevision(input: {
   return async () => {
     const run = await getOpenRun()
     if (!run || run.status !== 'ACTIVE' || (clock.runId && clock.runId !== run.id)) return
+    const retention = getEffectiveTranscriptRetentionMode(run.id)
+    if (retention === 'OFF') return
     const session = await openOrGetTranscriptSession({
       serviceRunId: run.id,
       providerId: input.hypothesis.backendId || status.backendId || 'live-asr',

@@ -92,7 +92,7 @@ describe('resolveSettingsSearch', () => {
 
   it('matches transcript retention keywords and omits removed Audio rows (UI-24)', () => {
     const result = resolveSettingsSearch('transcript retention')
-    expect(result.section).toBe('storage')
+    expect(result.section).toBe('audio')
     expect(result.matchingIds?.has('transcript-retention-mode')).toBe(true)
     expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'live-transcript-visible')).toBe(
       false

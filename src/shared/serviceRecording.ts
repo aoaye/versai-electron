@@ -7,6 +7,21 @@ export const SERVICE_RECORDING_METADATA_VERSION = 1 as const
 
 export const RECORDING_DIR_NAME = 'recordings'
 
+export const RECORDING_AUDIO_EXTENSIONS = ['.m4a', '.ogg', '.opus', '.wav'] as const
+export const RECORDING_SAMPLE_FORMATS = ['pcm_s16le', 'aac', 'opus'] as const
+export type RecordingSampleFormat = (typeof RECORDING_SAMPLE_FORMATS)[number]
+
+/** True if `fileName` ends with a supported service recording audio extension. */
+export function isRecordingAudioFileName(fileName: string): boolean {
+  const lower = fileName.toLowerCase()
+  return RECORDING_AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext))
+}
+
+/** Return the matching `.json` sidecar path for a service recording audio file path. */
+export function sidecarPathForRecording(audioPath: string): string {
+  return audioPath.replace(/\.(?:m4a|ogg|opus|wav)$/i, '.json')
+}
+
 /** Default retention when settings omit values. */
 export const DEFAULT_RECORDING_RETENTION_DAYS = 30
 export const DEFAULT_RECORDING_MAX_GB = 10
@@ -27,8 +42,16 @@ export interface ServiceRecordingMetadata {
   topology: AudioTopology
   sampleRate: number
   channelCount: number
-  /** Interleaved PCM encoding written to the WAV body. */
-  sampleFormat: 'pcm_s16le'
+  /** Encoding written to the recording file body (`pcm_s16le` for legacy WAV, `aac` for `.m4a`, `opus` for `.ogg`/`.opus`). */
+  sampleFormat: RecordingSampleFormat
+  /** Optional container format (e.g. `m4a`, `ogg`, `wav`). */
+  container?: 'm4a' | 'ogg' | 'opus' | 'wav'
+  /** Optional codec name (e.g. `aac`, `opus`, `pcm_s16le`). */
+  codec?: string
+  /** Optional target bitrate in kbps for compressed formats. */
+  bitrateKbps?: number
+  /** True if recording terminated without clean finalization. */
+  incomplete?: boolean
   /** Total interleaved frames written (per channel sample count). */
   sampleCount: number
   /** Service-time µs at recording start (sample 0 anchor). */
@@ -56,7 +79,11 @@ export const serviceRecordingMetadataSchema = z.object({
   topology: audioTopologySchema,
   sampleRate: z.number().positive(),
   channelCount: z.number().int().positive(),
-  sampleFormat: z.literal('pcm_s16le'),
+  sampleFormat: z.enum(RECORDING_SAMPLE_FORMATS),
+  container: z.enum(['m4a', 'ogg', 'opus', 'wav']).optional(),
+  codec: z.string().min(1).optional(),
+  bitrateKbps: z.number().positive().optional(),
+  incomplete: z.boolean().optional(),
   sampleCount: z.number().int().nonnegative(),
   serviceTimeOriginUs: z.number().int().nonnegative(),
   clockMappingSegmentIds: z.array(z.string().min(1)),
@@ -109,6 +136,22 @@ export interface RecordingRetentionResult {
 export interface RecordingWipeResult {
   deletedFiles: string[]
   freedBytes: number
+}
+
+export type TranscribeRecordingPhase =
+  'decoding' | 'vad' | 'transcribing' | 'persisting' | 'rebuilding' | 'done' | 'error' | 'cancelled'
+
+export interface TranscribeRecordingProgress {
+  serviceRunId: string
+  phase: TranscribeRecordingPhase
+  completed: number
+  total: number
+  message?: string
+}
+
+export interface TranscribeRecordingResult {
+  segmentCount: number
+  cancelled: boolean
 }
 
 export const startServiceRecordingInputSchema = z.object({
