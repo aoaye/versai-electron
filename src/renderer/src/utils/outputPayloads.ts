@@ -83,6 +83,7 @@ export interface OutputSnapshot {
   slideNotes?: string | null
   serviceElapsedMs?: number | null
   operatorMessage?: string | null
+  stageNotice?: import('../../../shared/types').StageNotice | null
   muteAudienceProgramAudio?: boolean
   muteStreamProgramAudio?: boolean
 }
@@ -298,6 +299,7 @@ export function buildStagePayloadForRoute(
     profile,
     stageProfile,
     widgetData: buildStageWidgetDataMap(stageProfile, selectorCtx),
+    stageNotice: snapshot.stageNotice ?? null,
     playback: snapshot.playback
   }
 }

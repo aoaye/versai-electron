@@ -1,11 +1,17 @@
 /** @jest-environment jsdom */
 import { act, renderHook } from '@testing-library/react'
-import { useFastPass1LiveActions } from '../../../src/renderer/src/hooks/useFastPass1LiveActions'
+import {
+  executeVoiceNavigationIntentWithFeedback,
+  useFastPass1LiveActions
+} from '../../../src/renderer/src/hooks/useFastPass1LiveActions'
+import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useScriptureHistoryStore } from '../../../src/renderer/src/stores/scriptureHistoryStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
+import { useStageRuntimeStore } from '../../../src/renderer/src/stores/stageRuntimeStore'
+import { buildStagePayloadForRoute } from '../../../src/renderer/src/utils/outputPayloads'
 import {
   getScriptureAutomationSuppression,
   resetScriptureAutomationSuppressionForTests
@@ -171,6 +177,258 @@ describe('useFastPass1LiveActions', () => {
     getScriptureAutomationSuppression().suppress(now, 5000)
     await sendNext('u-allowed')
     expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
+    unmount()
+  })
+
+  it('switches live translation, bounces back via prev_translation, and handles missing translations without touching Stage Notes (VRS-361)', async () => {
+    jest.useFakeTimers()
+    try {
+      const johnKjv = makeScripture(
+        'scripture-KJV-43-3-16',
+        'John 3:16',
+        'For God so loved the world'
+      )
+      usePresentationStore.setState({
+        liveSlides: [johnKjv],
+        liveSlideId: johnKjv.id,
+        activeSlideId: johnKjv.id,
+        transientPreviewSlides: []
+      })
+      useBibleStore.setState({
+        installedBibles: [
+          { id: 'kjv', name: 'King James Version', language: 'en' },
+          { id: 'niv', name: 'New International Version', language: 'en' },
+          { id: 'nlt', name: 'New Living Translation', language: 'en' }
+        ] as never
+      })
+      useSettingsStore.setState({
+        primaryTranslationId: 'kjv',
+        secondaryTranslationId: 'niv',
+        presentationMode: 'direct-live',
+        scriptureVerseLayout: 'continuous',
+        scriptureDualArrangement: 'stacked'
+      })
+      useOutputStore.getState().clearStageNotice()
+      useStageRuntimeStore.setState({
+        message: {
+          text: 'Pastor cue: wait 10s',
+          sentAtMs: 0,
+          expiresAtMs: null,
+          targetProfileIds: null
+        } as never
+      })
+
+      const getVersesByRange = jest.fn(async (translationId: string) => {
+        if (translationId === 'niv') {
+          return {
+            success: true,
+            data: [
+              {
+                translationId: 'niv',
+                bookNumber: 43,
+                bookName: 'John',
+                chapter: 3,
+                verse: 16,
+                text: 'For God so loved the world that he gave his one and only Son'
+              }
+            ]
+          }
+        }
+        if (translationId === 'kjv') {
+          return {
+            success: true,
+            data: [
+              {
+                translationId: 'kjv',
+                bookNumber: 43,
+                bookName: 'John',
+                chapter: 3,
+                verse: 16,
+                text: 'For God so loved the world, that he gave his only begotten Son'
+              }
+            ]
+          }
+        }
+        return { success: true, data: [] }
+      })
+
+      Object.assign(window, {
+        api: {
+          ...originalApi,
+          bible: {
+            getBooks: jest.fn(async () => ({
+              success: true,
+              data: [{ bookNumber: 43, bookName: 'John', bookAbbreviation: 'JHN' }]
+            })),
+            getVersesByRange,
+            getVersesByCanonicalIds: jest.fn(async () => ({ success: true, data: [] })),
+            alignSecondaryForPrimaryVerses: jest.fn(async () => ({ success: false }))
+          }
+        }
+      })
+
+      // 1. Switch KJV -> NIV (also suppresses duplicate secondary NIV+NIV)
+      const switched = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'NIV'
+      })
+      expect(switched.executed).toBe(true)
+      expect(switched.toastMessage).toBe('Voice cue: Switched to NIV')
+      expect(useScriptureHistoryStore.getState().previousTranslationId).toBe('kjv')
+      const liveAfterNiv = usePresentationStore.getState().liveSlides[0]!
+      expect(liveAfterNiv.scripture?.primary?.label?.toUpperCase()).toBe('NIV')
+      expect(liveAfterNiv.scripture?.secondary).toBeUndefined()
+
+      // 2. Already on NIV -> no-op, previousTranslationId stays 'kjv'
+      const noop = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'NIV'
+      })
+      expect(noop.executed).toBe(false)
+      expect(useScriptureHistoryStore.getState().previousTranslationId).toBe('kjv')
+
+      // 3. Recognized-but-uninstalled Douay-Rheims -> leaves live slide intact, sets warning toast + stageNotice pill
+      const missing = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'Douay-Rheims'
+      })
+      expect(missing.executed).toBe(false)
+      expect(missing.toastType).toBe('warning')
+      expect(missing.toastMessage).toBe('Douay-Rheims not installed — showing NIV')
+      expect(missing.stageNotice?.text).toBe(
+        'Requested: Douay-Rheims (not installed) — showing NIV'
+      )
+      useOutputStore
+        .getState()
+        .showStageNotice(missing.stageNotice!.text, { tone: missing.stageNotice!.tone })
+      expect(useOutputStore.getState().stageNotice?.text).toContain('Douay-Rheims')
+      // Stage payload carries stageNotice independently of operator Stage Note
+      const payload = buildStagePayloadForRoute(
+        {
+          isBlackout: false,
+          isLogoOnly: false,
+          isClear: false,
+          liveOutputText: '',
+          liveSlideId: liveAfterNiv.id,
+          liveSlides: [liveAfterNiv],
+          isTimerActive: false,
+          countdownTimeLeft: 0,
+          defaultTransition: 'fade',
+          defaultTransitionDuration: 300,
+          currentTime: new Date(),
+          stageNotice: useOutputStore.getState().stageNotice
+        },
+        {
+          id: 'r1',
+          name: 'Main Stage',
+          profileId: 'p1',
+          enabled: true,
+          bindingStatus: 'unbound'
+        } as never,
+        null
+      )
+      expect(payload.stageNotice?.text).toContain('Douay-Rheims')
+      expect(useStageRuntimeStore.getState().message?.text).toBe('Pastor cue: wait 10s')
+
+      // Auto-clears after 6000ms
+      act(() => {
+        jest.advanceTimersByTime(6000)
+      })
+      expect(useOutputStore.getState().stageNotice).toBeNull()
+
+      // 4. Bounce back via prev_translation -> restores KJV
+      const back = await executeVoiceNavigationIntentWithFeedback({ type: 'prev_translation' })
+      expect(back.executed).toBe(true)
+      expect(back.toastMessage).toBe('Voice cue: Back to KJV')
+      expect(useScriptureHistoryStore.getState().previousTranslationId).toBe('niv')
+      expect(
+        usePresentationStore.getState().liveSlides[0]?.scripture?.primary?.label?.toUpperCase()
+      ).toBe('KJV')
+
+      // 5. Missing verse in target translation (versification gap) leaves live intact
+      getVersesByRange.mockResolvedValueOnce({ success: true, data: [] })
+      const missingVerse = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'NLT'
+      })
+      expect(missingVerse.executed).toBe(false)
+      expect(missingVerse.toastType).toBe('warning')
+      expect(
+        usePresentationStore.getState().liveSlides[0]?.scripture?.primary?.label?.toUpperCase()
+      ).toBe('KJV')
+
+      // 6. preview-live mode stages target translation in transientPreviewSlides without mutating liveSlides
+      useSettingsStore.setState({ presentationMode: 'preview-live' })
+      const staged = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'NIV'
+      })
+      expect(staged.executed).toBe(true)
+      expect(staged.toastMessage).toBe('Voice cue: Staged NIV in Preview')
+      expect(
+        usePresentationStore.getState().liveSlides[0]?.scripture?.primary?.label?.toUpperCase()
+      ).toBe('KJV')
+      expect(
+        usePresentationStore
+          .getState()
+          .transientPreviewSlides[0]?.scripture?.primary?.label?.toUpperCase()
+      ).toBe('NIV')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('wires onHypothesis to warning toast and stageNotice pill for uninstalled translations (VRS-361)', async () => {
+    let listener: ((h: TranscriptionHypothesis) => void) | null = null
+    Object.assign(window, {
+      api: {
+        ...originalApi,
+        transcription: {
+          onHypothesis: (cb: (h: TranscriptionHypothesis) => void) => {
+            listener = cb
+            return () => {
+              listener = null
+            }
+          }
+        }
+      }
+    })
+    useBibleStore.setState({
+      installedBibles: [{ id: 'kjv', name: 'King James Version', language: 'en' }] as never
+    })
+    useSettingsStore.setState({
+      voiceNavigationCuesEnabled: true,
+      audioCaptureEnabled: true,
+      primaryTranslationId: 'kjv'
+    })
+    useOutputStore.getState().clearStageNotice()
+    const toast = jest.fn()
+    const { unmount } = renderHook(() => useFastPass1LiveActions(toast))
+
+    await act(async () => {
+      listener?.({
+        text: "let's see that in Douay-Rheims",
+        kind: 'final',
+        utteranceId: 'utt-missing-tx',
+        revision: 1,
+        audioTimeMs: 1000,
+        wallTimeMs: Date.now(),
+        backendId: 'nemotron-en',
+        profileId: 'nemotron-en',
+        hypothesisContract: 'streaming-incremental',
+        windowStartMs: 0,
+        windowEndMs: 1000,
+        hopMs: 100
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(useOutputStore.getState().stageNotice?.text).toBe(
+      'Requested: Douay-Rheims (not installed) — showing KJV'
+    )
+    expect(toast).toHaveBeenCalledWith('Douay-Rheims not installed — showing KJV', 'warning', 4000)
+    useOutputStore.getState().clearStageNotice()
     unmount()
   })
 })

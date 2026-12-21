@@ -1,4 +1,5 @@
 import { parseEnglishNumberAt } from '../spokenNumbers'
+import { matchInstalledTranslation, type InstalledTranslationInfo } from './translationMentions'
 
 export type VoiceNavigationIntent =
   | { readonly type: 'next_verse' }
@@ -9,6 +10,8 @@ export type VoiceNavigationIntent =
   | { readonly type: 'chapter_end' }
   | { readonly type: 'prev_chapter_start' }
   | { readonly type: 'prev_chapter_end' }
+  | { readonly type: 'switch_translation'; readonly targetTranslationQuery: string }
+  | { readonly type: 'prev_translation' }
 
 export interface VoiceCueContext {
   readonly enabled: boolean
@@ -19,6 +22,8 @@ export interface VoiceCueContext {
   readonly utteranceId?: string
   /** True for Pass-1 endpoints or finals (used to prevent partial number truncation). */
   readonly isEndpointOrFinal?: boolean
+  /** Installed Bibles used to validate `switch_translation` queries without false cooldowns. */
+  readonly installedTranslations?: readonly InstalledTranslationInfo[]
   readonly nowMs: number
 }
 
@@ -39,7 +44,7 @@ const TRAILING_PUNCT_RE = /[.,!?;:'"’”)\]]+$/g
 const CLAUSE_SPLIT_RE = /[.!?;]+/
 
 const NEGATIVE_TRAILING_RE =
-  /\b(?:next\s+verse|previous\s+verse|last\s+verse|first\s+verse|go\s+back|move\s+on|keep\s+going)\s+(?:of\s+the\s+(?:song|hymn|chorus)|week|sunday|month|year|time|to\s+(?:your|the\s+(?!previous\s+passage\b)|school|work|church|bed|home|egypt|israel|point)|in\s+|on\s+|with\s+|and\s+|that\s+|which\s+|we\s+|they\s+|he\s+|she\s+|i\s+)/i
+  /\b(?:next\s+verse|previous\s+verse|last\s+verse|first\s+verse|go\s+back|move\s+on|keep\s+going)\s+(?:of\s+the\s+(?:song|hymn|chorus)|week|sunday|month|year|time|to\s+(?:your|the\s+(?!(?:previous|prior|last)\s+(?:passage|version|translation)\b)|school|work|church|bed|home|egypt|israel|point)|in\s+|on\s+|with\s+|and\s+|that\s+|which\s+|we\s+|they\s+|he\s+|she\s+|i\s+)/i
 
 const EXPLICIT_BOOK_OR_CHAPTER_BEFORE_VERSE_RE =
   /\b(?:chapter\s+\d+|\d+\s*(?::|chapter)|(?:genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|solomon|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|matthew|mark|luke|john|acts|romans|corinthians|galatians|ephesians|philippians|colossians|thessalonians|timothy|titus|philemon|hebrews|james|peter|jude|revelations?)\s+\d+)\s*$/i
@@ -103,7 +108,45 @@ export function detectVoiceNavigationCue(
 
   // --- Tier 1: Explicit multi-word cues ---
   if (totalWords <= MAX_EXPLICIT_WORDS) {
-    // 1. Previous chapter boundary cues (check before generic chapter boundary / last verse).
+    // 1. Translation switching cues (check before go_back so "go back to the previous version" matches here).
+    if (
+      /^(?:(?:go\s+back|back|return|switch(?:\s+back)?)\s+to\s+)?(?:the\s+)?(?:previous|prior|last)\s+(?:version|translation)$/.test(
+        core
+      )
+    ) {
+      return {
+        intent: { type: 'prev_translation' },
+        tier: 'explicit',
+        matchedPhrase: core,
+        label: 'Previous translation'
+      }
+    }
+    const switchTranslationMatch =
+      /^(?:(?:see|show|read|open|view|put|display)\s+(?:that|this|it)\s+in|(?:switch|change|go)\s+(?:that\s+|this\s+|it\s+)?to|(?:read|show|open)\s+in)\s+(?:the\s+)?(.+)$/.exec(
+        core
+      )
+    if (switchTranslationMatch) {
+      const targetQuery = switchTranslationMatch[1]!.trim()
+      if (targetQuery && wordCount(targetQuery) <= 5) {
+        // Gate on endpoint/final so partials like "see that in the new" wait for "new international version".
+        const match = matchInstalledTranslation(targetQuery, context.installedTranslations ?? [])
+        if (match.status !== 'unrecognized') {
+          if (context.isEndpointOrFinal === false) {
+            return null
+          }
+          const displayLabel =
+            match.status === 'installed' ? match.canonicalCode : match.requestedName
+          return {
+            intent: { type: 'switch_translation', targetTranslationQuery: targetQuery },
+            tier: 'explicit',
+            matchedPhrase: core,
+            label: displayLabel
+          }
+        }
+      }
+    }
+
+    // 2. Previous chapter boundary cues (check before generic chapter boundary / last verse).
     if (
       /^(?:go\s+to\s+|look\s+at\s+|read\s+|turn\s+to\s+|show\s+)?(?:the\s+)?(?:first\s+verse|beginning|start|top)\s+of\s+the\s+(?:previous|prior)\s+chapter$/.test(
         core
