@@ -686,4 +686,17 @@ describe('AudioSection', () => {
     fireEvent.click(toggle)
     expect(updateSettings).toHaveBeenCalledWith({ voiceNavigationCuesEnabled: true })
   })
+
+  it('renders inference acceleration selector defaulting to auto and persists cpu override', async () => {
+    Element.prototype.scrollIntoView ??= jest.fn()
+    useSettingsStore.setState({ inferenceDevicePreference: 'auto' })
+    render(<AudioSection matchingIds={new Set(['inference-device-preference'])} />)
+    const trigger = screen.getByTestId('inference-device-preference-select')
+    expect(trigger).toHaveTextContent(/Auto/i)
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const cpuOption = await screen.findByRole('option', { name: /CPU only/i })
+    fireEvent.keyDown(cpuOption, { key: 'Enter' })
+    expect(updateSettings).toHaveBeenCalledWith({ inferenceDevicePreference: 'cpu' })
+  })
 })

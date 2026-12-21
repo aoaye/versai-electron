@@ -32,6 +32,10 @@ import {
 } from '../../../shared/transcription/customHotwords'
 import { getHotwordCorrector } from '../../transcription/hotwordCorrector'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
+import {
+  normalizeInferenceDevicePreference,
+  setInferenceDevicePreference
+} from '../../ml/inferenceProvider'
 
 function syncCustomHotwordsFromSettings(): void {
   const parsed = parseCustomHotwords(getAppSettings().customHotwords ?? '')
@@ -52,6 +56,21 @@ function maybeApplyCustomHotwords(
 function maybeApplyPerformanceMode(settings: Partial<AppSettings>): void {
   if (settings.performanceMode === undefined) return
   getTranscriptionHost().setPerformanceMode(normalizePerformanceMode(settings.performanceMode))
+}
+
+function maybeApplyInferenceDevicePreference(
+  settings: Partial<AppSettings>,
+  clearKeys?: readonly string[]
+): void {
+  if (
+    settings.inferenceDevicePreference === undefined &&
+    !clearKeys?.includes('inferenceDevicePreference')
+  ) {
+    return
+  }
+  setInferenceDevicePreference(
+    normalizeInferenceDevicePreference(getAppSettings().inferenceDevicePreference)
+  )
 }
 
 function maybeApplyVadSettings(settings: Partial<AppSettings>): void {
@@ -116,6 +135,9 @@ function maybeApplyTimecodeCues(settings: Partial<AppSettings>): void {
 }
 
 export function registerSettingsHandlers(): void {
+  setInferenceDevicePreference(
+    normalizeInferenceDevicePreference(getAppSettings().inferenceDevicePreference)
+  )
   ipcMain.handle(
     'settings:get',
     wrapHandler(async (): Promise<AppSettings> => getAppSettings())
@@ -175,6 +197,7 @@ export function registerSettingsHandlers(): void {
       maybeApplyLightingControl(patch)
       maybeApplyTimecodeCues(patch)
       maybeApplyPerformanceMode(patch)
+      maybeApplyInferenceDevicePreference(patch, settings.clearKeys)
       maybeApplyCustomHotwords(patch, settings.clearKeys)
       await maybeApplyLocalControl(patch)
     })

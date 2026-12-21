@@ -507,6 +507,11 @@ export interface AppSettings {
   /** One-shot AI-03 migration marker: legacy moonshine/whisper default moved to zipformer-en. */
   liveAsrDefaultMigrated?: boolean
   /**
+   * Optional local inference compute preference (VRS-349). Default 'auto'.
+   * Set to 'cpu' to keep Sherpa/Transformers inference off integrated GPUs.
+   */
+  inferenceDevicePreference?: InferenceDevicePreference
+  /**
    * Local/org policy: preflight defaults to “record this service” when true.
    * Does not start recording by itself. Default false (VRS-141).
    */
@@ -1128,4 +1133,10 @@ export interface MediaInfo {
   audioProbeError?: string | null
   createdAt: Date
   updatedAt: Date
+}
+
+export type InferenceDevicePreference = 'auto' | 'cpu'
+
+export function normalizeInferenceDevicePreference(raw: unknown): InferenceDevicePreference {
+  return raw === 'cpu' ? 'cpu' : 'auto'
 }
