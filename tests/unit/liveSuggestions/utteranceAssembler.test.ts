@@ -484,3 +484,42 @@ it('a citation in old committed text does not exempt unrelated new speech from t
     })
   ).toBeNull()
 })
+
+it('suppresses non-final 3-word fragments without reference cues and emits once clause completes (VRS-363)', () => {
+  let now = 0
+  const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+
+  // 3-word partial fragment ("Let every man", no revision, no reference cue) must NOT trigger immediately
+  expect(assembler.ingest(snapshotWithCommitted('Let every man'))).toBeNull()
+
+  // Completing the clause (>= 4 words) emits the full phrase immediately
+  now += 400
+  const completed = assembler.ingest(snapshotWithCommitted('Let every man be swift to hear'))
+  expect(completed).not.toBeNull()
+  expect(completed!.queryText).toBe('Let every man be swift to hear')
+
+  // Unchanged 3-word snapshot past pause/throttle falls through to 'pause' (not permanently shadowed)
+  let pauseNow = 0
+  const pauseAssembler = new UtteranceAssembler({ clock: { nowMs: () => pauseNow } })
+  expect(pauseAssembler.ingest(snapshotWithCommitted('Let every man'))).toBeNull()
+  pauseNow += 900
+  const pausedTrigger = pauseAssembler.ingest(snapshotWithCommitted('Let every man'))
+  expect(pausedTrigger).not.toBeNull()
+  expect(pausedTrigger?.reason).toBe('pause')
+  expect(pausedTrigger?.queryText).toBe('Let every man')
+
+  // Short explicit reference ("John 3:16") still emits immediately
+  const refAssembler = new UtteranceAssembler({ clock: { nowMs: () => 0 } })
+  expect(refAssembler.ingest(snapshotWithCommitted('John 3:16'))).not.toBeNull()
+
+  // Finalized short literal verse ("Jesus wept") with revision still emits immediately
+  const shortFinalAssembler = new UtteranceAssembler({ clock: { nowMs: () => 0 } })
+  expect(
+    shortFinalAssembler.ingest(
+      snapshotWithCommitted('Jesus wept', '', {
+        previousCommitted: '',
+        committedText: 'Jesus wept'
+      })
+    )
+  ).not.toBeNull()
+})

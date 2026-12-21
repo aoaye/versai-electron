@@ -3,7 +3,8 @@ import {
   computePromotionScore,
   DEFAULT_PROMOTION_TRACKER_THRESHOLDS,
   PROMOTION_SCORE_POLICY_VERSION,
-  type NormalizedPromotionScore
+  type NormalizedPromotionScore,
+  type PromotionQueryContext
 } from './promotionScore'
 import type { SuggestionCardModel, SuggestionTrackerSnapshot } from './types'
 
@@ -27,10 +28,23 @@ interface RefState {
   smoothedScore: number
   rawRrfScore: number
   promotion: NormalizedPromotionScore | null
+  lexicalOverlap?: number
+  lexicalOverlapCount?: number
+  hasLexical?: boolean
+  verifiedWording?: boolean
   visible: boolean
   promotedAtMs: number | null
   lastSeenMs: number
   rank: number
+}
+
+function lexicalEvidenceScore(state: RefState): number {
+  return (
+    (state.verifiedWording ? 1000 : 0) +
+    (state.hasLexical ? 100 : 0) +
+    (state.lexicalOverlapCount ?? 0) * 10 +
+    (state.lexicalOverlap ?? 0)
+  )
 }
 
 export interface SuggestionTrackerClock {
@@ -44,6 +58,8 @@ export interface SuggestionTrackerInput {
   /** When set, overrides computed promotion for tests. */
   promotionByRef?: Readonly<Record<string, number>>
   rrfK?: number
+  /** Optional query context for short-fragment gating (VRS-363). */
+  queryContext?: PromotionQueryContext
 }
 
 /**
@@ -83,7 +99,10 @@ export class SuggestionTracker {
     for (const candidate of input.candidates) {
       const key = candidate.canonicalVerseId
       seen.add(key)
-      const computed = computePromotionScore(candidate, { rrfK: input.rrfK })
+      const computed = computePromotionScore(candidate, {
+        rrfK: input.rrfK,
+        queryContext: input.queryContext
+      })
       const override = input.promotionByRef?.[key]
       const promotion: NormalizedPromotionScore =
         override == null
@@ -123,6 +142,10 @@ export class SuggestionTracker {
         smoothedScore: smoothed,
         rawRrfScore: candidate.score,
         promotion,
+        lexicalOverlap: candidate.lexicalOverlap,
+        lexicalOverlapCount: candidate.lexicalOverlapCount,
+        hasLexical: candidate.sources.includes('lexical'),
+        verifiedWording: candidate.verifiedWording,
         visible,
         promotedAtMs,
         lastSeenMs: now,
@@ -157,10 +180,14 @@ export class SuggestionTracker {
         if (aSeen !== bSeen) return aSeen ? -1 : 1
         const scoreDiff = b.smoothedScore - a.smoothedScore
         if (Math.abs(scoreDiff) < this.config.incumbencyBand) {
-          return (
+          const promotedDiff =
             (a.promotedAtMs ?? Number.POSITIVE_INFINITY) -
             (b.promotedAtMs ?? Number.POSITIVE_INFINITY)
-          )
+          if (promotedDiff !== 0) return promotedDiff
+          if (scoreDiff !== 0) return scoreDiff
+          const evidenceDiff = lexicalEvidenceScore(b) - lexicalEvidenceScore(a)
+          if (evidenceDiff !== 0) return evidenceDiff
+          return b.rawRrfScore - a.rawRrfScore
         }
         return scoreDiff
       })

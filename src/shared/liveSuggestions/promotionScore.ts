@@ -1,8 +1,21 @@
 import type { RetrievalCandidate, RetrievalSource } from '../retrieval/fusion'
 import { V1_LIVE_RETRIEVAL_PROFILE } from '../retrieval/retrievalProfile'
+import type { SearchTriggerReason } from './types'
 
 /** Versioned promotion policy — synthetic regression only (VRS-322). */
 export const PROMOTION_SCORE_POLICY_VERSION = 'v1' as const
+
+export const SHORT_FRAGMENT_MIN_WORDS = 4
+export const UNCORROBORATED_SEMANTIC_PENALTY = 0.12
+export const SEMANTIC_STRONG_SOLO_SCORE = 0.76
+export const SEMANTIC_STRONG_MARGIN_SCORE = 0.68
+export const SEMANTIC_STRONG_MARGIN_MIN = 0.06
+const SHORT_FRAGMENT_SCORE_CAP = 0.48
+
+export interface PromotionQueryContext {
+  wordCount?: number
+  triggerReason?: SearchTriggerReason
+}
 
 export interface PromotionMappingWeights {
   referenceWeight: number
@@ -85,6 +98,7 @@ export function computePromotionScore(
   options?: {
     rrfK?: number
     mapping?: Partial<PromotionMappingWeights>
+    queryContext?: PromotionQueryContext
   }
 ): NormalizedPromotionScore {
   const mapping = { ...DEFAULT_PROMOTION_MAPPING, ...options?.mapping }
@@ -111,8 +125,9 @@ export function computePromotionScore(
 
   const semanticStrongMarginBoost =
     semanticRank === 1 &&
-    ((candidate.semanticScore ?? 0) >= 0.72 ||
-      ((candidate.semanticScore ?? 0) >= 0.65 && (candidate.semanticMargin ?? 0) >= 0.06))
+    ((candidate.semanticScore ?? 0) >= SEMANTIC_STRONG_SOLO_SCORE ||
+      ((candidate.semanticScore ?? 0) >= SEMANTIC_STRONG_MARGIN_SCORE &&
+        (candidate.semanticMargin ?? 0) >= SEMANTIC_STRONG_MARGIN_MIN))
       ? 0.15
       : 0
   if (semanticStrongMarginBoost > 0) reasons.push('semantic_strong_margin')
@@ -126,11 +141,20 @@ export function computePromotionScore(
       : 0
   if (semanticOverlapBoost > 0) reasons.push('semantic_lexical_overlap')
 
+  const isWeakUncorroboratedSemantic =
+    !hasReference &&
+    lexicalRank == null &&
+    !candidate.verifiedWording &&
+    candidate.semanticScore != null &&
+    semanticStrongMarginBoost === 0 &&
+    semanticOverlapBoost === 0
+  if (isWeakUncorroboratedSemantic) reasons.push('weak_uncorroborated_semantic')
+
   const agreement = agreementCount > 1 ? clamp01((agreementCount - 1) / 2) : 0
   if (agreementCount > 1) reasons.push('multi_source_agreement')
 
   if (candidate.verifiedWording) reasons.push('verified_wording')
-  const value = clamp01(
+  let value = clamp01(
     // A verified literal match supplies at least the same promotion evidence as
     // an explicit citation. Remaining sources keep their ordinary rank weights.
     (candidate.verifiedWording
@@ -140,8 +164,24 @@ export function computePromotionScore(
       mapping.semanticWeight * semantic +
       mapping.agreementWeight * agreement +
       semanticStrongMarginBoost +
-      semanticOverlapBoost
+      semanticOverlapBoost -
+      (isWeakUncorroboratedSemantic ? UNCORROBORATED_SEMANTIC_PENALTY : 0)
   )
+
+  const queryWordCount = options?.queryContext?.wordCount
+  const triggerReason = options?.queryContext?.triggerReason
+  if (
+    queryWordCount != null &&
+    queryWordCount < SHORT_FRAGMENT_MIN_WORDS &&
+    !hasReference &&
+    !candidate.verifiedWording &&
+    (triggerReason === 'meaningful_tokens' || semanticStrongMarginBoost === 0)
+  ) {
+    if (value > SHORT_FRAGMENT_SCORE_CAP) {
+      value = SHORT_FRAGMENT_SCORE_CAP
+      reasons.push('short_unverified_fragment')
+    }
+  }
 
   if (value < DEFAULT_PROMOTION_TRACKER_THRESHOLDS.promoteThreshold) {
     reasons.push('below_promote_threshold')
@@ -165,8 +205,8 @@ export function computePromotionScore(
 }
 
 export const MAX_GROUP_CARDS = 2
-export const GROUP_ALTERNATIVE_MIN_SCORE = 0.65
-export const GROUP_ALTERNATIVE_MAX_MARGIN = 0.12
+export const GROUP_ALTERNATIVE_MIN_SCORE = 0.55
+export const GROUP_ALTERNATIVE_MAX_MARGIN = 0.15
 
 export interface SelectSuggestionGroupOptions {
   maxGroupCards?: number
@@ -192,8 +232,8 @@ export function selectSuggestionGroup<T extends { score: number }>(
   for (let i = 1; i < ranked.length && selected.length < maxGroupCards; i += 1) {
     const candidate = ranked[i]!
     if (
-      candidate.score >= minAlternativeScore &&
-      leader.score - candidate.score <= maxMarginFromLeader
+      candidate.score >= minAlternativeScore - 1e-9 &&
+      leader.score - candidate.score <= maxMarginFromLeader + 1e-9
     ) {
       selected.push(candidate)
     }

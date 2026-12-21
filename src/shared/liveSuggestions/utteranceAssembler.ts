@@ -14,6 +14,8 @@ export interface UtteranceAssemblerConfig {
   maxIntervalMs: number
   /** Minimum new committed characters to count as meaningful. */
   minMeaningfulChars: number
+  /** Minimum words before emitting a non-final, non-reference-cue meaningful_tokens trigger (VRS-363). */
+  minNonCuePartialWords: number
   /** EMA smoothing factor for inter-word gap estimates (0–1). */
   pauseEmaAlpha: number
   /** Multiplier on EMA pause estimate to detect end-of-phrase. */
@@ -32,6 +34,7 @@ export const DEFAULT_UTTERANCE_ASSEMBLER_CONFIG: UtteranceAssemblerConfig = {
   throttleMs: 800,
   maxIntervalMs: 12_000,
   minMeaningfulChars: 8,
+  minNonCuePartialWords: 4,
   pauseEmaAlpha: 0.25,
   pauseThresholdMultiplier: 1.35,
   minPauseEstimateMs: 280,
@@ -109,6 +112,8 @@ export class UtteranceAssembler {
 
   private lastCommitted = ''
   private lastProvisional = ''
+  private lastObservedCommitted = ''
+  private lastObservedProvisional = ''
   private lastIngestMs = 0
   private lastTriggerMs = 0
   private lastSpeechActivityMs = 0
@@ -134,6 +139,8 @@ export class UtteranceAssembler {
   reset(): void {
     this.lastCommitted = ''
     this.lastProvisional = ''
+    this.lastObservedCommitted = ''
+    this.lastObservedProvisional = ''
     this.queryOriginCommittedLength = 0
     this.lastEmittedCommittedLength = 0
     const now = this.clock.nowMs()
@@ -190,8 +197,10 @@ export class UtteranceAssembler {
 
     const committedChanged = committed !== this.lastCommitted
     const provisionalChanged = provisional !== this.lastProvisional
-    if (committedChanged || provisionalChanged) {
+    if (committed !== this.lastObservedCommitted || provisional !== this.lastObservedProvisional) {
       this.lastSpeechActivityMs = now
+      this.lastObservedCommitted = committed
+      this.lastObservedProvisional = provisional
     }
 
     const pauseThreshold = this.estimatedPauseMs * this.config.pauseThresholdMultiplier
@@ -225,31 +234,45 @@ export class UtteranceAssembler {
       return null
     }
 
-    this.lastCommitted = committed
-    this.lastProvisional = provisional
-
-    // Streaming-direct extends committed text once per finalized utterance.
-    // Retrieve its new speech, or the current provisional cue. Keeping past
-    // citations in every search makes an announcement repeat the previous card.
-    if (snapshot.policyId === 'streaming-direct') {
-      const previous = snapshot.revision?.previousCommitted
-      if (provisional && !committedChanged) {
-        this.queryOriginCommittedLength = committed.length
-      } else if (previous != null && committed.startsWith(previous)) {
-        this.queryOriginCommittedLength = Math.min(previous.length, this.lastEmittedCommittedLength)
-      }
-    }
+    const nextQueryOriginCommittedLength =
+      snapshot.policyId === 'streaming-direct' && provisional && !committedChanged
+        ? committed.length
+        : snapshot.policyId === 'streaming-direct' &&
+            snapshot.revision?.previousCommitted != null &&
+            committed.startsWith(snapshot.revision.previousCommitted)
+          ? Math.min(snapshot.revision.previousCommitted.length, this.lastEmittedCommittedLength)
+          : this.queryOriginCommittedLength
 
     const bounded = buildBoundedQueryWindow({
       committed,
       provisional,
-      queryOriginCommittedLength: this.queryOriginCommittedLength,
+      queryOriginCommittedLength: nextQueryOriginCommittedLength,
       maxQueryWords: this.config.maxQueryWords,
       maxQueryChars: this.config.maxQueryChars
     })
     if (!bounded.queryText) {
       return null
     }
+    // Suppress short non-final, non-reference-cue fragments (e.g. "Let every man") so the
+    // full clause can complete before triggering retrieval, while still allowing pause or
+    // max_interval to fire if the speaker stops (VRS-363).
+    if (
+      reason === 'meaningful_tokens' &&
+      !hasReferenceCue &&
+      bounded.queryWordCount < this.config.minNonCuePartialWords
+    ) {
+      if (sinceSpeech >= pauseThreshold && sinceTrigger >= this.config.throttleMs) {
+        reason = 'pause'
+      } else if (sinceTrigger >= this.config.maxIntervalMs) {
+        reason = 'max_interval'
+      } else {
+        return null
+      }
+    }
+
+    this.lastCommitted = committed
+    this.lastProvisional = provisional
+    this.queryOriginCommittedLength = nextQueryOriginCommittedLength
 
     let subQueries: string[] | undefined
     const shouldExtractSubQueries =

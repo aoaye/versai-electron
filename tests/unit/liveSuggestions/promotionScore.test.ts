@@ -326,3 +326,110 @@ describe('VRS-354 semantic margin & cross-translation lexical overlap promotion'
     expect(result.value).toBeLessThan(0.55)
   })
 })
+
+describe('VRS-363 semantic-only calibration & short-fragment gating', () => {
+  it('suppresses weak uncorroborated semantic-only casual conversation hits', () => {
+    const casual = candidate({
+      id: 'PSA.1.1',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 1 },
+      semanticScore: 0.68,
+      semanticMargin: 0.02,
+      lexicalOverlap: 0.15,
+      lexicalOverlapCount: 1
+    })
+    const result = computePromotionScore(casual, {
+      queryContext: { wordCount: 8, triggerReason: 'segment_finality' }
+    })
+    expect(result.reasons).toContain('weak_uncorroborated_semantic')
+    expect(result.value).toBeCloseTo(0.48, 2)
+    expect(result.value).toBeLessThan(0.55)
+  })
+
+  it('promotes high-cosine solo and strong-margin semantic hits', () => {
+    const solo = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 1 },
+      semanticScore: 0.78,
+      semanticMargin: 0.02
+    })
+    expect(computePromotionScore(solo).reasons).toContain('semantic_strong_margin')
+    expect(computePromotionScore(solo).value).toBeGreaterThanOrEqual(0.55)
+
+    const marginBacked = candidate({
+      id: 'JHN.3.16',
+      sources: ['semantic'],
+      sourceRanks: { semantic: 1 },
+      semanticScore: 0.7,
+      semanticMargin: 0.07
+    })
+    expect(computePromotionScore(marginBacked).reasons).toContain('semantic_strong_margin')
+    expect(computePromotionScore(marginBacked).value).toBeGreaterThanOrEqual(0.55)
+  })
+
+  it('blocks premature 3-word unverified fragments while keeping Jesus wept, Jesus cried, and John 3:16 immediate', () => {
+    // 3-word fragment "Let every man" (even with lexical + semantic hit)
+    const fragment = candidate({
+      id: 'JOS.1.1',
+      sources: ['lexical', 'semantic'],
+      sourceRanks: { lexical: 1, semantic: 1 },
+      semanticScore: 0.7,
+      semanticMargin: 0.02
+    })
+    const partialRes = computePromotionScore(fragment, {
+      queryContext: { wordCount: 3, triggerReason: 'meaningful_tokens' }
+    })
+    expect(partialRes.reasons).toContain('short_unverified_fragment')
+    expect(partialRes.value).toBeLessThan(0.55)
+
+    const prematureFinalRes = computePromotionScore(fragment, {
+      queryContext: { wordCount: 3, triggerReason: 'segment_finality' }
+    })
+    expect(prematureFinalRes.reasons).toContain('short_unverified_fragment')
+    expect(prematureFinalRes.value).toBeLessThan(0.55)
+
+    // Completed 7-word clause "Let every man be swift to hear" -> promotes James 1:19
+    const completed = computePromotionScore(
+      candidate({
+        id: 'JAS.1.19',
+        sources: ['lexical', 'semantic'],
+        sourceRanks: { lexical: 1, semantic: 1 },
+        semanticScore: 0.74,
+        semanticMargin: 0.08
+      }),
+      { queryContext: { wordCount: 7, triggerReason: 'segment_finality' } }
+    )
+    expect(completed.value).toBeGreaterThanOrEqual(0.55)
+
+    // Short literal verse "Jesus wept" (verifiedWording: true) promotes immediately
+    const jesusWept = computePromotionScore(
+      {
+        ...candidate({ id: 'JHN.11.35', sources: ['lexical'], sourceRanks: { lexical: 1 } }),
+        verifiedWording: true
+      },
+      { queryContext: { wordCount: 2, triggerReason: 'segment_finality' } }
+    )
+    expect(jesusWept.value).toBeGreaterThanOrEqual(0.7)
+
+    // Short 2-word paraphrase "Jesus cried" promotes on pause with strong semantic margin
+    const jesusCried = computePromotionScore(
+      candidate({
+        id: 'JHN.11.35',
+        sources: ['semantic'],
+        sourceRanks: { semantic: 1 },
+        semanticScore: 0.78,
+        semanticMargin: 0.08
+      }),
+      { queryContext: { wordCount: 2, triggerReason: 'pause' } }
+    )
+    expect(jesusCried.value).toBeGreaterThanOrEqual(0.55)
+
+    // Explicit reference "John 3:16" promotes immediately
+    const explicitRef = computePromotionScore(
+      candidate({ id: 'JHN.3.16', sources: ['reference'], sourceRanks: { reference: 1 } }),
+      { queryContext: { wordCount: 2, triggerReason: 'meaningful_tokens' } }
+    )
+    expect(explicitRef.value).toBeGreaterThanOrEqual(0.7)
+  })
+})
