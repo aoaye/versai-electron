@@ -1013,4 +1013,185 @@ describe('downloadable speech packs', () => {
     expect(valleyEvents[1].capturedEndMs).toBe(16000)
     await valleyEngine.stop()
   })
+
+  it('flushes continuous Ultra speech at 10-12s cadence and safely handles async Pass-2 warmup (VRS-360)', async () => {
+    // 1. Continuous 48 s nonstop speech on Ultra without notifySpeechEnd -> 4 incremental 12 s Pass-2 segments
+    const pass2Transcribe = jest
+      .fn()
+      .mockResolvedValueOnce('First twelve seconds from John 3:16.')
+      .mockResolvedValueOnce('Second twelve seconds from Romans 8:28.')
+      .mockResolvedValueOnce('Third twelve seconds from Psalm 23:1.')
+      .mockResolvedValueOnce('Fourth twelve seconds from Hebrews 11:1.')
+    const ultraEngine = new PackedAsrEngine('nemotron-en', '/nemotron-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: pass2Transcribe,
+      dispose: jest.fn()
+    }))
+    const finals: TranscriptionHypothesis[] = []
+    ultraEngine.onHypothesis((e) => {
+      if (e.kind === 'final') finals.push(e)
+    })
+    await ultraEngine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    mockReady.mockReturnValue(false)
+    mockGetResult.mockReturnValue({ text: 'streaming words' })
+    const streamCallsBefore = mockCreateStream.mock.calls.length
+
+    // Push 48 s of continuous loud speech in 1 s chunks without any VAD speechEnd
+    // Yield microtasks each second so async Pass-2 jobs complete rather than tripping the 45 s backpressure cap
+    for (let sec = 0; sec < 48; sec++) {
+      ultraEngine.pushAudio(new Float32Array(16000).fill(0.2), { audioStartMs: sec * 1000 })
+      await Promise.resolve()
+    }
+    await ultraEngine.flushPending()
+
+    expect(pass2Transcribe).toHaveBeenCalledTimes(4)
+    expect(finals.map((e) => e.text)).toEqual([
+      'First twelve seconds from John 3:16.',
+      'Second twelve seconds from Romans 8:28.',
+      'Third twelve seconds from Psalm 23:1.',
+      'Fourth twelve seconds from Hebrews 11:1.'
+    ])
+    expect(finals[0].windowStartMs).toBe(0)
+    expect(finals[0].windowEndMs).toBe(12000)
+    expect(finals[1].windowStartMs).toBe(12000)
+    expect(finals[1].windowEndMs).toBe(24000)
+    expect(finals[2].windowStartMs).toBe(24000)
+    expect(finals[2].windowEndMs).toBe(36000)
+    expect(finals[3].windowStartMs).toBe(36000)
+    expect(finals[3].windowEndMs).toBe(48000)
+    // Hard reset occurred at >= 22 s boundary
+    expect(mockCreateStream.mock.calls.length).toBeGreaterThan(streamCallsBefore)
+    await ultraEngine.stop()
+
+    // 2. Micro-pause rollover after 10 s speech + 240 ms pause flushes before 12 s cap
+    const pauseTranscribe = jest.fn().mockResolvedValueOnce('Flushed at micro pause.')
+    const pauseEngine = new PackedAsrEngine('nemotron-en', '/nemotron-fixture', () => ({
+      isAvailable: () => true,
+      transcribe: pauseTranscribe,
+      dispose: jest.fn()
+    }))
+    await pauseEngine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    pauseEngine.pushAudio(new Float32Array(10 * 16000).fill(0.2), { audioStartMs: 0 })
+    await pauseEngine.flushPending()
+    expect(pauseTranscribe).not.toHaveBeenCalled()
+    pauseEngine.pushAudio(new Float32Array(Math.round(0.24 * 16000)).fill(0.0005), {
+      audioStartMs: 10000
+    })
+    await pauseEngine.flushPending()
+    expect(pauseTranscribe).toHaveBeenCalledTimes(1)
+    await pauseEngine.stop()
+
+    // 3. Async Pass-2 warmup: Pass-2 starts pending, becomes ready mid-U1 -> U1 stays on Pass-1, U2 uses Pass-2
+    let pass2Ready = false
+    let pass2Pending = true
+    const warmupTranscribe = jest.fn().mockResolvedValue('Utterance two on Parakeet.')
+    const warmupDispose = jest.fn()
+    const warmupEngine = new PackedAsrEngine('nemotron-en', '/nemotron-fixture', () => ({
+      isAvailable: () => pass2Ready,
+      isPending: () => pass2Pending,
+      transcribe: warmupTranscribe,
+      dispose: warmupDispose
+    }))
+    const warmupEvents: TranscriptionHypothesis[] = []
+    warmupEngine.onHypothesis((e) => warmupEvents.push(e))
+    await warmupEngine.start(
+      defaultTranscriptionConfig({
+        backendId: 'nemotron-en',
+        secondPassPackDirectory: '/parakeet-fixture'
+      })
+    )
+    expect(warmupDispose).not.toHaveBeenCalled()
+
+    // U1 starts while Pass-2 is still warming up; Pass-2 becomes ready mid-U1
+    mockReady.mockReturnValueOnce(true).mockReturnValueOnce(false)
+    mockGetResult.mockReturnValue({ text: 'utterance one pass one' })
+    warmupEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES).fill(0.2), { audioStartMs: 0 })
+    pass2Ready = true
+    pass2Pending = false
+    warmupEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES).fill(0.2), { audioStartMs: 560 })
+    warmupEngine.notifySpeechEnd()
+    await warmupEngine.flushPending()
+    expect(warmupTranscribe).not.toHaveBeenCalled()
+    expect(
+      warmupEvents.some((e) => e.kind === 'final' && e.text === 'utterance one pass one')
+    ).toBe(true)
+
+    // U2 starts after Pass-2 is ready -> engages Pass-2 cleanly
+    warmupEngine.pushAudio(new Float32Array(CHUNK_560MS_SAMPLES).fill(0.2), { audioStartMs: 2000 })
+    warmupEngine.notifySpeechEnd()
+    await warmupEngine.flushPending()
+    expect(warmupTranscribe).toHaveBeenCalledTimes(1)
+    expect(
+      warmupEvents.some((e) => e.kind === 'final' && e.text === 'Utterance two on Parakeet.')
+    ).toBe(true)
+    await warmupEngine.stop()
+  })
+
+  it('RemoteSecondPassFinalizer tracks isPending and ignores stale ready after resetDecoder or re-init (VRS-360)', async () => {
+    const { RemoteSecondPassFinalizer } =
+      await import('../../../src/main/transcription/remoteSecondPassFinalizer')
+    const listeners = new Map<string, Array<(e: unknown) => void>>()
+    const sent: Array<{ type: string; initId?: string }> = []
+    const port = {
+      postMessage: (msg: { type: string; initId?: string }) => sent.push(msg),
+      on: (event: string, fn: (e: unknown) => void) => {
+        const list = listeners.get(event) ?? []
+        list.push(fn)
+        listeners.set(event, list)
+      }
+    }
+    const finalizer = new RemoteSecondPassFinalizer(port)
+    expect(finalizer.isPending()).toBe(false)
+    expect(finalizer.isAvailable()).toBe(false)
+
+    const initPromise = finalizer.init('/parakeet-fixture', 2)
+    const initId1 = sent[sent.length - 1]?.initId
+    expect(initId1).toBeTruthy()
+    expect(finalizer.isPending()).toBe(true)
+
+    // Reset before ready arrives -> init resolves false and stale ready must NOT flip available
+    finalizer.resetDecoder()
+    expect(await initPromise).toBe(false)
+    expect(finalizer.isPending()).toBe(false)
+    expect(finalizer.isAvailable()).toBe(false)
+
+    // Start init #2 while stale ready for #1 is still in flight
+    const initPromise2 = finalizer.init('/parakeet-fixture', 2)
+    const initId2 = sent[sent.length - 1]?.initId
+    expect(initId2).toBeTruthy()
+    expect(initId2).not.toBe(initId1)
+    expect(finalizer.isPending()).toBe(true)
+
+    // Stale ready from init #1 arrives after init #2 started -> must be ignored
+    for (const fn of listeners.get('message') ?? []) {
+      fn({ data: { type: 'ready', initId: initId1, available: true } })
+    }
+    expect(finalizer.isPending()).toBe(true)
+    expect(finalizer.isAvailable()).toBe(false)
+
+    // Matching ready for init #2 resolves cleanly
+    for (const fn of listeners.get('message') ?? []) {
+      fn({ data: { type: 'ready', initId: initId2, available: true } })
+    }
+    expect(await initPromise2).toBe(true)
+    expect(finalizer.isPending()).toBe(false)
+    expect(finalizer.isAvailable()).toBe(true)
+
+    // Re-init immediately clears available while pending
+    const initPromise3 = finalizer.init('/parakeet-fixture-2', 2)
+    expect(finalizer.isAvailable()).toBe(false)
+    expect(finalizer.isPending()).toBe(true)
+    finalizer.dispose()
+    expect(await initPromise3).toBe(false)
+  })
 })

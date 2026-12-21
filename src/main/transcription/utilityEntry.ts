@@ -121,32 +121,41 @@ async function handle(message: HostToUtility): Promise<void> {
           ? secondPassFinalizer
           : null
       if (remotePass2 && message.config.secondPassPackDirectory) {
-        await remotePass2.init(message.config.secondPassPackDirectory, dualPassParakeetThreads())
+        // Warm up Pass-2 Parakeet asynchronously so Pass-1 Nemotron starts transcribing immediately (VRS-360).
+        void remotePass2
+          .init(message.config.secondPassPackDirectory, dualPassParakeetThreads())
+          .catch(() => false)
       }
-      activeEngine = isAsrPackId(message.config.backendId)
-        ? new PackedAsrEngine(
-            message.config.backendId,
-            message.config.packDirectory,
-            remotePass2
-              ? () => ({
-                  isAvailable: () => remotePass2.isAvailable(),
-                  transcribe: (samples, sampleRate, signal) =>
-                    remotePass2.transcribe(samples, sampleRate ?? AUDIO_SAMPLE_RATE, signal),
-                  dispose: () => remotePass2.resetDecoder()
-                })
-              : undefined
-          )
-        : message.config.backendId === ZIPFORMER_EN_BACKEND_ID
-          ? new SherpaZipformerEngine()
-          : createMoonshineWithScheduler()
-      unsubHypothesis = activeEngine.onHypothesis((hypothesis) => {
-        send({ type: 'hypothesis', hypothesis })
-      })
-      if (message.context) {
-        await activeEngine.updateContext?.(message.context)
+      try {
+        activeEngine = isAsrPackId(message.config.backendId)
+          ? new PackedAsrEngine(
+              message.config.backendId,
+              message.config.packDirectory,
+              remotePass2
+                ? () => ({
+                    isAvailable: () => remotePass2.isAvailable(),
+                    isPending: () => remotePass2.isPending(),
+                    transcribe: (samples, sampleRate, signal) =>
+                      remotePass2.transcribe(samples, sampleRate ?? AUDIO_SAMPLE_RATE, signal),
+                    dispose: () => remotePass2.resetDecoder()
+                  })
+                : undefined
+            )
+          : message.config.backendId === ZIPFORMER_EN_BACKEND_ID
+            ? new SherpaZipformerEngine()
+            : createMoonshineWithScheduler()
+        unsubHypothesis = activeEngine.onHypothesis((hypothesis) => {
+          send({ type: 'hypothesis', hypothesis })
+        })
+        if (message.context) {
+          await activeEngine.updateContext?.(message.context)
+        }
+        // Load ASR model outside scheduleMl so cold-start downloads/init never freeze other ML jobs.
+        await activeEngine.start(message.config)
+      } catch (startError) {
+        remotePass2?.resetDecoder()
+        throw startError
       }
-      // Load ASR model outside scheduleMl so cold-start downloads/init never freeze other ML jobs.
-      await activeEngine.start(message.config)
       send({ type: 'ready' })
       return
     }
@@ -180,6 +189,7 @@ async function handle(message: HostToUtility): Promise<void> {
       unsubHypothesis?.()
       unsubHypothesis = null
       await activeEngine?.stop()
+      secondPassFinalizer?.resetDecoder()
       activeEngine = null
       send({ type: 'stopped' })
     }

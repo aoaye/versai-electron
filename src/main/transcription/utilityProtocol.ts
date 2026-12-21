@@ -27,12 +27,12 @@ export type HostToUtility =
   | { type: 'stop' }
 
 export type SecondPassRequest =
-  | { type: 'init'; modelDir: string; numThreads: number }
+  | { type: 'init'; initId?: string; modelDir: string; numThreads: number }
   | { type: 'transcribe'; id: string; sampleRate: number; samples: ArrayBuffer }
   | { type: 'abort'; id: string }
   | { type: 'stop' }
 
 export type SecondPassResponse =
-  | { type: 'ready'; available: boolean }
+  | { type: 'ready'; initId?: string; available: boolean }
   | { type: 'result'; id: string; text: string }
   | { type: 'stopped' }
