@@ -97,8 +97,13 @@ jobs:
           ELECTRON_OZONE_PLATFORM_HINT: x11
         run: |
           npx playwright install-deps chromium
-          sudo chown root:root node_modules/electron/dist/chrome-sandbox
-          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          if [ ! -f node_modules/electron/dist/electron ]; then
+            node node_modules/electron/install.js
+          fi
+          if [ -f node_modules/electron/dist/chrome-sandbox ]; then
+            sudo chown root:root node_modules/electron/dist/chrome-sandbox
+            sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          fi
           xvfb-run --auto-servernum --server-args="-screen 0 2048x1200x24" npm run test:e2e -- tests/e2e/window.test.ts tests/e2e/go-live.test.ts tests/e2e/production.test.ts --workers=1 --reporter=line
 
       - name: Keep smoke failure evidence
