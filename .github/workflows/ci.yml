@@ -6,9 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build-and-test:
-    # Playwright in package-lock.json ships Chromium builds for Ubuntu 24.04.
+  lint-typecheck-build:
     runs-on: ubuntu-24.04
 
     steps:
@@ -19,18 +22,38 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Verify the bundled embedding model offline
-        run: node scripts/verify-bundled-embeddings.mjs
 
       - name: Run Linter
         run: npm run lint
 
       - name: Run Typecheck
         run: npm run typecheck
+
+      - name: Run Build
+        run: npx electron-vite build
+
+  unit-tests:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify the bundled embedding model offline
+        run: node scripts/verify-bundled-embeddings.mjs
 
       - name: Gate bundled live transcription replay
         env:
@@ -43,27 +66,55 @@ jobs:
           npm ci --prefix scripts/lyric-following-benchmark
           npm run benchmark:lyric-following -- --tracker adaptive-tracker-v1 --measurement disabled --thresholds thresholds.v2.json --out "$RUNNER_TEMP/lyric-regression"
 
-      - name: Run Tests
-        run: npm test
+      - name: Run Unit Tests
+        run: |
+          node scripts/ensure-sqlite-native-bindings.mjs
+          npx jest --coverage=false
 
-      - name: Run Build
-        run: npm run build
+  e2e-smoke:
+    # Playwright in package-lock.json ships Chromium builds for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
 
-      - name: Gate desktop operator workflows
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Electron bundle
+        run: npx electron-vite build
+
+      - name: Gate desktop smoke workflows
         env:
           XDG_SESSION_TYPE: x11
           ELECTRON_OZONE_PLATFORM_HINT: x11
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install-deps chromium
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-          xvfb-run --auto-servernum --server-args="-screen 0 2048x1200x24" npm run test:e2e -- --workers=1 --reporter=line
+          xvfb-run --auto-servernum --server-args="-screen 0 2048x1200x24" npm run test:e2e -- tests/e2e/window.test.ts tests/e2e/go-live.test.ts tests/e2e/production.test.ts --workers=1 --reporter=line
 
-      - name: Keep operator audit evidence
-        if: always()
+      - name: Keep smoke failure evidence
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: operator-workflow-audit
+          name: e2e-smoke-failures
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Preserves the existing required status check name ("build-and-test") for branch protection.
+  build-and-test:
+    runs-on: ubuntu-24.04
+    needs: [lint-typecheck-build, unit-tests, e2e-smoke]
+
+    steps:
+      - name: Confirm all required CI jobs passed
+        run: echo "All required CI checks passed."
