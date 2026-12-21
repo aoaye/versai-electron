@@ -13,6 +13,7 @@ export interface SecondPassPortLike {
 export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
   private available = false
   private disposed = false
+  private activeInitId?: string
   private readyResolve?: (available: boolean) => void
   private readonly pending = new Map<string, (text: string) => void>()
 
@@ -21,10 +22,13 @@ export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
       const msg = unwrapUtilityMessage<SecondPassResponse | undefined>(event)
       if (!msg || typeof msg !== 'object') return
       if (msg.type === 'ready') {
-        this.available = msg.available && !this.disposed
         const res = this.readyResolve
+        if (!res) return
+        if (this.activeInitId !== undefined && msg.initId !== this.activeInitId) return
+        this.activeInitId = undefined
         this.readyResolve = undefined
-        res?.(this.available)
+        this.available = msg.available && !this.disposed
+        res(this.available)
         return
       }
       if (msg.type === 'result') {
@@ -43,9 +47,12 @@ export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
 
   async init(modelDir: string, numThreads: number): Promise<boolean> {
     if (this.disposed) return false
+    this.available = false
+    this.activeInitId = undefined
     const priorReady = this.readyResolve
     this.readyResolve = undefined
     priorReady?.(false)
+    const initId = randomUUID()
     return new Promise<boolean>((resolve) => {
       const finish = (ok: boolean): void => {
         clearTimeout(timer)
@@ -53,17 +60,20 @@ export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
       }
       const timer = setTimeout(() => {
         if (this.readyResolve === finish) {
+          this.activeInitId = undefined
           this.readyResolve = undefined
           this.available = false
           resolve(false)
         }
       }, 30_000)
       timer.unref?.()
+      this.activeInitId = initId
       this.readyResolve = finish
       try {
-        this.port.postMessage({ type: 'init', modelDir, numThreads })
+        this.port.postMessage({ type: 'init', initId, modelDir, numThreads })
       } catch {
         clearTimeout(timer)
+        this.activeInitId = undefined
         this.readyResolve = undefined
         this.available = false
         resolve(false)
@@ -73,6 +83,10 @@ export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
 
   isAvailable(): boolean {
     return this.available && !this.disposed
+  }
+
+  isPending(): boolean {
+    return this.readyResolve !== undefined && !this.disposed
   }
 
   async transcribe(
@@ -111,6 +125,7 @@ export class RemoteSecondPassFinalizer implements SecondPassFinalizer {
 
   private failAll(): void {
     this.available = false
+    this.activeInitId = undefined
     const ready = this.readyResolve
     this.readyResolve = undefined
     ready?.(false)

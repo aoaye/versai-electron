@@ -45,6 +45,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const updateSettings = useSettingsStore((s) => s.updateSettings)
   const capturing = useAudioCaptureStore((s) => s.isCapturing)
+  const transcriptionPhase = useAudioCaptureStore((s) => s.transcriptionPhase)
   const transcriptionError = useAudioCaptureStore(
     (s) => s.transcriptionError ?? (enabled ? s.error : null)
   )
@@ -105,9 +106,11 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
             : 'Off'
           : transcriptionError
             ? 'Check input'
-            : capturing
-              ? null
-              : 'Starting…'}
+            : transcriptionPhase === 'loading'
+              ? 'Loading model…'
+              : capturing
+                ? null
+                : 'Starting…'}
       </span>
       {onShowSuggestions && (
         <Button
@@ -190,13 +193,22 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </p>
             ) : null}
             {!transcriptionError && idle ? (
-              <p className="flex items-center gap-2 text-xs text-text-secondary">
+              <p
+                className="flex items-center gap-2 text-xs text-text-secondary"
+                data-testid={
+                  enabled && transcriptionPhase === 'loading'
+                    ? 'live-transcript-loading'
+                    : undefined
+                }
+              >
                 <Waveform size={16} aria-hidden />
                 {!enabled
                   ? 'Start transcription to follow speech here.'
-                  : capturing
-                    ? 'Waiting for speech…'
-                    : 'Connecting to the microphone…'}
+                  : transcriptionPhase === 'loading'
+                    ? 'Getting ready (loading speech model)…'
+                    : capturing
+                      ? 'Waiting for speech…'
+                      : 'Connecting to the microphone…'}
               </p>
             ) : null}
             {!idle ? (

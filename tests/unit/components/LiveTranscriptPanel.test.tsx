@@ -56,7 +56,12 @@ describe('LiveTranscriptPanel', () => {
       liveTranscriptVisible: true,
       updateSettings: jest.fn().mockResolvedValue(undefined)
     })
-    useAudioCaptureStore.setState({ transcriptionError: null, isCapturing: false, error: null })
+    useAudioCaptureStore.setState({
+      transcriptionError: null,
+      transcriptionPhase: 'idle',
+      isCapturing: false,
+      error: null
+    })
     useLiveSuggestionStore.setState({ cards: [], recentCards: [] })
   })
 
@@ -256,5 +261,26 @@ describe('LiveTranscriptPanel', () => {
     expect(card).toBeInTheDocument()
     card.click()
     expect(onAcceptSuggestion).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows honest loading copy while speech model initializes and transitions to Waiting for speech once running (VRS-360)', async () => {
+    ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
+      success: true,
+      data: emptyStabilizedSnapshot()
+    })
+    useSettingsStore.setState({ audioCaptureEnabled: true })
+    useAudioCaptureStore.setState({ isCapturing: true, transcriptionPhase: 'loading' })
+
+    render(<LiveTranscriptPanel />)
+
+    expect(await screen.findByTestId('live-transcript-loading')).toHaveTextContent(
+      'Getting ready (loading speech model)…'
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Loading model…')
+    expect(screen.queryByText('Waiting for speech…')).toBeNull()
+
+    act(() => useAudioCaptureStore.setState({ transcriptionPhase: 'running' }))
+    expect(await screen.findByText('Waiting for speech…')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-transcript-loading')).toBeNull()
   })
 })

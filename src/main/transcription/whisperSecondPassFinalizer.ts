@@ -84,6 +84,7 @@ function loadSherpaOnnx(): SherpaOfflineAsrModule {
 
 export interface SecondPassFinalizer {
   isAvailable(): boolean
+  isPending?(): boolean
   transcribe(
     samples: Float32Array,
     sampleRate?: number,

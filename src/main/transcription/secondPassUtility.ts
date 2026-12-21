@@ -50,7 +50,7 @@ function recordAbortedId(id: string): void {
 async function handleRequest(msg: SecondPassRequest): Promise<void> {
   if (msg.type === 'init') {
     if (typeof msg.modelDir !== 'string' || !msg.modelDir) {
-      reply({ type: 'ready', available: false })
+      reply({ type: 'ready', initId: msg.initId, available: false })
       return
     }
     const threads =
@@ -59,7 +59,7 @@ async function handleRequest(msg: SecondPassRequest): Promise<void> {
         : 1
     decoder?.dispose()
     decoder = new ParakeetOfflineDecoder(msg.modelDir, { numThreads: threads })
-    reply({ type: 'ready', available: decoder.isAvailable() })
+    reply({ type: 'ready', initId: msg.initId, available: decoder.isAvailable() })
     return
   }
 

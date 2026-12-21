@@ -391,18 +391,21 @@ describe('ParakeetOfflineDecoder & audio prep helpers', () => {
       let onClose: (() => void) | undefined
       const posted: unknown[] = []
       const port = {
-        postMessage: jest.fn((msg: { type: string; id?: string }, transfer?: unknown[]) => {
-          if (Array.isArray(transfer) && transfer.some((t) => t instanceof ArrayBuffer)) {
-            throw new TypeError('MessagePortMain transfer cannot contain ArrayBuffer')
+        postMessage: jest.fn(
+          (msg: { type: string; id?: string; initId?: string }, transfer?: unknown[]) => {
+            if (Array.isArray(transfer) && transfer.some((t) => t instanceof ArrayBuffer)) {
+              throw new TypeError('MessagePortMain transfer cannot contain ArrayBuffer')
+            }
+            posted.push(msg)
+            if (msg.type === 'init') {
+              const initId = msg.initId
+              queueMicrotask(() => onMsg?.({ type: 'ready', initId, available: true }))
+            } else if (msg.type === 'transcribe' && msg.id) {
+              const id = msg.id
+              queueMicrotask(() => onMsg?.({ type: 'result', id, text: 'Remote result' }))
+            }
           }
-          posted.push(msg)
-          if (msg.type === 'init') {
-            queueMicrotask(() => onMsg?.({ type: 'ready', available: true }))
-          } else if (msg.type === 'transcribe' && msg.id) {
-            const id = msg.id
-            queueMicrotask(() => onMsg?.({ type: 'result', id, text: 'Remote result' }))
-          }
-        }),
+        ),
         on: (ev: string, fn: (e: unknown) => void) => {
           if (ev === 'message') onMsg = fn
           if (ev === 'close') onClose = fn as () => void
