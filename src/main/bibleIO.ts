@@ -1,496 +1,258 @@
-import { resolveBookAlias } from '../db/repositories/bookAliasRepository'
 import { resolveAliasLanguageTag } from '../shared/bookAliasNormalization'
+import { parseJsonBible } from './bibleParsers/jsonParser'
+import {
+  BIBLE_INSTALL_EXTENSIONS,
+  MAX_RAW_BIBLE_BYTES,
+  decodeHtmlEntities,
+  dedupeAndSortVerses,
+  detectLanguageDisplay,
+  detectLanguageTag,
+  detectXmlTranslationAbbreviation,
+  detectXmlTranslationName,
+  matchBook,
+  stripBomAndNormalize,
+  type MatchedBook,
+  type ParsedBible,
+  type ParsedVerse
+} from './bibleParsers/shared'
+import { parseTabularBible } from './bibleParsers/tabularParser'
+import { parseMarkdown, parseUsfm, parseVpl } from './bibleParsers/textParsers'
+import {
+  parseBeblia,
+  parseOpenSong,
+  parseOsis,
+  parseThml,
+  parseUsfx,
+  parseUsx,
+  parseZefania
+} from './bibleParsers/xmlParsers'
+import { isZipMagic, parseBibleZip } from './bibleParsers/zipBundle'
 
-export interface MatchedBook {
-  number: number
-  name: string
-  code: string
+export {
+  BIBLE_INSTALL_EXTENSIONS,
+  MAX_RAW_BIBLE_BYTES,
+  decodeHtmlEntities,
+  matchBook,
+  type MatchedBook,
+  type ParsedBible,
+  type ParsedVerse
 }
 
-export interface ParsedVerse {
-  bookNumber: number
-  bookName: string
-  chapter: number
-  verse: number
-  text: string
+function finalizeParsedBible(parsed: ParsedBible, fallbackAbbrev: string): ParsedBible {
+  const verses = dedupeAndSortVerses(parsed.verses)
+  if (verses.length === 0) {
+    throw new Error(
+      'No verses could be parsed from the file. Please ensure the file is a valid, supported Bible format and contains readable scripture content.'
+    )
+  }
+  return {
+    ...parsed,
+    verses,
+    translationAbbreviation: parsed.translationAbbreviation || fallbackAbbrev
+  }
 }
 
-export interface ParsedBible {
-  translationName: string
-  language: string
-  languageTag: string | null
-  verses: ParsedVerse[]
-  translationAbbreviation?: string
+function looksLikeTabular(content: string, fileName: string): boolean {
+  if (/\.(?:csv|tsv)$/i.test(fileName)) return true
+  const lines = content
+    .split('\n')
+    .slice(0, 6)
+    .map((l) => l.trim())
+    .filter(Boolean)
+  if (lines.length === 0) return false
+  const tabRows = lines.filter((l) => l.split('\t').length >= 4).length
+  if (tabRows >= Math.min(2, lines.length)) return true
+  const csvRows = lines.filter((l) => l.split(',').length >= 4).length
+  return csvRows >= 2 && !lines[0]!.startsWith('<')
+}
+
+function looksLikeMarkdown(content: string, fileName: string): boolean {
+  if (/\.md$/i.test(fileName)) return true
+  return /^#\s+.+$/m.test(content) && /^##\s+(?:chapter\s+)?\d+\b/im.test(content)
+}
+
+function looksLikeVpl(content: string): boolean {
+  const lines = content
+    .split('\n')
+    .slice(0, 10)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+  return lines.some((l) => /^.+\s+\d+:\d+[\s\t]+.+$/.test(l))
 }
 
 /**
- * Decode common HTML entities.
- */
-export function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-}
-
-/**
- * Detects format and parses a Bible file content string.
+ * Detects format and parses a Bible file content string (UTF-8 BOM safe).
  */
 export function parseBibleFile(content: string, fileName: string): ParsedBible {
-  const trimmed = content.trim()
+  if (Buffer.byteLength(content, 'utf-8') > MAX_RAW_BIBLE_BYTES) {
+    throw new Error(`Bible file exceeds maximum supported size (${MAX_RAW_BIBLE_BYTES} bytes).`)
+  }
+  const normalized = stripBomAndNormalize(content)
+  const trimmed = normalized.trim()
   if (!trimmed) {
     throw new Error('Bible file content is empty')
   }
 
   const fileNameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+  const head = trimmed.slice(0, 4096)
   let parsed: ParsedBible
 
-  // 1. OSIS Detection: contains <osisText or osisIDWork
-  if (trimmed.includes('<osisText') || trimmed.includes('<osis')) {
-    const languageTag = resolveAliasLanguageTag(detectLanguageTag(trimmed))
+  // 1. JSON / FreeShow `.fsb`
+  if (/\.(?:json|fsb)$/i.test(fileName) || trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    parsed = parseJsonBible(trimmed, fileNameWithoutExt)
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
+
+  // 2. XML Formats
+  if (/<osisText\b/i.test(head) || /<osis\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
     parsed = {
-      translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguageDisplay(trimmed),
-      languageTag: detectLanguageTag(trimmed),
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
       verses: parseOsis(trimmed, languageTag)
     }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
-  // 2. USX Detection: contains <usx
-  else if (trimmed.includes('<usx')) {
-    const languageTag = resolveAliasLanguageTag(detectLanguageTag(trimmed))
+  if (/<usx\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
     parsed = {
-      translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguageDisplay(trimmed),
-      languageTag: detectLanguageTag(trimmed),
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
       verses: parseUsx(trimmed, languageTag)
     }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
-  // 3. Zefania XML Detection: contains <XMLBIBLE> or <BIBLEBOOK>
-  else if (trimmed.includes('<XMLBIBLE') || trimmed.includes('<BIBLEBOOK')) {
-    const languageTag = resolveAliasLanguageTag(detectLanguageTag(trimmed))
+  if (/<usfx\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
     parsed = {
-      translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguageDisplay(trimmed),
-      languageTag: detectLanguageTag(trimmed),
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
+      verses: parseUsfx(trimmed, languageTag)
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
+  if (/<thml\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
+    parsed = {
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
+      verses: parseThml(trimmed, languageTag)
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
+  if (/<xmlbible\b/i.test(head) || /<biblebook\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
+    parsed = {
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
       verses: parseZefania(trimmed, languageTag)
     }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
-  // 4. OpenSong XML Detection: starts with xml and has <bible
-  else if (trimmed.includes('<bible') && !trimmed.includes('<BIBLEBOOK')) {
-    const languageTag = resolveAliasLanguageTag(detectLanguageTag(trimmed))
+  if (/<bible\b/i.test(head)) {
+    const rawTag = detectLanguageTag(trimmed)
+    const languageTag = resolveAliasLanguageTag(rawTag)
+    // Disambiguate Beblia/Holy-Bible-XML (<book>/<chapter>/<verse>) from OpenSong (<b>/<c>/<v>).
+    const isBeblia = /<(?:book|chapter|verse)\b/i.test(trimmed)
     parsed = {
-      translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguageDisplay(trimmed),
-      languageTag: detectLanguageTag(trimmed),
-      verses: parseOpenSong(trimmed, languageTag)
+      translationName: detectXmlTranslationName(trimmed, fileNameWithoutExt),
+      translationAbbreviation: detectXmlTranslationAbbreviation(trimmed, fileNameWithoutExt),
+      language: detectLanguageDisplay(trimmed, rawTag),
+      languageTag: rawTag,
+      verses: isBeblia ? parseBeblia(trimmed, languageTag) : parseOpenSong(trimmed, languageTag)
     }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
-  // 5. Fallback: Parse as USFM format
-  else if (trimmed.includes('\\id') || trimmed.includes('\\c') || trimmed.includes('\\v')) {
+
+  // 3. USFM / SFM
+  if (/\.(?:usfm|sfm)$/i.test(fileName) || /(?:^|\n)\\(?:id|c|v)\s+/.test(trimmed)) {
     parsed = {
       translationName: fileNameWithoutExt,
+      translationAbbreviation: fileNameWithoutExt,
       language: 'English',
       languageTag: null,
       verses: parseUsfm(trimmed, 'en')
     }
-  } else {
-    throw new Error('Unsupported Bible translation file format.')
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
 
-  if (!parsed || !parsed.verses || parsed.verses.length === 0) {
-    throw new Error(
-      'No verses could be parsed from the file. Please ensure the file is a valid, supported Bible format and contains readable scripture content.'
-    )
+  // 4. Markdown (check before tabular so prose commas never misroute `.md` files)
+  if (looksLikeMarkdown(trimmed, fileName)) {
+    parsed = {
+      translationName: fileNameWithoutExt,
+      translationAbbreviation: fileNameWithoutExt,
+      language: 'English',
+      languageTag: null,
+      verses: parseMarkdown(trimmed, 'en')
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
 
-  parsed.translationAbbreviation = detectTranslationAbbreviation(trimmed, fileNameWithoutExt)
+  // 5. Explicit CSV / TSV files
+  if (/\.(?:csv|tsv)$/i.test(fileName)) {
+    parsed = {
+      translationName: fileNameWithoutExt,
+      translationAbbreviation: fileNameWithoutExt,
+      language: 'English',
+      languageTag: null,
+      verses: parseTabularBible(trimmed, fileName, 'en')
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
 
-  return parsed
+  // 6. Verse-Per-Line (VPL) `.txt` (check before loose comma-counting so prose commas don't steal VPL)
+  if (looksLikeVpl(trimmed)) {
+    parsed = {
+      translationName: fileNameWithoutExt,
+      translationAbbreviation: fileNameWithoutExt,
+      language: 'English',
+      languageTag: null,
+      verses: parseVpl(trimmed, 'en')
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
+
+  // 7. Auto-detected tabular (`.txt` CSV/TSV without extension hint)
+  if (looksLikeTabular(trimmed, fileName)) {
+    parsed = {
+      translationName: fileNameWithoutExt,
+      translationAbbreviation: fileNameWithoutExt,
+      language: 'English',
+      languageTag: null,
+      verses: parseTabularBible(trimmed, fileName, 'en')
+    }
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
+  }
+
+  throw new Error('Unsupported Bible translation file format.')
 }
 
 /**
- * Helper to match book code/name to canonical number and standard name.
+ * Parse a raw Bible file Buffer (handles binary `.zip` multi-file bundles without UTF-8 corruption).
  */
-export function matchBook(identifier: string, languageTag = 'en'): MatchedBook | null {
-  const resolved = resolveBookAlias(identifier, languageTag)
-  if (!resolved) return null
-  return {
-    number: resolved.bookNumber,
-    name: resolved.displayName,
-    code: resolved.bookId
+export function parseBibleBuffer(buffer: Buffer, fileName: string): ParsedBible {
+  if (buffer.length > MAX_RAW_BIBLE_BYTES) {
+    throw new Error(`Bible file exceeds maximum supported size (${MAX_RAW_BIBLE_BYTES} bytes).`)
   }
-}
-
-function detectTranslationName(content: string, fallback: string): string {
-  // Try Zefania biblename attribute
-  let match = content.match(/<XMLBible\s+[^>]*?biblename=(["'])(.*?)\1/i)
-  if (match) return match[2].trim()
-
-  // Try title tag
-  match = content.match(/<title>([^<]+)<\/title>/i)
-  if (match) return match[1].trim()
-
-  // Try OpenSong: <bible translation="..."
-  match = content.match(/<bible[^>]*?translation=["']([^"']+)["']/i)
-  if (match) return match[1].trim()
-
-  // Try OSIS osisIDWork
-  match = content.match(/<osisText[^>]*?osisIDWork=["']([^"']+)["']/i)
-  if (match) return match[1].trim()
-
-  return fallback
-}
-
-function detectTranslationAbbreviation(content: string, fallback: string): string {
-  // Try Zefania <identifier>
-  let match = content.match(/<identifier(?:\s+[^>]*)?>([^<]+)<\/identifier>/i)
-  if (match) return match[1].trim().toUpperCase()
-
-  // Try Zefania XMLBible biblename if it's short (like ASV, KJV)
-  match = content.match(/<XMLBible\s+[^>]*?biblename=(["'])(.*?)\1/i)
-  if (match) {
-    const val = match[2].trim().toUpperCase()
-    if (val.length <= 8) return val
+  if (/\.zip$/i.test(fileName) || isZipMagic(buffer)) {
+    const fileNameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+    const parsed = parseBibleZip(buffer, fileName, parseBibleFile)
+    return finalizeParsedBible(parsed, fileNameWithoutExt)
   }
-
-  // Try OSIS osisIDWork
-  match = content.match(/<osisText[^>]*?osisIDWork=["']([^"']+)["']/i)
-  if (match) {
-    const val = match[1].trim().toUpperCase()
-    if (val.length <= 8) return val
-  }
-
-  // Try OpenSong translation attribute
-  match = content.match(/<bible[^>]*?translation=["']([^"']+)["']/i)
-  if (match) {
-    const val = match[1].trim().toUpperCase()
-    if (val.length <= 8) return val
-  }
-
-  return fallback
-}
-
-function detectLanguageTag(content: string): string | null {
-  let match = content.match(/xml:lang=["']([^"']+)["']/i)
-  if (match) {
-    return normalizeLanguageTag(match[1].trim())
-  }
-
-  match = content.match(/\slang=["']([^"']+)["']/i)
-  if (match) {
-    return normalizeLanguageTag(match[1].trim())
-  }
-
-  return null
-}
-
-function normalizeLanguageTag(tag: string): string | null {
-  const normalized = tag.trim().replace(/_/g, '-')
-  if (!normalized) {
-    return null
-  }
-  return normalized
-}
-
-function detectLanguageDisplay(content: string): string {
-  const tag = detectLanguageTag(content)
-  if (tag) {
-    try {
-      const display = new Intl.DisplayNames(['en'], { type: 'language' }).of(tag.split('-')[0])
-      if (display) {
-        return display
-      }
-    } catch {
-      return tag
-    }
-    return tag
-  }
-
-  return 'English'
-}
-
-/**
- * OpenSong Parser
- */
-function parseOpenSong(xmlContent: string, languageTag: string): ParsedVerse[] {
-  const verses: ParsedVerse[] = []
-
-  // Extract book tags: <b n="Genesis"> ... </b>
-  const bookRegex = /<b\s+n="([^"]+)">([\s\S]*?)<\/b>/gi
-  const chapterRegex = /<c\s+n="([0-9]+)">([\s\S]*?)<\/c>/gi
-  const verseRegex = /<v\s+n="([0-9]+)">([^<]*)<\/v>/gi
-
-  let bookMatch
-  let sequenceBookNumber = 0
-
-  while ((bookMatch = bookRegex.exec(xmlContent)) !== null) {
-    sequenceBookNumber++
-    const rawBookName = bookMatch[1]
-    const matchedBook = matchBook(rawBookName, languageTag)
-    const bookNum = matchedBook ? matchedBook.number : sequenceBookNumber
-    const bookName = matchedBook ? matchedBook.name : rawBookName
-
-    const bookContent = bookMatch[2]
-    let chapterMatch
-
-    while ((chapterMatch = chapterRegex.exec(bookContent)) !== null) {
-      const chapterNum = parseInt(chapterMatch[1], 10) || 0
-      const chapterContent = chapterMatch[2]
-
-      let verseMatch
-      while ((verseMatch = verseRegex.exec(chapterContent)) !== null) {
-        const verseNum = parseInt(verseMatch[1], 10) || 0
-        const text = decodeHtmlEntities(verseMatch[2].trim())
-
-        if (bookNum > 0 && chapterNum > 0 && verseNum > 0) {
-          verses.push({
-            bookNumber: bookNum,
-            bookName,
-            chapter: chapterNum,
-            verse: verseNum,
-            text
-          })
-        }
-      }
-    }
-  }
-
-  return verses
-}
-
-/**
- * Zefania Parser
- */
-function parseZefania(xmlContent: string, languageTag: string): ParsedVerse[] {
-  const verses: ParsedVerse[] = []
-
-  const bookRegex = /<BIBLEBOOK\s+([^>]*?)>([\s\S]*?)<\/BIBLEBOOK>/gi
-  const chapterRegex = /<CHAPTER\s+([^>]*?)>([\s\S]*?)<\/CHAPTER>/gi
-  const verseRegex = /<VERS\s+([^>]*?)>([^<]*)<\/VERS>/gi
-
-  let bookMatch
-  while ((bookMatch = bookRegex.exec(xmlContent)) !== null) {
-    const bookAttrs = bookMatch[1]
-    const bookContent = bookMatch[2]
-
-    const numMatch = bookAttrs.match(/bnumber=["']([0-9]+)["']/i)
-    const nameMatch = bookAttrs.match(/bname=["']([^"']+)["']/i)
-
-    if (!numMatch) continue
-
-    const rawBookNumber = parseInt(numMatch[1], 10)
-    const rawBookName = nameMatch ? nameMatch[1] : `Book ${rawBookNumber}`
-
-    const matchedBook =
-      matchBook(rawBookName, languageTag) || matchBook(String(rawBookNumber), languageTag)
-    const bookNum = matchedBook ? matchedBook.number : rawBookNumber
-    const bookName = matchedBook ? matchedBook.name : rawBookName
-
-    let chapterMatch
-    while ((chapterMatch = chapterRegex.exec(bookContent)) !== null) {
-      const chapterAttrs = chapterMatch[1]
-      const chapterContent = chapterMatch[2]
-
-      const chNumMatch = chapterAttrs.match(/cnumber=["']([0-9]+)["']/i)
-      if (!chNumMatch) continue
-
-      const chapterNum = parseInt(chNumMatch[1], 10) || 0
-
-      let verseMatch
-      while ((verseMatch = verseRegex.exec(chapterContent)) !== null) {
-        const verseAttrs = verseMatch[1]
-        const verseText = verseMatch[2]
-
-        const vNumMatch = verseAttrs.match(/vnumber=["']([0-9]+)["']/i)
-        if (!vNumMatch) continue
-
-        const verseNum = parseInt(vNumMatch[1], 10) || 0
-        const text = decodeHtmlEntities(verseText.trim())
-
-        if (bookNum > 0 && chapterNum > 0 && verseNum > 0) {
-          verses.push({
-            bookNumber: bookNum,
-            bookName,
-            chapter: chapterNum,
-            verse: verseNum,
-            text
-          })
-        }
-      }
-    }
-  }
-
-  return verses
-}
-
-/**
- * OSIS Parser
- */
-function parseOsis(xmlContent: string, languageTag: string): ParsedVerse[] {
-  const verses: ParsedVerse[] = []
-
-  // Regex to match book segments
-  const bookRegex = /<div[^>]*?type="book"[^>]*?osisID="([^"]+)"[^>]*?>([\s\S]*?)<\/div>/gi
-  const chapterRegex =
-    /<chapter[^>]*?osisID="[^"]+\.([0-9]+)"[^>]*?>([\s\S]*?)(?=<chapter|<\/div>|$)/gi
-  const verseRegex =
-    /<verse[^>]*?osisID="[^"]+\.[0-9]+\.([0-9]+)"[^>]*?>([\s\S]*?)(?=<verse|<\/chapter>|$)/gi
-
-  let bookMatch
-  let sequenceBookNumber = 0
-
-  while ((bookMatch = bookRegex.exec(xmlContent)) !== null) {
-    sequenceBookNumber++
-    const osisBookCode = bookMatch[1]
-    const matchedBook = matchBook(osisBookCode, languageTag)
-    const bookNum = matchedBook ? matchedBook.number : sequenceBookNumber
-    const bookName = matchedBook ? matchedBook.name : osisBookCode
-
-    const bookContent = bookMatch[2]
-    let chapterMatch
-
-    while ((chapterMatch = chapterRegex.exec(bookContent)) !== null) {
-      const chapterNum = parseInt(chapterMatch[1], 10) || 0
-      const chapterContent = chapterMatch[2]
-
-      let verseMatch
-      while ((verseMatch = verseRegex.exec(chapterContent)) !== null) {
-        const verseNum = parseInt(verseMatch[1], 10) || 0
-        // Clean out child XML tags inside verse text
-        const rawText = verseMatch[2].replace(/<[^>]*>/g, '').trim()
-        const text = decodeHtmlEntities(rawText)
-
-        if (bookNum > 0 && chapterNum > 0 && verseNum > 0) {
-          verses.push({
-            bookNumber: bookNum,
-            bookName,
-            chapter: chapterNum,
-            verse: verseNum,
-            text
-          })
-        }
-      }
-    }
-  }
-
-  return verses
-}
-
-/**
- * USX Parser
- */
-function parseUsx(xmlContent: string, languageTag: string): ParsedVerse[] {
-  const verses: ParsedVerse[] = []
-  const tokens = xmlContent.split(/(<book|<chapter|<verse)/g)
-
-  let currentBookInfo: MatchedBook | { number: number; name: string } | null = null
-  let currentChapter = 0
-  let sequenceBookNumber = 0
-
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i]
-    if (tok === '<book') {
-      currentChapter = 0
-      currentBookInfo = null
-      const match = tokens[i + 1]?.match(/code="([^"]+)"/)
-      if (match) {
-        sequenceBookNumber++
-        const code = match[1]
-        currentBookInfo = matchBook(code, languageTag) || { number: sequenceBookNumber, name: code }
-      }
-    } else if (tok === '<chapter') {
-      const match = tokens[i + 1]?.match(/number="([0-9]+)"/)
-      if (match) {
-        currentChapter = parseInt(match[1], 10) || 0
-      }
-    } else if (tok === '<verse') {
-      // USX 3 places sid after style, and XML attributes are unordered.
-      // End-of-verse markers have eid but no number.
-      const content = tokens[i + 1] ?? ''
-      const end = content.indexOf('>')
-      if (end < 0) continue
-      const attributes = content.slice(0, end)
-      const verseMatch = attributes.match(/\bnumber=["']([0-9]+)["']/)
-      if (verseMatch && currentBookInfo && currentChapter > 0) {
-        const verseNum = Number(verseMatch[1])
-        const rawText = content
-          .slice(end + 1)
-          .replace(/<note\b[^>]*>[\s\S]*?<\/note>/gi, '')
-          .replace(/<[^>]*>/g, '')
-          .trim()
-        const text = decodeHtmlEntities(rawText)
-
-        if (currentBookInfo.number > 0 && currentChapter > 0 && verseNum > 0) {
-          verses.push({
-            bookNumber: currentBookInfo.number,
-            bookName: currentBookInfo.name,
-            chapter: currentChapter,
-            verse: verseNum,
-            text
-          })
-        }
-      }
-    }
-  }
-
-  return verses
-}
-
-/**
- * USFM Parser
- */
-function parseUsfm(content: string, languageTag: string): ParsedVerse[] {
-  const lines = content.replace(/\r\n/g, '\n').split('\n')
-  const verses: ParsedVerse[] = []
-
-  let currentBookNumber = 0
-  let currentBookName = ''
-  let currentChapter = 0
-  let sequenceBookNumber = 0
-
-  for (let line of lines) {
-    line = line.trim()
-    if (!line) continue
-
-    if (line.startsWith('\\id ')) {
-      currentChapter = 0
-      sequenceBookNumber++
-      const code = line.split(/\s+/)[1]
-      const matched = matchBook(code, languageTag)
-      if (matched) {
-        currentBookNumber = matched.number
-        currentBookName = matched.name
-      } else {
-        currentBookNumber = sequenceBookNumber
-        currentBookName = code
-      }
-    } else if (line.startsWith('\\c ')) {
-      const parts = line.split(/\s+/)
-      currentChapter = parseInt(parts[1], 10) || 0
-    } else if (line.startsWith('\\v ')) {
-      const firstSpace = line.indexOf(' ', 3)
-      if (firstSpace !== -1) {
-        const verseStr = line.substring(3, firstSpace).trim()
-        const verseNum = parseInt(verseStr, 10) || 0
-        const text = line.substring(firstSpace + 1).trim()
-
-        // Strip other USFM markers like \add, \f, etc.
-        const cleanedText = text.replace(/\\\w+\*?/g, '').trim()
-
-        if (currentBookNumber > 0 && currentChapter > 0 && verseNum > 0) {
-          verses.push({
-            bookNumber: currentBookNumber,
-            bookName: currentBookName,
-            chapter: currentChapter,
-            verse: verseNum,
-            text: cleanedText
-          })
-        }
-      }
-    }
-  }
-
-  return verses
+  return parseBibleFile(buffer.toString('utf-8'), fileName)
 }
