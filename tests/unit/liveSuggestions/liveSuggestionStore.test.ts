@@ -129,6 +129,144 @@ describe('liveSuggestionStore', () => {
     })
   })
 
+  describe('chapter grace period', () => {
+    const store = useLiveSuggestionStore.getState()
+    function reference(id: string, inferred = false) {
+      const result = searchResult(id, 0.08)
+      result.data.candidates[0].sources = ['reference']
+      return {
+        success: true,
+        data: {
+          ...result.data,
+          partial: { semantic: false, semanticOutcome: 'reference_resolved' },
+          chapterFallbackIds: inferred ? [id] : []
+        }
+      }
+    }
+    const speak = async (text: string, previous = '', provisional = '') => {
+      const base = snapshotWithCommitted(text)
+      store.ingestSnapshot({
+        ...base,
+        policyId: 'streaming-direct',
+        display: { committedText: text, provisionalTail: provisional },
+        revision: provisional ? null : { previousCommitted: previous, committedText: text }
+      })
+      await jest.advanceTimersByTimeAsync(0)
+    }
+    const cards = () => useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)
+    beforeEach(() => {
+      jest.useFakeTimers()
+      store.setEnabled(true)
+      mockHydrateCanonicalRefs.mockImplementation(
+        async (_, refs: { canonicalVerseId: string }[]) => ({
+          success: true,
+          data: refs.map((r) => hydratedRef(r.canonicalVerseId, 'Text'))
+        })
+      )
+    })
+    afterEach(() => {
+      store.setEnabled(false)
+      jest.useRealTimers()
+    })
+
+    it('holds Psalm 23 until the original deadline across partial and final, then uses normal Recent expiry', async () => {
+      mockRetrievalSearch.mockResolvedValue(reference('PSA.23.1', true))
+      await speak('', '', 'Psalm 23')
+      await jest.advanceTimersByTimeAsync(1000)
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(1999)
+      expect(cards()).toEqual([])
+      expect(mockHydrateCanonicalRefs).not.toHaveBeenCalled()
+      await jest.advanceTimersByTimeAsync(1)
+      expect(cards()).toEqual(['PSA.23.1'])
+      await jest.advanceTimersByTimeAsync(10001)
+      expect(useLiveSuggestionStore.getState().recentCards[0]?.canonicalVerseId).toBe('PSA.23.1')
+    })
+    it.each(['John chapter 3', 'John 3'])(
+      'anchors split %s and cancels before a slow verse response',
+      async (first) => {
+        let finish!: (value: ReturnType<typeof reference>) => void
+        mockRetrievalSearch
+          .mockResolvedValueOnce(reference('JHN.3.1', true))
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finish = resolve
+              })
+          )
+        await speak(first)
+        await jest.advanceTimersByTimeAsync(1200)
+        await speak(first, first, 'verse 16')
+        expect(mockRetrievalSearch.mock.calls[1][0]).toBe(first + ' verse 16')
+        await jest.advanceTimersByTimeAsync(2000)
+        expect(cards()).toEqual([])
+        finish(reference('JHN.3.16'))
+        await jest.advanceTimersByTimeAsync(0)
+        expect(cards()).toEqual(['JHN.3.16'])
+        expect(useLiveSuggestionStore.getState().recentCards).toEqual([])
+      }
+    )
+    it('replaces the pending chapter with a new deadline', async () => {
+      mockRetrievalSearch
+        .mockResolvedValueOnce(reference('PSA.23.1', true))
+        .mockResolvedValue(reference('ROM.8.1', true))
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(1000)
+      await speak('Psalm 23 Romans 8', 'Psalm 23')
+      await jest.advanceTimersByTimeAsync(2999)
+      expect(cards()).toEqual([])
+      await jest.advanceTimersByTimeAsync(1)
+      expect(cards()).toEqual(['ROM.8.1'])
+    })
+    it('retains the chapter deadline through unrelated speech', async () => {
+      mockRetrievalSearch.mockResolvedValueOnce(reference('PSA.23.1', true)).mockResolvedValue({
+        success: true,
+        data: { candidates: [], partial: { semantic: false } }
+      })
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(1300)
+      await speak('Psalm 23 let us turn there together', 'Psalm 23')
+      expect(mockRetrievalSearch).toHaveBeenCalledTimes(2)
+      await jest.advanceTimersByTimeAsync(1700)
+      expect(cards()).toEqual(['PSA.23.1'])
+    })
+    it('keeps only the latest citation in a chapter-only batch', async () => {
+      const first = reference('PSA.23.1', true)
+      first.data.candidates.push(reference('ROM.8.1', true).data.candidates[0])
+      first.data.chapterFallbackIds.push('ROM.8.1')
+      mockRetrievalSearch.mockResolvedValue(first)
+      await speak('Psalm 23 then Romans 8')
+      await jest.advanceTimersByTimeAsync(3000)
+      expect(cards()).toEqual(['ROM.8.1'])
+    })
+    it('supersedes Romans 8 with Ephesians 6:10 after a second', async () => {
+      mockRetrievalSearch
+        .mockResolvedValueOnce(reference('ROM.8.1', true))
+        .mockResolvedValue(reference('EPH.6.10'))
+      await speak('Romans 8')
+      await jest.advanceTimersByTimeAsync(1000)
+      await speak('Romans 8 Ephesians 6:10', 'Romans 8')
+      expect(cards()).toEqual(['EPH.6.10'])
+      await jest.advanceTimersByTimeAsync(3000)
+      expect(cards()).toEqual(['EPH.6.10'])
+      expect(useLiveSuggestionStore.getState().recentCards).toEqual([])
+    })
+    it('shows an explicit verse one immediately', async () => {
+      mockRetrievalSearch.mockResolvedValue(reference('JHN.3.1'))
+      await speak('John chapter 3 verse 1')
+      expect(cards()).toEqual(['JHN.3.1'])
+    })
+    it.each(['reset', 'disable', 'empty'])('cancels on %s', async (action) => {
+      mockRetrievalSearch.mockResolvedValue(reference('PSA.23.1', true))
+      await speak('Psalm 23')
+      if (action === 'reset') store.reset()
+      else if (action === 'disable') store.setEnabled(false)
+      else await speak('')
+      await jest.advanceTimersByTimeAsync(4000)
+      expect(mockHydrateCanonicalRefs).not.toHaveBeenCalled()
+      expect(cards()).toEqual([])
+    })
+  })
   it('invokes retrieval with live surface profile', async () => {
     mockRetrievalSearch.mockResolvedValue(searchResult('JHN.3.16', 0.08))
     mockHydrateCanonicalRefs.mockResolvedValue({

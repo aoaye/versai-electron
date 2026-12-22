@@ -60,6 +60,8 @@ export interface RetrievalSearchResult {
   query: string
   profileVersion: string
   surface: RetrievalSurface
+  /** Live references whose first verse was inferred from a bare chapter. */
+  chapterFallbackIds?: string[]
   candidates: RetrievalCandidate[]
   partial: SemanticPartialState
   fusionDebug?: RetrievalFusionDebug

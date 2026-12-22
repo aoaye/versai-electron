@@ -90,6 +90,37 @@ describe('fusion', () => {
     )
   })
 
+  it('marks only inferred live chapter starts with the installed alias parser', async () => {
+    createTestDatabase({ seedCanonical: true })
+    try {
+      const engine = createRetrievalEngine({
+        profileFor: () => V1_LIVE_RETRIEVAL_PROFILE,
+        parse: parseScriptureReferenceQuery,
+        parseEmbedded: parseEmbeddedScriptureReferences,
+        lexicalSearch: () => [],
+        semanticSearch: async () => [],
+        getOrdinal: () => 1
+      })
+      for (const [query, id] of [
+        ['Psalm 23', 'PSA.23.1'],
+        ['John 3', 'JHN.3.1'],
+        ['Turn to John chapter three', 'JHN.3.1']
+      ]) {
+        expect((await engine.search({ surface: 'live', query })).chapterFallbackIds).toEqual([id])
+        expect(
+          (await engine.search({ surface: 'manual', query })).chapterFallbackIds
+        ).toBeUndefined()
+      }
+      for (const query of ['John 3:1', 'John chapter three verse one', 'Jude 1', 'John 3:1-3']) {
+        const result = await engine.search({ surface: 'live', query })
+        expect(result.candidates).not.toHaveLength(0)
+        expect(result.chapterFallbackIds).toBeUndefined()
+      }
+    } finally {
+      closeActiveTestDatabase()
+    }
+  })
+
   it('keeps multiple named references in speech distinct with the installed alias parser', async () => {
     createTestDatabase({ seedCanonical: true })
     try {

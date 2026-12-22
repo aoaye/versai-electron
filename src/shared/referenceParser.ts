@@ -401,7 +401,7 @@ export function parseEmbeddedSpokenReferences(
     const ids = canonicalIdsFor(parsed, extracted.book.bookId, true)
     if (ids.length === 0) continue
 
-    const key = ids.join(',')
+    const key = (parsed.some((segment) => segment.start == null) ? 'chapter:' : '') + ids.join(',')
     if (!seen.has(key)) {
       seen.add(key)
       results.push({

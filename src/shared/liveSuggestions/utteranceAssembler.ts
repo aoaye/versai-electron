@@ -1,3 +1,4 @@
+import { DEFAULT_BOOK_NAMES } from '../englishBookNames'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import { segmentSentences } from '../textSegmenter'
 import {
@@ -67,7 +68,8 @@ const SPOKEN_NUMBER_WORDS =
   'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty'
 
 const PROVISIONAL_REFERENCE_CUE_RE = new RegExp(
-  `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
+  `\\b(?:${DEFAULT_BOOK_NAMES.join('|')}|Psalm)\\s+[1-9]\\b|` +
+    `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{2,}\\.?\\s+(?:\\d+\\s*:\\s*\\d+|\\d+\\s+\\d+|\\d{2,4}\\b)|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{3,}\\s+(?:${SPOKEN_NUMBER_WORDS})\\s+(?:${SPOKEN_NUMBER_WORDS})\\b`,
   'i'
@@ -275,7 +277,11 @@ export class UtteranceAssembler {
     this.queryOriginCommittedLength = nextQueryOriginCommittedLength
 
     let subQueries: string[] | undefined
+    const orphan =
+      snapshot.policyId === 'streaming-direct' &&
+      ORPHAN_VERSE_CONTINUATION_RE.test(bounded.queryText)
     const shouldExtractSubQueries =
+      orphan ||
       (hadRevision && committedChanged) ||
       bounded.truncationReason === 'max_words' ||
       bounded.truncationReason === 'max_chars'
@@ -308,7 +314,6 @@ export class UtteranceAssembler {
         })
         if (
           snapshot.policyId === 'streaming-direct' &&
-          committedChanged &&
           ORPHAN_VERSE_CONTINUATION_RE.test(unsearchedSpan) &&
           scanOrigin > 0 &&
           extracted.length > 0

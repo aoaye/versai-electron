@@ -1,3 +1,4 @@
+import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useEffect, useRef } from 'react'
 import { isAutomationEnabled } from '../../../shared/liveSuggestions/automation'
 import { useLiveSuggestionStore } from '../stores/liveSuggestionStore'
@@ -17,18 +18,24 @@ export function useLiveSuggestions(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const automationLevel = useSettingsStore((s) => s.automationLevel)
   const snapshot = useStabilizedTranscript()
+  const captureActive = useAudioCaptureStore(
+    (s) => s.isCapturing && s.transcriptionPhase !== 'error'
+  )
+  const lastSnapshot = useRef(snapshot)
+
   const selectionKey = useScriptureStore((s) => JSON.stringify(s.selection.segments))
   const setEnabled = useLiveSuggestionStore((s) => s.setEnabled)
   const ingestSnapshot = useLiveSuggestionStore((s) => s.ingestSnapshot)
   const reset = useLiveSuggestionStore((s) => s.reset)
   const reanchor = useLiveSuggestionStore((s) => s.reanchor)
   const lastSelectionKey = useRef(selectionKey)
+  useEffect(() => () => setEnabled(false), [setEnabled])
 
   useEffect(() => {
     const enabled = audioCaptureEnabled && isAutomationEnabled(automationLevel, 'suggestions')
     setEnabled(enabled)
-    if (!enabled) reset()
-  }, [audioCaptureEnabled, automationLevel, reset, setEnabled])
+    if (!enabled || !captureActive) reset()
+  }, [audioCaptureEnabled, automationLevel, captureActive, reset, setEnabled])
 
   useEffect(() => {
     if (lastSelectionKey.current === selectionKey) return
@@ -38,7 +45,9 @@ export function useLiveSuggestions(): void {
   }, [audioCaptureEnabled, automationLevel, reanchor, selectionKey])
 
   useEffect(() => {
-    if (!audioCaptureEnabled || !isAutomationEnabled(automationLevel, 'suggestions')) return
-    ingestSnapshot(snapshot)
-  }, [audioCaptureEnabled, automationLevel, ingestSnapshot, snapshot])
+    if (lastSnapshot.current === snapshot) return
+    lastSnapshot.current = snapshot
+    if (captureActive && audioCaptureEnabled && isAutomationEnabled(automationLevel, 'suggestions'))
+      ingestSnapshot(snapshot)
+  }, [audioCaptureEnabled, automationLevel, captureActive, ingestSnapshot, snapshot])
 }

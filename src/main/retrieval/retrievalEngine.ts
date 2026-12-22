@@ -1,3 +1,4 @@
+import { formatCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
 import {
   incidentalShortVerseIds,
   inspectLiveWording,
@@ -413,9 +414,22 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 
       const parsed = deps.parse(query, options.languageTag, 'auto')
       let rawRefIds = parsed.ok ? parsed.value.canonicalIds : []
+      const chapterFallbacks = new Set<string>()
       if (rawRefIds.length === 0 && deps.parseEmbedded) {
         const embedded = deps.parseEmbedded(query, options.languageTag)
         rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
+        if (surface === 'live') {
+          const explicitStarts = new Set<string>()
+          for (const { bookId, segments } of embedded) {
+            if (!bookId) continue
+            for (const { chapter, start } of segments) {
+              const id = formatCanonicalVerseId(bookId, chapter, 1)
+              if (start == null) chapterFallbacks.add(id)
+              else if (start === 1) explicitStarts.add(id)
+            }
+          }
+          for (const id of explicitStarts) chapterFallbacks.delete(id)
+        }
       }
       // A current explicit citation takes precedence over a mention, denial, or
       // ambiguous quotation elsewhere in the utterance. Historical citations
@@ -492,6 +506,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
           profileVersion: profile.version,
           surface,
           candidates: passages.slice(0, limit),
+          ...(chapterFallbacks.size ? { chapterFallbackIds: [...chapterFallbacks] } : {}),
           partial: { semantic: false, semanticOutcome: 'reference_resolved' },
           ...(options.includeFusionDebug
             ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) }
