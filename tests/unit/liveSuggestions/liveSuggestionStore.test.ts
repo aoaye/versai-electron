@@ -193,7 +193,7 @@ describe('liveSuggestionStore', () => {
       await jest.advanceTimersByTimeAsync(10001)
       expect(useLiveSuggestionStore.getState().recentCards[0]?.canonicalVerseId).toBe('PSA.23.1')
     })
-    it.each(['John chapter 3', 'John 3'])(
+    it.each(['John chapter 3', 'John 3', 'John three'])(
       'anchors split %s and cancels before a slow verse response',
       async (first) => {
         let finish!: (value: ReturnType<typeof reference>) => void
@@ -261,6 +261,33 @@ describe('liveSuggestionStore', () => {
       await jest.advanceTimersByTimeAsync(3000)
       expect(cards()).toEqual(['EPH.6.10'])
       expect(useLiveSuggestionStore.getState().recentCards).toEqual([])
+    })
+    it('drops the old translation when it changes during delayed hydration', async () => {
+      let finish!: (value: unknown) => void
+      mockRetrievalSearch.mockResolvedValue(reference('PSA.23.1', true))
+      mockHydrateCanonicalRefs.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          })
+      )
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(3000)
+      useSettingsStore.setState({ primaryTranslationId: 'WEB' })
+      finish({ success: true, data: [hydratedRef('PSA.23.1', 'Old translation')] })
+      await jest.advanceTimersByTimeAsync(0)
+      expect(cards()).toEqual([])
+    })
+    it('rejects malformed chapter metadata', async () => {
+      const result = reference('PSA.23.1', true)
+      mockRetrievalSearch.mockResolvedValue({
+        success: true,
+        data: { ...result.data, chapterFallbackIds: 'PSA.23.1' }
+      })
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(3000)
+      expect(mockHydrateCanonicalRefs).not.toHaveBeenCalled()
+      expect(cards()).toEqual([])
     })
     it('shows an explicit verse one immediately', async () => {
       mockRetrievalSearch.mockResolvedValue(reference('JHN.3.1'))

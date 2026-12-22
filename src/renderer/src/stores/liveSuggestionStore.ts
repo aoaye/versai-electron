@@ -174,6 +174,12 @@ async function runLiveSearch(
       continue
     }
 
+    const fallbacks = res.data.chapterFallbackIds ?? []
+    if (!Array.isArray(fallbacks) || !fallbacks.every((id) => typeof id === 'string')) {
+      lastErrorMessage = 'Invalid chapter information.'
+      continue
+    }
+    const fallbackIds = new Set(fallbacks)
     succeededCount += 1
     if (res.data.fusionDebug) lastFusion = res.data.fusionDebug
     if (res.data.partial.semantic) combinedPartialSemantic = true
@@ -206,7 +212,7 @@ async function runLiveSearch(
         const id = candidate.canonicalVerseId
         referenceResolvedIds.add(id)
         lastReference = id
-        if (res.data.chapterFallbackIds?.includes(id)) inferred.add(id)
+        if (fallbackIds.has(id)) inferred.add(id)
         else explicit.add(id)
       }
       const prev = mergedById.get(candidate.canonicalVerseId)
@@ -305,6 +311,9 @@ async function runLiveSearch(
       }))
     )
     if (generation !== searchGeneration) {
+      return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
+    }
+    if (translationId !== useSettingsStore.getState().primaryTranslationId) {
       return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
     }
     if (!hydrate.success || !hydrate.data) {

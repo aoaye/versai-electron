@@ -136,6 +136,7 @@ export function registerTranscriptionHandlers(): void {
   void host
     .setCustomVocabulary(customHotwordCanonicals(initialHotwords.entries))
     .catch((err) => console.warn('[transcription] failed to hydrate custom hotwords', err))
+  host.onCapturePaused(() => broadcastStabilized(stabilizer.getSnapshot()))
   host.onStatus((status) => {
     const main = getMainWindow()
     if (main && !main.isDestroyed()) main.webContents.send('transcription:status', status)

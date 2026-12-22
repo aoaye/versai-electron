@@ -2,6 +2,7 @@ import { listAsrPacks } from '../../../src/main/transcription/packInstaller'
 import { ipcMain } from 'electron'
 import { registerTranscriptionHandlers } from '../../../src/main/ipc/handlers/transcription'
 import {
+  getTranscriptionHost,
   setTranscriptionHostForTests,
   TranscriptionHost
 } from '../../../src/main/transcription/transcriptionHost'
@@ -84,6 +85,18 @@ describe('transcription IPC handlers', () => {
   afterEach(() => {
     setTranscriptionHostForTests(null)
     setTranscriptStabilizerForTests(null)
+  })
+
+  it('broadcasts the empty stabilized snapshot when worship capture pauses transcription', () => {
+    const host = getTranscriptionHost()
+    host.setCapturePaused(true)
+    expect(getMainWindow()?.webContents.send).toHaveBeenCalledWith(
+      'transcription:stabilized',
+      expect.objectContaining({
+        retrieval: { committedText: '' },
+        display: { committedText: '', provisionalTail: '' }
+      })
+    )
   })
 
   it('starts and reports status for the operator window', async () => {

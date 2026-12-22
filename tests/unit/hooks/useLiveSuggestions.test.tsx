@@ -8,7 +8,7 @@ import {
   type StabilizedTranscriptSnapshot
 } from '../../../src/shared/transcriptStabilization'
 
-it.each(['disconnect', 'pause', 'unmount', 'error'])(
+it.each(['disconnect', 'pause', 'unmount', 'error', 'idle', 'loading'])(
   'drops the pending chapter on %s and does not replay the stopped snapshot',
   async (reason) => {
     jest.useFakeTimers()
@@ -54,7 +54,8 @@ it.each(['disconnect', 'pause', 'unmount', 'error'])(
       await act(async () => {
         if (reason === 'disconnect') useAudioCaptureStore.setState({ isCapturing: false })
         if (reason === 'pause') useSettingsStore.setState({ audioCaptureEnabled: false })
-        if (reason === 'error') useAudioCaptureStore.setState({ transcriptionPhase: 'error' })
+        if (reason === 'error' || reason === 'idle' || reason === 'loading')
+          useAudioCaptureStore.setState({ transcriptionPhase: reason })
         if (reason === 'unmount') hook.unmount()
       })
       await act(async () => {

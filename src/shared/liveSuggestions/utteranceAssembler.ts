@@ -68,7 +68,7 @@ const SPOKEN_NUMBER_WORDS =
   'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty'
 
 const PROVISIONAL_REFERENCE_CUE_RE = new RegExp(
-  `\\b(?:${DEFAULT_BOOK_NAMES.join('|')}|Psalm)\\s+[1-9]\\b|` +
+  `\\b(?:${DEFAULT_BOOK_NAMES.join('|')}|Psalm)\\s+(?:[1-9]|${SPOKEN_NUMBER_WORDS})\\b|` +
     `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{2,}\\.?\\s+(?:\\d+\\s*:\\s*\\d+|\\d+\\s+\\d+|\\d{2,4}\\b)|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{3,}\\s+(?:${SPOKEN_NUMBER_WORDS})\\s+(?:${SPOKEN_NUMBER_WORDS})\\b`,

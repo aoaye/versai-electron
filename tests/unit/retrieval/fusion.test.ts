@@ -1,3 +1,4 @@
+import { getCanonicalVerse } from '../../../src/db/repositories/canonRepository'
 import {
   parseEmbeddedScriptureReferences,
   parseScriptureReferenceQuery
@@ -99,11 +100,26 @@ describe('fusion', () => {
         parseEmbedded: parseEmbeddedScriptureReferences,
         lexicalSearch: () => [],
         semanticSearch: async () => [],
-        getOrdinal: () => 1
+        getOrdinal: (id) => getCanonicalVerse(id)?.ordinal ?? null
       })
+      const repeated = await engine.search({
+        surface: 'live',
+        query: 'Psalm 23 then Romans 8 then Psalm 23'
+      })
+      expect(repeated.candidates.map((c) => c.canonicalVerseId)).toEqual(['ROM.8.1', 'PSA.23.1'])
+      const adjacent = await engine.search({ surface: 'live', query: 'John 3 then John 3 verse 2' })
+      expect(adjacent.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+        ['JHN.3.2', 'JHN.3.2']
+      ])
+      expect(adjacent.chapterFallbackIds).toBeUndefined()
+      const mixed = await engine.search({ surface: 'live', query: 'John 99 then Psalm 23' })
+      expect(mixed.chapterFallbackIds).toContain('PSA.23.1')
+      expect(mixed.candidates.some((c) => c.canonicalVerseId === 'PSA.23.1')).toBe(true)
       for (const [query, id] of [
         ['Psalm 23', 'PSA.23.1'],
         ['John 3', 'JHN.3.1'],
+        ['John three', 'JHN.3.1'],
+        ['1 John 3', '1JN.3.1'],
         ['Turn to John chapter three', 'JHN.3.1']
       ]) {
         expect((await engine.search({ surface: 'live', query })).chapterFallbackIds).toEqual([id])

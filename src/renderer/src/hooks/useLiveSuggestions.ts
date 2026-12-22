@@ -19,7 +19,7 @@ export function useLiveSuggestions(): void {
   const automationLevel = useSettingsStore((s) => s.automationLevel)
   const snapshot = useStabilizedTranscript()
   const captureActive = useAudioCaptureStore(
-    (s) => s.isCapturing && s.transcriptionPhase !== 'error'
+    (s) => s.isCapturing && s.transcriptionPhase === 'running'
   )
   const lastSnapshot = useRef(snapshot)
 

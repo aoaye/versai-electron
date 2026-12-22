@@ -420,15 +420,23 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
         if (surface === 'live') {
           const explicitStarts = new Set<string>()
+          const namedChapters = new Set<string>()
           for (const { bookId, segments } of embedded) {
             if (!bookId) continue
             for (const { chapter, start } of segments) {
               const id = formatCanonicalVerseId(bookId, chapter, 1)
               if (start == null) chapterFallbacks.add(id)
-              else if (start === 1) explicitStarts.add(id)
+              else {
+                namedChapters.add(id)
+                if (start === 1) explicitStarts.add(id)
+              }
             }
           }
+          // Resolve superseded defaults before adjacent verses can be fused into
+          // a range. Explicit verse one must survive even if it shares the ID.
           for (const id of explicitStarts) chapterFallbacks.delete(id)
+          rawRefIds = rawRefIds.filter((id) => !chapterFallbacks.has(id) || !namedChapters.has(id))
+          for (const id of namedChapters) chapterFallbacks.delete(id)
         }
       }
       // A current explicit citation takes precedence over a mention, denial, or
@@ -514,6 +522,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
       const validRefIds = resolveReferenceCanonicalIds(rawRefIds, deps.getOrdinal)
+      const validChapterFallbacks = validRefIds.filter((id) => chapterFallbacks.has(id))
       const referenceHits =
         validRefIds.length > 0 ? sourceHitsFromCanonicalIds('reference', validRefIds) : []
 
@@ -607,6 +616,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         profileVersion: profile.version,
         surface,
         candidates: finalCandidates.slice(0, limit),
+        ...(validChapterFallbacks.length ? { chapterFallbackIds: validChapterFallbacks } : {}),
         partial: {
           semantic: semanticOutcome !== 'included',
           semanticOutcome
