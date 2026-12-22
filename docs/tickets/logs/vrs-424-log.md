@@ -1,0 +1,73 @@
+# VRS-424 Log — Log non-Agenda live songs and bind live lyric tracking
+
+## Design Review
+
+**Date:** 2026-12-22
+**Reviewer:** Independent `research` subagent (`62d3eacf-318b-4c7d-a4e3-4009c9520564`)
+**Verdict:** Proceed, but **split the ticket** and correct the ticket text first (see Scope).
+
+**Evidence caveat:** The reviewer read the ticket, `serviceEventInstrumentation.ts`, `lyricTrackingLiveBind.ts`, `serviceStartPromptStore.ts`, `presentationStore.ts` (L100-260), `documentPresentationBridge.ts` (L1-90), the lyric coordinator VAD code and the `serviceEvents.ts` schemas. It only grepped `SlideEditor`, `LyricFollowPanel`, `liveLog.ts` and `recapAndExports.ts`, and read no test bodies. Items marked (unverified) must be confirmed during implementation.
+
+### 1. Blast radius
+
+- `presentationStore.goLive` (L107-139): the ticket cites `presentPreview` at L135, but the code is `goLive`. L135 is `nextLiveId: activeServiceId || previousLiveId`. `goLive` clears `liveId` to `''` when `activeId` is empty (L126), then passes the stale `previousLiveId` to `recordLiveTransition`. Fix: pass `nextLiveId: activeServiceId` (`''` for a transient take).
+- `documentPresentationBridge.applyTransientPreview` (L32-42) sets `activeId` to `''` and is shared by `previewLibrarySong`, `previewLibrarySlideDeck` and `previewScriptureSlides`. Do not change its `activeId` handling.
+- `serviceEventInstrumentation.ts`: `agendaItemEvents`, `songBoundaryEvents` (Agenda-only), `recordLiveTransition`, `recordLiveSlideChange`.
+- `lyricTrackingLiveBind.syncLyricTrackingForLiveItem` takes `ProjectItem | undefined`.
+- `serviceStartPromptStore.confirm` (L101-190) has two success paths (run already ACTIVE, L121-133; `startServiceSession`, L156-182). Neither replays anything.
+- `src/shared/serviceEvents.ts`: `songBoundaryPayloadSchema` (L113-117) has only `payloadVersion`, `itemId`, `title`; `agendaItemDisplayedPayloadSchema` (L98-104) has `itemType`, `title`, `triggerSource`. These are plain `z.object`, so unknown keys such as `author`/`ccliNumber` are silently stripped unless added.
+- Consumers: lyric coordinator (`song_started` L321, unbind on `song_ended` L606), `materializeFactualOccurrences`, `evidenceScorer`, `worshipSpanGuard.ts:73`, `liveLog.ts` (L85-106), `recapAndExports` (`usage(events)`).
+
+### 2. Duplication check
+
+- The ad-hoc scripture fallback is already copied twice (`agendaItemEvents` L131-144, `recordLiveSlideChange` L261-274). Adding a song branch to both would make four copies. Extract one helper (e.g. `transientAgendaItemEvent`) used by both, after pinning existing scripture behaviour with tests.
+- Do not add a parallel song-boundary function. Introduce a normalized `LiveSongIdentity` (`itemId`, `title`, `librarySongId?`, `author?`, `ccliNumber?`, `source: 'agenda' | 'transient'`) and a resolver consumed by `songBoundaryEvents`, `agendaItemEvents` and `syncLyricTrackingForLiveItem`.
+- Reuse `parseLibrarySongIdFromAgendaItemId` / `resolveLibrarySongId`. A library slide deck uses the same `createTransientPreviewSource`, so do not treat every transient source as a song; discriminate with `slide.generatedContentType === 'song'` or the slides' `songId` (confirm which survives on `ProjectSlide`).
+- Reuse the existing `serviceLyrics` inline-lyrics bind branch for songs without a library id.
+
+### 3. Interface proposal
+
+- `serviceEvents.ts` (additive, `payloadVersion` stays 1): add optional `author`, `ccliNumber`, `librarySongId` to both payload schemas. Confirm where `author`/`ccliNumber` live on `SongWithTags`; if they need an async lookup it must not run on the render path.
+- New `src/renderer/src/live/liveSongIdentity.ts`: `LiveSongIdentity`, `resolveLiveSongIdentity(item, slide, liveTakenFrom)`.
+- Transient song itemId convention: `song:${librarySongId}` (parallel to `scripture:${ref}`). Decide up front; the Song Report aggregates by `itemId`/title.
+- `syncLyricTrackingForLiveItem` accepts an identity; keep `unbindLiveSong('not_live_song')` only for non-songs.
+- One `backfillLiveItemEvents()` exported from instrumentation, called by `serviceStartPromptStore.confirm` on both success paths. Beware the circular import (instrumentation already imports the store): use a lazy import or move the shared part out.
+- SlideEditor: a pure `getLyricSlideHighlight(session, slideId)` selector plus a scoped hook; reuse `buildLyricFollowViewModel`. The reviewer could not find `useLyricTrackingSession` in `hooks/` (unverified).
+
+### 4. Edge cases and failure modes
+
+- Library, Search and Editor all go through `applyTransientPreview` then `goLive`; decks must not emit `SONG_*`.
+- Song with no `librarySongId`: still log it; bind from `serviceLyrics`/slide text, skip the bind if neither exists.
+- ServiceStartDialog: on confirm, replay song/agenda/slide events only (do not fabricate an extra `take` OPERATOR_ACTION). Cancel records nothing (existing behaviour, document it). Backfill once on both success paths; a second take while the dialog is open reflects the latest live state only.
+- Double-emit: exactly one boundary per song start; retaking the same transient song must not emit a duplicate (matches Agenda same-id rule).
+- `SONG_ENDED` when switching: `liveId` is cleared to `''`, so track the last live song identity (module scope or store); reset on service end and run change.
+- Rapid takes: `recordLiveTransition` is an async IIFE; capture a monotonic token and skip bind/append if stale after an await.
+- VAD: the ticket says `audioVadSensitivity: 0.05`, but the default is 0.35 (`store.ts:83`, `settingsStore.ts:323`); 0.05 is a user setting. `instrumentalSilenceDelayMs` defaults to 2000 ms (coordinator L121). Raising it delays genuine instrumental detection and affects `lyricTrackingCoordinator.test.ts` / `lyricFollowingReplay.test.ts`; the `capabilityRecord` calibration gate and the ticket's own out-of-scope clause argue against tuning by guess.
+- `lyricStep`: `nextSlide()/prevSlide()` bump `lyricStep` and return early with no `recordLiveSlideChange` and no `liveSlideId` change, so the tracker already points at the source slide. Emitting per-step events would flood the log; define the semantics (preferably `pageIndex` in `textPreview` only).
+- No `SONG_ENDED` on blackout/clear today (out of scope; note for Song Report durations).
+- Verify what `usage(events)`/the Song Report CSV actually read before widening the payload schema; the fields may be redundant if CCLI is read from the library.
+
+### 5. Test plan
+
+- Extend `serviceEventInstrumentation.test.ts`: transient song take emits `AGENDA_ITEM_DISPLAYED` (`itemType: 'song'`), `SONG_STARTED`, `SLIDE_DISPLAYED`; song to song emits `SONG_ENDED` then `SONG_STARTED`; same song retaken emits no duplicate; scripture then transient song does not reuse the scripture itemId; deck take emits no `SONG_*`; dialog-open take emits nothing; backfill after confirm emits once.
+- `presentationStore.test.ts`: `goLive` with `activeId=''` after a scripture passes `nextLiveId: ''`.
+- New `lyricTrackingLiveBind` test: transient song binds, no-library-id binds from inline lyrics, non-song unbinds.
+- Schema test: new optional fields round-trip; old payloads still parse.
+- `liveLog.test.ts` / `recapAndExports.test.ts`: transient-song events appear in the Live Log and the Song Report CSV.
+- New `serviceStartPromptStore` confirm test: backfill on both success paths, none on failure.
+- Component: SlideEditor highlights tracked and suggested slides, none when unbound, no re-render storm.
+- e2e: Library Go Live, then Service Review shows the song; first-take via ServiceStartDialog "Start & Record".
+- Gates: typecheck, lint, tests. The change touches shared interfaces and the live path, so rule §6 requires at least two independent reviewers.
+
+### 6. Scope assessment
+
+The ticket mixes four independently verifiable concerns:
+
+1. Instrumentation (steps 1, 2, 4, schema fields, `SONG_ENDED` tracking).
+2. Lyric bind for transient songs (step 3).
+3. SlideEditor tracking highlight (step 5), a UI change on a hot render component.
+4. VAD grace and `lyricStep` mapping, which have ambiguous requirements and no plan step or acceptance criterion.
+
+**Recommendation:** keep VRS-424 as (1)+(2); move (3) to its own ticket; move (4) to a calibration ticket tied to `capabilityRecord`.
+
+Required ticket corrections before implementation: change `presentPreview` to `goLive`; correct the `audioVadSensitivity` claim (default 0.35); add acceptance criteria for `SONG_ENDED` on transient switch, no double-emit, and the author/ccliNumber schema (or drop that item); state the transient itemId convention.
