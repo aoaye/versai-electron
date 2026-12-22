@@ -71,3 +71,9 @@ The ticket mixes four independently verifiable concerns:
 **Recommendation:** keep VRS-424 as (1)+(2); move (3) to its own ticket; move (4) to a calibration ticket tied to `capabilityRecord`.
 
 Required ticket corrections before implementation: change `presentPreview` to `goLive`; correct the `audioVadSensitivity` claim (default 0.35); add acceptance criteria for `SONG_ENDED` on transient switch, no double-emit, and the author/ccliNumber schema (or drop that item); state the transient itemId convention.
+
+## Scope Split and Pause (2026-12-22)
+
+On the user's instruction the ticket was split as the design review recommended: the SlideEditor tracked-slide highlight moved to [VRS-436](../vrs-436.md) and the VAD grace period and lyricStep semantics moved to [VRS-437](../vrs-437.md). VRS-424 was rewritten to cover instrumentation and lyric binding only, with the review's corrections applied (goLive rather than presentPreview, audioVadSensitivity default 0.35, new acceptance criteria for SONG_ENDED, no double-emit and schema fields).
+
+Work on VRS-424 is **paused** at the user's request, pending dedicated attention. No implementation code has been written. Branch `vrs-424` holds only the ticket and log changes.
