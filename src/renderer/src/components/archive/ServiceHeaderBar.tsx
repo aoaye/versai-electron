@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowClockwise,
   CaretDown,
+  Check,
   Copy,
   DotsThree,
   Export,
@@ -78,8 +79,16 @@ export function ServiceHeaderBar({
   const [showTypeMenu, setShowTypeMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const [recapCopied, setRecapCopied] = useState(false)
+  const recapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const headerRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!showTypeMenu && !showExportMenu && !showMoreMenu) return
@@ -294,11 +303,16 @@ export function ServiceHeaderBar({
           variant="primary"
           size="xs"
           data-testid="copy-recap-button"
-          onClick={onCopyRecap}
+          onClick={() => {
+            onCopyRecap()
+            setRecapCopied(true)
+            if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
+            recapTimerRef.current = setTimeout(() => setRecapCopied(false), 1500)
+          }}
           className="gap-1.5"
         >
-          <Copy size={13} />
-          <span>Copy Recap</span>
+          {recapCopied ? <Check size={13} /> : <Copy size={13} />}
+          <span>{recapCopied ? 'Recap copied' : 'Copy Recap'}</span>
         </Button>
 
         {/* Export dropdown */}

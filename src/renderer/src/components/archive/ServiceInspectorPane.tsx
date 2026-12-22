@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import {
   ArrowClockwise,
   BookmarkSimple,
   CaretDown,
   CaretRight,
+  Check,
   Copy,
   Sparkle,
   Trash
@@ -84,6 +85,17 @@ export function ServiceInspectorPane({
   const [expandedRanges, setExpandedRanges] = useState<Set<string>>(new Set())
   const [draftSummary, setDraftSummary] = useState(summaryText)
   const [summaryDirty, setSummaryDirty] = useState(false)
+  const [scripturesCopied, setScripturesCopied] = useState(false)
+  const [summaryCopied, setSummaryCopied] = useState(false)
+  const [copiedMarkerId, setCopiedMarkerId] = useState<string | null>(null)
+  const copyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+
+  React.useEffect(() => {
+    const timers = copyTimersRef.current
+    return () => {
+      for (const t of timers) clearTimeout(t)
+    }
+  }, [])
 
   const [prevSummaryText, setPrevSummaryText] = useState(summaryText)
   if (prevSummaryText !== summaryText) {
@@ -138,6 +150,9 @@ export function ServiceInspectorPane({
     }
     try {
       await copyPlainText(text)
+      setScripturesCopied(true)
+      const t = setTimeout(() => setScripturesCopied(false), 1500)
+      copyTimersRef.current.push(t)
       toast('Scripture list copied', 'success')
     } catch {
       toast('Could not copy scripture list', 'warning')
@@ -281,8 +296,8 @@ export function ServiceInspectorPane({
                   onClick={() => void copyScriptures()}
                   className="gap-1 text-[10px]"
                 >
-                  <Copy size={11} />
-                  <span>Copy Scriptures</span>
+                  {scripturesCopied ? <Check size={11} /> : <Copy size={11} />}
+                  <span>{scripturesCopied ? 'Scriptures copied' : 'Copy Scriptures'}</span>
                 </Button>
               )}
             </div>
@@ -425,14 +440,20 @@ export function ServiceInspectorPane({
                     disabled={!draftSummary.trim()}
                     onClick={() => {
                       void copyPlainText(draftSummary).then(
-                        () => toast('Summary copied', 'success'),
+                        () => {
+                          setSummaryCopied(true)
+                          copyTimersRef.current.push(
+                            setTimeout(() => setSummaryCopied(false), 1500)
+                          )
+                          toast('Summary copied', 'success')
+                        },
                         () => toast('Could not copy summary', 'warning')
                       )
                     }}
                     className="gap-1 text-[10px]"
                   >
-                    <Copy size={12} />
-                    <span>Copy</span>
+                    {summaryCopied ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{summaryCopied ? 'Copied' : 'Copy'}</span>
                   </Button>
                   <Button
                     type="button"
@@ -513,13 +534,22 @@ export function ServiceInspectorPane({
                           aria-label="Copy highlight"
                           onClick={() => {
                             void copyPlainText(seg.text).then(
-                              () => toast('Copied highlight', 'success'),
+                              () => {
+                                setCopiedMarkerId(seg.id)
+                                copyTimersRef.current.push(
+                                  setTimeout(
+                                    () => setCopiedMarkerId((p) => (p === seg.id ? null : p)),
+                                    1500
+                                  )
+                                )
+                                toast('Copied highlight', 'success')
+                              },
                               () => toast('Could not copy highlight', 'warning')
                             )
                           }}
                           className="h-5 w-5 p-0"
                         >
-                          <Copy size={11} />
+                          {copiedMarkerId === seg.id ? <Check size={11} /> : <Copy size={11} />}
                         </Button>
                         <Button
                           type="button"
