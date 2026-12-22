@@ -2,7 +2,7 @@ import type { ServiceEvent } from '../serviceEvents'
 import type { FactOccurrence } from '../serviceUnderstanding/facts'
 import type { AlignmentPair } from '../serviceUnderstanding/planActual/types'
 
-export type LiveLogStatus = 'displayed' | 'mentioned' | 'unused'
+export type LiveLogStatus = 'all' | 'displayed' | 'missed' | 'unused'
 export type LiveLogContentType = 'all' | 'scriptures' | 'songs' | 'slides_media'
 
 export interface LiveLogItem {
@@ -112,7 +112,7 @@ export function buildLiveLogItems(input: {
     })
   }
 
-  // Mentioned (not shown) — strictly MENTIONED_SCRIPTURE facts never projected live
+  // Missed (spoken in transcript, never shown on screen)
   for (const fact of factOccurrences) {
     if (fact.kind !== 'MENTIONED_SCRIPTURE') continue
     if (fact.status === 'DISMISSED') continue
@@ -120,8 +120,8 @@ export function buildLiveLogItems(input: {
     if (!title || displayedTitles.has(title.toLowerCase())) continue
     const startMs = Math.max(0, Math.round(fact.startServiceUs / 1000))
     items.push({
-      id: `mentioned:${fact.id}`,
-      status: 'mentioned',
+      id: `missed:${fact.id}`,
+      status: 'missed',
       contentType: 'scriptures',
       title,
       startMs,
@@ -216,7 +216,7 @@ export function getAvailableContentTypes(
 ): Array<Exclude<LiveLogContentType, 'all'>> {
   const present = new Set<Exclude<LiveLogContentType, 'all'>>()
   for (const item of items) {
-    if (item.status === status) present.add(item.contentType)
+    if (status === 'all' || item.status === status) present.add(item.contentType)
   }
   const order: Array<Exclude<LiveLogContentType, 'all'>> = ['scriptures', 'songs', 'slides_media']
   return order.filter((t) => present.has(t))
@@ -231,7 +231,7 @@ export function filterLiveLog(
   }
 ): LiveLogEntry[] {
   return entries.filter((entry) => {
-    if (entry.status !== options.status) return false
+    if (options.status !== 'all' && entry.status !== options.status) return false
     if (options.contentType !== 'all' && entry.contentType !== options.contentType) return false
     if (options.impromptuOnly && !entry.impromptu) return false
     return true

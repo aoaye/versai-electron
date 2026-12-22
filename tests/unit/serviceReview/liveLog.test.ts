@@ -84,7 +84,7 @@ describe('VRS-423 liveLog helpers', () => {
 
     expect(withAgenda.find((i) => i.id === 'ev-1')?.impromptu).toBe(false)
     expect(withAgenda.find((i) => i.id === 'ev-2')?.impromptu).toBe(true)
-    expect(withAgenda.find((i) => i.status === 'mentioned')?.title).toBe('John 3:16')
+    expect(withAgenda.find((i) => i.status === 'missed')?.title).toBe('John 3:16')
     expect(withAgenda.find((i) => i.status === 'unused')?.title).toBe('Closing Hymn')
   })
 

@@ -41,9 +41,16 @@ export interface ServiceInspectorPaneProps {
 }
 
 const STATUS_LABELS: Record<LiveLogStatus, string> = {
+  all: 'All',
   displayed: 'Displayed',
-  mentioned: 'Mentioned',
+  missed: 'Missed',
   unused: 'Unused'
+}
+
+const STATUS_TITLES: Partial<Record<LiveLogStatus, string>> = {
+  displayed: 'Items projected live to the audience screen',
+  missed: 'Scriptures spoken in the transcript, never shown on screen',
+  unused: 'Planned agenda items that were skipped'
 }
 
 const TYPE_LABELS: Record<LiveLogContentType, string> = {
@@ -105,9 +112,16 @@ export function ServiceInspectorPane({
     [collapsed, status, availableTypes, contentType, hasImpromptu, impromptuOnly]
   )
 
-  const displayedCount = liveLogItems.filter((i) => i.status === 'displayed').length
-  const mentionedCount = liveLogItems.filter((i) => i.status === 'mentioned').length
+  const displayedItems = useMemo(
+    () => liveLogItems.filter((i) => i.status === 'displayed'),
+    [liveLogItems]
+  )
+  const displayedCount = displayedItems.length
+  const missedCount = liveLogItems.filter((i) => i.status === 'missed').length
   const unusedCount = liveLogItems.filter((i) => i.status === 'unused').length
+  const allDisplayedImpromptu =
+    displayedItems.length > 0 && displayedItems.every((i) => i.impromptu)
+  const showImpromptuBadges = hasImpromptu && !allDisplayedImpromptu
 
   const toggleRange = (id: string): void => {
     setExpandedRanges((prev) => {
@@ -137,11 +151,11 @@ export function ServiceInspectorPane({
       className="flex h-full min-h-0 flex-col border-l border-border-subtle bg-background-elevated/30"
       data-testid="service-inspector-pane"
     >
-      {/* High-contrast inspector tabs */}
+      {/* High-contrast segmented inspector tabs */}
       <div
         role="tablist"
         aria-label="Service inspector"
-        className="flex shrink-0 items-center gap-1 border-b border-border-subtle bg-background-primary px-sm pt-1.5"
+        className="flex shrink-0 items-center gap-1 border-b border-border-subtle bg-background-primary p-1.5"
       >
         {(
           [
@@ -167,10 +181,10 @@ export function ServiceInspectorPane({
               data-testid={`inspector-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={[
-                'relative border-b-2 px-3 py-2 text-[12px] transition-colors',
+                'flex-1 rounded-md px-3 py-1.5 text-[12px] transition-colors',
                 isActive
-                  ? 'border-action-primary font-semibold text-text-primary'
-                  : 'border-transparent font-medium text-text-muted hover:text-text-secondary'
+                  ? 'bg-background-secondary font-semibold text-text-primary shadow-sm'
+                  : 'font-medium text-text-muted hover:bg-background-elevated/60 hover:text-text-secondary'
               ].join(' ')}
             >
               {tab.label}
@@ -183,21 +197,24 @@ export function ServiceInspectorPane({
       {activeTab === 'live_log' && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle px-sm py-2">
-            {/* 3 core status pills */}
+            {/* 4 core status pills: All / Displayed / Missed / Unused */}
             <div className="flex flex-wrap items-center gap-1">
-              {(['displayed', 'mentioned', 'unused'] as const).map((s) => {
+              {(['all', 'displayed', 'missed', 'unused'] as const).map((s) => {
                 const count =
-                  s === 'displayed'
-                    ? displayedCount
-                    : s === 'mentioned'
-                      ? mentionedCount
-                      : unusedCount
+                  s === 'all'
+                    ? liveLogItems.length
+                    : s === 'displayed'
+                      ? displayedCount
+                      : s === 'missed'
+                        ? missedCount
+                        : unusedCount
                 const active = status === s
                 return (
                   // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
                   <button
                     key={s}
                     type="button"
+                    title={STATUS_TITLES[s]}
                     data-testid={`live-log-status-${s}`}
                     onClick={() => {
                       setStatus(s)
@@ -212,7 +229,7 @@ export function ServiceInspectorPane({
                     ].join(' ')}
                   >
                     {STATUS_LABELS[s]}
-                    {count > 0 ? ` (${count})` : ''}
+                    {count > 0 && s !== 'all' ? ` (${count})` : ''}
                   </button>
                 )
               })}
@@ -238,7 +255,7 @@ export function ServiceInspectorPane({
                       {TYPE_LABELS[t]}
                     </button>
                   ))}
-                {status === 'displayed' && hasImpromptu && (
+                {status === 'displayed' && showImpromptuBadges && (
                   // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
                   <button
                     type="button"
@@ -276,9 +293,11 @@ export function ServiceInspectorPane({
               <p className="py-lg text-center text-[11px] text-text-muted">
                 {status === 'displayed'
                   ? 'No items were displayed in this service.'
-                  : status === 'mentioned'
+                  : status === 'missed'
                     ? 'No unshown scripture mentions found.'
-                    : 'No unused agenda items.'}
+                    : status === 'unused'
+                      ? 'No unused agenda items.'
+                      : 'No logged items for this service.'}
               </p>
             ) : (
               <ul className="flex flex-col gap-1">
@@ -295,17 +314,6 @@ export function ServiceInspectorPane({
                       className="rounded-md border border-border-subtle/70 bg-background-primary/60"
                     >
                       <div className="flex items-center gap-2 px-2 py-1.5">
-                        {isRange && (
-                          // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
-                          <button
-                            type="button"
-                            aria-label={isExpanded ? 'Collapse verses' : 'Expand verses'}
-                            onClick={() => toggleRange(entry.id)}
-                            className="text-text-muted hover:text-text-primary"
-                          >
-                            {isExpanded ? <CaretDown size={12} /> : <CaretRight size={12} />}
-                          </button>
-                        )}
                         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
                         <button
                           type="button"
@@ -324,15 +332,27 @@ export function ServiceInspectorPane({
                             {entry.title}
                           </span>
                         </button>
-                        {isRange && (
-                          <span className="shrink-0 text-[9px] text-text-muted">
-                            {entry.members.length}×
-                          </span>
-                        )}
-                        {entry.impromptu && (
+                        {showImpromptuBadges && entry.impromptu && (
                           <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-[1px] text-[9px] font-medium text-amber-700">
                             Impromptu
                           </span>
+                        )}
+                        {entry.status === 'missed' && (
+                          <span className="shrink-0 rounded bg-background-secondary px-1.5 py-[1px] text-[9px] font-medium text-text-muted">
+                            Missed
+                          </span>
+                        )}
+                        {isRange && (
+                          // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                          <button
+                            type="button"
+                            aria-label={isExpanded ? 'Collapse verses' : 'Expand verses'}
+                            onClick={() => toggleRange(entry.id)}
+                            className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] text-text-muted hover:bg-background-secondary hover:text-text-primary"
+                          >
+                            <span>{entry.members.length}×</span>
+                            {isExpanded ? <CaretDown size={11} /> : <CaretRight size={11} />}
+                          </button>
                         )}
                       </div>
                       {isRange && isExpanded && (

@@ -357,12 +357,12 @@ export function SyncedTranscriptPane({
                   data-testid="transcript-segment-row"
                   data-highlighted={isHighlighted ? 'true' : 'false'}
                   className={[
-                    'group relative flex items-start gap-3 rounded-md border-l-2 px-2.5 py-2 transition-colors',
+                    'group relative flex items-start gap-3 rounded-lg border px-2.5 py-2 transition-colors',
                     isHighlighted
-                      ? 'border-l-amber-500 bg-amber-500/10'
+                      ? 'border-amber-500/35 bg-amber-500/12'
                       : isActive
-                        ? 'border-l-action-primary bg-action-primary/8'
-                        : 'border-l-transparent hover:bg-background-elevated/70'
+                        ? 'border-action-primary/35 bg-action-primary/12'
+                        : 'border-transparent hover:bg-background-elevated/70'
                   ].join(' ')}
                 >
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
