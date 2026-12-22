@@ -2349,3 +2349,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-433 — Build local-first Ministry Knowledge Graph (Ormah-inspired), contextual archive search, and Learned Patterns drawer (Not started)
 - ### VRS-434 — Wire local SLM generation for Service Summary, Next Steps/Takeaways, Study Guides, and topical YouTube Chapters (Not started)
 - ### VRS-435 — Standardize Settings segmented toggles to match the Appearance inline style (Not started)
+
+## Engineering workflow
+
+- ### VRS-436 — Carry Electron project rules across agent handoffs (In progress)
