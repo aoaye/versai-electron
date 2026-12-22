@@ -68,11 +68,23 @@ export function archiveServiceTitle(summary: ArchivedServiceSummary): string {
   return summary.title?.trim() || 'Untitled service'
 }
 
+export function formatServiceDuration(startedAt: string | null, endedAt: string | null): string {
+  if (!startedAt || !endedAt) return ''
+  const startMs = new Date(startedAt).getTime()
+  const endMs = new Date(endedAt).getTime()
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return ''
+  const totalMin = Math.round((endMs - startMs) / 60_000)
+  if (totalMin < 60) return `${Math.max(1, totalMin)}m`
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  return m === 0 ? `${h}h` : `${h}h ${String(m).padStart(2, '0')}m`
+}
+
 export function archiveServiceSecondary(summary: ArchivedServiceSummary): string {
   const parts: string[] = []
   if (summary.startedAt) parts.push(formatArchiveDate(summary.startedAt))
-  parts.push(ARCHIVE_RETENTION_LABEL[summary.retentionMode])
-  parts.push(ARCHIVE_LIFECYCLE_LABEL[summary.lifecycleState])
+  const dur = formatServiceDuration(summary.startedAt, summary.endedAt)
+  if (dur) parts.push(dur)
   return parts.join(' · ')
 }
 

@@ -35,16 +35,20 @@ import {
   listReviewerTurnsForCurrentRun,
   listTurnsForRun,
   listClustersForRun,
+  mergeClusters as mergeClustersRepo,
   mergeTurns as mergeTurnsRepo,
   purgeDiarizationForRun,
   relabelCluster as relabelClusterRepo,
+  splitClusterFromTurn as splitClusterFromTurnRepo,
   splitTurn as splitTurnRepo,
   startDiarizationRun,
   summarizeDiarizationRun,
   type AssignTurnToClusterInput,
   type CorrectBoundaryInput,
+  type MergeClustersInput,
   type MergeTurnsInput,
   type RelabelClusterInput,
+  type SplitClusterFromTurnInput,
   type SplitTurnInput
 } from '../../db/repositories/diarizationRepository'
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
@@ -555,6 +559,18 @@ export async function reviewerAssignTurnToCluster(
   input: AssignTurnToClusterInput
 ): Promise<SpeakerTurn> {
   return assignTurnToCluster(input)
+}
+
+export async function reviewerMergeClusters(
+  input: MergeClustersInput
+): Promise<{ reassignedTurns: number }> {
+  return mergeClustersRepo(input)
+}
+
+export async function reviewerSplitClusterFromTurn(
+  input: SplitClusterFromTurnInput
+): Promise<Awaited<ReturnType<typeof splitClusterFromTurnRepo>>> {
+  return splitClusterFromTurnRepo(input)
 }
 
 /**

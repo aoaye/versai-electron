@@ -2336,7 +2336,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 ## Service Review, Recording & Lyric Tracking Audit (2026-12-21)
 
 - ### VRS-422 — Switch service recordings to compact Opus/M4A audio, auto-retain local transcripts, and add post-service transcription fallback (Complete)
-- ### VRS-423 — Rebuild Service Review as a unified 3-zone workspace (Not started)
+- ### VRS-423 — Rebuild Service Review as a unified 3-zone workspace (Complete)
 - ### VRS-424 — Log non-Agenda live songs, bind live lyric tracking across all entry points, and surface lyric tracking on SlideEditor (Not started)
 - ### VRS-425 — Ship downloadable speaker diarization model pack and real Speaker Detection toggle in Settings (Not started)
 - ### VRS-426 — Polish Live Transcript dock, Recent strip, Media Browser header, and rail spacing (Not started)

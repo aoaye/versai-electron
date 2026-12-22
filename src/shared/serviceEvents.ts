@@ -69,6 +69,9 @@ export interface ServiceRun {
   createdAt: Date
   /** Immutable freeze captured at start (VRS-188). Null on legacy / pre-freeze rows. */
   capabilitySnapshot: import('./capabilities/runSnapshot').ServiceRunCapabilitySnapshot | null
+  /** Optional Service Review metadata (VRS-423). */
+  series?: string | null
+  serviceType?: string | null
 }
 
 const payloadVersionSchema = z.literal(1)

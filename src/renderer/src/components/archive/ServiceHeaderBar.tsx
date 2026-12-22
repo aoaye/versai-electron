@@ -1,0 +1,499 @@
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  ArrowClockwise,
+  CaretDown,
+  Copy,
+  DotsThree,
+  Export,
+  PencilSimple,
+  SidebarSimple,
+  Trash
+} from '@phosphor-icons/react'
+import { Button, Input } from '../ui'
+import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
+import { archiveServiceTitle, formatArchiveDate, formatServiceDuration } from './labels'
+
+const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Night', 'Special']
+
+export interface ServiceHeaderBarProps {
+  summary: ArchivedServiceSummary
+  leftCollapsed: boolean
+  rightCollapsed: boolean
+  slmConnected: boolean
+  hasSongs: boolean
+  hasTranscript: boolean
+  onToggleLeft: () => void
+  onToggleRight: () => void
+  onUpdateMetadata: (patch: {
+    title?: string
+    series?: string | null
+    serviceType?: string | null
+  }) => Promise<void>
+  onCopyRecap: () => void
+  onExportSongReportCsv: () => void
+  onExportTranscriptMd: () => void
+  onExportTranscriptJson: () => void
+  onOpenAiSettings: () => void
+  onRefresh: () => void
+  onReindex: () => void
+  onDelete: () => void
+}
+
+function formatTimeRange(startedAt: string | null, endedAt: string | null): string {
+  if (!startedAt) return ''
+  const s = new Date(startedAt)
+  if (Number.isNaN(s.getTime())) return ''
+  const fmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+  const startLabel = fmt.format(s)
+  if (!endedAt) return startLabel
+  const e = new Date(endedAt)
+  if (Number.isNaN(e.getTime())) return startLabel
+  const dur = formatServiceDuration(startedAt, endedAt)
+  return dur ? `${startLabel}–${fmt.format(e)} (${dur})` : `${startLabel}–${fmt.format(e)}`
+}
+
+export function ServiceHeaderBar({
+  summary,
+  leftCollapsed,
+  rightCollapsed,
+  slmConnected,
+  hasSongs,
+  hasTranscript,
+  onToggleLeft,
+  onToggleRight,
+  onUpdateMetadata,
+  onCopyRecap,
+  onExportSongReportCsv,
+  onExportTranscriptMd,
+  onExportTranscriptJson,
+  onOpenAiSettings,
+  onRefresh,
+  onReindex,
+  onDelete
+}: ServiceHeaderBarProps): React.ReactElement {
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState(archiveServiceTitle(summary))
+  const [editingSeries, setEditingSeries] = useState(false)
+  const [seriesDraft, setSeriesDraft] = useState(summary.series ?? '')
+  const [showTypeMenu, setShowTypeMenu] = useState(false)
+  const [showExportMenu, setShowExportMenu] = useState(false)
+  const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const headerRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!showTypeMenu && !showExportMenu && !showMoreMenu) return
+    const onPointerDown = (e: MouseEvent): void => {
+      if (!headerRef.current?.contains(e.target as Node)) {
+        setShowTypeMenu(false)
+        setShowExportMenu(false)
+        setShowMoreMenu(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setShowTypeMenu(false)
+        setShowExportMenu(false)
+        setShowMoreMenu(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [showTypeMenu, showExportMenu, showMoreMenu])
+
+  const [prevSummaryKey, setPrevSummaryKey] = useState(
+    `${summary.serviceRunId}|${summary.title ?? ''}|${summary.series ?? ''}`
+  )
+  const summaryKey = `${summary.serviceRunId}|${summary.title ?? ''}|${summary.series ?? ''}`
+  if (prevSummaryKey !== summaryKey) {
+    setPrevSummaryKey(summaryKey)
+    setTitleDraft(archiveServiceTitle(summary))
+    setSeriesDraft(summary.series ?? '')
+    setEditingTitle(false)
+    setEditingSeries(false)
+    setShowTypeMenu(false)
+    setShowExportMenu(false)
+    setShowMoreMenu(false)
+  }
+
+  useEffect(() => {
+    if (editingTitle) inputRef.current?.select()
+  }, [editingTitle])
+
+  const commitTitle = async (): Promise<void> => {
+    const trimmed = titleDraft.trim()
+    setEditingTitle(false)
+    if (!trimmed || trimmed === archiveServiceTitle(summary)) {
+      setTitleDraft(archiveServiceTitle(summary))
+      return
+    }
+    await onUpdateMetadata({ title: trimmed })
+  }
+
+  const commitSeries = async (): Promise<void> => {
+    const trimmed = seriesDraft.trim()
+    setEditingSeries(false)
+    if ((trimmed || null) === (summary.series ?? null)) return
+    await onUpdateMetadata({ series: trimmed || null })
+  }
+
+  const dateLabel = formatArchiveDate(summary.startedAt)
+  const timeRange = formatTimeRange(summary.startedAt, summary.endedAt)
+
+  return (
+    <header
+      ref={headerRef}
+      className="flex shrink-0 flex-wrap items-start justify-between gap-sm border-b border-border-subtle bg-background-primary px-md py-sm"
+      data-testid="service-header-bar"
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-label={leftCollapsed ? 'Show past services' : 'Hide past services'}
+          title={leftCollapsed ? 'Show past services' : 'Hide past services'}
+          data-testid="archive-toggle-left"
+          onClick={onToggleLeft}
+          className="mt-1 shrink-0"
+        >
+          <SidebarSimple size={15} />
+        </Button>
+
+        <div className="min-w-0 flex-1">
+          {editingTitle ? (
+            <Input
+              ref={inputRef}
+              value={titleDraft}
+              maxLength={200}
+              aria-label="Service title"
+              data-testid="service-title-input"
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => void commitTitle()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void commitTitle()
+                if (e.key === 'Escape') {
+                  setTitleDraft(archiveServiceTitle(summary))
+                  setEditingTitle(false)
+                }
+              }}
+              className="h-8 max-w-md text-[18px] font-bold tracking-tight"
+            />
+          ) : (
+            // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+            <button
+              type="button"
+              data-testid="service-title-heading"
+              onClick={() => setEditingTitle(true)}
+              title="Click to rename service"
+              className="group inline-flex max-w-full items-center gap-2 text-left"
+            >
+              <span className="truncate border-b-2 border-dashed border-text-muted/60 pb-[1px] text-[18px] font-bold tracking-tight text-text-primary group-hover:border-action-primary">
+                {archiveServiceTitle(summary)}
+              </span>
+              <PencilSimple
+                size={15}
+                weight="bold"
+                className="shrink-0 text-text-muted transition-colors group-hover:text-action-primary"
+              />
+            </button>
+          )}
+
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-text-muted">
+            <span>
+              {dateLabel}
+              {timeRange ? ` · ${timeRange}` : ''}
+            </span>
+
+            {/* Clickable Series pill */}
+            {editingSeries ? (
+              <Input
+                value={seriesDraft}
+                maxLength={80}
+                autoFocus
+                placeholder="Series name…"
+                aria-label="Series"
+                onChange={(e) => setSeriesDraft(e.target.value)}
+                onBlur={() => void commitSeries()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void commitSeries()
+                  if (e.key === 'Escape') {
+                    setSeriesDraft(summary.series ?? '')
+                    setEditingSeries(false)
+                  }
+                }}
+                className="h-5 w-36 text-[10px]"
+              />
+            ) : (
+              // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+              <button
+                type="button"
+                data-testid="service-series-pill"
+                onClick={() => setEditingSeries(true)}
+                className="rounded-full border border-border-subtle bg-background-secondary/70 px-2 py-[1px] text-[10px] font-medium text-text-secondary hover:border-border-strong hover:text-text-primary"
+              >
+                {summary.series ? summary.series : '+ Series'}
+              </button>
+            )}
+
+            {/* Clickable Service Type pill */}
+            <div className="relative">
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                data-testid="service-type-pill"
+                onClick={() => setShowTypeMenu((v) => !v)}
+                className="rounded-full border border-border-subtle bg-background-secondary/70 px-2 py-[1px] text-[10px] font-medium text-text-secondary hover:border-border-strong hover:text-text-primary"
+              >
+                {summary.serviceType ? summary.serviceType : '+ Service type'}
+              </button>
+              {showTypeMenu && (
+                <div className="absolute left-0 top-full z-30 mt-1 flex w-40 flex-col rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg">
+                  {SERVICE_TYPE_PRESETS.map((preset) => (
+                    // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setShowTypeMenu(false)
+                        void onUpdateMetadata({ serviceType: preset })
+                      }}
+                      className="rounded px-2 py-1 text-left text-[11px] text-text-primary hover:bg-background-secondary"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                  {summary.serviceType && (
+                    // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowTypeMenu(false)
+                        void onUpdateMetadata({ serviceType: null })
+                      }}
+                      className="mt-0.5 rounded border-t border-border-subtle px-2 py-1 text-left text-[10px] text-text-muted hover:bg-background-secondary"
+                    >
+                      Clear type
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right actions: Copy Recap, Export ▾, ••• overflow, Right pane toggle */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="primary"
+          size="xs"
+          data-testid="copy-recap-button"
+          onClick={onCopyRecap}
+          className="gap-1.5"
+        >
+          <Copy size={13} />
+          <span>Copy Recap</span>
+        </Button>
+
+        {/* Export dropdown */}
+        <div className="relative">
+          <Button
+            type="button"
+            variant="secondary"
+            size="xs"
+            data-testid="service-export-menu-trigger"
+            onClick={() => {
+              setShowExportMenu((v) => !v)
+              setShowMoreMenu(false)
+            }}
+            className="gap-1"
+          >
+            <Export size={13} />
+            <span>Export</span>
+            <CaretDown size={11} />
+          </Button>
+          {showExportMenu && (
+            <div
+              className="absolute right-0 top-full z-30 mt-1 flex w-60 flex-col rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              data-testid="service-export-menu"
+            >
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                disabled={slmConnected}
+                onClick={() => {
+                  setShowExportMenu(false)
+                  if (!slmConnected) onOpenAiSettings()
+                }}
+                title={
+                  slmConnected
+                    ? 'Full SLM generation lands in VRS-434'
+                    : 'Connect a local AI model in Settings → AI & intelligence'
+                }
+                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
+              >
+                <span className="font-medium">Sermon Notes / Study Guide</span>
+                <span className="text-[9px]">
+                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
+                </span>
+              </button>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                disabled={slmConnected}
+                onClick={() => {
+                  setShowExportMenu(false)
+                  if (!slmConnected) onOpenAiSettings()
+                }}
+                title={
+                  slmConnected
+                    ? 'Full SLM generation lands in VRS-434'
+                    : 'Connect a local AI model in Settings → AI & intelligence'
+                }
+                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
+              >
+                <span className="font-medium">YouTube Chapters</span>
+                <span className="text-[9px]">
+                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
+                </span>
+              </button>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                disabled={!hasSongs}
+                onClick={() => {
+                  setShowExportMenu(false)
+                  onExportSongReportCsv()
+                }}
+                className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
+              >
+                Song Report (CSV)
+              </button>
+              <div className="my-1 border-t border-border-subtle" />
+              <span className="px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-text-muted">
+                Advanced
+              </span>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                disabled={!hasTranscript}
+                onClick={() => {
+                  setShowExportMenu(false)
+                  onExportTranscriptMd()
+                }}
+                className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
+              >
+                Raw Transcript (Markdown)
+              </button>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                disabled={!hasTranscript}
+                onClick={() => {
+                  setShowExportMenu(false)
+                  onExportTranscriptJson()
+                }}
+                className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
+              >
+                Raw Transcript (JSON)
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ••• Overflow menu */}
+        <div className="relative">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label="More actions"
+            data-testid="service-more-menu-trigger"
+            onClick={() => {
+              setShowMoreMenu((v) => !v)
+              setShowExportMenu(false)
+            }}
+          >
+            <DotsThree size={16} weight="bold" />
+          </Button>
+          {showMoreMenu && (
+            <div
+              className="absolute right-0 top-full z-30 mt-1 flex w-48 flex-col rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              data-testid="service-more-menu"
+            >
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false)
+                  setEditingTitle(true)
+                }}
+                className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary"
+              >
+                <PencilSimple size={13} />
+                <span>Rename</span>
+              </button>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false)
+                  onRefresh()
+                }}
+                className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary"
+              >
+                <ArrowClockwise size={13} />
+                <span>Refresh</span>
+              </button>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false)
+                  onDelete()
+                }}
+                className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] text-action-danger hover:bg-action-danger/10"
+              >
+                <Trash size={13} />
+                <span>Delete service</span>
+              </button>
+              <div className="my-1 border-t border-border-subtle" />
+              <span className="px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-text-muted">
+                Advanced
+              </span>
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false)
+                  onReindex()
+                }}
+                className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+              >
+                Reindex search
+              </button>
+            </div>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-label={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
+          title={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
+          data-testid="archive-toggle-right"
+          onClick={onToggleRight}
+        >
+          <SidebarSimple size={15} className="scale-x-[-1]" />
+        </Button>
+      </div>
+    </header>
+  )
+}

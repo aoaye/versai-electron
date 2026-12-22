@@ -15,9 +15,20 @@ export function useStudio(): boolean {
   }, [])
   return enabled
 }
+export async function copyPlainText(text: string): Promise<void> {
+  const writer = window.api?.app?.writeClipboardText
+  if (writer) {
+    const res = await writer(text)
+    if (res?.success) return
+  }
+  await navigator.clipboard.writeText(text)
+}
+
 export async function copyStudio(item: StudioSelection): Promise<void> {
   const fields = studioClipboard(item)
   try {
+    await copyPlainText(fields['text/plain'])
+  } catch {
     await navigator.clipboard.write([
       new ClipboardItem(
         Object.fromEntries(
@@ -28,8 +39,6 @@ export async function copyStudio(item: StudioSelection): Promise<void> {
         )
       )
     ])
-  } catch {
-    await navigator.clipboard.writeText(fields['text/plain'])
   }
 }
 export function exportStudio(session: StudioSession): void {

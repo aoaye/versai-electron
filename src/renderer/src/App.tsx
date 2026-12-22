@@ -101,7 +101,6 @@ import {
   LiveTranscriptPanel,
   ScriptureSuggestionsPanel
 } from './components/workspace/LiveTranscriptPanel'
-import { ServiceReviewWorkspace } from './components/serviceReview'
 import { ArchiveWorkspace } from './components/archive'
 import { DiagnosticsWorkspacePanel } from './components/workspace/DiagnosticsWorkspacePanel'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
@@ -2698,7 +2697,12 @@ function App(): React.JSX.Element {
                     ),
                     'service-review': (
                       <PanelErrorBoundary area="service" onError={logPanelError}>
-                        <ArchiveWorkspace reviewTools={<ServiceReviewWorkspace />} />
+                        <ArchiveWorkspace
+                          onOpenSettings={(section) => {
+                            setSettingsSection(section)
+                            setIsSettingsModalOpen(true)
+                          }}
+                        />
                       </PanelErrorBoundary>
                     ),
                     diagnostics: (
