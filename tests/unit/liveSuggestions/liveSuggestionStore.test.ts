@@ -131,7 +131,17 @@ describe('liveSuggestionStore', () => {
 
   describe('chapter grace period', () => {
     const store = useLiveSuggestionStore.getState()
-    function reference(id: string, inferred = false) {
+    function reference(
+      id: string,
+      inferred = false
+    ): {
+      success: true
+      data: {
+        candidates: ReturnType<typeof searchResult>['data']['candidates']
+        partial: { semantic: false; semanticOutcome: 'reference_resolved' }
+        chapterFallbackIds: string[]
+      }
+    } {
       const result = searchResult(id, 0.08)
       result.data.candidates[0].sources = ['reference']
       return {
@@ -143,7 +153,7 @@ describe('liveSuggestionStore', () => {
         }
       }
     }
-    const speak = async (text: string, previous = '', provisional = '') => {
+    const speak = async (text: string, previous = '', provisional = ''): Promise<void> => {
       const base = snapshotWithCommitted(text)
       store.ingestSnapshot({
         ...base,
@@ -153,7 +163,8 @@ describe('liveSuggestionStore', () => {
       })
       await jest.advanceTimersByTimeAsync(0)
     }
-    const cards = () => useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)
+    const cards = (): string[] =>
+      useLiveSuggestionStore.getState().cards.map((c) => c.canonicalVerseId)
     beforeEach(() => {
       jest.useFakeTimers()
       store.setEnabled(true)

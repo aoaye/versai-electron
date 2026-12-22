@@ -14,16 +14,14 @@ it.each(['disconnect', 'pause', 'unmount', 'error'])(
     jest.useFakeTimers()
     const original = window.api
     let emit!: (snapshot: StabilizedTranscriptSnapshot) => void
-    const search = jest
-      .fn()
-      .mockResolvedValue({
-        success: true,
-        data: {
-          candidates: [{ canonicalVerseId: 'PSA.23.1', sources: ['reference'], score: 0.08 }],
-          partial: { semantic: false, semanticOutcome: 'reference_resolved' },
-          chapterFallbackIds: ['PSA.23.1']
-        }
-      })
+    const search = jest.fn().mockResolvedValue({
+      success: true,
+      data: {
+        candidates: [{ canonicalVerseId: 'PSA.23.1', sources: ['reference'], score: 0.08 }],
+        partial: { semantic: false, semanticOutcome: 'reference_resolved' },
+        chapterFallbackIds: ['PSA.23.1']
+      }
+    })
     const hydrateCanonicalRefs = jest.fn()
     window.api = {
       transcription: {
