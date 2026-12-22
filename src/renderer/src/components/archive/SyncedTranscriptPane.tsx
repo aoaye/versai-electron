@@ -74,6 +74,7 @@ export function SyncedTranscriptPane({
   const [editDraft, setEditDraft] = useState('')
   const [wordPopover, setWordPopover] = useState<WordPopoverState | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [clickedSegmentId, setClickedSegmentId] = useState<string | null>(null)
   const userScrolledAtRef = useRef<number>(0)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -98,17 +99,27 @@ export function SyncedTranscriptPane({
   }, [segments, query])
 
   const activeSegmentId = useMemo(() => {
+    if (clickedSegmentId && segments.some((s) => s.id === clickedSegmentId)) {
+      const clicked = segments.find((s) => s.id === clickedSegmentId)
+      if (clicked && hasAudio) {
+        const activeUs = activeTimeSec * 1_000_000
+        const start = (clicked.startServiceUs ?? 0) - 250_000
+        const end = (clicked.endServiceUs ?? Number.MAX_SAFE_INTEGER) + 250_000
+        if (activeUs >= start && activeUs <= end) return clicked.id
+      } else if (clicked && !hasAudio) {
+        return clicked.id
+      }
+    }
     if (!hasAudio || activeTimeSec <= 0) return null
     const activeUs = activeTimeSec * 1_000_000
+    const SEEK_TOLERANCE_US = 250_000
     for (let i = segments.length - 1; i >= 0; i -= 1) {
       const s = segments[i]!
-      const start = s.startServiceUs ?? 0
-      const end = s.endServiceUs ?? Number.MAX_SAFE_INTEGER
-      if (activeUs >= start && activeUs <= end) return s.id
-      if (activeUs >= start && i === segments.length - 1) return s.id
+      const start = (s.startServiceUs ?? 0) - SEEK_TOLERANCE_US
+      if (activeUs >= start) return s.id
     }
-    return null
-  }, [segments, activeTimeSec, hasAudio])
+    return segments[0]?.id ?? null
+  }, [segments, activeTimeSec, hasAudio, clickedSegmentId])
 
   // Gentle auto-scroll during playback (pauses for 4s after manual scroll)
   useEffect(() => {
@@ -357,11 +368,11 @@ export function SyncedTranscriptPane({
                   data-testid="transcript-segment-row"
                   data-highlighted={isHighlighted ? 'true' : 'false'}
                   className={[
-                    'group relative flex items-start gap-3 rounded-lg border px-2.5 py-2 transition-colors',
+                    'group relative flex items-start gap-3 rounded-lg border-[3px] px-2.5 py-2 transition-colors',
                     isHighlighted
-                      ? 'border-amber-500/35 bg-amber-500/12'
+                      ? 'border-amber-500/70 bg-amber-500/12'
                       : isActive
-                        ? 'border-action-primary/35 bg-action-primary/12'
+                        ? 'border-action-primary/70 bg-action-primary/12'
                         : 'border-transparent hover:bg-background-elevated/70'
                   ].join(' ')}
                 >
@@ -369,7 +380,10 @@ export function SyncedTranscriptPane({
                   <button
                     type="button"
                     disabled={!hasAudio}
-                    onClick={() => onSeekSegment(seg)}
+                    onClick={() => {
+                      setClickedSegmentId(seg.id)
+                      onSeekSegment(seg)
+                    }}
                     title={hasAudio ? `Jump to ${ts}` : ts}
                     className="mt-0.5 shrink-0 rounded px-1 font-mono text-[11px] font-semibold tabular-nums text-action-primary hover:bg-action-primary/10 disabled:cursor-default disabled:text-text-muted disabled:hover:bg-transparent"
                   >
@@ -435,7 +449,10 @@ export function SyncedTranscriptPane({
                     ) : (
                       <p
                         onClick={() => {
-                          if (hasAudio && !window.getSelection()?.toString()) onSeekSegment(seg)
+                          if (hasAudio && !window.getSelection()?.toString()) {
+                            setClickedSegmentId(seg.id)
+                            onSeekSegment(seg)
+                          }
                         }}
                         onDoubleClick={() => handleDoubleClickText(seg)}
                         className="cursor-pointer select-text text-[12.5px] leading-relaxed text-text-primary [overflow-wrap:anywhere]"

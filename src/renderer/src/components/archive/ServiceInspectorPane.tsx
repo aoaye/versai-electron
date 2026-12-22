@@ -80,6 +80,7 @@ export function ServiceInspectorPane({
   const [status, setStatus] = useState<LiveLogStatus>('displayed')
   const [contentType, setContentType] = useState<LiveLogContentType>('all')
   const [impromptuOnly, setImpromptuOnly] = useState(false)
+  const [showImpromptuBadges, setShowImpromptuBadges] = useState(false)
   const [expandedRanges, setExpandedRanges] = useState<Set<string>>(new Set())
   const [draftSummary, setDraftSummary] = useState(summaryText)
   const [summaryDirty, setSummaryDirty] = useState(false)
@@ -119,9 +120,6 @@ export function ServiceInspectorPane({
   const displayedCount = displayedItems.length
   const missedCount = liveLogItems.filter((i) => i.status === 'missed').length
   const unusedCount = liveLogItems.filter((i) => i.status === 'unused').length
-  const allDisplayedImpromptu =
-    displayedItems.length > 0 && displayedItems.every((i) => i.impromptu)
-  const showImpromptuBadges = hasImpromptu && !allDisplayedImpromptu
 
   const toggleRange = (id: string): void => {
     setExpandedRanges((prev) => {
@@ -255,19 +253,21 @@ export function ServiceInspectorPane({
                       {TYPE_LABELS[t]}
                     </button>
                   ))}
-                {status === 'displayed' && showImpromptuBadges && (
+                {(status === 'displayed' || status === 'all') && hasImpromptu && (
                   // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
                   <button
                     type="button"
-                    onClick={() => setImpromptuOnly((v) => !v)}
+                    data-testid="live-log-toggle-impromptu"
+                    title="Show or hide Impromptu badges on off-plan items"
+                    onClick={() => setShowImpromptuBadges((v) => !v)}
                     className={[
                       'rounded border px-2 py-[1px] text-[10px] font-medium transition-colors',
-                      impromptuOnly
+                      showImpromptuBadges
                         ? 'border-amber-500 bg-amber-500/15 text-amber-700'
                         : 'border-border-subtle text-text-muted hover:text-text-secondary'
                     ].join(' ')}
                   >
-                    Impromptu
+                    {showImpromptuBadges ? 'Hide Impromptu' : 'Show Impromptu'}
                   </button>
                 )}
               </div>
