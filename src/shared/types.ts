@@ -533,6 +533,7 @@ export interface AppSettings {
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
   /** Live suggestion automation ladder (VRS-147 / VRS-217). Only suggestions_only is enabled until calibration PASS. */
   reviewMarkers?: Record<string, string[]>
+  reviewMarkerNotes?: Record<string, Record<string, string>>
   reviewVocabulary?: string[]
   scriptureSnoozeSeconds?: number
   automationLevel?:
@@ -1071,12 +1072,7 @@ export interface ChunkGenerationProgressEvent extends PivotChunkGenerationStatus
 export type EmbeddingModelTier = 'fast' | 'balanced' | 'accurate'
 
 export type ModelInstallPhase =
-  | 'not_installed'
-  | 'downloading'
-  | 'verifying'
-  | 'installed'
-  | 'failed'
-  | 'active'
+  'not_installed' | 'downloading' | 'verifying' | 'installed' | 'failed' | 'active'
 
 export interface ModelInstallProgressEvent {
   modelId: string

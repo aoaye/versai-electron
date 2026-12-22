@@ -345,6 +345,16 @@ export interface VersaiServiceEventsApi {
 
 export interface VersaiServiceTranscriptApi {
   getSessionForRun: (serviceRunId: string) => Promise<IpcResponse<TranscriptSession | null>>
+  updateSegmentText?: (input: {
+    segmentId: string
+    text: string
+  }) => Promise<IpcResponse<TranscriptSegment>>
+  replaceTextInSession?: (input: {
+    sessionId: string
+    find: string
+    replace: string
+    wholeWord?: boolean
+  }) => Promise<IpcResponse<{ updatedCount: number }>>
   listSegments: (
     sessionId: string,
     options?: { afterSequence?: number; limit?: number }
@@ -486,6 +496,14 @@ export interface VersaiSpeakerDiarizationApi {
     speakerClusterId: string | null
     notes?: string | null
   }) => Promise<IpcResponse<SpeakerTurn>>
+  mergeClusters?: (input: {
+    sourceClusterId: string
+    targetClusterId: string
+  }) => Promise<IpcResponse<{ reassignedTurns: number }>>
+  splitClusterFromTurn?: (input: {
+    turnId: string
+    scope?: 'same_cluster' | 'all_following'
+  }) => Promise<IpcResponse<{ newCluster: SpeakerCluster; reassignedTurns: number }>>
   /** `null` when no retained recording is available for playback. */
   getPlaybackUri: (serviceRunId: string) => Promise<IpcResponse<{ uri: string | null }>>
 }
@@ -664,6 +682,12 @@ export interface VersaiServiceArchiveServiceDetail {
 
 export interface VersaiServiceArchiveApi {
   rename: (id: string, title: string) => Promise<IpcResponse<boolean>>
+  updateMetadata?: (input: {
+    serviceRunId: string
+    title?: string
+    series?: string | null
+    serviceType?: string | null
+  }) => Promise<IpcResponse<{ updated: boolean }>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>
@@ -942,6 +966,7 @@ export interface VersaiAppApi {
   downloadUpdate: () => Promise<IpcResponse<void>>
   installUpdate: () => Promise<IpcResponse<void>>
   exportBackup: () => Promise<IpcResponse<void>>
+  writeClipboardText?: (text: string) => Promise<IpcResponse<{ ok: true }>>
   importBackup: () => Promise<IpcResponse<void>>
   /** HTTPS + allowlisted provider manage URLs only (VRS-189). */
   openExternal: (url: string) => Promise<IpcResponse<{ href: string }>>

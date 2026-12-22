@@ -11,7 +11,8 @@ import {
   getSessionForRun,
   listSegments,
   openOrGetTranscriptSession,
-  appendCommittedSegment
+  appendCommittedSegment,
+  closeTranscriptSession
 } from '../../db/repositories/transcriptRepository'
 import { resolveSileroVadModelPath } from '../audio/sileroVad'
 import { createSherpaModel } from '../ml/inferenceProvider'
@@ -325,17 +326,21 @@ export async function transcribeServiceRecording(
       throw new Error('Could not create transcript session.')
     }
 
-    for (const seg of transcribed) {
-      await appendCommittedSegment({
-        sessionId: session.id,
-        serviceRunId,
-        text: seg.text,
-        startServiceUs: seg.startUs,
-        endServiceUs: seg.endUs,
-        hypothesisWindowStartMs: Math.round(seg.startUs / 1000),
-        hypothesisWindowEndMs: Math.round(seg.endUs / 1000),
-        language: 'en'
-      })
+    try {
+      for (const seg of transcribed) {
+        await appendCommittedSegment({
+          sessionId: session.id,
+          serviceRunId,
+          text: seg.text,
+          startServiceUs: seg.startUs,
+          endServiceUs: seg.endUs,
+          hypothesisWindowStartMs: Math.round(seg.startUs / 1000),
+          hypothesisWindowEndMs: Math.round(seg.endUs / 1000),
+          language: 'en'
+        })
+      }
+    } finally {
+      await closeTranscriptSession(session.id).catch(() => undefined)
     }
 
     emit('rebuilding', spans.length, spans.length, 'Refreshing service review…')
@@ -364,6 +369,14 @@ export async function transcribeServiceRecording(
         await flushDiarization()
       } finally {
         clearSessionTranscriptRetentionOverride(serviceRunId)
+      }
+      try {
+        const { enqueueArchiveIngest } = await import('../serviceArchive/ipcFacade')
+        await enqueueArchiveIngest({ serviceRunId, sourceKey: 'transcript' })
+        await enqueueArchiveIngest({ serviceRunId, sourceKey: 'facts' })
+        await enqueueArchiveIngest({ serviceRunId, sourceKey: 'notes' })
+      } catch {
+        // Non-fatal: search index can be reconciled later.
       }
     } catch {
       // Non-fatal: transcript segments are already saved.

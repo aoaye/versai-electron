@@ -201,7 +201,9 @@ function summariseArchiveRow(
     title: run?.title ?? null,
     startedAt: run?.startedAt ? new Date(run.startedAt).toISOString() : null,
     endedAt: run?.endedAt ? new Date(run.endedAt).toISOString() : null,
-    runStatus: (run?.status as ServiceRun['status'] | undefined) ?? null
+    runStatus: (run?.status as ServiceRun['status'] | undefined) ?? null,
+    series: run?.series ?? null,
+    serviceType: run?.serviceType ?? null
   }
 }
 
@@ -225,7 +227,9 @@ function loadServiceRunsByIds(ids: readonly string[]): Map<string, ServiceRun> {
       startSource: row.startSource as ServiceRun['startSource'],
       status: row.status as ServiceRun['status'],
       createdAt: row.createdAt,
-      capabilitySnapshot: null
+      capabilitySnapshot: null,
+      series: row.series ?? null,
+      serviceType: row.serviceType ?? null
     })
   }
   return out
@@ -271,6 +275,28 @@ export function renameArchivedService(id: string, title: string): boolean {
   return (
     getDb().update(serviceRuns).set({ title }).where(eq(serviceRuns.id, id)).run().changes === 1
   )
+}
+
+export function updateArchivedServiceMetadata(
+  id: string,
+  patch: { title?: string; series?: string | null; serviceType?: string | null }
+): boolean {
+  const run = getArchivedServiceSummary(id)?.summary
+  if (!run?.endedAt || run.tombstonedAt || run.lifecycleState === 'DELETED') return false
+  const updates: Partial<typeof serviceRuns.$inferInsert> = {}
+  if (patch.title !== undefined) {
+    const trimmed = patch.title.trim()
+    if (!trimmed) return false
+    updates.title = trimmed
+  }
+  if (patch.series !== undefined) {
+    updates.series = patch.series ? patch.series.trim() || null : null
+  }
+  if (patch.serviceType !== undefined) {
+    updates.serviceType = patch.serviceType ? patch.serviceType.trim() || null : null
+  }
+  if (Object.keys(updates).length === 0) return false
+  return getDb().update(serviceRuns).set(updates).where(eq(serviceRuns.id, id)).run().changes === 1
 }
 export function getArchivedServiceSummary(
   serviceRunId: string

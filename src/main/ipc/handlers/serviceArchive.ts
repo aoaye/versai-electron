@@ -37,6 +37,7 @@ import {
 import { ArchiveSearchAbortError } from '../../serviceArchive/archiveSearchService'
 import {
   renameArchivedService,
+  updateArchivedServiceMetadata,
   getArchivedServiceSummary,
   listArchivedServiceSummaries
 } from '../../../db/repositories/serviceArchiveRepository'
@@ -232,6 +233,36 @@ export function registerServiceArchiveHandlers(): void {
       z.tuple([z.string().min(1).max(128), z.string().trim().min(1).max(200)])
     )(event, ...raw)
   })
+  ipcMain.handle(
+    'serviceArchive:updateMetadata',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          serviceRunId: string
+          title?: string
+          series?: string | null
+          serviceType?: string | null
+        }) => ({
+          updated: updateArchivedServiceMetadata(input.serviceRunId, {
+            title: input.title,
+            series: input.series,
+            serviceType: input.serviceType
+          })
+        }),
+        z.tuple([
+          z
+            .object({
+              serviceRunId: z.string().min(1).max(128),
+              title: z.string().trim().min(1).max(200).optional(),
+              series: z.string().max(80).nullable().optional(),
+              serviceType: z.string().max(80).nullable().optional()
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
   ipcMain.handle(
     'serviceArchive:getService',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {

@@ -166,6 +166,7 @@ export interface SettingsState {
   transcriptRetentionDays: number
   transcriptRetentionMaxMb: number
   reviewMarkers?: Record<string, string[]>
+  reviewMarkerNotes?: Record<string, Record<string, string>>
   reviewVocabulary?: string[]
   scriptureSnoozeSeconds: number
   automationLevel: AppSettings['automationLevel']

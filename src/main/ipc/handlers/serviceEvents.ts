@@ -251,6 +251,8 @@ export function registerServiceEventsHandlers(): void {
           await import('../../../db/repositories/serviceArchiveRepository')
         const { enqueueArchiveIngest } = await import('../../serviceArchive/ipcFacade')
         await upsertArchivedService(archiveService({ serviceRunId: runId, retentionMode }))
+        await enqueueArchiveIngest({ serviceRunId: runId, sourceKey: 'transcript' })
+        await enqueueArchiveIngest({ serviceRunId: runId, sourceKey: 'facts' })
         await enqueueArchiveIngest({ serviceRunId: runId, sourceKey: 'notes' })
       } catch (err) {
         console.warn('[service-archive] auto-archive on endRun failed', err)

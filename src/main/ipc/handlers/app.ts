@@ -1,4 +1,5 @@
-import { ipcMain, dialog, app, shell } from 'electron'
+import { ipcMain, dialog, app, shell, clipboard } from 'electron'
+import { z } from 'zod'
 import path from 'path'
 import type { UpdateStatus } from '../../../shared/types'
 import { checkForUpdates, downloadUpdate, installUpdate } from '../../updateManager'
@@ -19,6 +20,17 @@ import {
 } from '../../serviceArchive/archiveMaintenanceHost'
 
 export function registerAppHandlers(): void {
+  const writeClipboardSchema = z.tuple([z.string().max(500_000)])
+  ipcMain.handle('app:writeClipboardText', async (event, ...raw: unknown[]) => {
+    if (!isOperatorWebContents(event.sender)) {
+      return { success: false, error: { message: 'Unauthorized', code: 'unauthorized' } }
+    }
+    return wrapHandler(async (text: string) => {
+      clipboard.writeText(text)
+      return { ok: true as const }
+    }, writeClipboardSchema)(event, ...raw)
+  })
+
   ipcMain.handle(
     'app:checkForUpdates',
     wrapHandler(async (): Promise<UpdateStatus> => checkForUpdates())

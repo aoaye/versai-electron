@@ -14,7 +14,11 @@ import type {
   TranscriptSessionStatus
 } from '../../shared/serviceTranscript'
 import { purgeServiceUnderstandingForRun } from './serviceUnderstandingPurge'
-import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
+import {
+  cascadeArchiveSearchIndexesForRun,
+  getArchivedServiceSummary
+} from './serviceArchiveRepository'
+import { replaceWordInText } from '../../shared/serviceReview/wordCorrection'
 
 function mapSession(row: typeof transcriptSessions.$inferSelect): TranscriptSession {
   return {
@@ -495,4 +499,95 @@ export async function pruneSaveLocalTranscripts(options: {
     analysisDeleted += result.analysisDeleted
   }
   return { sessionsPurged, segmentsDeleted, analysisDeleted }
+}
+
+/**
+ * Edit an already-persisted transcript segment's text in place (VRS-423).
+ * Works on CLOSED sessions and when live `transcriptRetentionMode === 'OFF'`,
+ * because it mutates existing retained evidence rather than opening new capture.
+ */
+export async function updateSegmentText(
+  segmentId: string,
+  text: string
+): Promise<TranscriptSegment> {
+  const trimmed = text.trim()
+  if (!trimmed) throw new Error('Transcript text cannot be empty')
+  const db = getDb()
+  const existing = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.id, segmentId))
+    .get()
+  if (!existing) throw new Error(`Transcript segment not found: ${segmentId}`)
+  const archive = getArchivedServiceSummary(existing.serviceRunId)?.summary
+  if (archive?.tombstonedAt || archive?.lifecycleState === 'DELETED') {
+    throw new Error('Cannot edit transcript on a deleted service')
+  }
+  const contentHash = hashStringFnv1a(trimmed)
+  db.update(transcriptSegments)
+    .set({ text: trimmed, contentHash })
+    .where(eq(transcriptSegments.id, segmentId))
+    .run()
+  const updated = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.id, segmentId))
+    .get()
+  if (!updated) throw new Error(`Transcript segment disappeared: ${segmentId}`)
+  return mapSegment(updated)
+}
+
+/**
+ * Replace all occurrences of a word/phrase across all segments in a persisted
+ * transcript session (VRS-423). Returns the number of segments updated.
+ */
+export async function replaceTextInSession(input: {
+  sessionId: string
+  find: string
+  replace: string
+  wholeWord?: boolean
+}): Promise<{ updatedCount: number; serviceRunId: string | null }> {
+  const find = input.find.trim()
+  const replace = input.replace.trim()
+  if (!find || !replace) return { updatedCount: 0, serviceRunId: null }
+
+  const db = getDb()
+  const rows = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.sessionId, input.sessionId))
+    .all()
+  if (rows.length === 0) return { updatedCount: 0, serviceRunId: null }
+  const parentRunId = rows[0]?.serviceRunId
+  if (parentRunId) {
+    const archive = getArchivedServiceSummary(parentRunId)?.summary
+    if (archive?.tombstonedAt || archive?.lifecycleState === 'DELETED') {
+      throw new Error('Cannot edit transcript on a deleted service')
+    }
+  }
+
+  let updatedCount = 0
+  let serviceRunId: string | null = rows[0]?.serviceRunId ?? null
+  db.transaction((tx) => {
+    for (const row of rows) {
+      serviceRunId = row.serviceRunId
+      const { nextText } =
+        input.wholeWord === false
+          ? {
+              nextText: row.text.replace(
+                new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
+                () => replace
+              )
+            }
+          : replaceWordInText(row.text, find, replace)
+      if (nextText !== row.text) {
+        tx.update(transcriptSegments)
+          .set({ text: nextText, contentHash: hashStringFnv1a(nextText) })
+          .where(eq(transcriptSegments.id, row.id))
+          .run()
+        updatedCount += 1
+      }
+    }
+  })
+  return { updatedCount, serviceRunId }
 }

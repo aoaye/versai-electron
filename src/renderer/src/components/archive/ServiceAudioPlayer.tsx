@@ -1,0 +1,305 @@
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
+  Pause,
+  Play,
+  SpeakerHigh,
+  SpeakerSlash
+} from '@phosphor-icons/react'
+import { Button } from '../ui'
+import { formatElapsedMs } from '../../../../shared/timeFormat'
+
+export interface TimelineSpeakerSegment {
+  startRatio: number
+  endRatio: number
+  color: string
+}
+
+export interface ServiceAudioPlayerProps {
+  playbackUri: string | null
+  seekSeconds: number | null
+  seekRequestId: number
+  onTimeUpdate?: (seconds: number) => void
+  /** Optional color-coded speaker timeline segments (0..1 ratios). */
+  speakerSegments?: readonly TimelineSpeakerSegment[]
+}
+
+const SPEED_OPTIONS = [1, 1.25, 1.5, 2] as const
+
+/**
+ * Single pinned custom audio player for Service Review (VRS-423).
+ * Replaces all 3 legacy native `<audio controls>` elements.
+ */
+export function ServiceAudioPlayer({
+  playbackUri,
+  seekSeconds,
+  seekRequestId,
+  onTimeUpdate,
+  speakerSegments
+}: ServiceAudioPlayerProps): React.ReactElement {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const pendingSeekRef = useRef<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [speedIndex, setSpeedIndex] = useState(0)
+  const [volume, setVolume] = useState(1)
+  const [muted, setMuted] = useState(false)
+
+  const [prevUri, setPrevUri] = useState(playbackUri)
+  if (prevUri !== playbackUri) {
+    setPrevUri(playbackUri)
+    setPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+  }
+
+  useEffect(() => {
+    pendingSeekRef.current = null
+  }, [playbackUri])
+
+  useEffect(() => {
+    if (seekSeconds == null || !playbackUri) return
+    const el = audioRef.current
+    if (!el) return
+    const clamped = Math.max(0, Number.isFinite(seekSeconds) ? seekSeconds : 0)
+    if (el.readyState < 1) {
+      pendingSeekRef.current = clamped
+      return
+    }
+    try {
+      el.currentTime = clamped
+      onTimeUpdate?.(clamped)
+    } catch {
+      pendingSeekRef.current = clamped
+    }
+  }, [seekSeconds, seekRequestId, playbackUri, onTimeUpdate])
+
+  if (!playbackUri) {
+    return (
+      <div
+        className="flex shrink-0 items-center justify-center border-t border-border-subtle bg-background-secondary/40 px-md py-xs text-[11px] text-text-muted"
+        data-testid="service-audio-player-empty"
+      >
+        No audio recording retained for this service.
+      </div>
+    )
+  }
+
+  const speed = SPEED_OPTIONS[speedIndex] ?? 1
+  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
+
+  const togglePlay = (): void => {
+    const el = audioRef.current
+    if (!el) return
+    if (el.paused) {
+      void el.play().catch(() => setPlaying(false))
+    } else {
+      el.pause()
+    }
+  }
+
+  const skip = (deltaSec: number): void => {
+    const el = audioRef.current
+    if (!el) return
+    const next = Math.max(
+      0,
+      Math.min(duration || Number.MAX_SAFE_INTEGER, el.currentTime + deltaSec)
+    )
+    el.currentTime = next
+    setCurrentTime(next)
+    onTimeUpdate?.(next)
+  }
+
+  const cycleSpeed = (): void => {
+    const nextIdx = (speedIndex + 1) % SPEED_OPTIONS.length
+    setSpeedIndex(nextIdx)
+    if (audioRef.current) audioRef.current.playbackRate = SPEED_OPTIONS[nextIdx] ?? 1
+  }
+
+  const handleScrub = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    const next = Number(event.target.value)
+    if (!Number.isFinite(next)) return
+    if (audioRef.current) audioRef.current.currentTime = next
+    setCurrentTime(next)
+    onTimeUpdate?.(next)
+  }
+
+  const toggleMute = (): void => {
+    const next = !muted
+    setMuted(next)
+    if (audioRef.current) audioRef.current.muted = next
+  }
+
+  const handleVolume = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    const next = Number(event.target.value)
+    setVolume(next)
+    if (audioRef.current) {
+      audioRef.current.volume = next
+      audioRef.current.muted = next === 0
+    }
+    setMuted(next === 0)
+  }
+
+  const showSpeakerBar = Boolean(speakerSegments && speakerSegments.length > 0)
+
+  return (
+    <div
+      className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle bg-background-elevated/95 px-md py-xs"
+      data-testid="service-audio-player"
+    >
+      <audio
+        ref={audioRef}
+        src={playbackUri}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration
+          if (Number.isFinite(d)) setDuration(d)
+          e.currentTarget.playbackRate = speed
+          e.currentTarget.volume = volume
+          e.currentTarget.muted = muted
+          if (pendingSeekRef.current != null) {
+            const target = Math.max(
+              0,
+              Math.min(Number.isFinite(d) ? d : pendingSeekRef.current, pendingSeekRef.current)
+            )
+            pendingSeekRef.current = null
+            try {
+              e.currentTarget.currentTime = target
+              setCurrentTime(target)
+              onTimeUpdate?.(target)
+            } catch {
+              // ignore
+            }
+          }
+        }}
+        onTimeUpdate={(e) => {
+          const t = e.currentTarget.currentTime
+          setCurrentTime(t)
+          onTimeUpdate?.(t)
+        }}
+      />
+
+      {/* Custom scrubbable timeline */}
+      <div className="relative flex h-4 items-center">
+        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-background-secondary">
+          {showSpeakerBar ? (
+            speakerSegments!.map((seg, idx) => (
+              <div
+                key={idx}
+                className="absolute top-0 h-full opacity-55"
+                style={{
+                  left: `${seg.startRatio * 100}%`,
+                  width: `${Math.max(0.4, (seg.endRatio - seg.startRatio) * 100)}%`,
+                  backgroundColor: seg.color
+                }}
+              />
+            ))
+          ) : (
+            <div
+              className="absolute left-0 top-0 h-full bg-action-primary transition-[width] duration-75"
+              style={{ width: `${progress}%` }}
+            />
+          )}
+          {showSpeakerBar && (
+            <div
+              className="absolute left-0 top-0 h-full bg-action-primary/80"
+              style={{ width: `${progress}%`, height: '2px', top: 'auto', bottom: 0 }}
+            />
+          )}
+        </div>
+        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range scrubber */}
+        <input
+          type="range"
+          min={0}
+          max={duration > 0 ? duration : 1}
+          step={0.1}
+          value={Math.min(currentTime, duration > 0 ? duration : 1)}
+          aria-label="Audio timeline"
+          onChange={handleScrub}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
+
+      {/* Transport controls */}
+      <div className="flex items-center justify-between gap-sm">
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label="Skip back 10 seconds"
+            title="Back 10s"
+            onClick={() => skip(-10)}
+          >
+            <ArrowCounterClockwise size={14} />
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="xs"
+            aria-label={playing ? 'Pause' : 'Play'}
+            data-testid="service-audio-play-toggle"
+            onClick={togglePlay}
+            className="h-7 w-7 rounded-full p-0"
+          >
+            {playing ? <Pause size={13} weight="fill" /> : <Play size={13} weight="fill" />}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label="Skip forward 10 seconds"
+            title="Forward 10s"
+            onClick={() => skip(10)}
+          >
+            <ArrowClockwise size={14} />
+          </Button>
+          <span className="ml-2 font-mono text-[11px] tabular-nums text-text-secondary">
+            {formatElapsedMs(currentTime * 1000, { padMinutes: true })}
+            <span className="mx-1 text-text-muted">/</span>
+            {formatElapsedMs(duration * 1000, { padMinutes: true })}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={cycleSpeed}
+            title="Playback speed"
+            data-testid="service-audio-speed"
+            className="min-w-[38px] font-mono text-[11px] font-semibold"
+          >
+            {speed}×
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            onClick={toggleMute}
+          >
+            {muted || volume === 0 ? <SpeakerSlash size={14} /> : <SpeakerHigh size={14} />}
+          </Button>
+          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native volume range slider */}
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={muted ? 0 : volume}
+            aria-label="Volume"
+            onChange={handleVolume}
+            className="h-1 w-16 cursor-pointer accent-action-primary"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -90,6 +90,75 @@ export function registerServiceTranscriptHandlers(): void {
   )
 
   ipcMain.handle(
+    'serviceTranscript:updateSegmentText',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { segmentId: string; text: string }) => {
+          const updated = await transcriptRepository.updateSegmentText(input.segmentId, input.text)
+          try {
+            const { enqueueArchiveIngest } = await import('../../serviceArchive/ipcFacade')
+            await enqueueArchiveIngest({
+              serviceRunId: updated.serviceRunId,
+              sourceKey: 'transcript'
+            })
+          } catch {
+            // Non-fatal: search index can be reconciled later.
+          }
+          return updated
+        },
+        z.tuple([
+          z
+            .object({
+              segmentId: z.string().min(1).max(128),
+              text: z.string().trim().min(1).max(10_000)
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:replaceTextInSession',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          sessionId: string
+          find: string
+          replace: string
+          wholeWord?: boolean
+        }) => {
+          const result = await transcriptRepository.replaceTextInSession(input)
+          if (result.updatedCount > 0 && result.serviceRunId) {
+            try {
+              const { enqueueArchiveIngest } = await import('../../serviceArchive/ipcFacade')
+              await enqueueArchiveIngest({
+                serviceRunId: result.serviceRunId,
+                sourceKey: 'transcript'
+              })
+            } catch {
+              // Non-fatal: search index can be reconciled later.
+            }
+          }
+          return { updatedCount: result.updatedCount }
+        },
+        z.tuple([
+          z
+            .object({
+              sessionId: z.string().min(1).max(128),
+              find: z.string().trim().min(1).max(200),
+              replace: z.string().trim().min(1).max(200),
+              wholeWord: z.boolean().optional()
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
     'serviceTranscript:startAnalysisRun',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()

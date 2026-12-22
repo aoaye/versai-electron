@@ -164,6 +164,9 @@ const api: VersaiAPI = {
     listSegments: (sessionId, options) =>
       ipcRenderer.invoke('serviceTranscript:listSegments', sessionId, options),
     appendCorrection: (input) => ipcRenderer.invoke('serviceTranscript:appendCorrection', input),
+    updateSegmentText: (input) => ipcRenderer.invoke('serviceTranscript:updateSegmentText', input),
+    replaceTextInSession: (input) =>
+      ipcRenderer.invoke('serviceTranscript:replaceTextInSession', input),
     startAnalysisRun: (input) => ipcRenderer.invoke('serviceTranscript:startAnalysisRun', input),
     completeAnalysisRun: (id, status, failureReason) =>
       ipcRenderer.invoke('serviceTranscript:completeAnalysisRun', id, status, failureReason),
@@ -259,6 +262,7 @@ const api: VersaiAPI = {
   },
   serviceArchive: {
     rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
+    updateMetadata: (input) => ipcRenderer.invoke('serviceArchive:updateMetadata', input),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
     getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
     listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),
@@ -309,6 +313,9 @@ const api: VersaiAPI = {
     relabelCluster: (input) => ipcRenderer.invoke('speakerDiarization:relabelCluster', input),
     correctBoundary: (input) => ipcRenderer.invoke('speakerDiarization:correctBoundary', input),
     assignTurnCluster: (input) => ipcRenderer.invoke('speakerDiarization:assignTurnCluster', input),
+    mergeClusters: (input) => ipcRenderer.invoke('speakerDiarization:mergeClusters', input),
+    splitClusterFromTurn: (input) =>
+      ipcRenderer.invoke('speakerDiarization:splitClusterFromTurn', input),
     getPlaybackUri: (serviceRunId) =>
       ipcRenderer.invoke('speakerDiarization:getPlaybackUri', serviceRunId)
   },
@@ -454,6 +461,7 @@ const api: VersaiAPI = {
     installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
     exportBackup: () => ipcRenderer.invoke('app:exportBackup'),
     importBackup: () => ipcRenderer.invoke('app:importBackup'),
+    writeClipboardText: (text) => ipcRenderer.invoke('app:writeClipboardText', text),
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url)
   },
   diagnostics: {

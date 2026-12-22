@@ -13,8 +13,10 @@ import {
   regenerateDiarizationForRun,
   reviewerAssignTurnToCluster,
   reviewerCorrectBoundary,
+  reviewerMergeClusters,
   reviewerMergeTurns,
   reviewerRelabelCluster,
+  reviewerSplitClusterFromTurn,
   reviewerSplitTurn
 } from '../../speakerDiarization/speakerDiarizationHost'
 import { listDiarizationRunsForService } from '../../../db/repositories/diarizationRepository'
@@ -262,6 +264,44 @@ export function registerSpeakerDiarizationHandlers(): void {
       )(event, ...raw)
     }
   )
+
+  ipcMain.handle(
+    'speakerDiarization:mergeClusters',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { sourceClusterId: string; targetClusterId: string }) =>
+          reviewerMergeClusters(input),
+        z.tuple([
+          z
+            .object({
+              sourceClusterId: z.string().min(1).max(128),
+              targetClusterId: z.string().min(1).max(128)
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:splitClusterFromTurn',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { turnId: string; scope?: 'same_cluster' | 'all_following' }) =>
+          reviewerSplitClusterFromTurn(input),
+        z.tuple([
+          z
+            .object({
+              turnId: z.string().min(1).max(128),
+              scope: z.enum(['same_cluster', 'all_following']).optional()
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
 }
 
 /** IPC channel manifest exposed for Live-mutation invariant tests. */
@@ -279,5 +319,7 @@ export const SPEAKER_DIARIZATION_IPC_CHANNELS = [
   'speakerDiarization:relabelCluster',
   'speakerDiarization:correctBoundary',
   'speakerDiarization:assignTurnCluster',
+  'speakerDiarization:mergeClusters',
+  'speakerDiarization:splitClusterFromTurn',
   'speakerDiarization:getPlaybackUri'
 ] as const

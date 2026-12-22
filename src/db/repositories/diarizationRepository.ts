@@ -10,6 +10,7 @@
 import { randomUUID } from 'crypto'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../db'
+import { getArchivedServiceSummary } from './serviceArchiveRepository'
 import { diarizationRuns, serviceRuns, speakerClusters, speakerTurns } from '../schema'
 import {
   SPEAKER_DIARIZE_CONFIG_VERSION,
@@ -1142,4 +1143,187 @@ export async function assignTurnToCluster(input: AssignTurnToClusterInput): Prom
   const row = db.select().from(speakerTurns).where(eq(speakerTurns.id, reviewerId)).get()
   if (!row) throw new Error('assignTurnToCluster failed to persist reviewer turn')
   return mapTurn(row)
+}
+
+export interface MergeClustersInput {
+  sourceClusterId: string
+  targetClusterId: string
+}
+
+/**
+ * Merge all non-stale turns from `sourceClusterId` into `targetClusterId`
+ * within the same diarization run (VRS-423). Preserves anonymous cluster
+ * labels per `diarizationNoIdentityInvariant`.
+ */
+export async function mergeClusters(
+  input: MergeClustersInput
+): Promise<{ reassignedTurns: number }> {
+  if (input.sourceClusterId === input.targetClusterId) {
+    return { reassignedTurns: 0 }
+  }
+  const db = getDb()
+  let reassignedTurns = 0
+  db.transaction((tx) => {
+    const source = tx
+      .select()
+      .from(speakerClusters)
+      .where(eq(speakerClusters.id, input.sourceClusterId))
+      .get()
+    const target = tx
+      .select()
+      .from(speakerClusters)
+      .where(eq(speakerClusters.id, input.targetClusterId))
+      .get()
+    if (!source) throw new Error(`Source cluster not found: ${input.sourceClusterId}`)
+    if (!target) throw new Error(`Target cluster not found: ${input.targetClusterId}`)
+    if (source.diarizationRunId !== target.diarizationRunId) {
+      throw new Error('Clusters must belong to the same diarization run')
+    }
+    const res = tx
+      .select()
+      .from(diarizationRuns)
+      .where(eq(diarizationRuns.id, source.diarizationRunId))
+      .get()
+    if (!res) throw new Error(`Diarization run not found: ${source.diarizationRunId}`)
+    const archive = getArchivedServiceSummary(res.serviceRunId)?.summary
+    if (archive?.tombstonedAt || archive?.lifecycleState === 'DELETED') {
+      throw new Error('Cannot merge speakers on a deleted service')
+    }
+    const updateRes = tx
+      .update(speakerTurns)
+      .set({ speakerClusterId: target.id })
+      .where(and(eq(speakerTurns.speakerClusterId, source.id), eq(speakerTurns.stale, false)))
+      .run()
+    reassignedTurns = updateRes.changes
+    const remaining = tx
+      .select({ id: speakerTurns.id })
+      .from(speakerTurns)
+      .where(and(eq(speakerTurns.speakerClusterId, target.id), eq(speakerTurns.stale, false)))
+      .all().length
+    tx.update(speakerClusters)
+      .set({ sourceTurnCount: remaining })
+      .where(eq(speakerClusters.id, target.id))
+      .run()
+    const sourceStillUsed = tx
+      .select({ id: speakerTurns.id })
+      .from(speakerTurns)
+      .where(eq(speakerTurns.speakerClusterId, source.id))
+      .all().length
+    if (sourceStillUsed === 0) {
+      tx.delete(speakerClusters).where(eq(speakerClusters.id, source.id)).run()
+    } else {
+      tx.update(speakerClusters)
+        .set({ sourceTurnCount: 0 })
+        .where(eq(speakerClusters.id, source.id))
+        .run()
+    }
+  })
+  return { reassignedTurns }
+}
+
+export interface SplitClusterFromTurnInput {
+  turnId: string
+  scope?: 'same_cluster' | 'all_following'
+}
+
+/**
+ * Create a new anonymous `speaker_N` cluster and reassign the target turn
+ * plus subsequent non-stale turns to it (VRS-423 "Split from here").
+ */
+export async function splitClusterFromTurn(
+  input: SplitClusterFromTurnInput
+): Promise<{ newCluster: SpeakerCluster; reassignedTurns: number }> {
+  const db = getDb()
+  const newClusterId = randomUUID()
+  const now = new Date()
+  const scope = input.scope ?? 'same_cluster'
+  let reassignedTurns = 0
+
+  db.transaction((tx) => {
+    const target = tx.select().from(speakerTurns).where(eq(speakerTurns.id, input.turnId)).get()
+    if (!target) throw new Error(`Turn not found: ${input.turnId}`)
+    if (target.stale) throw new Error('Turn is already stale — refresh before editing')
+    const archive = getArchivedServiceSummary(target.serviceRunId)?.summary
+    if (archive?.tombstonedAt || archive?.lifecycleState === 'DELETED') {
+      throw new Error('Cannot split speakers on a deleted service')
+    }
+
+    const existingClusters = tx
+      .select()
+      .from(speakerClusters)
+      .where(eq(speakerClusters.diarizationRunId, target.diarizationRunId))
+      .all()
+    let maxIndex = 0
+    for (const c of existingClusters) {
+      const match = /^speaker_(\d+)$/.exec(c.label)
+      if (match) {
+        const n = Number.parseInt(match[1] ?? '0', 10)
+        if (Number.isFinite(n) && n > maxIndex) maxIndex = n
+      }
+    }
+    const label = `speaker_${maxIndex + 1}`
+    assertAnonymousClusterLabel(label)
+
+    const candidateTurns = tx
+      .select()
+      .from(speakerTurns)
+      .where(
+        and(
+          eq(speakerTurns.diarizationRunId, target.diarizationRunId),
+          eq(speakerTurns.stale, false)
+        )
+      )
+      .all()
+      .filter((t) => {
+        const tStart = t.startServiceUs ?? 0
+        const targetStart = target.startServiceUs ?? 0
+        if (tStart < targetStart) return false
+        if (tStart === targetStart && t.id !== target.id && scope === 'same_cluster') return false
+        if (scope === 'same_cluster') {
+          return t.speakerClusterId === target.speakerClusterId
+        }
+        return true
+      })
+
+    tx.insert(speakerClusters)
+      .values({
+        id: newClusterId,
+        diarizationRunId: target.diarizationRunId,
+        label,
+        anonymous: true,
+        sourceTurnCount: candidateTurns.length,
+        createdAt: now
+      })
+      .run()
+
+    const affectedClusterIds = new Set<string>()
+    for (const turn of candidateTurns) {
+      if (turn.speakerClusterId) affectedClusterIds.add(turn.speakerClusterId)
+      tx.update(speakerTurns)
+        .set({ speakerClusterId: newClusterId })
+        .where(eq(speakerTurns.id, turn.id))
+        .run()
+      reassignedTurns += 1
+    }
+
+    for (const clusterId of affectedClusterIds) {
+      const remainingCount = tx
+        .select({ id: speakerTurns.id })
+        .from(speakerTurns)
+        .where(and(eq(speakerTurns.speakerClusterId, clusterId), eq(speakerTurns.stale, false)))
+        .all().length
+      tx.update(speakerClusters)
+        .set({ sourceTurnCount: remainingCount })
+        .where(eq(speakerClusters.id, clusterId))
+        .run()
+    }
+  })
+
+  const clusterRow = db
+    .select()
+    .from(speakerClusters)
+    .where(eq(speakerClusters.id, newClusterId))
+    .get()
+  if (!clusterRow) throw new Error('splitClusterFromTurn failed to create cluster')
+  return { newCluster: mapCluster(clusterRow), reassignedTurns }
 }

@@ -356,11 +356,7 @@ export const verseAlignments = sqliteTable(
 )
 
 export type BookAliasKind =
-  | 'DISPLAY_NAME'
-  | 'ABBREVIATION'
-  | 'ORDINAL_FORM'
-  | 'COMMON_VARIANT'
-  | 'MISSPELLING'
+  'DISPLAY_NAME' | 'ABBREVIATION' | 'ORDINAL_FORM' | 'COMMON_VARIANT' | 'MISSPELLING'
 
 export const bookAliases = sqliteTable(
   'book_aliases',
@@ -407,7 +403,10 @@ export const serviceRuns = sqliteTable('service_runs', {
   status: text('status').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   /** Immutable capability freeze JSON (VRS-188). Null on legacy rows. */
-  capabilitySnapshotJson: text('capability_snapshot_json')
+  capabilitySnapshotJson: text('capability_snapshot_json'),
+  /** Optional Service Review metadata (VRS-423). */
+  series: text('series'),
+  serviceType: text('service_type')
 })
 
 export const serviceEvents = sqliteTable(

@@ -217,4 +217,7 @@ export interface ArchivedServiceSummary {
   startedAt: string | null
   endedAt: string | null
   runStatus: ServiceRunStatus | null
+  /** Optional Service Review metadata (VRS-423). */
+  series?: string | null
+  serviceType?: string | null
 }
