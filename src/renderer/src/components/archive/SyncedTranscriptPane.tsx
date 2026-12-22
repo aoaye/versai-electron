@@ -368,7 +368,7 @@ export function SyncedTranscriptPane({
                   data-testid="transcript-segment-row"
                   data-highlighted={isHighlighted ? 'true' : 'false'}
                   className={[
-                    'group relative flex items-start gap-3 rounded-lg border-[3px] px-2.5 py-2 transition-colors',
+                    'group relative flex items-start gap-3 rounded-lg border-2 px-2.5 py-2 transition-colors',
                     isHighlighted
                       ? 'border-amber-500/70 bg-amber-500/12'
                       : isActive
