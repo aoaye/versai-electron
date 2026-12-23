@@ -8,6 +8,9 @@ import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { useSlideStore } from '../stores/slideStore'
 import {
   getSlideDeckBaselineUpdatedAt,
+  getSlideDeckForSession,
+  deckUpdatedAtMs,
+  unknownDeckRevision,
   markSlideDeckSessionConflict,
   refreshSlideDeckSession
 } from './slideDeckDocumentAdapter'
@@ -18,8 +21,51 @@ export interface SlideDeckDocumentSaveToast {
   (message: string, variant: 'success' | 'danger'): void
 }
 
-function deckUpdatedAtMs(deck: SlideInfo): number {
-  return deck.updatedAt ? new Date(deck.updatedAt).getTime() : Date.now()
+export function syncDeckTitle(sessionId: DocumentSessionId, title: string): void {
+  useDocumentWorkspaceStore.getState().updateSessionTitle(sessionId, title)
+  updateDocumentPanelTitle(sessionId, title)
+}
+
+export async function persistDeck(
+  deckId: string,
+  baseline: number | null,
+  content: string,
+  toast: SlideDeckDocumentSaveToast,
+  sessionId?: DocumentSessionId | null,
+  title?: string
+): Promise<SlideInfo | null> {
+  if (baseline === null) {
+    if (sessionId) markSlideDeckSessionConflict(sessionId, unknownDeckRevision)
+    toast(unknownDeckRevision, 'danger')
+    return null
+  }
+  const res = await window.api.slides.update(deckId, {
+    expectedUpdatedAtMs: baseline,
+    content,
+    title
+  })
+  const saved = res.data
+  if (
+    !res.success ||
+    !saved ||
+    saved.id !== deckId ||
+    (deckUpdatedAtMs(saved) ?? 0) <= baseline ||
+    saved.content !== content ||
+    (title !== undefined && saved.title !== title.trim())
+  ) {
+    const message = res.error?.message || 'Could not verify the saved slide deck.'
+    if (sessionId && res.error?.code === 'DECK_CONFLICT')
+      markSlideDeckSessionConflict(sessionId, message)
+    toast(message, 'danger')
+    return null
+  }
+  if (sessionId) {
+    refreshSlideDeckSession(sessionId, saved)
+    syncDeckTitle(sessionId, saved.title)
+  }
+  reconcileAgendaDeckUpdate(saved)
+  await useSlideStore.getState().fetchSlides()
+  return saved
 }
 
 export async function saveSlideDeckDocumentSession(
@@ -27,58 +73,23 @@ export async function saveSlideDeckDocumentSession(
   deckId: string,
   deckTitle: string,
   deckContent: string,
-  existingDeck: SlideInfo | null,
   toast: SlideDeckDocumentSaveToast
 ): Promise<boolean> {
   const store = useDocumentWorkspaceStore.getState()
   const session = store.sessions[sessionId]
-  if (!session) return false
-
-  const baseline = getSlideDeckBaselineUpdatedAt(sessionId)
-  if (baseline !== null) {
-    try {
-      const current = await window.api.slides.getById(deckId)
-      if (current.success && current.data) {
-        const remoteUpdatedAt = deckUpdatedAtMs(current.data)
-        if (remoteUpdatedAt !== baseline) {
-          const message =
-            'This deck was changed elsewhere. Reload the latest version before saving again.'
-          markSlideDeckSessionConflict(sessionId, message)
-          toast(message, 'danger')
-          return false
-        }
-      }
-    } catch {
-      toast('Failed to verify the latest deck revision.', 'danger')
-      return false
-    }
-  }
-
+  if (!session || getSlideDeckForSession(sessionId)?.id !== deckId) return false
   try {
-    const res = await window.api.slides.update(deckId, {
-      title: deckTitle,
-      content: deckContent
-    })
-    if (!res.success) {
-      toast(res.error?.message || 'Failed to save slide deck', 'danger')
-      return false
-    }
-
-    toast(`Saved slide deck "${deckTitle}"`, 'success')
-    await useSlideStore.getState().fetchSlides()
-
-    const updatedDeck: SlideInfo = {
-      ...(existingDeck ?? { id: deckId, createdAt: new Date(), category: 'General' }),
-      id: deckId,
-      title: deckTitle,
-      content: deckContent,
-      updatedAt: new Date()
-    }
-    refreshSlideDeckSession(sessionId, updatedDeck)
-    store.updateSessionTitle(sessionId, deckTitle)
+    const saved = await persistDeck(
+      deckId,
+      getSlideDeckBaselineUpdatedAt(sessionId),
+      deckContent,
+      toast,
+      sessionId,
+      deckTitle
+    )
+    if (!saved) return false
     store.setSessionDirty(sessionId, false)
-    updateDocumentPanelTitle(sessionId, deckTitle)
-    reconcileAgendaDeckUpdate(updatedDeck)
+    toast(`Saved slide deck "${saved.title}"`, 'success')
     return true
   } catch (err) {
     console.error('Failed to save slide deck:', err)

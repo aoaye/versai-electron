@@ -17,7 +17,7 @@ import {
   setSlideDeckActiveSlideId
 } from '../../documents/slideDeckDocumentAdapter'
 import { registerSlideDeckEditorHandle } from '../../documents/slideDeckDocumentController'
-import { saveSlideDeckDocumentSession } from '../../documents/slideDeckDocumentSave'
+import { saveSlideDeckDocumentSession, syncDeckTitle } from '../../documents/slideDeckDocumentSave'
 import { convertSlideDeckToNative } from '../../documents/slideDeckDocumentConvert'
 import { finalizeDocumentSessionClose } from '../../documents/documentSessionLifecycle'
 import {
@@ -94,7 +94,9 @@ export function SlideDeckDocumentPanel({
   const setSessionDirty = useDocumentWorkspaceStore((s) => s.setSessionDirty)
   const refreshSessionCommands = useDocumentWorkspaceStore((s) => s.refreshSessionCommands)
   const [deckRevisionKey, setDeckRevisionKey] = useState(0)
-  const [conflictMessage, setConflictMessage] = useState<string | null>(null)
+  const [conflictMessage, setConflictMessage] = useState<string | null>(() =>
+    sessionId ? getSlideDeckConflictMessage(sessionId) : null
+  )
 
   const handleSave = useCallback(
     async (deckId: string, deckTitle: string, deckContent: string): Promise<void> => {
@@ -104,7 +106,6 @@ export function SlideDeckDocumentPanel({
         deckId,
         deckTitle,
         deckContent,
-        deck,
         toast
       )
       if (!ok) {
@@ -114,7 +115,7 @@ export function SlideDeckDocumentPanel({
       setConflictMessage(null)
       refreshSessionCommands(sessionId)
     },
-    [sessionId, deck, toast, refreshSessionCommands]
+    [sessionId, toast, refreshSessionCommands]
   )
 
   const handleDirtyChange = useCallback(
@@ -139,7 +140,7 @@ export function SlideDeckDocumentPanel({
     if (!deck || !sessionId) return
     if (!window.confirm(CONVERT_TO_NATIVE_CONFIRM)) return
     void (async () => {
-      await convertSlideDeckToNative(deck, { sessionId, toast })
+      if (!(await convertSlideDeckToNative(deck, { sessionId, toast }))) return
       setDeckRevisionKey((key) => key + 1)
       refreshSessionCommands(sessionId)
     })()
@@ -148,11 +149,15 @@ export function SlideDeckDocumentPanel({
   const handleReloadDeck = useCallback(() => {
     if (!sessionId) return
     void (async () => {
-      const ok = await reloadSlideDeckDocumentSession(sessionId)
+      const ok = await reloadSlideDeckDocumentSession(sessionId, () =>
+        window.confirm('Reload the latest deck? This discards your unsaved edits.')
+      )
       if (!ok) {
         setConflictMessage(getSlideDeckConflictMessage(sessionId))
         return
       }
+      const latest = getSlideDeckForSession(sessionId)
+      if (latest) syncDeckTitle(sessionId, latest.title)
       setConflictMessage(null)
       setDeckRevisionKey((key) => key + 1)
       refreshSessionCommands(sessionId)

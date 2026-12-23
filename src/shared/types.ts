@@ -987,6 +987,12 @@ export type {
   VersaiWorkspacePopoutApi
 } from './ipc/versaiApi'
 
+export interface SlideUpdate {
+  expectedUpdatedAtMs: number
+  title?: string
+  content: string
+}
+
 export interface SlideInfo {
   id: string
   title: string

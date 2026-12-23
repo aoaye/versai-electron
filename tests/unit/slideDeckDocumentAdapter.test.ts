@@ -1,5 +1,8 @@
 import {
   getSlideDeckBaselineUpdatedAt,
+  getSlideDeckConflictMessage,
+  hydrateSlideDeckRecoveryDraft,
+  reloadSlideDeckDocumentSession,
   resetSlideDeckDocumentSessions,
   slideDeckDocumentAdapter
 } from '../../src/renderer/src/documents/slideDeckDocumentAdapter'
@@ -12,6 +15,7 @@ import {
   isNativeEditableSlideDeck
 } from '../../src/renderer/src/documents/slideDeckDocumentUtils'
 import { useDocumentWorkspaceStore } from '../../src/renderer/src/stores/documentWorkspaceStore'
+import { persistDeck } from '../../src/renderer/src/documents/slideDeckDocumentSave'
 import type { SlideInfo } from '../../src/shared/types'
 
 describe('slideDeckDocumentAdapter (VRS-200)', () => {
@@ -19,13 +23,42 @@ describe('slideDeckDocumentAdapter (VRS-200)', () => {
     ;(global as unknown as { window: unknown }).window = {
       api: {
         slides: {
-          getById: jest.fn()
+          getById: jest.fn(),
+          update: jest.fn()
         }
       }
     }
     resetSlideDeckDocumentSessions()
     resetSlideDeckDocumentController()
     useDocumentWorkspaceStore.getState().resetDocumentWorkspace()
+  })
+
+  it('protects recovered edits until an operator confirms a valid library reload', async () => {
+    const session = 'recovered'
+    hydrateSlideDeckRecoveryDraft(session, '[]', 'My draft', 'deck')
+    expect(slideDeckDocumentAdapter.isDirty(session)).toBe(true)
+    expect(getSlideDeckConflictMessage(session)).toMatch(/Copy your edits/)
+    expect(
+      await persistDeck('deck', getSlideDeckBaselineUpdatedAt(session), '[]', jest.fn(), session)
+    ).toBeNull()
+    expect(window.api.slides.update).not.toHaveBeenCalled()
+    const deck = {
+      id: 'deck',
+      title: 'Library',
+      content: '[]',
+      createdAt: new Date(1000),
+      updatedAt: new Date(2000)
+    }
+    jest.spyOn(window.api.slides, 'getById').mockResolvedValue({ success: true, data: deck })
+    expect(await reloadSlideDeckDocumentSession(session, () => false)).toBe(false)
+    expect(getSlideDeckBaselineUpdatedAt(session)).toBeNull()
+    expect(await reloadSlideDeckDocumentSession(session, () => true)).toBe(true)
+    expect(getSlideDeckBaselineUpdatedAt(session)).toBe(2000)
+    expect(getSlideDeckConflictMessage(session)).toBeNull()
+    expect(slideDeckDocumentAdapter.isDirty(session)).toBe(false)
+    jest.spyOn(window.api.slides, 'update').mockResolvedValue({ success: true, data: deck })
+    expect(await persistDeck('deck', 2000, '[]', jest.fn(), session)).toBeNull()
+    expect(getSlideDeckBaselineUpdatedAt(session)).toBe(2000)
   })
 
   it('loads missing decks into error lifecycle data', async () => {

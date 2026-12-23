@@ -1,7 +1,7 @@
 import { ipcMain, dialog, app } from 'electron'
 import path from 'path'
 import { z } from 'zod'
-import type { SlideInfo } from '../../../shared/types'
+import type { SlideInfo, SlideUpdate, IpcResponse } from '../../../shared/types'
 import {
   getAllSlides,
   getSlideById,
@@ -63,17 +63,34 @@ export function registerSlideHandlers(): void {
   ipcMain.handle(
     'slides:update',
     wrapHandler(
-      async (
-        id: string,
-        slideData: Omit<Parameters<typeof updateSlide>[1], 'updatedAt'> & { updatedAt?: unknown }
-      ) => {
-        const parsedSlideData = { ...slideData }
-        if (slideData.updatedAt !== undefined) {
-          parsedSlideData.updatedAt = ensureDate(slideData.updatedAt)
-        }
-        await updateSlide(id, parsedSlideData as Parameters<typeof updateSlide>[1])
+      async (id: string, changes: SlideUpdate): Promise<IpcResponse<SlideInfo>> => {
+        const saved = await updateSlide(id, changes)
+        if (!saved)
+          return {
+            success: false,
+            error: {
+              code: 'DECK_CONFLICT',
+              message:
+                'This deck changed elsewhere or was deleted. Review the latest version before saving again.'
+            }
+          }
+        return { success: true, data: saved }
       },
-      z.tuple([idSchema, z.any()])
+      z.tuple([
+        idSchema,
+        z
+          .object({
+            expectedUpdatedAtMs: z
+              .number()
+              .int()
+              .nonnegative()
+              .max(8640000000000000 - 1000)
+              .multipleOf(1000),
+            title: z.string().trim().min(1).optional(),
+            content: z.string().min(1)
+          })
+          .strict()
+      ])
     )
   )
 

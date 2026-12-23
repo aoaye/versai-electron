@@ -140,11 +140,7 @@ export async function toggleSlideFavorite(id: string): Promise<void> {
     .where(eq(slides.id, id))
     .get()
   if (!row) return
-  await db
-    .update(slides)
-    .set({ isFavorite: !row.isFavorite, updatedAt: new Date() })
-    .where(eq(slides.id, id))
-    .run()
+  await db.update(slides).set({ isFavorite: !row.isFavorite }).where(eq(slides.id, id)).run()
 }
 
 /** Top frequent / favorite songs for empty-service starter suggestions. */

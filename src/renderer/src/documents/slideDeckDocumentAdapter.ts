@@ -28,8 +28,10 @@ type SlideDeckSessionData = {
   externalRevisionConflict: string | null
 }
 
-function deckUpdatedAtMs(deck: SlideInfo): number {
-  return deck.updatedAt ? new Date(deck.updatedAt).getTime() : Date.now()
+export function deckUpdatedAtMs(deck: SlideInfo): number | null {
+  if (!deck.updatedAt) return null
+  const ms = new Date(deck.updatedAt).getTime()
+  return Number.isSafeInteger(ms) && ms >= 0 && ms % 1000 === 0 ? ms : null
 }
 
 function emptySessionData(overrides?: Partial<SlideDeckSessionData>): SlideDeckSessionData {
@@ -98,23 +100,30 @@ export function refreshSlideDeckSession(sessionId: DocumentSessionId, deck: Slid
 }
 
 export async function reloadSlideDeckDocumentSession(
-  sessionId: DocumentSessionId
+  sessionId: DocumentSessionId,
+  confirmDiscard: () => boolean
 ): Promise<boolean> {
   const data = sessions.get(sessionId)
   const deckId = data?.deck?.id
   if (!deckId) return false
   try {
     const res = await window.api.slides.getById(deckId)
-    if (!res.success || !res.data) {
+    if (sessions.get(sessionId) !== data) return false
+    if (!res.success || res.data?.id !== deckId || deckUpdatedAtMs(res.data) === null) {
       markSlideDeckSessionConflict(sessionId, 'This slide deck was deleted or is unavailable.')
       return false
     }
+    if (!confirmDiscard()) return false
     refreshSlideDeckSession(sessionId, res.data)
     return true
   } catch {
+    markSlideDeckSessionConflict(sessionId, 'Could not reload the library deck. Try again.')
     return false
   }
 }
+
+export const unknownDeckRevision =
+  'Original version unknown. Copy your edits before reloading the library deck.'
 
 export function hydrateSlideDeckRecoveryDraft(
   sessionId: DocumentSessionId,
@@ -135,8 +144,8 @@ export function hydrateSlideDeckRecoveryDraft(
       deck,
       mode: slideDeckSessionMode(deck),
       activeSlideId: '',
-      baselineUpdatedAt: deckUpdatedAtMs(deck),
-      externalRevisionConflict: null
+      baselineUpdatedAt: null,
+      externalRevisionConflict: unknownDeckRevision
     })
     return true
   } catch {
@@ -220,8 +229,9 @@ export const slideDeckDocumentAdapter: DocumentSessionAdapter = {
   },
 
   isDirty(sessionId) {
-    const mode = sessions.get(sessionId)?.mode
-    if (mode !== 'native-editable') return false
+    const data = sessions.get(sessionId)
+    if (data?.mode !== 'native-editable') return false
+    if (data.deck && data.baselineUpdatedAt === null) return true
     return getSlideDeckEditorHandle(sessionId)?.isDirty() ?? false
   },
 
