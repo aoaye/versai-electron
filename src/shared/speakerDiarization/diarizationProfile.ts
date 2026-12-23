@@ -168,7 +168,7 @@ export const SELECTED_DIARIZATION_PROFILE: DiarizationSelectedProfile = {
       decision: 'UNAVAILABLE',
       claimedShippable: false,
       rationale:
-        'No real diarization model is present in the app today. Adding an ONNX/pyannote-style embedding + clustering stack would poison packaging and requires an independent licence + soak ticket. Harness reports UNAVAILABLE.',
+        'Optional local Reverb and CAMPPlus models are available. Representative service accuracy has yet to be qualified.',
       runtimePins: {
         engine: 'no model shipped',
         licence: 'n/a',

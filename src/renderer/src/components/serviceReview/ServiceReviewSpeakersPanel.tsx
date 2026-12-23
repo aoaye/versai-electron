@@ -17,7 +17,7 @@ import {
   resolveTurnEffectiveAssignment
 } from '../../../../shared/speakerIdentity/currentAssignments'
 import type { SpeakerStalePreview } from '../../../../shared/serviceUnderstanding/review/previewDownstreamStale'
-import { operatorCommandBus } from '../../commands/operatorCommandBus'
+import { SpeakerDetectionPrompt } from './SpeakerDetectionPrompt'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 import { SpeakerAssignmentBar } from './SpeakerAssignmentBar'
@@ -278,36 +278,10 @@ export function ServiceReviewSpeakersPanel({
       </header>
 
       {!diarizationRun || (clusters.length === 0 && turns.length === 0) ? (
-        <div
-          className="m-xs rounded-md border border-border-subtle bg-background-secondary/40 p-xs text-[10px] text-text-secondary"
-          data-testid="speaker-panel-empty-state"
-        >
-          <p className="font-medium text-text-primary">No speaker breakdown available</p>
-          <p className="mt-2xs text-text-muted">
-            Speaker detection groups spoken moments by speaker (such as Pastor or Worship Leader)
-            when a local service recording is saved. You can enable recording and speaker detection
-            in Settings.
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-2xs h-6 border border-border-subtle px-xs text-[9px] text-text-primary"
-            data-testid="speaker-empty-open-settings"
-            onClick={() => {
-              if (onOpenSettings) {
-                onOpenSettings()
-              } else {
-                void operatorCommandBus.dispatch({
-                  commandId: 'app.open_settings',
-                  source: 'ui'
-                })
-              }
-            }}
-          >
-            Open Settings
-          </Button>
-        </div>
+        <SpeakerDetectionPrompt
+          hasRecording={Boolean(playbackUri)}
+          onOpenSettings={onOpenSettings}
+        />
       ) : null}
 
       <SpeakerClusterLegend

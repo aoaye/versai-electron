@@ -3,10 +3,13 @@
  *
  * Mirrors `serviceFactsHost` — schedule / regenerate / cancel / flush entry
  * points. Chains diarization work sequentially so ends-of-service never
- * interleave, gates on transcript retention + finalized recording, and yields
+ * interleave, gates on local opt-in + finalized recording, and yields
  * to Live via `shouldYieldArchiveIngest`.
  */
 
+import { app } from 'electron'
+import { getAppSettings } from '../store'
+import { resolveVerifiedSpeakerPack } from './speakerPack'
 import { performance } from 'node:perf_hooks'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -57,17 +60,15 @@ import * as transcriptRepository from '../../db/repositories/transcriptRepositor
 import { getEffectiveTranscriptRetentionMode } from '../transcription/sessionRetentionOverride'
 import { getRecordingsDir, readRecordingSidecarSync } from '../recording/recordingService'
 import { toLocalFileUrl } from '../../shared/utils'
-import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
 import {
-  purgeRunClusterCentroids,
-  saveRunClusterCentroids,
-  type ClusterCentroidEntry
-} from './clusterCentroidStore'
-import { manualBaselineAdapter } from './manualBaselineAdapter'
+  isRecordingAudioFileName,
+  sidecarPathForRecording,
+  type ServiceRecordingMetadata
+} from '../../shared/serviceRecording'
+import { purgeRunClusterCentroids } from './clusterCentroidStore'
 import {
   SHERPA_DIARIZATION_CONFIG_VERSION,
-  createSherpaSpeakerDiarizationAdapter,
-  resolveDiarizationModelPaths
+  createSherpaSpeakerDiarizationAdapter
 } from './sherpaSpeakerDiarizationAdapter'
 import { extractActiveSongSpans, type WorshipTimeSpan } from './worshipSpanGuard'
 import type { TranscriptSegment } from '../../shared/serviceTranscript'
@@ -98,10 +99,6 @@ function clearRunController(serviceRunId: string, controller: AbortController): 
   }
 }
 
-function retentionAllowsDiarization(serviceRunId?: string | null): boolean {
-  return getEffectiveTranscriptRetentionMode(serviceRunId) !== 'OFF'
-}
-
 const readSidecarSync = readRecordingSidecarSync
 
 /**
@@ -118,10 +115,14 @@ export function findFinalizedRecordingForRun(
   let latest: ServiceRecordingMetadata | null = null
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.json')) continue
+    if (!fs.lstatSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile()) continue
     const meta = readSidecarSync(path.join(dir, name))
     if (!meta) continue
     if (meta.serviceRunId !== serviceRunId) continue
     if (!meta.finalizedAt) continue
+    if (!isRecordingAudioFileName(meta.fileName) || sidecarPathForRecording(meta.fileName) !== name)
+      continue
+    if (!fs.lstatSync(path.join(dir, meta.fileName), { throwIfNoEntry: false })?.isFile()) continue
     if (!latest || new Date(meta.finalizedAt) > new Date(latest.finalizedAt ?? 0)) {
       latest = meta
     }
@@ -234,7 +235,7 @@ export interface DiarizationRunOutcome {
 
 async function loadTipTranscriptSegments(serviceRunId: string): Promise<TranscriptSegment[]> {
   const session = await transcriptRepository.getSessionForRun(serviceRunId)
-  if (!session) return []
+  if (session?.retentionMode !== 'SAVE_LOCAL') return []
   const segments = await transcriptRepository.listSegments(session.id)
   return tipTranscriptSegments(segments)
 }
@@ -273,37 +274,38 @@ async function loadWorshipSpansForRun(serviceRunId: string): Promise<WorshipTime
 
 async function runDiarizationOnce(
   serviceRunId: string,
-  options: { adapter?: DiarizationAdapter; regenerate?: boolean } = {}
+  options: { adapter?: DiarizationAdapter; regenerate?: boolean; started?: () => void } = {}
 ): Promise<DiarizationRunOutcome> {
   assertPostServiceOnly('post_service')
 
-  if (!retentionAllowsDiarization(serviceRunId)) {
-    return { status: 'skipped', reason: 'transcript-retention-off' }
+  if (getAppSettings().speakerDetectionEnabled !== true) {
+    return { status: 'skipped', reason: 'speaker-detection-disabled' }
   }
   const recording = findFinalizedRecordingForRun(serviceRunId)
   if (!recording) {
     return { status: 'skipped', reason: 'no-finalized-recording' }
   }
-
-  const controller = beginRunController(serviceRunId)
-  const localModels = options.adapter ? null : resolveDiarizationModelPaths()
-  let computedCentroids: readonly ClusterCentroidEntry[] = []
+  if ((await serviceEventRepository.getOpenRun())?.id === serviceRunId) {
+    return { status: 'skipped', reason: 'service-in-progress' }
+  }
+  const localModels = options.adapter
+    ? null
+    : await resolveVerifiedSpeakerPack(app.getPath('userData'))
+  if (!options.adapter && !localModels) return { status: 'skipped', reason: 'speaker-pack-missing' }
   let usedFallback = false
-  const worshipSpans = localModels ? await loadWorshipSpansForRun(serviceRunId) : []
   const adapter =
     options.adapter ??
-    (localModels
-      ? createSherpaSpeakerDiarizationAdapter({
-          modelPaths: localModels,
-          worshipSpans,
-          onCentroidsComputed: (entries) => {
-            computedCentroids = entries
-          },
-          onRunResult: (info) => {
-            usedFallback = info.usedFallback
-          }
-        })
-      : manualBaselineAdapter)
+    createSherpaSpeakerDiarizationAdapter({
+      modelPaths: localModels,
+      worshipSpans: await loadWorshipSpansForRun(serviceRunId),
+      onRunResult: (info) => {
+        usedFallback = info.usedFallback
+      }
+    })
+  if (getAppSettings().speakerDetectionEnabled !== true)
+    return { status: 'skipped', reason: 'speaker-detection-disabled' }
+  if (controllersByRun.has(serviceRunId)) return { status: 'skipped', reason: 'already-running' }
+  const controller = beginRunController(serviceRunId)
   const initialProfileId = adapter.profileId
   const initialConfigVersion =
     initialProfileId === 'real_model_shipped'
@@ -314,7 +316,10 @@ async function runDiarizationOnce(
   let diarizationRunId: string | null = null
 
   try {
-    const segments = await loadTipTranscriptSegments(serviceRunId)
+    const segments =
+      getEffectiveTranscriptRetentionMode(serviceRunId) === 'SAVE_LOCAL'
+        ? await loadTipTranscriptSegments(serviceRunId)
+        : []
     const sourceHashes = computeSourceHashes(recording, segments)
 
     // Snapshot reviewer turns from the CURRENT run BEFORE we open a new
@@ -346,11 +351,15 @@ async function runDiarizationOnce(
       sourceHashes
     })
     diarizationRunId = diarizationRun.id
+    options.started?.()
 
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || getAppSettings().speakerDetectionEnabled !== true) {
       throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
     }
     await waitUntilQuiet(controller)
+    if (controller.signal.aborted || getAppSettings().speakerDetectionEnabled !== true) {
+      throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
+    }
 
     const adapterInput: DiarizationAdapterInput = {
       serviceRunId,
@@ -371,10 +380,13 @@ async function runDiarizationOnce(
 
     const output: DiarizationAdapterOutput = await adapter.run(adapterInput)
 
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || getAppSettings().speakerDetectionEnabled !== true) {
       throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
     }
 
+    if (findFinalizedRecordingForRun(serviceRunId)?.recordingId !== recording.recordingId) {
+      throw Object.assign(new Error('Recording removed or replaced'), { name: 'AbortError' })
+    }
     const effectiveProfileId = usedFallback ? 'manual_baseline' : initialProfileId
     const effectiveConfigVersion =
       effectiveProfileId === 'real_model_shipped'
@@ -392,21 +404,6 @@ async function runDiarizationOnce(
     })
 
     await transcriptRepository.completeAnalysisRun(analysisRunId, 'COMPLETE')
-
-    if (!usedFallback && computedCentroids.length > 0) {
-      try {
-        saveRunClusterCentroids({
-          version: 1,
-          diarizationRunId: finalRun.id,
-          serviceRunId,
-          updatedAt: new Date().toISOString(),
-          clusters: computedCentroids
-        })
-      } catch (centroidErr) {
-        const msg = centroidErr instanceof Error ? centroidErr.message : String(centroidErr)
-        console.warn(`[speakerDiarization] Failed to persist cluster centroids: ${msg}`)
-      }
-    }
 
     const summary = await summarizeDiarizationRun(finalRun.id)
     return { status: 'ok', run: finalRun, summary: summary ?? undefined }
@@ -430,6 +427,21 @@ async function runDiarizationOnce(
   } finally {
     clearRunController(serviceRunId, controller)
   }
+}
+
+// Wait for the RUNNING row (or skip), never for inference. The ML scheduler
+// serializes native work. Service Review can now track the job immediately.
+export function beginPostServiceDetection(serviceRunId: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    void runDiarizationOnce(serviceRunId, { started: resolve }).then(
+      () => resolve(),
+      () => resolve()
+    )
+  })
+}
+
+export function cancelAllSpeakerDetection(): void {
+  for (const controller of controllersByRun.values()) controller.abort()
 }
 
 /** Post-service schedule — never blocks the caller. */
@@ -467,6 +479,7 @@ export function cancelDiarizationForRun(serviceRunId: string): boolean {
 export async function deleteDiarizationForRun(
   serviceRunId: string
 ): Promise<{ runsDeleted: number; turnsDeleted: number; clustersDeleted: number }> {
+  cancelDiarizationForRun(serviceRunId)
   const priorRuns = await listDiarizationRunsForService(serviceRunId).catch(() => [])
   const result = await purgeDiarizationForRun(serviceRunId)
   for (const run of priorRuns) {

@@ -20,6 +20,7 @@ export interface SyncedTranscriptPaneProps {
   clusters: readonly SpeakerCluster[]
   turnsBySegmentId: ReadonlyMap<string, SpeakerTurn>
   clusterDisplayNames: ReadonlyMap<string, string>
+  detectingSpeakers?: boolean
   transcribing: boolean
   transcribeMessage?: string | null
   onTranscribeRecording: () => void
@@ -53,6 +54,7 @@ export function SyncedTranscriptPane({
   clusters,
   turnsBySegmentId,
   clusterDisplayNames,
+  detectingSpeakers,
   transcribing,
   transcribeMessage,
   onTranscribeRecording,
@@ -237,7 +239,7 @@ export function SyncedTranscriptPane({
               type="button"
               variant="primary"
               size="sm"
-              disabled={transcribing}
+              disabled={transcribing || detectingSpeakers}
               data-testid="transcribe-recording-button"
               onClick={onTranscribeRecording}
             >

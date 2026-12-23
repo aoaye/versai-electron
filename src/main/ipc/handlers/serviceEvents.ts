@@ -33,10 +33,7 @@ import {
   scheduleFactExtractionForRun
 } from '../../serviceUnderstanding/serviceFactsHost'
 import { flushNotes, scheduleNotesForRun } from '../../serviceUnderstanding/serviceNotesHost'
-import {
-  flushDiarization,
-  scheduleDiarizationForRun
-} from '../../speakerDiarization/speakerDiarizationHost'
+import { beginPostServiceDetection } from '../../speakerDiarization/speakerDiarizationHost'
 import { planSnapshotItemInputSchema } from '../../../shared/serviceUnderstanding/planActual'
 import {
   onStructuredGenerationServiceRunEnded,
@@ -239,12 +236,7 @@ export function registerServiceEventsHandlers(): void {
         await flushFactExtractions()
         scheduleNotesForRun(runId)
         await flushNotes()
-        // VRS-276: post-service diarization runs AFTER notes and BEFORE the
-        // SAVE_LOCAL prune so retention purges can also cascade diarization.
-        scheduleDiarizationForRun(runId)
-        await flushDiarization()
       }
-      clearSessionTranscriptRetentionOverride(runId)
       try {
         const { archiveService } = await import('../../../shared/serviceArchive/policy')
         const { upsertArchivedService } =
@@ -263,6 +255,11 @@ export function registerServiceEventsHandlers(): void {
         await runTranscriptRetentionFromSettings()
       } catch (err) {
         console.warn('[transcript-persist] SAVE_LOCAL prune after endRun failed', err)
+      }
+      try {
+        if (retentionMode !== 'SESSION_ONLY') await beginPostServiceDetection(runId)
+      } finally {
+        clearSessionTranscriptRetentionOverride(runId)
       }
       return ended
     }, endRunSchema)(event, ...raw)

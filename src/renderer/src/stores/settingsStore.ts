@@ -159,6 +159,7 @@ export interface SettingsState {
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
   liveTranscriptionBackend: LiveTranscriptionBackendId
+  speakerDetectionEnabled: boolean
   recordingEnabledDefault: boolean
   recordingRetentionDays: number
   recordingMaxGb: number
@@ -323,6 +324,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioVadSensitivity: 0.35,
   liveTranscriptVisible: true,
   liveTranscriptionBackend: 'zipformer-en',
+  speakerDetectionEnabled: false,
   recordingEnabledDefault: false,
   recordingRetentionDays: 30,
   recordingMaxGb: 10,
@@ -605,6 +607,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         liveTranscriptionBackend: isLiveTranscriptionBackendId(res.data.liveTranscriptionBackend)
           ? res.data.liveTranscriptionBackend
           : 'zipformer-en',
+        speakerDetectionEnabled: res.data.speakerDetectionEnabled === true,
         recordingEnabledDefault: res.data.recordingEnabledDefault === true,
         recordingRetentionDays:
           typeof res.data.recordingRetentionDays === 'number'
@@ -686,6 +689,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   updateSettings: async (settings) => {
+    // Only reflect speaker detection consent after main confirms persistence.
+    if (settings.speakerDetectionEnabled !== undefined) {
+      const { speakerDetectionEnabled, ...otherSettings } = settings
+      const result = await window.api.settings.update({ speakerDetectionEnabled })
+      if (!result?.success) throw new Error('Could not save speaker detection settings')
+      set({ speakerDetectionEnabled })
+      if (!Object.keys(otherSettings).length) return
+      settings = otherSettings
+    }
     if (settings.shortcuts) {
       const merged = mergeWithDefaults({ ...get().shortcuts, ...settings.shortcuts })
       set({ ...settings, shortcuts: merged } as Partial<SettingsState>)

@@ -22,13 +22,26 @@ jest.mock('electron', () => ({
 jest.mock('../../../src/main/windowManager', () => ({
   getMainWindow: () => ({
     isDestroyed: () => false,
-    webContents: { id: 1 }
+    webContents: mockSender
   })
 }))
 
+let mockEnabled = true
+jest.mock('../../../src/main/speakerDiarization/speakerPack', () => ({
+  ...jest.requireActual('../../../src/main/speakerDiarization/speakerPack'),
+  resolveVerifiedSpeakerPack: async () => ({ embeddingModel: 'test', segmentationModel: 'test' })
+}))
+jest.mock('../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter', () => ({
+  createSherpaSpeakerDiarizationAdapter: () =>
+    jest.requireActual('../../../src/main/speakerDiarization/manualBaselineAdapter')
+      .manualBaselineAdapter
+}))
 let currentRetentionMode: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL' = 'SAVE_LOCAL'
 jest.mock('../../../src/main/store', () => ({
-  getAppSettings: () => ({ transcriptRetentionMode: currentRetentionMode })
+  getAppSettings: () => ({
+    speakerDetectionEnabled: mockEnabled,
+    transcriptRetentionMode: currentRetentionMode
+  })
 }))
 
 import { ipcMain } from 'electron'
@@ -41,7 +54,7 @@ import {
   type ServiceRecordingMetadata
 } from '../../../src/shared/serviceRecording'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
-import { startRun } from '../../../src/db/repositories/serviceEventRepository'
+import { startRun, endRun } from '../../../src/db/repositories/serviceEventRepository'
 import {
   appendCommittedSegment,
   openOrGetTranscriptSession
@@ -56,7 +69,8 @@ function registeredHandle(channel: string): HandleFn {
   return call[1] as HandleFn
 }
 
-const operatorEvent = { sender: { id: 1 } }
+const mockSender = { id: 1, mainFrame: {} }
+const operatorEvent = { sender: mockSender, senderFrame: mockSender.mainFrame }
 const unauthorizedEvent = { sender: { id: 99 } }
 
 function writeFinalizedSidecar(dir: string, serviceRunId: string): void {
@@ -110,6 +124,7 @@ async function seedRun(): Promise<string> {
     hypothesisWindowStartMs: null,
     hypothesisWindowEndMs: null
   })
+  await endRun(run.id)
   return run.id
 }
 
@@ -123,6 +138,7 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
     setRecordingsDirForTests(recordingsDir)
     resetDiarizationHostForTests()
     resetArchiveLiveWorkloadProvider()
+    mockEnabled = true
     currentRetentionMode = 'SAVE_LOCAL'
     registerSpeakerDiarizationHandlers()
   })
@@ -133,6 +149,7 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
     setRecordingsDirForTests(null)
     fs.rmSync(recordingsDir, { recursive: true, force: true })
     closeActiveTestDatabase()
+    mockEnabled = true
     currentRetentionMode = 'SAVE_LOCAL'
   })
 
@@ -149,6 +166,15 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
         'speakerDiarization:cancel',
         'speakerDiarization:delete'
       ])
+    )
+  })
+
+  it('restricts pack download to the main frame and pinned manifest', async () => {
+    const install = registeredHandle('speakerDiarization:installPack')
+    expect(await install({ ...operatorEvent, senderFrame: {} })).toMatchObject({ success: false })
+    expect(await install(operatorEvent, 'custom-url')).toMatchObject({ success: false })
+    expect(await registeredHandle('speakerDiarization:getPackStatus')(operatorEvent)).toMatchObject(
+      { success: true, data: { bytes: 39109202, progress: null, installed: false } }
     )
   })
 
@@ -229,10 +255,10 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
     expect(deletion.data.runsDeleted).toBeGreaterThan(0)
   })
 
-  it('regenerate returns skipped when transcript retention is OFF', async () => {
+  it('regenerate returns skipped when detection is disabled', async () => {
     const runId = await seedRun()
     writeFinalizedSidecar(recordingsDir, runId)
-    currentRetentionMode = 'OFF'
+    mockEnabled = false
 
     const regenerate = registeredHandle('speakerDiarization:regenerate')
     const res = (await regenerate(operatorEvent, runId)) as {
@@ -241,6 +267,6 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
     }
     expect(res.success).toBe(true)
     expect(res.data.status).toBe('skipped')
-    expect(res.data.reason).toBe('transcript-retention-off')
+    expect(res.data.reason).toBe('speaker-detection-disabled')
   })
 })

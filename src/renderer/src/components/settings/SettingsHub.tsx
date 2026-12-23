@@ -47,6 +47,7 @@ export interface SettingsHubProps {
   onClose: () => void
   /** Optional section to select when opening Settings via a targeted shortcut (e.g. TitleBar mic pill). */
   initialSection?: SettingsSectionId
+  initialRow?: string
   /** Live display list from App (also used for hotplug routing). */
   screens: DisplayInfo[]
   onResetWorkspaceLayout?: () => void
@@ -100,11 +101,13 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
   isOpen,
   onClose,
   initialSection,
+  initialRow,
   screens,
   onResetWorkspaceLayout,
   onOpenRecent
 }) => {
-  const baseSection = initialSection ?? 'general'
+  const target = SETTINGS_SEARCH_INDEX.find((entry) => entry.id === initialRow)
+  const baseSection = target?.section ?? initialSection ?? 'general'
   const [sectionOverride, setSectionOverride] = useState<{
     base: SettingsSectionId
     section: SettingsSectionId
@@ -173,7 +176,18 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
         className: 'w-[96vw]',
         onOpenAutoFocus: (event) => {
           event.preventDefault()
-          search.current?.focus()
+          const row =
+            target &&
+            content.current?.querySelector<HTMLElement>(`[data-settings-row="${target.id}"]`)
+          const control = row?.querySelector<HTMLElement>(
+            'button:enabled, input:enabled, select:enabled'
+          )
+          if (control) {
+            control.focus({ preventScroll: true })
+            row?.scrollIntoView?.({ block: 'center' })
+          } else {
+            search.current?.focus()
+          }
         }
       }}
     >

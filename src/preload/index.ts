@@ -298,6 +298,8 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('serviceArchive:cancelMaintenance', requestId)
   },
   speakerDiarization: {
+    getPackStatus: () => ipcRenderer.invoke('speakerDiarization:getPackStatus'),
+    installPack: () => ipcRenderer.invoke('speakerDiarization:installPack'),
     getCurrent: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:getCurrent', serviceRunId),
     getSummary: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:getSummary', serviceRunId),
     list: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:list', serviceRunId),

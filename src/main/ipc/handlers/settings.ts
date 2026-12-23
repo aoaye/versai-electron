@@ -1,3 +1,4 @@
+import { getMainWindow } from '../../windowManager'
 import { ipcMain } from 'electron'
 import type { AppSettings } from '../../../shared/types'
 import { getAppSettings, updateAppSettings } from '../../store'
@@ -145,61 +146,93 @@ export function registerSettingsHandlers(): void {
 
   ipcMain.handle(
     'settings:update',
-    wrapHandler(async (settings: Partial<AppSettings> & { clearKeys?: string[] }) => {
-      const patch = { ...settings }
-      if (patch.localControl !== undefined) {
-        const current = getAppSettings()
-        patch.localControl = mergeLocalControlSettings(current.localControl, patch.localControl)
-      }
-      if (patch.midiControl !== undefined) {
-        const current = getAppSettings()
-        patch.midiControl = {
-          ...normalizeMidiControlSettings(current.midiControl),
-          ...normalizeMidiControlSettings(patch.midiControl)
+    async (event, settings: Partial<AppSettings> & { clearKeys?: string[] }) => {
+      if (
+        settings &&
+        (Object.hasOwn(settings, 'speakerDetectionEnabled') ||
+          (Array.isArray(settings.clearKeys) &&
+            settings.clearKeys.includes('speakerDetectionEnabled')))
+      ) {
+        const main = getMainWindow()?.webContents
+        if (
+          !main ||
+          event.sender !== main ||
+          event.senderFrame !== main.mainFrame ||
+          typeof settings.speakerDetectionEnabled !== 'boolean'
+        ) {
+          return {
+            success: false,
+            error: { message: 'Only the operator can change speaker detection.' }
+          }
         }
+        // No unrelated side effects or optimistic acknowledgement for consent changes.
+        if (Object.keys(settings).length !== 1)
+          return { success: false, error: { message: 'Change speaker detection separately.' } }
+        return wrapHandler(async () => {
+          const { speakerDetectionEnabled } = settings
+          const host = speakerDetectionEnabled
+            ? null
+            : await import('../../speakerDiarization/speakerDiarizationHost')
+          updateAppSettings({ speakerDetectionEnabled })
+          host?.cancelAllSpeakerDetection()
+        })(event)
       }
-      if (patch.lightingControl !== undefined) {
-        try {
-          requireCapabilityForLiveSession(LIGHTING_INTEGRATION_CAPABILITY)
+      return wrapHandler(async (settings: Partial<AppSettings> & { clearKeys?: string[] }) => {
+        const patch = { ...settings }
+        if (patch.localControl !== undefined) {
           const current = getAppSettings()
-          patch.lightingControl = {
-            ...normalizeLightingControlSettings(current.lightingControl),
-            ...normalizeLightingControlSettings(patch.lightingControl)
-          }
-        } catch (err) {
-          if (err instanceof CapabilityDeniedError) {
-            delete patch.lightingControl
-          } else {
-            throw err
-          }
+          patch.localControl = mergeLocalControlSettings(current.localControl, patch.localControl)
         }
-      }
-      if (patch.timecodeCues !== undefined) {
-        try {
-          requireCapabilityForLiveSession(TIMECODE_CUES_INTEGRATION_CAPABILITY)
+        if (patch.midiControl !== undefined) {
           const current = getAppSettings()
-          patch.timecodeCues = {
-            ...normalizeTimecodeCuesSettings(current.timecodeCues),
-            ...normalizeTimecodeCuesSettings(patch.timecodeCues)
-          }
-        } catch (err) {
-          if (err instanceof CapabilityDeniedError) {
-            delete patch.timecodeCues
-          } else {
-            throw err
+          patch.midiControl = {
+            ...normalizeMidiControlSettings(current.midiControl),
+            ...normalizeMidiControlSettings(patch.midiControl)
           }
         }
-      }
-      updateAppSettings(patch)
-      syncAudioCaptureEnabledFromSettings()
-      maybeApplyVadSettings(patch)
-      maybeApplyMidiControl(patch)
-      maybeApplyLightingControl(patch)
-      maybeApplyTimecodeCues(patch)
-      maybeApplyPerformanceMode(patch)
-      maybeApplyInferenceDevicePreference(patch, settings.clearKeys)
-      maybeApplyCustomHotwords(patch, settings.clearKeys)
-      await maybeApplyLocalControl(patch)
-    })
+        if (patch.lightingControl !== undefined) {
+          try {
+            requireCapabilityForLiveSession(LIGHTING_INTEGRATION_CAPABILITY)
+            const current = getAppSettings()
+            patch.lightingControl = {
+              ...normalizeLightingControlSettings(current.lightingControl),
+              ...normalizeLightingControlSettings(patch.lightingControl)
+            }
+          } catch (err) {
+            if (err instanceof CapabilityDeniedError) {
+              delete patch.lightingControl
+            } else {
+              throw err
+            }
+          }
+        }
+        if (patch.timecodeCues !== undefined) {
+          try {
+            requireCapabilityForLiveSession(TIMECODE_CUES_INTEGRATION_CAPABILITY)
+            const current = getAppSettings()
+            patch.timecodeCues = {
+              ...normalizeTimecodeCuesSettings(current.timecodeCues),
+              ...normalizeTimecodeCuesSettings(patch.timecodeCues)
+            }
+          } catch (err) {
+            if (err instanceof CapabilityDeniedError) {
+              delete patch.timecodeCues
+            } else {
+              throw err
+            }
+          }
+        }
+        updateAppSettings(patch)
+        syncAudioCaptureEnabledFromSettings()
+        maybeApplyVadSettings(patch)
+        maybeApplyMidiControl(patch)
+        maybeApplyLightingControl(patch)
+        maybeApplyTimecodeCues(patch)
+        maybeApplyPerformanceMode(patch)
+        maybeApplyInferenceDevicePreference(patch, settings.clearKeys)
+        maybeApplyCustomHotwords(patch, settings.clearKeys)
+        await maybeApplyLocalControl(patch)
+      })(event, settings)
+    }
   )
 }

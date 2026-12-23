@@ -1,4 +1,5 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { getSpeakerPackStatus, installSpeakerPack } from '../../speakerDiarization/speakerPack'
+import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
@@ -21,9 +22,14 @@ import {
 } from '../../speakerDiarization/speakerDiarizationHost'
 import { listDiarizationRunsForService } from '../../../db/repositories/diarizationRepository'
 
-function isOperatorSender(event: { sender: { id: number } }): boolean {
+function isOperatorSender(event: IpcMainInvokeEvent): boolean {
   const main = getMainWindow()
-  return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
+  return Boolean(
+    main &&
+    !main.isDestroyed() &&
+    event.sender === main.webContents &&
+    event.senderFrame === main.webContents.mainFrame
+  )
 }
 
 function unauthorized(): { success: false; error: { message: string } } {
@@ -94,6 +100,16 @@ const assignTurnClusterSchema = z.tuple([
 ])
 
 export function registerSpeakerDiarizationHandlers(): void {
+  for (const [channel, operation] of [
+    ['speakerDiarization:getPackStatus', getSpeakerPackStatus],
+    ['speakerDiarization:installPack', installSpeakerPack]
+  ] as const) {
+    ipcMain.handle(channel, async (event, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(() => operation(app.getPath('userData')), z.tuple([]))(event, ...raw)
+    })
+  }
+
   ipcMain.handle(
     'speakerDiarization:getCurrent',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {

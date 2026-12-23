@@ -14,7 +14,7 @@ export function useAppMenuActions(handlers: {
   closeDecisionOpen?: boolean
   onCheckUpdates: () => void
   onOpenHelp: () => void
-  onOpenSettings: () => void
+  onOpenSettings: (row?: string) => void
   onNewProject: () => void
   onOpenProject: () => void
   onSaveProject: () => void
@@ -33,7 +33,11 @@ export function useAppMenuActions(handlers: {
     const unregisterBus = operatorCommandBus.registerHandlers({
       'app.check_updates': () => run('onCheckUpdates'),
       'app.open_help': () => run('onOpenHelp'),
-      'app.open_settings': () => run('onOpenSettings'),
+      'app.open_settings': ({ params }) => {
+        if (typeof params?.row !== 'string') return run('onOpenSettings')
+        const current = handlersRef.current
+        if (!current.closeDecisionOpen) current.onOpenSettings(params.row)
+      },
       'app.new_project': () => run('onNewProject'),
       'app.open_project': () => run('onOpenProject'),
       'app.save_project': () => run('onSaveProject')

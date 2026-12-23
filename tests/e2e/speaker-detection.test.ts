@@ -1,0 +1,163 @@
+import { test, expect } from '@playwright/test'
+import { mkdtemp, mkdir, cp, rm, stat, writeFile, readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createAudioTopology } from '../../src/shared/audioTopology'
+import { SERVICE_RECORDING_METADATA_VERSION } from '../../src/shared/serviceRecording'
+import {
+  setMainWindowSize,
+  launchVersai,
+  waitForMainWindow,
+  closeRehearsal,
+  dismissLaunchOverlay
+} from './helpers/launchElectron'
+
+// Optional local fixture directory with models/speaker-detection and upstream
+// sherpa-onnx 1-two-speakers-en.wav as 1.wav. No network or personal recordings.
+const fixture = process.env.VERSAI_SPEAKER_FIXTURE
+
+for (const installed of [false, true]) {
+  test(
+    installed
+      ? 'local speaker detection persists anonymous turns without a transcript'
+      : 'review opens speaker settings for an audio-only service without a pack',
+    async () => {
+      test.skip(installed && !fixture, 'Requires the pinned speaker pack and two-speaker fixture')
+      test.setTimeout(120000)
+      const userDataDir = await mkdtemp(join(tmpdir(), 'versai-e2e-speakers-'))
+      try {
+        if (installed)
+          await cp(
+            join(fixture!, 'models', 'speaker-detection'),
+            join(userDataDir, 'models', 'speaker-detection'),
+            { recursive: true }
+          )
+        const app = await launchVersai({ userDataDir })
+        try {
+          const page = await waitForMainWindow(app)
+          await setMainWindowSize(page, app, { width: 1200, height: 768 })
+          await dismissLaunchOverlay(page)
+          expect(
+            await page.evaluate(() => window.api.speakerDiarization.getPackStatus())
+          ).toMatchObject({ success: true, data: { installed } })
+          const run = await page.evaluate(async (install) => {
+            const api = window.api
+            if ((await api.settings.get()).data?.speakerDetectionEnabled)
+              throw Error('Enabled by default')
+            for (const settings of [
+              { transcriptRetentionMode: 'OFF' as const },
+              ...(install ? [{ speakerDetectionEnabled: true }] : [])
+            ]) {
+              const result = await api.settings.update(settings)
+              if (!result.success) throw Error(result.error?.message)
+            }
+            return api.serviceEvents.startRun({
+              title: 'Speaker rehearsal',
+              startSource: 'EXPLICIT'
+            })
+          }, installed)
+          expect(run.success).toBe(true)
+          const serviceRunId = run.data!.id
+          const dir = join(userDataDir, 'recordings')
+          await mkdir(dir, { recursive: true })
+          const fileName = 'speakers.wav'
+          if (installed) await cp(join(fixture!, '1.wav'), join(dir, fileName))
+          else await writeFile(join(dir, fileName), Buffer.alloc(32044))
+          const { size } = await stat(join(dir, fileName))
+          const topology = createAudioTopology({
+            channelCount: 1,
+            provenance: 'CAPTURE_DEVICE',
+            idPrefix: 'device:test',
+            layout: 'mono',
+            sampleRate: 16000,
+            sampleFormat: 'f32'
+          })
+          const now = new Date().toISOString()
+          await writeFile(
+            join(dir, 'speakers.json'),
+            JSON.stringify({
+              version: SERVICE_RECORDING_METADATA_VERSION,
+              serviceRunId,
+              topology,
+              recordingId: 'speakers',
+              fileName,
+              deviceId: 'test',
+              sampleRate: 16000,
+              channelCount: 1,
+              sampleFormat: 'pcm_s16le',
+              sampleCount: (size - 44) / 2,
+              byteLength: size,
+              serviceTimeOriginUs: 0,
+              clockMappingSegmentIds: [],
+              discontinuities: [],
+              createdAt: now,
+              finalizedAt: now
+            })
+          )
+          expect(
+            await page.evaluate((id) => window.api.serviceEvents.endRun(id), serviceRunId)
+          ).toMatchObject({ success: true })
+          const result = await page.evaluate(
+            (id) => window.api.speakerDiarization.getCurrent(id),
+            serviceRunId
+          )
+          if (!installed) {
+            expect(result).toMatchObject({ success: true, data: null })
+            await page.getByRole('button', { name: 'Service tools', exact: true }).click()
+            await page.getByRole('menuitem', { name: 'Open Service Review', exact: true }).click()
+            await page
+              .getByTestId('archive-service-row')
+              .filter({ hasText: 'Speaker rehearsal' })
+              .click()
+            await expect(page.getByTestId('speaker-panel-empty-state')).toContainText(
+              /not installed/i
+            )
+            await page.getByTestId('speaker-empty-open-settings').click()
+            const control = page.getByRole('switch', { name: 'Speaker detection', exact: true })
+            await expect(control).toBeInViewport()
+            await expect(control).toBeFocused()
+            await expect(
+              page.getByRole('button', { name: /download speaker pack/i })
+            ).toBeInViewport()
+            await page.screenshot({ path: test.info().outputPath('speaker-settings.png') })
+            await control.click()
+            await expect(control).toBeChecked()
+            expect(await page.evaluate(() => window.api.settings.get())).toMatchObject({
+              data: { speakerDetectionEnabled: true }
+            })
+            await control.click()
+            await expect(control).not.toBeChecked()
+            return
+          }
+          await expect
+            .poll(
+              async () =>
+                page.evaluate((id) => window.api.speakerDiarization.getCurrent(id), serviceRunId),
+              { timeout: 30000 }
+            )
+            .toMatchObject({
+              success: true,
+              data: { status: 'COMPLETE', profileId: 'real_model_shipped' }
+            })
+          const id = result.data!.id
+          const clusters = await page.evaluate(
+            (id) => window.api.speakerDiarization.listClusters(id),
+            id
+          )
+          expect(clusters.data).toHaveLength(2)
+          const turns = await page.evaluate((id) => window.api.speakerDiarization.listTurns(id), id)
+          expect(new Set(turns.data?.map((turn) => turn.speakerClusterId))).toEqual(
+            new Set(clusters.data?.map((c) => c.id))
+          )
+          expect(
+            await readdir(join(userDataDir, 'diarization', 'centroids')).catch(() => [])
+          ).toEqual([])
+        } finally {
+          await closeRehearsal(app)
+        }
+      } finally {
+        await rm(userDataDir, { recursive: true, force: true })
+      }
+    }
+  )
+}

@@ -223,6 +223,7 @@ function App(): React.JSX.Element {
 
   // --- UI Preferences Modal States ---
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
+  const [settingsRow, setSettingsRow] = useState<string>()
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('general')
   const [screens, setScreens] = useState<DisplayInfo[]>([])
 
@@ -2306,7 +2307,10 @@ function App(): React.JSX.Element {
     closeDecisionOpen,
     onCheckUpdates: checkUpdates,
     onOpenHelp: () => setHelpOpen(true),
-    onOpenSettings: () => setIsSettingsModalOpen(true),
+    onOpenSettings: (row) => {
+      setSettingsRow(row)
+      setIsSettingsModalOpen(true)
+    },
     onNewProject: () => setIsNewProjectModalOpen(true),
     onOpenProject: handleOpenPlan,
     onSaveProject: handleSavePlan
@@ -3049,8 +3053,10 @@ function App(): React.JSX.Element {
         isOpen={isSettingsModalOpen}
         onClose={() => {
           setIsSettingsModalOpen(false)
+          setSettingsRow(undefined)
           setSettingsSection('general')
         }}
+        initialRow={settingsRow}
         initialSection={settingsSection}
         screens={screens}
         onOpenRecent={handleOpenRecent}
