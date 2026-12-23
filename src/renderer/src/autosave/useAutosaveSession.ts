@@ -12,6 +12,7 @@ import {
   useSettingsStore
 } from '../stores'
 import { AutosaveEngine, buildAutosaveSnapshot, classifyItemsChange } from './engine'
+import { subscribeToDraftEdits } from '../documents/useRecoveryDraft'
 import { buildDocumentRecoverySnapshot } from '../documents/documentRecoveryCapture'
 import { enrichWorkspaceLayoutSnapshot } from '../workspace/buildDocumentLayoutSnapshot'
 
@@ -103,6 +104,7 @@ export function useAutosaveSession(opts: {
       prevSettings = state
     })
 
+    const unsubDraft = subscribeToDraftEdits(() => engine.schedule('debounced'))
     let prevDocument = useDocumentWorkspaceStore.getState()
     const unsubDocument = useDocumentWorkspaceStore.subscribe((state) => {
       const prevDirty = Object.values(prevDocument.sessions).some((s) => s.isDirty)
@@ -112,7 +114,7 @@ export function useAutosaveSession(opts: {
         state.activeSessionId !== prevDocument.activeSessionId ||
         state.sessionSnapshot !== prevDocument.sessionSnapshot
       ) {
-        engine.schedule(nextDirty ? 'immediate' : 'debounced')
+        engine.schedule(prevDirty || nextDirty ? 'immediate' : 'debounced')
       }
       prevDocument = state
     })
@@ -127,6 +129,7 @@ export function useAutosaveSession(opts: {
       unsubFlow()
       unsubPresentation()
       unsubSettings()
+      unsubDraft()
       unsubDocument()
       engine.dispose()
       autosaveEngineRef.current = null

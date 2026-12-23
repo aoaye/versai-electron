@@ -1,3 +1,4 @@
+import { useUIStore } from '../../../src/renderer/src/stores/uiStore'
 import { act, renderHook } from '@testing-library/react'
 import {
   resetDeferredEnabledOutputsForTests,
@@ -87,6 +88,7 @@ describe('useAppBoot', () => {
 
     expect(window.api.settings.get).toHaveBeenCalled()
     expect(window.api.project.probeAutosave).toHaveBeenCalled()
+    expect(useUIStore.getState().isReady).toBe(true)
     expect(opts.setItems).toHaveBeenCalledWith([], true)
     expect(opts.setIsLaunchModalOpen).toHaveBeenCalledWith(true)
     expect(opts.onProjectOpenSuccess).not.toHaveBeenCalled()
@@ -140,6 +142,7 @@ describe('useAppBoot', () => {
     })
 
     expect(opts.setCrashRecoveryDialog).toHaveBeenCalled()
+    expect(useUIStore.getState().isReady).toBe(false)
     const dialog = (opts.setCrashRecoveryDialog as jest.Mock).mock.calls[0][0]
     await act(async () => {
       dialog.onRestore()
@@ -147,7 +150,7 @@ describe('useAppBoot', () => {
       await Promise.resolve()
     })
 
-    expect(window.api.project.discardAutosave).toHaveBeenCalled()
+    expect(window.api.project.discardAutosave).not.toHaveBeenCalled()
     expect(window.api.project.open).not.toHaveBeenCalled()
     expect(opts.setIsLaunchModalOpen).not.toHaveBeenCalled()
   })

@@ -50,6 +50,8 @@ export function normalizeDocumentRecoverySnapshot(
   if (o.schemaVersion !== DOCUMENT_SESSION_RECOVERY_SCHEMA_VERSION) return null
   if (typeof o.savedAt !== 'number' || !Array.isArray(o.sessions)) return null
 
+  if (!Number.isFinite(o.savedAt) || o.sessions.length > DOCUMENT_RECOVERY_MAX_SESSIONS) return null
+  const ids = new Set<string>()
   const sessions: DocumentRecoveryEntry[] = []
   for (const entry of o.sessions) {
     if (!entry || typeof entry !== 'object') return null
@@ -57,6 +59,10 @@ export function normalizeDocumentRecoverySnapshot(
     const kind = e.kind
     if (kind !== 'song' && kind !== 'slide-deck') return null
     if (typeof e.sessionId !== 'string' || typeof e.title !== 'string') return null
+    if (!e.sessionId || ids.has(e.sessionId) || Object.hasOwn(Object.prototype, e.sessionId))
+      return null
+    ids.add(e.sessionId)
+    if (e.resourceId != null && e.unsavedToken != null) return null
     if (typeof e.isDirty !== 'boolean') return null
     let draft: DocumentRecoveryDraft | undefined
     if (e.draft != null) {
@@ -80,11 +86,18 @@ export function normalizeDocumentRecoverySnapshot(
     })
   }
 
-  return {
+  const snapshot = {
     schemaVersion: DOCUMENT_SESSION_RECOVERY_SCHEMA_VERSION,
     savedAt: o.savedAt,
     sessions
   }
+  return serializedSize(snapshot) <= DOCUMENT_RECOVERY_MAX_BYTES ? snapshot : null
+}
+
+function serializedSize(value: unknown): number {
+  const serialized = JSON.stringify(value)
+  if (serialized.length > DOCUMENT_RECOVERY_MAX_BYTES) return Infinity
+  return new TextEncoder().encode(serialized).length
 }
 
 export function boundDocumentRecoverySnapshot(
@@ -97,10 +110,10 @@ export function boundDocumentRecoverySnapshot(
       .slice(0, DOCUMENT_RECOVERY_MAX_SESSIONS)
   }
 
-  let totalBytes = 0
+  let totalBytes = serializedSize({ ...snapshot, sessions: [] })
   const bounded: DocumentRecoveryEntry[] = []
   for (const entry of sessions) {
-    const payloadBytes = entry.draft?.payload?.length ?? 0
+    const payloadBytes = serializedSize(entry) + (bounded.length ? 1 : 0)
     if (totalBytes + payloadBytes > DOCUMENT_RECOVERY_MAX_BYTES) continue
     totalBytes += payloadBytes
     bounded.push(entry)

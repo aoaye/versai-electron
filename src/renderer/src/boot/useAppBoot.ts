@@ -1,3 +1,4 @@
+import { useUIStore } from '../stores/uiStore'
 import { useEffect, useRef } from 'react'
 import type {
   AutosaveProbeSummary,
@@ -197,7 +198,7 @@ export function useAppBoot(opts: {
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
           })
-          await window.api.project.discardAutosave()
+          // Keep the last good slot until another write or a clean shutdown.
           toast(
             `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,
             'success'
@@ -245,7 +246,8 @@ export function useAppBoot(opts: {
       }
     }
 
-    void initializeApp()
+    useUIStore.getState().setReady(false)
+    void initializeApp().then(() => useUIStore.getState().setReady(true))
   }, [
     fetchInstalled,
     onProjectOpenSuccess,

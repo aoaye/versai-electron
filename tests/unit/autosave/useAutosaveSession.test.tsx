@@ -1,3 +1,7 @@
+import type { DocumentRecoveryDraft } from '../../../src/shared/documentSessionRecovery'
+import { useRecoveryDraft, readDraft } from '../../../src/renderer/src/documents/useRecoveryDraft'
+import { useDocumentWorkspaceStore } from '../../../src/renderer/src/stores/documentWorkspaceStore'
+import { AUTOSAVE_DEBOUNCE_MS } from '../../../src/renderer/src/autosave/engine'
 import { act, renderHook } from '@testing-library/react'
 import { useAutosaveSession } from '../../../src/renderer/src/autosave/useAutosaveSession'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
@@ -45,5 +49,42 @@ describe('useAutosaveSession', () => {
       await Promise.resolve()
     })
     expect(autosave).not.toHaveBeenCalled()
+  })
+
+  it('debounces revisions in an already dirty background session and releases the cached draft on discard', async () => {
+    jest.useFakeTimers()
+    const store = useDocumentWorkspaceStore.getState()
+    try {
+      const id = await store.openDocument({ kind: 'song', unsavedToken: 'first' })
+      await store.openDocument({ kind: 'song', unsavedToken: 'second' })
+      const draft = (title: string): jest.Mock<DocumentRecoveryDraft, []> =>
+        jest.fn(() => ({ kind: 'song' as const, title, payload: title }))
+      const first = draft('First')
+      const latest = draft('Second')
+      const { rerender, unmount } = renderHook(
+        (reader: typeof first) => {
+          useAutosaveSession({ activeProject: null, onStatus: jest.fn() })
+          useRecoveryDraft(id, true, reader)
+        },
+        { initialProps: first }
+      )
+      await act(async () => store.setSessionDirty(id, true))
+      expect(first).toHaveBeenCalledTimes(1)
+      rerender(latest)
+      expect(latest).not.toHaveBeenCalled()
+      await act(async () => jest.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS))
+      expect(autosave.mock.calls.at(-1)?.[0].documentRecovery.sessions[0].draft.payload).toBe(
+        'Second'
+      )
+      expect(readDraft(id)?.title).toBe('Second')
+      expect(latest).toHaveBeenCalledTimes(1)
+      await act(async () => store.removeSession(id))
+      expect(readDraft(id)).toBeUndefined()
+      expect(autosave.mock.calls.at(-1)?.[0].documentRecovery).toBeUndefined()
+      unmount()
+    } finally {
+      store.resetDocumentWorkspace()
+      jest.useRealTimers()
+    }
   })
 })

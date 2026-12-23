@@ -8,6 +8,7 @@ import type {
   DocumentSessionRecoverySnapshot
 } from '../../../shared/documentSessionRecovery'
 import type { WorkspaceLayoutSnapshot } from '../../../shared/workspaceLayoutSnapshot'
+import { seedDraft } from '../documents/useRecoveryDraft'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { hydrateSongRecoveryDraft } from '../documents/songDocumentAdapter'
 import { hydrateSlideDeckRecoveryDraft } from '../documents/slideDeckDocumentAdapter'
@@ -19,20 +20,25 @@ export interface ReconcileDocumentWorkspaceResult {
   skippedBindings: number
 }
 
-function hydrateRecoveryDraft(entry: DocumentRecoveryEntry): void {
-  if (!entry.isDirty || !entry.draft?.payload) return
+async function restoreCopy(entry: DocumentRecoveryEntry): Promise<boolean> {
+  const store = useDocumentWorkspaceStore.getState()
+  const { sessionId, kind, draft } = entry
+  if (!entry.isDirty || !draft?.payload || draft.kind !== kind || store.sessions[sessionId])
+    return false
   const hydrated =
-    entry.kind === 'song'
-      ? hydrateSongRecoveryDraft(entry.sessionId, entry.draft.payload)
-      : hydrateSlideDeckRecoveryDraft(
-          entry.sessionId,
-          entry.draft.payload,
-          entry.title,
-          entry.resourceId
-        )
-  if (hydrated) {
-    useDocumentWorkspaceStore.getState().setSessionDirty(entry.sessionId, true)
-  }
+    kind === 'song'
+      ? hydrateSongRecoveryDraft(sessionId, draft.payload)
+      : hydrateSlideDeckRecoveryDraft(sessionId, draft.payload, draft.title)
+  if (!hydrated) return false
+  seedDraft(sessionId, draft)
+  await store.openDocument({
+    kind,
+    sessionId,
+    unsavedToken: 'recovered-' + sessionId,
+    titleHint: draft.title
+  })
+  store.setSessionDirty(sessionId, true)
+  return true
 }
 
 export async function reconcileDocumentWorkspace(input: {
@@ -52,6 +58,11 @@ export async function reconcileDocumentWorkspace(input: {
 
   for (const descriptor of descriptors) {
     const recovery = recoveryBySession.get(descriptor.sessionId)
+    if (recovery?.isDirty && recovery.kind === descriptor.kind && (await restoreCopy(recovery))) {
+      restoredSessionIds.push(recovery.sessionId)
+      revealDocumentPanel(recovery.sessionId, recovery.kind, recovery.draft!.title)
+      continue
+    }
     const sessionId = await store.openDocument({
       kind: descriptor.kind,
       resourceId: descriptor.resourceRef.resourceId,
@@ -59,9 +70,6 @@ export async function reconcileDocumentWorkspace(input: {
       titleHint: descriptor.title,
       sessionId: descriptor.sessionId
     })
-    if (recovery) {
-      hydrateRecoveryDraft(recovery)
-    }
     restoredSessionIds.push(sessionId)
     const session = useDocumentWorkspaceStore.getState().sessions[sessionId]
     if (session?.lifecycle === 'error') {
@@ -73,17 +81,9 @@ export async function reconcileDocumentWorkspace(input: {
 
   for (const entry of input.recoverySnapshot?.sessions ?? []) {
     if (restoredSessionIds.includes(entry.sessionId)) continue
-    if (!entry.isDirty) continue
-    const sessionId = await store.openDocument({
-      kind: entry.kind,
-      resourceId: entry.resourceId,
-      unsavedToken: entry.unsavedToken,
-      titleHint: entry.title,
-      sessionId: entry.sessionId
-    })
-    hydrateRecoveryDraft(entry)
-    restoredSessionIds.push(sessionId)
-    revealDocumentPanel(sessionId, entry.kind, entry.title)
+    if (!(await restoreCopy(entry))) continue
+    restoredSessionIds.push(entry.sessionId)
+    revealDocumentPanel(entry.sessionId, entry.kind, entry.draft!.title)
   }
 
   if (input.layoutSnapshot?.documentBindings) {

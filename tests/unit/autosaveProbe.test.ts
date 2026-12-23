@@ -203,4 +203,28 @@ describe('probeAutosaveRecovery', () => {
       fs.writeFileSync(autosaveSlotPath(results[3].dir, slot), '{')
     expect((await probeAutosaveRecovery()).snapshot?.savedAt).toBe(2)
   })
+
+  it('never restores discarded drafts from an older plan slot', async () => {
+    const snapshot = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [
+          {
+            sessionId: 'old',
+            kind: 'song',
+            title: 'Old',
+            isDirty: true,
+            draft: { kind: 'song', title: 'Old', payload: '{}' }
+          }
+        ]
+      }
+    })
+    await writeAutosaveSnapshot(snapshot)
+    const { dir } = await writeAutosaveSnapshot(sampleSnapshot())
+    fs.writeFileSync(autosaveSlotPath(dir, 'current'), '{')
+    const probe = await probeAutosaveRecovery()
+    expect(probe.needsRecovery).toBe(true)
+    expect(probe.snapshot?.documentRecovery).toBeUndefined()
+  })
 })

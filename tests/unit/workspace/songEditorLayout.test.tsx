@@ -2,6 +2,13 @@
 import { createRef } from 'react'
 import { SongDocumentPanel } from '../../../src/renderer/src/components/workspace/SongDocumentPanel'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
+import { hydrateSongRecoveryDraft } from '../../../src/renderer/src/documents/songDocumentAdapter'
+import {
+  parseSongRecoveryDraft,
+  serializeSongRecoveryDraft
+} from '../../../src/renderer/src/documents/songRecoveryDraft'
+import { buildDocumentRecoverySnapshot } from '../../../src/renderer/src/documents/documentRecoveryCapture'
+import { readDraft } from '../../../src/renderer/src/documents/useRecoveryDraft'
 import { getSongEditorHandle } from '../../../src/renderer/src/documents/songDocumentController'
 import { useDocumentWorkspaceStore } from '../../../src/renderer/src/stores/documentWorkspaceStore'
 import { useSongStore } from '../../../src/renderer/src/stores/songStore'
@@ -14,6 +21,7 @@ import {
 } from '../../../src/renderer/src/components/workspace/SongEditor'
 import { SongMusicControls } from '../../../src/renderer/src/components/workspace/SongMusicControls'
 import {
+  applySongEditorCommand,
   buildPersistedStructureFromLyrics,
   defaultProjectionState,
   emptySongEditorDocument
@@ -586,4 +594,100 @@ it('explains a cancelled performance conflict without asking to move a nonexiste
   } finally {
     prompt.mockRestore()
   }
+})
+
+describe('Song recovery', () => {
+  it('detaches legacy drafts, rejects malformed documents and checks references', () => {
+    const legacy = parseSongRecoveryDraft(
+      JSON.stringify({ id: 'original', title: 'Older', lyrics: 'Verse', tags: [{ name: 'Choir' }] })
+    )
+    expect(legacy?.document).toMatchObject({
+      songId: null,
+      title: 'Older',
+      projectedLyrics: 'Verse',
+      tags: ['Choir']
+    })
+    const doc = legacy!.document
+    doc.structure.lines[0].definitionId = 'dangling'
+    expect(parseSongRecoveryDraft(serializeSongRecoveryDraft(doc, null).payload!)).toBeNull()
+    expect(parseSongRecoveryDraft('{"version":1,"title":"Bad","document":{}}')).toBeNull()
+    expect(parseSongRecoveryDraft('{"lyrics": [1]}')).toBeNull()
+    expect(parseSongRecoveryDraft('{')).toBeNull()
+  })
+
+  it('restores cleared lyrics over chords, captures further edits and saves only to a fresh copy', async () => {
+    const getStructure = jest.fn()
+    const saveContentVersion = jest
+      .fn()
+      .mockResolvedValue({ success: true, data: { versionId: 'v1' } })
+    installBaseMockApi({ getStructure, saveContentVersion })
+    const original = useSongStore.getState().fetchSongs
+    useSongStore.setState({ fetchSongs: jest.fn().mockResolvedValue(undefined) })
+    const draft = applySongEditorCommand(
+      emptySongEditorDocument({ songId: 'original', title: 'Choir' }),
+      {
+        type: 'apply_bulk_lyrics',
+        lyrics: '[verse]\nFirst line'
+      }
+    ).doc
+    const doc = applySongEditorCommand(draft, {
+      type: 'insert_chord',
+      lineId: draft.structure.lines[0].id,
+      sourceToken: 'C',
+      anchor: { kind: 'line_boundary', position: 'before' }
+    }).doc
+    doc.tags = ['Hymn']
+    const id = 'song-recovery'
+    expect(hydrateSongRecoveryDraft(id, serializeSongRecoveryDraft(doc, '').payload!)).toBe(true)
+    const store = useDocumentWorkspaceStore.getState()
+    await store.openDocument({ kind: 'song', sessionId: id, unsavedToken: 'recovered-' + id })
+    expect(useDocumentWorkspaceStore.getState().sessions[id].isDirty).toBe(true)
+    const view = render(
+      <ToastProvider>
+        <SongDocumentPanel panelId={documentPanelIdForSession(id)} />
+      </ToastProvider>
+    )
+    try {
+      expect(useDocumentWorkspaceStore.getState().sessions[id].commands.canSave).toBe(true)
+      expect(screen.getByLabelText('Title *')).toHaveValue('Choir')
+      const field = screen.getByLabelText('Bulk lyrics paste field')
+      expect(field).toHaveValue('')
+      expect(getStructure).not.toHaveBeenCalled()
+      expect(saveContentVersion).not.toHaveBeenCalled()
+      const cleared = parseSongRecoveryDraft(readDraft(id)!.payload!)
+      expect(cleared?.pendingLyrics).toBe('')
+      expect(cleared?.document.structure.chords[0].chord.sourceToken).toBe('C')
+      expect(cleared?.document.structure.lines[0].id).not.toBe(draft.structure.lines[0].id)
+      fireEvent.change(field, { target: { value: 'Edit A' } })
+      fireEvent.change(field, { target: { value: 'Edit B' } })
+      await act(async () => {
+        expect(await store.requestClose(id)).toBe('cancelled')
+      })
+      const snapshot = buildDocumentRecoverySnapshot().sessions.find(
+        (session) => session.sessionId === id
+      )
+      expect(parseSongRecoveryDraft(snapshot!.draft!.payload!)?.pendingLyrics).toBe('Edit B')
+      fireEvent.change(field, { target: { value: doc.projectedLyrics } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save as copy' }))
+      await screen.findByRole('button', { name: 'Save Song' })
+      const first = saveContentVersion.mock.calls[0][0]
+      expect(first.songId).not.toBe('original')
+      expect(first).toMatchObject({ createIfMissing: true, tags: ['Hymn'] })
+      expect(first.structure.chords[0].chord.sourceToken).toBe('C')
+      expect(readDraft(id)).toBeUndefined()
+      fireEvent.change(field, { target: { value: doc.projectedLyrics + '\nMore' } })
+      await act(async () => {
+        await getSongEditorHandle(id)!.save()
+      })
+      expect(saveContentVersion.mock.calls[1][0]).toMatchObject({
+        songId: first.songId,
+        createIfMissing: false
+      })
+      expect(getStructure).not.toHaveBeenCalled()
+    } finally {
+      view.unmount()
+      store.removeSession(id)
+      useSongStore.setState({ fetchSongs: original })
+    }
+  })
 })

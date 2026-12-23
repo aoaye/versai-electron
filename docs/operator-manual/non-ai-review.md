@@ -38,3 +38,9 @@ The [second operator review](../tickets/logs/vrs-364-log.md#second-operator-revi
 | ![New Song shares the centre with the viewer. Save Song and Go Live are both visible.](assets/compact-song.png) | ![The deck menu opens above the selected card. The last action fits inside the window.](assets/compact-menu.png) |
 
 A final scan of all 18 settings pages at this size found no horizontal overflow in the sampled labels and controls. The scan checked the visible state of each page. Conditional controls and every possible device name or translation were outside that sample. Long library titles still use ellipses with full names available on hover. Use Editor Focus for a larger design surface.
+
+### After an unexpected shutdown
+
+Choose **Restore** to reopen the last autosaved plan and available drafts. Recovered songs and native decks stay unsaved. **Save as copy** creates a new library entry even if the original still exists. Later saves update that copy. **Discard** in the recovery prompt drops the recovery session.
+
+Autosave waits for 800 ms of idle time after ordinary edits. Changes still being typed or written can be lost. Up to eight sessions fit within a combined 512 KiB, including titles and formatting. Larger drafts may be skipped. Older backup slots can rescue the plan if the newest file is damaged, but omit drafts that may have been discarded. Save important work explicitly and keep separate backups of linked media.

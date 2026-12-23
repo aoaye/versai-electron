@@ -146,7 +146,11 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
   let snapshot: AutosaveSnapshot | null = null
   for (const slot of slots) {
     snapshot = await tryReadSnapshot(autosaveSlotPath(autosaveDir, slot))
-    if (snapshot) break
+    if (snapshot) {
+      // Older plans can still be useful, but may predate an explicit draft discard.
+      if (slot !== 'current') delete snapshot.documentRecovery
+      break
+    }
   }
 
   if (!snapshot) {

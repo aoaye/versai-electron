@@ -2,6 +2,7 @@
  * Real song document adapter (VRS-199).
  */
 
+import { parseSongRecoveryDraft, type SongRecoveryDraft } from './songRecoveryDraft'
 import type { SongWithTags } from '../../../shared/types'
 import type {
   DocumentCommandState,
@@ -17,6 +18,7 @@ import {
 
 type SongSessionData = {
   song: SongWithTags | null
+  recovered?: SongRecoveryDraft
   isNew: boolean
   baselineUpdatedAt: number | null
 }
@@ -49,30 +51,14 @@ export function markSongSessionConflict(sessionId: DocumentSessionId, message: s
 }
 
 export function hydrateSongRecoveryDraft(sessionId: DocumentSessionId, payload: string): boolean {
-  try {
-    const parsed = JSON.parse(payload) as Partial<SongWithTags>
-    const now = new Date()
-    const song: SongWithTags = {
-      id: parsed.id ?? `recovery-${sessionId}`,
-      title: parsed.title ?? 'Untitled Song',
-      artist: parsed.artist ?? null,
-      composer: parsed.composer ?? null,
-      lyrics: parsed.lyrics ?? null,
-      verseArrangement: parsed.verseArrangement ?? null,
-      isFavorite: parsed.isFavorite ?? false,
-      tags: parsed.tags ?? [],
-      createdAt: parsed.createdAt ? new Date(parsed.createdAt) : now,
-      updatedAt: parsed.updatedAt ? new Date(parsed.updatedAt) : now
-    }
-    sessions.set(sessionId, {
-      song,
-      isNew: !parsed.id,
-      baselineUpdatedAt: song.updatedAt ? new Date(song.updatedAt).getTime() : Date.now()
-    })
-    return true
-  } catch {
-    return false
-  }
+  const recovered = parseSongRecoveryDraft(payload)
+  if (!recovered) return false
+  sessions.set(sessionId, { song: null, isNew: true, recovered, baselineUpdatedAt: null })
+  return true
+}
+
+export function getRecoveredSong(sessionId: DocumentSessionId): SongRecoveryDraft | undefined {
+  return sessions.get(sessionId)?.recovered
 }
 
 export function resetSongDocumentSessions(): void {
@@ -87,6 +73,8 @@ export const songDocumentAdapter: DocumentSessionAdapter = {
   },
 
   async load(sessionId, resourceRef) {
+    const recovered = getRecoveredSong(sessionId)
+    if (recovered) return { title: recovered.document.title || 'Untitled Song' }
     if (resourceRef.resourceId) {
       try {
         const res = await window.api.songs.getById(resourceRef.resourceId)
@@ -143,7 +131,7 @@ export const songDocumentAdapter: DocumentSessionAdapter = {
   },
 
   isDirty(sessionId) {
-    return getSongEditorHandle(sessionId)?.isDirty() ?? false
+    return getSongEditorHandle(sessionId)?.isDirty() ?? Boolean(getRecoveredSong(sessionId))
   },
 
   setDirty(sessionId, dirty) {
@@ -153,7 +141,7 @@ export const songDocumentAdapter: DocumentSessionAdapter = {
 
   async resolveClose(sessionId, isDirty) {
     const data = sessions.get(sessionId)
-    const title = data?.song?.title ?? 'Untitled Song'
+    const title = data?.song?.title ?? data?.recovered?.document.title ?? 'Untitled Song'
     return promptSongDocumentClose(sessionId, title, isDirty)
   },
 

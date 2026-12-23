@@ -7,7 +7,11 @@ import { SongEditor, type SongEditorRef } from './SongEditor'
 import { useToast, Button } from '../ui'
 import { parseDocumentPanelId } from '../../../../shared/documentSession'
 import { useDocumentWorkspaceStore } from '../../stores/documentWorkspaceStore'
-import { getSongForSession, isSongSessionNew } from '../../documents/songDocumentAdapter'
+import {
+  getRecoveredSong,
+  getSongForSession,
+  isSongSessionNew
+} from '../../documents/songDocumentAdapter'
 import { registerSongEditorHandle } from '../../documents/songDocumentController'
 import { saveSongDocumentSession } from '../../documents/songDocumentSave'
 import { finalizeDocumentSessionClose } from '../../documents/documentSessionLifecycle'
@@ -101,6 +105,7 @@ export function SongDocumentPanel({ panelId }: SongDocumentPanelProps): React.JS
         }
     })
 
+    refreshSessionCommands(sessionId)
     return () => registerSongEditorHandle(sessionId, null)
   }, [sessionId, refreshSessionCommands])
 
@@ -131,6 +136,8 @@ export function SongDocumentPanel({ panelId }: SongDocumentPanelProps): React.JS
       <SongEditor
         ref={editorRef}
         key={sessionId}
+        sessionId={sessionId}
+        recovered={getRecoveredSong(sessionId)}
         song={isNew ? null : song}
         onSave={handleSave}
         onCancel={handleCancel}

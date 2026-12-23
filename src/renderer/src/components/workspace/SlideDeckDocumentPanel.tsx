@@ -10,6 +10,7 @@ import { parseDocumentPanelId } from '../../../../shared/documentSession'
 import { useDocumentWorkspaceStore } from '../../stores/documentWorkspaceStore'
 import {
   getSlideDeckActiveSlideId,
+  isRecoveredSlideDeck,
   getSlideDeckConflictMessage,
   getSlideDeckForSession,
   getSlideDeckSessionModeForSession,
@@ -250,7 +251,9 @@ export function SlideDeckDocumentPanel({
         ) : null}
         <SlideDeckEditor
           ref={editorRef}
-          key={`${deck.id}-${deckRevisionKey}`}
+          key={`${sessionId}-${deckRevisionKey}`}
+          sessionId={sessionId}
+          recovered={isRecoveredSlideDeck(sessionId)}
           deck={deck}
           onSave={handleSave}
           onClose={handleCancel}
