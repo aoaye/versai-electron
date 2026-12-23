@@ -175,9 +175,67 @@ describe('useFastPass1LiveActions', () => {
     // Unblocked after clearing snooze (manual 5s suppression does NOT block voice cues)
     resetScriptureAutomationSuppressionForTests()
     getScriptureAutomationSuppression().suppress(now, 5000)
+    for (const id of ['u-snooze', 'u-frozen', 'u-blackout']) {
+      await sendNext(id)
+      expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
+    }
     await sendNext('u-allowed')
     expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
     unmount()
+  })
+
+  it('leaves queued Preview and agenda identity intact for voice steps within the live deck', async () => {
+    const third = makeScripture('scripture-KJV-11-18-23', '1 Kings 18:23')
+    const slides = [v1, v2, third]
+    usePresentationStore.setState({
+      liveSlides: slides,
+      transientPreviewSlides: slides,
+      activeSlideId: third.id,
+      previewLockedToLive: false
+    })
+    useServiceFlowStore.setState({ liveId: 'reading' })
+    const execute = executeVoiceNavigationIntentWithFeedback
+    await execute({ type: 'next_verse' })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v2.id,
+      previewLockedToLive: false
+    })
+    await execute({ type: 'prev_verse' })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v1.id,
+      previewLockedToLive: false
+    })
+    await execute({ type: 'jump_to_verse', verse: 22 })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v2.id,
+      previewLockedToLive: false
+    })
+    expect(useServiceFlowStore.getState().liveId).toBe('reading')
+  })
+
+  it('cancels a slow chapter change even after a hold is released', async () => {
+    const getVersesByRange = jest.fn(
+      async (translationId: string, bookNumber: number, chapter: number, verse: number) => {
+        const suppression = getScriptureAutomationSuppression()
+        suppression.press(100)
+        suppression.release(700, 15)
+        return {
+          success: true,
+          data: [
+            { translationId, bookNumber, chapter, verse, bookName: '1 Kings', text: 'not live' }
+          ]
+        }
+      }
+    )
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    expect(
+      (await executeVoiceNavigationIntentWithFeedback({ type: 'next_chapter' })).executed
+    ).toBe(false)
+    expect(getVersesByRange).toHaveBeenCalledTimes(1)
+    expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
   })
 
   it('navigates chapters inside Ephesians and recalls passage history without taking Preview', async () => {
@@ -252,6 +310,34 @@ describe('useFastPass1LiveActions', () => {
     ).toBe(false)
     expect(getVersesByRange).toHaveBeenCalledTimes(1)
     expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
+  })
+
+  it('never narrows an entire chapter or expands a disjoint passage during a version change', async () => {
+    useBibleStore.setState({
+      installedBibles: [
+        { id: 'KJV', name: 'King James Version' },
+        { id: 'ASV', name: 'American Standard Version' }
+      ] as never
+    })
+    const getVersesByRange = jest.fn(async () => ({ success: true, data: [] }))
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    for (const [id, reference] of [
+      ['5-32-1', 'Ephesians 5:32; 6:1'],
+      ['6-1_3', 'Ephesians 6:1,3'],
+      ['6-1-24', 'Ephesians 6']
+    ]) {
+      const slide = makeScripture('scripture-KJV-49-' + id + '-continuous', reference)
+      usePresentationStore.setState({ liveSlides: [slide], liveSlideId: slide.id })
+      const result = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'ASV'
+      })
+      expect(result.executed).toBe(false)
+      expect(result.toastType).toBe('warning')
+      expect(usePresentationStore.getState().liveSlideId).toBe(slide.id)
+    }
+    expect(getVersesByRange).toHaveBeenCalledTimes(1)
+    expect(getVersesByRange).toHaveBeenCalledWith('ASV', 49, 6, 1, 24)
   })
 
   it('switches live translation, bounces back via prev_translation, and handles missing translations without touching Stage Notes (VRS-361)', async () => {

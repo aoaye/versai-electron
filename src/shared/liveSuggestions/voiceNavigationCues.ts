@@ -353,15 +353,19 @@ export class VoiceNavigationCueGuard {
     if (!detected) return null
 
     this.lastTriggeredAtMs = context.nowMs
-    if (context.utteranceId) {
-      this.handledUtterances.add(context.utteranceId)
-      this.utteranceOrder.push(context.utteranceId)
-      if (this.utteranceOrder.length > this.maxTrackedUtterances) {
-        const evicted = this.utteranceOrder.shift()
-        if (evicted) this.handledUtterances.delete(evicted)
-      }
-    }
+    this.discard(context.utteranceId)
     return detected
+  }
+
+  /** A later ASR revision must not replay a command blocked by the operator. */
+  discard(id?: string): void {
+    if (!id || this.handledUtterances.has(id)) return
+    this.handledUtterances.add(id)
+    this.utteranceOrder.push(id)
+    if (this.utteranceOrder.length > this.maxTrackedUtterances) {
+      const evicted = this.utteranceOrder.shift()
+      if (evicted) this.handledUtterances.delete(evicted)
+    }
   }
 
   reset(): void {

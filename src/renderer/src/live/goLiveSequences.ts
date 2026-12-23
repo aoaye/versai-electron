@@ -4,7 +4,7 @@ import { usePresentationStore } from '../stores/presentationStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
 import { syncLiveOutputText } from './liveOutputSync'
-import { recordLiveTransition } from './serviceEventInstrumentation'
+import { recordLiveTransition, recordLiveSlideChange } from './serviceEventInstrumentation'
 import type { ProjectSlide } from '../../../shared/types'
 
 /**
@@ -177,5 +177,30 @@ export function replaceLiveScripture(slides: ProjectSlide[], slideId: string): b
     nextSlides: slides,
     nextSlideId: slideId
   })
+  return true
+}
+
+// A verse step remains part of the current agenda take. The preview may
+// already contain another verse of the same passage.
+export function stepLiveScripture(
+  slide: ProjectSlide,
+  action: 'next' | 'previous' | 'take'
+): boolean {
+  const { liveSlides, liveTakenFrom } = usePresentationStore.getState()
+  if (!liveSlides.includes(slide) || !isScriptureSlide(slide)) return false
+  const { liveId } = useServiceFlowStore.getState()
+  const source = liveTakenFrom?.takenFrom
+  usePresentationStore.setState({ liveSlideId: slide.id, lyricStep: 0, previewLockedToLive: false })
+  syncLiveOutputText(slide.text)
+  usePresentationStore.getState().setupAutoAdvance()
+  if (action === 'take')
+    recordLiveTransition({
+      action,
+      source,
+      nextLiveId: liveId,
+      nextSlides: liveSlides,
+      nextSlideId: slide.id
+    })
+  else recordLiveSlideChange({ action, source, liveId, slides: liveSlides, slide })
   return true
 }

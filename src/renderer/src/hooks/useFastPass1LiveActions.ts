@@ -17,7 +17,7 @@ import {
   presentFetchedVersesIfValid,
   resolveBookNumber
 } from '../live/scriptureNavigation'
-import { replaceLiveScripture } from '../live/goLiveSequences'
+import { stepLiveScripture } from '../live/goLiveSequences'
 import type { ToastType } from '../components/ui/Toast'
 import { useBibleStore } from '../stores/bibleStore'
 import { useOutputStore } from '../stores/outputStore'
@@ -50,6 +50,8 @@ export async function executeVoiceNavigationIntentWithFeedback(
 ): Promise<VoiceCueExecutionResult> {
   // A stale request must stay cancelled even if Live or consent is restored
   // before the database finishes fetching the requested passage.
+  const suppression = getScriptureAutomationSuppression()
+  const pauseVersion = suppression.pauseVersion
   let cancelled = false
   const stop = (): void => {
     cancelled = true
@@ -66,7 +68,10 @@ export async function executeVoiceNavigationIntentWithFeedback(
     })
   ]
   try {
-    return await executeLiveCue(intent, () => cancelled)
+    return await executeLiveCue(
+      intent,
+      () => cancelled || pauseVersion !== suppression.pauseVersion
+    )
   } finally {
     for (const unsubscribe of subscriptions) unsubscribe()
   }
@@ -103,18 +108,10 @@ async function executeLiveCue(
     }
   }
 
-  if (intent.type === 'next_verse') {
-    if (currentIndex < liveSlides.length - 1) {
-      if (!isScriptureSlide(liveSlides[currentIndex + 1])) return { executed: false }
-      presentation.nextSlide()
-      return { executed: true }
-    }
-  } else if (intent.type === 'prev_verse') {
-    if (currentIndex > 0) {
-      if (!isScriptureSlide(liveSlides[currentIndex - 1])) return { executed: false }
-      presentation.prevSlide()
-      return { executed: true }
-    }
+  if (intent.type === 'next_verse' || intent.type === 'prev_verse') {
+    const next = intent.type === 'next_verse'
+    const adjacent = liveSlides[currentIndex + (next ? 1 : -1)]
+    if (adjacent) return { executed: stepLiveScripture(adjacent, next ? 'next' : 'previous') }
   }
 
   const extracted = extractScripturePassageKey(currentSlide)
@@ -167,7 +164,11 @@ async function executeLiveCue(
     }
 
     // A non-contiguous selection must not silently expand into intervening verses.
-    if (extracted.referenceLabel.includes(','))
+    if (
+      /[,;]/.test(extracted.referenceLabel) ||
+      /_\d[\d_-]*-continuous/.test(currentSlide.id) ||
+      (!extracted.referenceLabel.includes(':') && key.verseStart === key.verseEnd)
+    )
       return {
         executed: false,
         toastType: 'warning',
@@ -222,7 +223,7 @@ async function executeLiveCue(
       )
     })
     if (existing) {
-      return { executed: replaceLiveScripture(liveSlides, existing.id) }
+      return { executed: stepLiveScripture(existing, 'take') }
     }
   }
 
@@ -327,16 +328,22 @@ export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
     const unsub = onHypothesis((hypothesis: TranscriptionHypothesis) => {
       const nowMs = Date.now()
       const output = useOutputStore.getState()
-      if (output.isFrozen || output.outputMode !== 'live') return
-      if (isLiveSongActive()) return
-      if (getScriptureAutomationSuppression().isHeldOrSnoozed(nowMs)) return
+      if (
+        output.isFrozen ||
+        output.outputMode !== 'live' ||
+        isLiveSongActive() ||
+        getScriptureAutomationSuppression().isHeldOrSnoozed(nowMs)
+      ) {
+        guard.discard(hypothesis.utteranceId)
+        return
+      }
 
       const presentation = usePresentationStore.getState()
       const activeSlide = presentation.liveSlideId
         ? presentation.liveSlides.find((s) => s.id === presentation.liveSlideId)
         : undefined
       const isScriptureLive = isScriptureSlide(activeSlide)
-      if (!isScriptureLive) return
+      if (!isScriptureLive) return guard.discard(hypothesis.utteranceId)
 
       const lastReading = useScriptureHistoryStore.getState().lastVerseReadingAtMs
       const recentlyReadLiveVerse =

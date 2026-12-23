@@ -63,9 +63,14 @@ export function tryExecuteScriptureAutomation(
  */
 export class ScriptureAutomationSuppression {
   private untilMs = 0
+  private pauseGeneration = 0
+  get pauseVersion(): number {
+    return this.pauseGeneration
+  }
   private heldSince: number | null = null
   private snoozeUntil = 0
   press(now: number): void {
+    if (this.heldSince === null) this.pauseGeneration++
     this.heldSince ??= now
   }
   release(now: number, seconds: number, cancel = false): void {

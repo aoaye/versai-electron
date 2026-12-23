@@ -86,14 +86,18 @@ export function extractScripturePassageKey(slide: ProjectSlide | null | undefine
   const idMatch = SLIDE_ID_CONTINUOUS_RANGE_RE.exec(slide.id) ?? SLIDE_ID_SINGLE_RE.exec(slide.id)
 
   if (parsedRef) {
+    // The title of a whole chapter can omit the verse bounds. Continuous
+    // slide IDs retain the selected interval, including paginated slides.
+    const chapterRange =
+      !refRaw.includes(':') && idMatch?.[5] && Number(idMatch[3]) === parsedRef.chapter
     const translationId = idMatch?.[1]
     const bookNumber = idMatch ? Number(idMatch[2]) : undefined
     return {
       key: {
         bookKey: normalizeBookKey(parsedRef.bookName),
         chapter: parsedRef.chapter,
-        verseStart: parsedRef.verseStart,
-        verseEnd: parsedRef.verseEnd,
+        verseStart: chapterRange ? Number(idMatch[4]) : parsedRef.verseStart,
+        verseEnd: chapterRange ? Number(idMatch[5]) : parsedRef.verseEnd,
         ...(translationId ? { translationId } : {}),
         ...(bookNumber && Number.isFinite(bookNumber) ? { bookNumber } : {})
       },
