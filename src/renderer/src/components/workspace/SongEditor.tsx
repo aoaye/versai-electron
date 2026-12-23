@@ -715,11 +715,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         type="submit"
                         variant="primary"
                         size="sm"
-                        isLoading={isSaving}
-                        disabled={isSaving || isDeleting}
+                        aria-disabled={isSaving}
+                        aria-busy={isSaving}
+                        disabled={isDeleting}
+                        onClick={(event) => {
+                          if (isSaving) event.preventDefault()
+                        }}
                         leftIcon={<FloppyDisk size={12} weight="bold" />}
                       >
-                        Save Song
+                        {isSaving ? 'Saving…' : 'Save Song'}
                       </Button>
                     </div>
                   </div>

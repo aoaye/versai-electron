@@ -1352,8 +1352,11 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             type="button"
             variant="primary"
             size="sm"
-            onClick={handleSave}
-            disabled={!isDirty}
+            onClick={() => {
+              if (isDirty && !isSaving) void handleSave()
+            }}
+            aria-disabled={!isDirty || isSaving}
+            aria-busy={isSaving}
           >
             <FloppyDisk size={14} /> Save
           </Button>

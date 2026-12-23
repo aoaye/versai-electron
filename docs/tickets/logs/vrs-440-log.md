@@ -27,3 +27,9 @@ The operator authorized additional independent rounds for this queue until all g
 Both independent reviewers reproduced native Ctrl+O replacing a temporary plan while the exit dialog was open. The keyboard handler alone could not intercept Electron menu accelerators. Typecheck and lint passed with four existing warnings. The build, 95 focused tests, 3,651 unit tests with one skip and four Linux desktop exit workflows passed.
 
 Gate menu actions at their shared command handler during both unsaved decisions. Ignore stale native chooser and project read results. A regression invokes the installed Electron Open Plan command with a pending picker and again during close, then verifies Cancel retains the agenda.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+Security review passed. UX review reproduced a delayed Create Plan replacing the agenda after Cancel, and a pointer save losing editor focus. The build, 96 focused tests, 3,651 unit tests with one skip and five X11 workflows passed. Typecheck and lint passed with four existing warnings.
+
+Invalidate delayed plan creation, startup, template, portable service and checkpoint restore results across close decisions. Preserve created plan metadata in Recents and retain editor focus during pointer saves. Added Linux desktop regressions for both reported scenarios.

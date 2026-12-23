@@ -69,7 +69,8 @@ export function PlanHistoryDialog({
   onClose,
   onCopy,
   onSaved,
-  isCurrent
+  isCurrent,
+  planGeneration
 }: {
   mode: 'duplicate' | 'history'
   project: ProjectMetadata
@@ -77,6 +78,7 @@ export function PlanHistoryDialog({
   onCopy: (copy: ProjectData) => void
   onSaved: (id: string, restored?: PlanRevision) => void
   isCurrent: () => boolean
+  planGeneration?: () => number
 }): React.JSX.Element {
   const duplicate = mode === 'duplicate'
   const [snapshot] = useState(() => useServiceFlowStore.getState())
@@ -124,6 +126,7 @@ export function PlanHistoryDialog({
     }
   }
   async function submit(): Promise<void> {
+    const generation = planGeneration?.()
     if (duplicate) {
       const copy = unwrap(await window.api.project.duplicate(plan, name, date))
       onCopy(copy)
@@ -134,6 +137,8 @@ export function PlanHistoryDialog({
           preview ? 'Before restoring ' + preview.info.name.slice(0, 100) : name
         )
       )
+      if (generation !== planGeneration?.())
+        throw new Error('The checkpoint was saved. Review the current plan before restoring.')
       assertCurrent()
       onSaved(preview?.info.id ?? info.id, preview)
     }

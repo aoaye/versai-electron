@@ -1562,6 +1562,7 @@ function App(): React.JSX.Element {
 
   // A native picker or async read can finish after a close decision starts.
   const planOpenGeneration = useRef(0)
+  const planGeneration = useCallback(() => planOpenGeneration.current, [])
   const decidingClose = useRef(false)
   const handleProjectOpenSuccess = useCallback(
     (projectData: ProjectData): void => {
@@ -1667,6 +1668,8 @@ function App(): React.JSX.Element {
   }, [])
 
   const handleCreateProject = useCallback((): void => {
+    if (decidingClose.current) return
+    const generation = planOpenGeneration.current
     void (async () => {
       if (!newProjectName.trim()) {
         setNewProjectError('Plan name is required')
@@ -1694,12 +1697,21 @@ function App(): React.JSX.Element {
         initialSlidesData = expanded.slidesByItemId
       }
 
+      if (generation !== planOpenGeneration.current) return
       const res = await window.api.project.create(
         newProjectName,
         newProjectPath,
         initialItems,
         initialSlidesData
       )
+      if (generation !== planOpenGeneration.current) {
+        if (res.success && res.data) {
+          addRecentProject(res.data.metadata)
+          toast('New plan saved in recent plans. Your current agenda is still open.', 'info')
+          setIsNewProjectModalOpen(false)
+        }
+        return
+      }
       if (res.success && res.data) {
         handleProjectOpenSuccess(res.data)
         toast(`Created plan: ${res.data.metadata.name}`, 'success', {
@@ -1720,6 +1732,7 @@ function App(): React.JSX.Element {
     newProjectPath,
     newProjectTemplateId,
     customTemplates,
+    addRecentProject,
     handleProjectOpenSuccess,
     toast
   ])
@@ -1801,7 +1814,9 @@ function App(): React.JSX.Element {
   const closeDecisionOpen = exit.dialog.isOpen || unsavedChangesDialog.isOpen
   useLayoutEffect(() => {
     decidingClose.current = closeDecisionOpen
-    if (closeDecisionOpen) planOpenGeneration.current++
+    if (closeDecisionOpen) {
+      planOpenGeneration.current++
+    }
   }, [closeDecisionOpen])
 
   const handleApplyTemplate = useCallback(
@@ -1812,6 +1827,7 @@ function App(): React.JSX.Element {
         )
         if (!selectedTemplate) return
 
+        const generation = planOpenGeneration.current
         const before = useServiceFlowStore.getState()
         const settings = useSettingsStore.getState()
         const { items: newItems, slidesByItemId: newSlidesByItemId } =
@@ -1821,7 +1837,11 @@ function App(): React.JSX.Element {
             defaultPresentationFont: settings.defaultPresentationFont
           })
         const current = useServiceFlowStore.getState()
-        if (current.items !== before.items || current.slidesByItemId !== before.slidesByItemId) {
+        if (
+          generation !== planOpenGeneration.current ||
+          current.items !== before.items ||
+          current.slidesByItemId !== before.slidesByItemId
+        ) {
           toast('Agenda changed while preparing the template. Try again.', 'warning')
           return
         }
@@ -2226,6 +2246,7 @@ function App(): React.JSX.Element {
     fetchInstalled,
     activeProjectId: activeProject?.id,
     onProjectOpenSuccess: handleProjectOpenSuccess,
+    planGeneration,
     setItems,
     setHasUnsavedChanges,
     setActiveProject,
@@ -3040,6 +3061,7 @@ function App(): React.JSX.Element {
       {packageFile && (
         <OpenService
           file={packageFile}
+          planGeneration={planGeneration}
           onClose={() => setPackageFile('')}
           onOpen={(data, unchanged) => {
             if (!unchanged) {
@@ -3073,9 +3095,12 @@ function App(): React.JSX.Element {
       )}
       {historyMode && activeProject && (
         <PlanHistoryDialog
+          planGeneration={planGeneration}
           mode={historyMode}
           project={activeProject}
-          isCurrent={() => currentPlan.current === activeProject && !savingPlan.current}
+          isCurrent={() =>
+            !decidingClose.current && currentPlan.current === activeProject && !savingPlan.current
+          }
           onClose={() => setHistoryMode(null)}
           onCopy={(copy) => {
             addRecentProject(copy.metadata)

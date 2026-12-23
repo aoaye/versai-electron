@@ -144,62 +144,73 @@ test('Save and close on an existing song without a plan persists the edit and ex
   }
 })
 
-test('typing during a delayed first song save keeps focus, newer edits and Live unchanged', async () => {
-  test.setTimeout(60000)
-  const app = await launchVersai()
-  try {
-    const page = await waitForMainWindow(app)
-    await dismissLaunchOverlay(page)
-    await page
-      .getByTestId('song-library-browser')
-      .getByText('Amazing Grace', { exact: true })
-      .first()
-      .click()
-    await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
-    const title = page.getByLabel('Title *', { exact: true })
-    await title.fill('First draft')
-    const live = page.getByTestId('live-monitor-box')
-    const original = await live.innerText()
-    await app.evaluate(({ ipcMain }) => {
-      const pause = (): Promise<void> =>
-        new Promise((resolve) => ipcMain.once('test-release-save', () => resolve()))
-      const held = pause()
-      // Delay the first content write in this disposable process.
-      const channel = 'songs:saveContentVersion'
-      ipcMain.removeHandler(channel)
-      ipcMain.handle(channel, async () => {
-        await held
-        return { success: true, data: { versionId: 'delayed' } }
-      })
-    })
-    await title.press('Control+s')
-    const busy = page.locator('.song-workspace[aria-busy="true"]')
-    await expect(busy).toBeVisible()
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+for (const method of ['shortcut', 'button'])
+  test(
+    'delayed first song save keeps focus, newer edits and Live unchanged via ' + method,
+    async () => {
+      test.setTimeout(60000)
+      const app = await launchVersai()
+      try {
+        const page = await waitForMainWindow(app)
+        await dismissLaunchOverlay(page)
+        await page
+          .getByTestId('song-library-browser')
+          .getByText('Amazing Grace', { exact: true })
+          .first()
+          .click()
+        await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
+        const title = page.getByLabel('Title *', { exact: true })
+        await title.fill('First draft')
+        const live = page.getByTestId('live-monitor-box')
+        const original = await live.innerText()
+        await app.evaluate(({ ipcMain }) => {
+          const pause = (): Promise<void> =>
+            new Promise((resolve) => ipcMain.once('test-release-save', () => resolve()))
+          const held = pause()
+          // Delay the first content write in this disposable process.
+          const channel = 'songs:saveContentVersion'
+          ipcMain.removeHandler(channel)
+          ipcMain.handle(channel, async () => {
+            await held
+            return { success: true, data: { versionId: 'delayed' } }
+          })
+        })
+        if (method === 'button')
+          await page.getByRole('button', { name: 'Save Song', exact: true }).click()
+        else await title.press('Control+s')
+        const busy = page.locator('.song-workspace[aria-busy="true"]')
+        await expect(busy).toBeVisible()
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+            )
         )
-    )
-    await expect(title).toBeFocused()
-    await page.keyboard.press('End')
-    await page.keyboard.press('Space')
-    await page.keyboard.type('revised')
-    await app.evaluate(({ ipcMain }) => {
-      ipcMain.emit('test-release-save')
-    })
-    await expect(busy).toHaveCount(0)
-    await expect(title).toBeFocused()
-    await expect(title).toHaveValue('First draft revised')
-    expect(await live.innerText()).toBe(original)
-    await app.evaluate(({ app }) => app.quit())
-    const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
-    await expect(prompt.getByRole('listitem')).toHaveCount(1)
-    await prompt.getByRole('button', { name: 'Cancel' }).click()
-  } finally {
-    await closeRehearsal(app)
-  }
-})
+        if (method === 'button') {
+          await expect(page.getByRole('button', { name: 'Saving…', exact: true })).toBeFocused()
+          await page.keyboard.press('Space')
+          await title.focus()
+        }
+        await expect(title).toBeFocused()
+        await page.keyboard.press('End')
+        await page.keyboard.press('Space')
+        await page.keyboard.type('revised')
+        await app.evaluate(({ ipcMain }) => {
+          ipcMain.emit('test-release-save')
+        })
+        await expect(busy).toHaveCount(0)
+        await expect(title).toBeFocused()
+        await expect(title).toHaveValue('First draft revised')
+        expect(await live.innerText()).toBe(original)
+        await app.evaluate(({ app }) => app.quit())
+        const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
+        await expect(prompt.getByRole('listitem')).toHaveCount(1)
+        await prompt.getByRole('button', { name: 'Cancel' }).click()
+      } finally {
+        await closeRehearsal(app)
+      }
+    }
+  )
 
 test('native File menu cannot replace an agenda during a close decision or after cancel', async () => {
   test.setTimeout(60000)
@@ -260,6 +271,54 @@ test('native File menu cannot replace an agenda during a close decision or after
     await page.evaluate(() => window.api.window.isMaximized())
     expect(await app.evaluate(({ ipcMain }) => ipcMain.listenerCount('unexpected-open'))).toBe(1)
     await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await expect(
+      page.getByTestId('service-flow').getByText('Amazing Grace', { exact: true }).last()
+    ).toBeVisible()
+  } finally {
+    await closeRehearsal(app)
+  }
+})
+
+test('a late Create Plan result after Cancel leaves the temporary agenda intact', async () => {
+  test.setTimeout(60000)
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await startPlan(page)
+    await app.evaluate(({ ipcMain, Menu }) => {
+      ipcMain.removeHandler('project:create')
+      ipcMain.handle('project:create', async () => {
+        await new Promise<void>((resolve) => ipcMain.once('continue-create', () => resolve()))
+        return {
+          success: true,
+          data: {
+            metadata: { id: 'empty', name: 'test', path: 'test', lastModified: 1 },
+            items: [],
+            slidesData: {}
+          }
+        }
+      })
+      const item = Menu.getApplicationMenu()
+        ?.items.find((x) => x.label === 'File')
+        ?.submenu?.items.find((x) => x.label === 'New Plan')
+      if (!item) throw Error('Missing New Plan')
+      item.click()
+    })
+    await page.getByLabel('Plan name').fill('Rehearsal')
+    const create = page.getByRole('dialog', { name: 'Create a service plan' })
+    await create.getByRole('button', { name: 'Create Plan', exact: true }).click()
+    await expect
+      .poll(() => app.evaluate(({ ipcMain }) => ipcMain.listenerCount('continue-create')))
+      .toBe(1)
+    const win = await app.browserWindow(page)
+    await win.evaluate((w) => w.close())
+    const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await expect(prompt).toHaveCount(0)
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.emit('continue-create')
+    })
+    await expect(create).toHaveCount(0)
     await expect(
       page.getByTestId('service-flow').getByText('Amazing Grace', { exact: true }).last()
     ).toBeVisible()
