@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+import { useEditorSave } from '../../hooks/useEditorSave'
 import { useContext } from 'react'
 import { EditorActionsContext } from '../../workspace/EditorActionsContext'
 import { SongSlidePreview } from './SongSlidePreview'
@@ -113,7 +115,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const editorActions = useContext(EditorActionsContext)
     const [projection, setProjection] = useState<SongEditorProjectionState>(defaultProjectionState)
     const [isLoading, setIsLoading] = useState(Boolean(song))
-    const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [showSlides, setShowSlides] = useState(false)
     const [prepareOpen, setPrepareOpen] = useState(false)
@@ -165,6 +166,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       canStructureLyrics || canCoachProjection || canCheckAnomalies || canSuggestThemes
 
     const doc = history.document
+    const adoptedSong = useRef<string | null>(null)
     const structureProposal = useLyricStructureProposal(doc)
     const slideGroupingProposal = useSlideGroupingProposal(doc)
     const anomalyReview = useAnomalyReview(doc)
@@ -172,6 +174,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
     useEffect(() => {
       let cancelled = false
+      // A first save assigns a library ID to this same draft. Keep its focus,
+      // history and any edits made while the write was pending.
+      if (song && adoptedSong.current === song.id) {
+        adoptedSong.current = null
+        return
+      }
       const load = async (): Promise<void> => {
         if (!song) {
           const empty = emptySongEditorDocument({ title: 'Untitled Song' })
@@ -232,9 +240,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const bulkLyricsDraft = pendingLyrics ?? doc.projectedLyrics ?? ''
     const hasDraft = bulkLyricsDraft !== (doc.projectedLyrics ?? '')
     const isDirty = history.isDirty || hasDraft
-    useEffect(() => {
-      onDirtyChange?.(isDirty)
-    }, [isDirty, onDirtyChange])
+    const { isSaving, saveOnce } = useEditorSave(isDirty, onDirtyChange)
 
     const projectedChords = useMemo(
       () => projectChordsForDisplay(doc, projection),
@@ -277,77 +283,81 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       return result.doc
     }, [bulkLyricsDraft, hasDraft, doc, history])
 
-    const handleSave = useCallback(async (): Promise<boolean> => {
-      if (!doc.title.trim()) {
-        setError('Title is required')
-        return false
-      }
-
-      const snapshot = applyBulkLyrics()
-      if (!snapshot) return false
-      setIsSaving(true)
-      setError(null)
-
-      try {
-        const tags = snapshot.tags
-        const flat = projectFlatFromStructure(snapshot.structure)
-        const songId = snapshot.songId ?? song?.id ?? `song-${Date.now()}`
-        const contentChanged = contentFingerprint(snapshot) !== savedContentFp
-
-        if (contentChanged || !song) {
-          const res = await window.api.songs.saveContentVersion({
-            songId,
-            title: snapshot.title.trim(),
-            artist: snapshot.artist,
-            composer: snapshot.composer,
-            isFavorite: snapshot.isFavorite,
-            tags,
-            structure: snapshot.structure,
-            projectedLyrics: flat.projectedLyrics,
-            projectedVerseArrangement: flat.projectedVerseArrangement,
-            createIfMissing: !song
-          })
-          if (!res.success) {
-            setError(res.error?.message || 'Failed to save song structure.')
+    const handleSave = useCallback(
+      (): Promise<boolean> =>
+        saveOnce(async () => {
+          if (!doc.title.trim()) {
+            setError('Title is required')
             return false
           }
-          await onSave(
-            {
-              title: snapshot.title.trim(),
-              artist: snapshot.artist,
-              composer: snapshot.composer,
-              lyrics: flat.projectedLyrics,
-              verseArrangement: flat.projectedVerseArrangement,
-              isFavorite: snapshot.isFavorite
-            },
-            tags,
-            { songId, usedContentVersion: true, versionId: res.data?.versionId ?? null }
-          )
-        } else {
-          // Metadata-only: never pass lyrics/arrangement or updateSong rebuilds and wipes chords.
-          await onSave(
-            {
-              title: snapshot.title.trim(),
-              artist: snapshot.artist,
-              composer: snapshot.composer,
-              isFavorite: snapshot.isFavorite
-            },
-            tags,
-            { songId, usedContentVersion: false }
-          )
-        }
 
-        history.markSaved()
-        setSavedContentFp(contentFingerprint(snapshot))
-        return true
-      } catch (err: unknown) {
-        console.error(err)
-        setError('Failed to save song. Please try again.')
-        return false
-      } finally {
-        setIsSaving(false)
-      }
-    }, [doc, applyBulkLyrics, song, onSave, savedContentFp, history])
+          const snapshot = applyBulkLyrics()
+          if (!snapshot) return false
+          setError(null)
+
+          try {
+            const tags = snapshot.tags
+            const flat = projectFlatFromStructure(snapshot.structure)
+            const songId = snapshot.songId ?? song?.id ?? `song-${Date.now()}`
+            const contentChanged = contentFingerprint(snapshot) !== savedContentFp
+
+            if (contentChanged || !song) {
+              const res = await window.api.songs.saveContentVersion({
+                songId,
+                title: snapshot.title.trim(),
+                artist: snapshot.artist,
+                composer: snapshot.composer,
+                isFavorite: snapshot.isFavorite,
+                tags,
+                structure: snapshot.structure,
+                projectedLyrics: flat.projectedLyrics,
+                projectedVerseArrangement: flat.projectedVerseArrangement,
+                createIfMissing: !song
+              })
+              if (!res.success) {
+                setError(res.error?.message || 'Failed to save song structure.')
+                return false
+              }
+              if (!song) adoptedSong.current = songId
+              await onSave(
+                {
+                  title: snapshot.title.trim(),
+                  artist: snapshot.artist,
+                  composer: snapshot.composer,
+                  lyrics: flat.projectedLyrics,
+                  verseArrangement: flat.projectedVerseArrangement,
+                  isFavorite: snapshot.isFavorite
+                },
+                tags,
+                { songId, usedContentVersion: true, versionId: res.data?.versionId ?? null }
+              )
+            } else {
+              // Metadata-only: never pass lyrics/arrangement or updateSong rebuilds and wipes chords.
+              await onSave(
+                {
+                  title: snapshot.title.trim(),
+                  artist: snapshot.artist,
+                  composer: snapshot.composer,
+                  isFavorite: snapshot.isFavorite
+                },
+                tags,
+                { songId, usedContentVersion: false }
+              )
+            }
+
+            flushSync(() => {
+              history.markSaved(snapshot)
+              setSavedContentFp(contentFingerprint(snapshot))
+            })
+            return true
+          } catch (err: unknown) {
+            console.error(err)
+            setError('Failed to save song. Please try again.')
+            return false
+          }
+        }),
+      [saveOnce, doc, applyBulkLyrics, song, onSave, savedContentFp, history]
+    )
 
     useImperativeHandle(
       ref,
@@ -593,7 +603,11 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           }}
         />
 
-        <div {...editorScope} className="editor-frame song-workspace bg-background">
+        <div
+          {...editorScope}
+          aria-busy={isSaving}
+          className="editor-frame song-workspace bg-background"
+        >
           <div data-preview={showSlides} className="song-workspace-grid">
             <form
               noValidate
@@ -701,11 +715,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         type="submit"
                         variant="primary"
                         size="sm"
-                        isLoading={isSaving}
-                        disabled={isSaving || isDeleting}
+                        aria-disabled={isSaving}
+                        aria-busy={isSaving}
+                        disabled={isDeleting}
+                        onClick={(event) => {
+                          if (isSaving) event.preventDefault()
+                        }}
                         leftIcon={<FloppyDisk size={12} weight="bold" />}
                       >
-                        Save Song
+                        {isSaving ? 'Saving…' : 'Save Song'}
                       </Button>
                     </div>
                   </div>

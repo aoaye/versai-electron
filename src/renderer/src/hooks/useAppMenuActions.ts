@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useEffect, useRef } from 'react'
 import { operatorCommandBus, type AppUiCommandId } from '../commands/operatorCommandBus'
 
 const MENU_ACTION_TO_COMMAND: Record<string, AppUiCommandId> = {
@@ -11,6 +11,7 @@ const MENU_ACTION_TO_COMMAND: Record<string, AppUiCommandId> = {
 }
 
 export function useAppMenuActions(handlers: {
+  closeDecisionOpen?: boolean
   onCheckUpdates: () => void
   onOpenHelp: () => void
   onOpenSettings: () => void
@@ -20,18 +21,22 @@ export function useAppMenuActions(handlers: {
 }): void {
   const handlersRef = useRef(handlers)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     handlersRef.current = handlers
   })
 
   useEffect(() => {
+    const run = (key: Exclude<keyof typeof handlers, 'closeDecisionOpen'>): void => {
+      const current = handlersRef.current
+      if (!current.closeDecisionOpen) current[key]()
+    }
     const unregisterBus = operatorCommandBus.registerHandlers({
-      'app.check_updates': () => handlersRef.current.onCheckUpdates(),
-      'app.open_help': () => handlersRef.current.onOpenHelp(),
-      'app.open_settings': () => handlersRef.current.onOpenSettings(),
-      'app.new_project': () => handlersRef.current.onNewProject(),
-      'app.open_project': () => handlersRef.current.onOpenProject(),
-      'app.save_project': () => handlersRef.current.onSaveProject()
+      'app.check_updates': () => run('onCheckUpdates'),
+      'app.open_help': () => run('onOpenHelp'),
+      'app.open_settings': () => run('onOpenSettings'),
+      'app.new_project': () => run('onNewProject'),
+      'app.open_project': () => run('onOpenProject'),
+      'app.save_project': () => run('onSaveProject')
     })
 
     const unsubscribe = window.api.app.onMenuAction((action) => {

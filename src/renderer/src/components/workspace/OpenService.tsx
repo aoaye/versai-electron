@@ -7,10 +7,12 @@ import type { ProjectData } from '../../../../shared/types'
 
 export function OpenService({
   file,
+  planGeneration,
   onClose,
   onOpen
 }: {
   file: string
+  planGeneration?: () => number
   onClose: () => void
   onOpen: (plan: ProjectData, unchanged: boolean) => void
 }): React.JSX.Element {
@@ -39,6 +41,7 @@ export function OpenService({
   }, [file])
   async function load(): Promise<void> {
     if (!review) return
+    const generation = planGeneration?.()
     setBusy(true)
     try {
       const data = await window.api.project.openPortable(review.id, selected)
@@ -46,7 +49,9 @@ export function OpenService({
       const current = useServiceFlowStore.getState()
       onOpen(
         data,
-        current.items === snapshot.items && current.slidesByItemId === snapshot.slidesByItemId
+        generation === planGeneration?.() &&
+          current.items === snapshot.items &&
+          current.slidesByItemId === snapshot.slidesByItemId
       )
       onClose()
     } catch (e) {

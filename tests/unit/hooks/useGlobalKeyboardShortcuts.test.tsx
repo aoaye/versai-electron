@@ -42,6 +42,22 @@ function deps(overrides: Partial<GlobalKeyboardShortcutDeps> = {}): GlobalKeyboa
 }
 
 describe('handleGlobalKeyDown', () => {
+  it('protects Live during close decisions even on body while retaining emergency blackout', () => {
+    for (const activeScope of [null, 'text-entry'] as const) {
+      const d = deps({ closeDecisionOpen: true, activeScope })
+      for (const value of [' ', 'ArrowDown', 'ArrowUp', 'Escape'])
+        handleGlobalKeyDown(key({ key: value }), d)
+      handleGlobalKeyDown(key({ key: 's', ctrlKey: true }), d)
+      expect(d.handleSavePlan).not.toHaveBeenCalled()
+      expect(d.presentPreview).not.toHaveBeenCalled()
+      expect(d.nextSlide).not.toHaveBeenCalled()
+      expect(d.prevSlide).not.toHaveBeenCalled()
+      expect(d.setClear).not.toHaveBeenCalled()
+      handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
+      expect(d.setBlackout).toHaveBeenCalledWith(true)
+    }
+  })
+
   it('saves, focuses search via Ctrl+K, and goes live via presentPreview', () => {
     const input = document.createElement('input')
     document.body.appendChild(input)

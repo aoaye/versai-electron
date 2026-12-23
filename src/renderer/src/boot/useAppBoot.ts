@@ -70,6 +70,7 @@ export function useAppBoot(opts: {
   fetchInstalled: () => void
   activeProjectId: string | undefined
   onProjectOpenSuccess: (data: ProjectData) => void
+  planGeneration?: () => number
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setHasUnsavedChanges: (dirty: boolean) => void
   setActiveProject: (project: ProjectMetadata | null) => void
@@ -85,6 +86,7 @@ export function useAppBoot(opts: {
     fetchInstalled,
     activeProjectId,
     onProjectOpenSuccess,
+    planGeneration,
     setItems,
     setHasUnsavedChanges,
     setActiveProject,
@@ -132,6 +134,7 @@ export function useAppBoot(opts: {
       })
 
     const initializeApp = async (): Promise<void> => {
+      const generation = planGeneration?.()
       await useSettingsStore.getState().loadSettings()
       await fetchInstalled()
       const currentSettings = useSettingsStore.getState()
@@ -168,6 +171,7 @@ export function useAppBoot(opts: {
       scheduleDeferredEnabledOutputs()
 
       const probeRes = await window.api.project.probeAutosave()
+      if (generation !== planGeneration?.()) return
       if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
         const snapshot: AutosaveSnapshot = probeRes.data.snapshot
         const choice = await promptCrashRecovery(probeRes.data.summary)
@@ -203,6 +207,7 @@ export function useAppBoot(opts: {
         await window.api.project.discardAutosave()
       }
 
+      if (generation !== planGeneration?.()) return
       setItems([], true)
 
       if (currentSettings.startupBehavior === 'last-project') {
@@ -216,6 +221,7 @@ export function useAppBoot(opts: {
           const openStarted = performance.now()
           try {
             const res = await window.api.project.open(lastProject.path)
+            if (generation !== planGeneration?.()) return
             const lastProjectMs = Math.round(performance.now() - openStarted)
             diagLog.info('system', 'last_project_ms', { last_project_ms: lastProjectMs })
             if (res.success && res.data) {
@@ -243,6 +249,7 @@ export function useAppBoot(opts: {
   }, [
     fetchInstalled,
     onProjectOpenSuccess,
+    planGeneration,
     setItems,
     toast,
     setActiveProject,

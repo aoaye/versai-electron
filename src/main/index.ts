@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { finishOperatorSession } from './autosaveService'
+import { guardOperatorExit } from './operatorExit'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import {
@@ -65,7 +67,10 @@ function createWindow(): void {
   if (!existingSplash || existingSplash.isDestroyed()) {
     createSplashWindow()
   }
-  createMainWindow()
+  const win = createMainWindow()
+  const respond = guardOperatorExit(app, win, finishOperatorSession)
+  ipcMain.on('window:exit-response', respond)
+  win.once('closed', () => ipcMain.removeListener('window:exit-response', respond))
 
   if (!rendererReadyListenerRegistered) {
     rendererReadyListenerRegistered = true
@@ -251,7 +256,7 @@ app.on('window-all-closed', () => {
 
 // Graceful quit: mark clean exit. Quitting flag prevents a late autosave flush
 // from re-dirtying the crash-recovery index after beforeunload.
-app.on('before-quit', () => {
+app.on('will-quit', () => {
   setAppQuitting(true)
   closeAllWorkspacePopouts({ redock: true })
   try {

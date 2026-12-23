@@ -27,3 +27,10 @@ describe('useUnsavedChangesGuard', () => {
     expect(afterPrevent).not.toHaveBeenCalled()
   })
 })
+
+it('consumes discard permission exactly once and protects subsequent reloads', () => {
+  const { result } = renderHook(() => useUnsavedChangesGuard(true))
+  result.current()
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
+})

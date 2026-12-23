@@ -1021,6 +1021,8 @@ export interface VersaiWorkspacePopoutApi {
 }
 
 export interface VersaiWindowApi {
+  onExitRequested: (callback: (id: number) => void) => () => void
+  resolveExit: (id: number, allow: boolean) => void
   standby?: (hold?: boolean) => Promise<boolean>
   minimize: () => Promise<IpcResponse<void>>
   maximize: () => Promise<IpcResponse<void>>

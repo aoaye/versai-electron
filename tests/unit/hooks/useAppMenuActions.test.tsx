@@ -19,7 +19,10 @@ describe('useAppMenuActions', () => {
       onOpenProject: jest.fn(),
       onSaveProject: jest.fn()
     }
-    const { unmount } = renderHook(() => useAppMenuActions(handlers))
+    const { unmount, rerender } = renderHook(
+      (closeDecisionOpen: boolean) => useAppMenuActions({ ...handlers, closeDecisionOpen }),
+      { initialProps: false }
+    )
 
     expect(onMenuAction).toHaveBeenCalledTimes(1)
     expect(listeners).toHaveLength(1)
@@ -39,6 +42,23 @@ describe('useAppMenuActions', () => {
     expect(handlers.onOpenProject).toHaveBeenCalledTimes(1)
     expect(handlers.onSaveProject).toHaveBeenCalledTimes(1)
 
+    rerender(true)
+    act(() => {
+      for (const action of [
+        'new-project',
+        'open-project',
+        'save-project',
+        'open-settings',
+        'open-help',
+        'check-updates'
+      ])
+        listeners[0](action)
+    })
+    for (const handler of Object.values(handlers)) expect(handler).toHaveBeenCalledTimes(1)
+    rerender(false)
+    act(() => listeners[0]('open-project'))
+    expect(handlers.onOpenProject).toHaveBeenCalledTimes(2)
+    expect(onMenuAction).toHaveBeenCalledTimes(1)
     unmount()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })

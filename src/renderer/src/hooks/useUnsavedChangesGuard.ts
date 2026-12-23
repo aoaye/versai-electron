@@ -1,14 +1,22 @@
-import { useEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
-export function useUnsavedChangesGuard(isSongEditorDirty: boolean): void {
-  useEffect(() => {
+export function useUnsavedChangesGuard(dirty: boolean): () => void {
+  const approved = useRef(false)
+  useLayoutEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent): void => {
-      if (isSongEditorDirty) {
+      if (approved.current) {
+        approved.current = false
+        return
+      }
+      if (dirty) {
         e.preventDefault()
         e.returnValue = ''
       }
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isSongEditorDirty])
+  }, [dirty])
+  return () => {
+    approved.current = true
+  }
 }

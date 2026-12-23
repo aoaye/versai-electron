@@ -293,7 +293,7 @@ export const useDocumentWorkspaceStore = create<DocumentWorkspaceState>((set, ge
       return 'cancelled'
     }
 
-    if (decision === 'saved') {
+    if (decision === 'saved' && get().sessions[sessionId]?.isDirty) {
       const ok = await adapter.save(sessionId)
       if (!ok) {
         set((state) => {

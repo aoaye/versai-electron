@@ -269,10 +269,13 @@ export function redoDeckHistory(input: DeckHistoryState): DeckHistoryState {
   }
 }
 
-export function saveDeckRevision(state: DeckHistoryState): DeckHistoryState {
+export function saveDeckRevision(
+  state: DeckHistoryState,
+  revision = state.currentRevision
+): DeckHistoryState {
   return {
     ...state,
-    savedRevision: state.currentRevision,
+    savedRevision: revision,
     coalesceBarrier: state.coalesceBarrier + 1
   }
 }
