@@ -7,3 +7,7 @@ design427 reviewed scope and production call paths. Follow-along, editor sync an
 ## Implementation review 1 — CHANGES_REQUIRED
 
 review427a and safety427a identified that same-deck voice steps could relock queued Preview, a jump could clear Agenda identity, and a late revision could execute a blocked utterance. Holding and releasing during a slow fetch also needed to invalidate the request. The translation path needed to disallow disjoint or multi-chapter ranges and preserve whole chapter bounds. Added live-only steps, a pause generation, bounded discarded utterances and range guards with focused regressions. Typecheck and lint passed (two existing warnings), 72 focused and four Electron X11 tests passed on the first implementation. Full Jest remained in progress at review. Repeat all gates on the corrected tree.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+review427b and safety427b independently reproduced a duplicate command after disabling and re-enabling cues between the endpoint and final. Typecheck and lint passed, production build and four X11 scenarios passed, 75 focused tests passed. Full serial suite queued for the new head. Preserve bounded utterance IDs across toggles and record IDs only while disabled. A mounted hook test verifies replay protection for acted-on and suppressed endpoints across separate toggle renders and accepts a fresh cue.

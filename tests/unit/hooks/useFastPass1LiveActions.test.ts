@@ -119,6 +119,49 @@ describe('useFastPass1LiveActions', () => {
     unmount()
   })
 
+  it('remembers both completed and blocked endpoints across opt-out and re-enable', async () => {
+    let listener: ((h: TranscriptionHypothesis) => void) | undefined
+    const onHypothesis = (cb: (h: TranscriptionHypothesis) => void): (() => void) => {
+      listener = cb
+      return () => {
+        listener = undefined
+      }
+    }
+    Object.assign(window, { api: { ...originalApi, transcription: { onHypothesis } } })
+    const third = makeScripture('scripture-KJV-11-18-23', '1 Kings 18:23')
+    usePresentationStore.setState({ liveSlides: [v1, v2, third] })
+    const { unmount } = renderHook(() => useFastPass1LiveActions())
+    const send = async (utteranceId: string, pass: 'pass1' | 'pass2'): Promise<void> => {
+      await act(async () =>
+        listener?.({
+          text: 'next verse',
+          kind: pass === 'pass1' ? 'partial' : 'final',
+          pass,
+          isPass1Endpoint: pass === 'pass1',
+          utteranceId
+        } as TranscriptionHypothesis)
+      )
+    }
+    const now = jest.spyOn(Date, 'now').mockReturnValue(10000)
+    try {
+      await send('completed', 'pass1')
+      expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
+      await act(async () => useSettingsStore.setState({ voiceNavigationCuesEnabled: false }))
+      now.mockReturnValue(12000)
+      await send('blocked', 'pass1')
+      await act(async () => useSettingsStore.setState({ voiceNavigationCuesEnabled: true }))
+      now.mockReturnValue(14000)
+      await send('completed', 'pass2')
+      await send('blocked', 'pass2')
+      expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
+      await send('fresh', 'pass1')
+      expect(usePresentationStore.getState().liveSlideId).toBe(third.id)
+    } finally {
+      now.mockRestore()
+      unmount()
+    }
+  })
+
   it('blocks voice cues when frozen, blacked out, or VRS-394 hold/snooze is active', async () => {
     let listener: ((h: TranscriptionHypothesis) => void) | null = null
     Object.assign(window, {

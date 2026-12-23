@@ -310,15 +310,9 @@ export async function executeVoiceNavigationIntent(
  * from Pass-1 endpoint emission through `TranscriptStabilizer`.)
  */
 export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
-  const enabled = useSettingsStore((s) => s.voiceNavigationCuesEnabled)
-  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const guardRef = useRef<VoiceNavigationCueGuard | null>(null)
 
   useEffect(() => {
-    if (!enabled || !audioCaptureEnabled) {
-      guardRef.current?.reset()
-      return
-    }
     const onHypothesis = window.api?.transcription?.onHypothesis
     if (!onHypothesis) return
 
@@ -326,6 +320,13 @@ export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
     guardRef.current = guard
 
     const unsub = onHypothesis((hypothesis: TranscriptionHypothesis) => {
+      // Preserve endpoint IDs across setting changes. Only inspect the
+      // opaque identifier while disabled so late finals cannot replay.
+      const settings = useSettingsStore.getState()
+      if (!settings.audioCaptureEnabled || !settings.voiceNavigationCuesEnabled) {
+        guard.discard(hypothesis.utteranceId)
+        return
+      }
       const nowMs = Date.now()
       const output = useOutputStore.getState()
       if (
@@ -388,5 +389,5 @@ export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
     return () => {
       unsub()
     }
-  }, [enabled, audioCaptureEnabled, toast])
+  }, [toast])
 }
