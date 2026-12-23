@@ -114,6 +114,11 @@
 :root[data-text-size='large'] {
   font-size: 17px;
 }
+:root {
+  --ui-space: 12px;
+  --ui-gap: 8px;
+  --rail-item: 51px;
+}
 :root[data-density='compact'] {
   --ui-space: 8px;
   --ui-gap: 6px;
@@ -123,22 +128,6 @@
   --ui-space: 16px;
   --ui-gap: 10px;
   --rail-item: 57px;
-}
-:root[data-labels='icons'] .workspace-rail {
-  flex-basis: 48px;
-}
-:root[data-labels='icons'] .workspace-rail button {
-  font-size: 0;
-  gap: 0;
-  min-height: 42px;
-}
-:root[data-labels='show'] .workspace-rail {
-  flex-basis: 68px;
-}
-:root[data-labels='show'] .workspace-rail button {
-  font-size: 10px;
-  gap: 4px;
-  min-height: var(--rail-item, 51px);
 }
 :root[data-motion='reduced'] *:not([data-testid^='suggestion-hold-bar-']),
 :root[data-motion='reduced'] *::before,

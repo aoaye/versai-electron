@@ -52,6 +52,7 @@ export function WorkspaceNavigation({
         size="icon"
         type="button"
         className="mt-auto"
+        title="Open operator help"
         aria-label="Open operator help"
         onClick={onHelp}
       >

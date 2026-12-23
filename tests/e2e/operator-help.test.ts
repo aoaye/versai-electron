@@ -380,3 +380,77 @@ for (const width of [1024, 1440]) {
     }
   })
 }
+
+for (const size of [
+  { width: 1024, height: 768 },
+  { width: 1440, height: 800 }
+]) {
+  test(`rail and help stay keyboard accessible at ${size.width}x${size.height}`, async () => {
+    test.setTimeout(120000)
+    const app = await launchVersai()
+    try {
+      const page = await waitForMainWindow(app)
+      await dismissLaunchOverlay(page)
+      await setMainWindowSize(page, app, size)
+      const live = page.getByTestId('live-monitor-box')
+      const original = await live.innerText()
+      const rail = page.getByRole('navigation', { name: 'Workspace shortcuts' })
+      const buttons = rail.getByRole('button')
+      await expect(buttons).toHaveCount(9)
+      for (const [density, gap] of [
+        ['compact', 6],
+        ['comfortable', 8],
+        ['spacious', 10]
+      ] as const) {
+        for (const labels of ['auto', 'show', 'icons']) {
+          await page.evaluate((values) => Object.assign(document.documentElement.dataset, values), {
+            labels,
+            density,
+            textSize: 'large',
+            motion: 'reduced'
+          })
+          const show = labels === 'show' || (labels === 'auto' && size.width > 1150)
+          await expect(buttons.first()).toHaveCSS('font-size', show ? '10px' : '0px')
+          const gaps = await buttons.evaluateAll((nodes) =>
+            nodes
+              .slice(1, 8)
+              .map(
+                (n, i) => n.getBoundingClientRect().top - nodes[i].getBoundingClientRect().bottom
+              )
+          )
+          expect(gaps).toEqual(Array(7).fill(gap))
+          await buttons.first().focus()
+          for (let i = 1; i < 9; i++) {
+            await page.keyboard.press('Tab')
+            await expect(buttons.nth(i)).toBeFocused()
+            await expect(buttons.nth(i)).toBeInViewport({ ratio: 0.99 })
+          }
+        }
+      }
+      await page.keyboard.press('Enter')
+      const region = page.getByRole('region', { name: 'Workflow instructions' })
+      const topics = region.locator('button[aria-expanded]')
+      const last = topics.last()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(region).toBeFocused()
+      const count = await topics.count()
+      for (let i = 0; i < count; i++) await page.keyboard.press('Tab')
+      await expect(last).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(last).toHaveAttribute('aria-expanded', 'true')
+      await expect(region.locator('ol')).toHaveCSS('row-gap', '10px')
+      for (let i = 0; i < count; i++) await page.keyboard.press('Shift+Tab')
+      await expect(region).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(region.locator('li').last()).toBeInViewport({ ratio: 0.99 })
+      await page.screenshot({ path: test.info().outputPath('help-end.png') })
+      await page.keyboard.press('Escape')
+      await expect(region).toHaveCount(0)
+      await expect(live).toHaveText(original)
+    } finally {
+      await closeRehearsal(app)
+    }
+  })
+}

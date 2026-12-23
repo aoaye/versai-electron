@@ -31,9 +31,10 @@ body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  flex: 0 0 68px;
-  padding: 8px 4px;
-  gap: 3px;
+  flex: 0 0 var(--rail-width, 68px);
+  padding: var(--ui-gap) 4px;
+  gap: var(--ui-gap);
+  scroll-padding-block: var(--ui-gap);
   border-right: 1px solid var(--border-subtle);
   background: var(--background-elevated);
   overflow-y: auto;
@@ -45,10 +46,10 @@ body {
   display: grid;
   justify-items: center;
   align-content: center;
-  min-height: var(--rail-item, 51px);
-  font-size: 10px;
+  min-height: var(--rail-height, var(--rail-item));
+  font-size: var(--rail-label, 10px);
   font-weight: 550;
-  gap: 4px;
+  gap: var(--rail-label-gap, 4px);
   border-radius: 8px;
   color: var(--text-secondary);
 }
@@ -105,14 +106,24 @@ body {
   color: var(--text-link);
 }
 @media (max-width: 1150px) {
-  .workspace-rail {
-    flex-basis: 48px;
+  :root:not([data-labels='show']) .workspace-rail {
+    --rail-width: 48px;
+    --rail-height: 42px;
+    --rail-label: 0px;
+    --rail-label-gap: 0px;
   }
-  .workspace-rail button {
-    font-size: 0;
-    gap: 0;
-    min-height: 42px;
-  }
+}
+:root[data-labels='icons'] .workspace-rail {
+  --rail-width: 48px;
+  --rail-height: 42px;
+  --rail-label: 0px;
+  --rail-label-gap: 0px;
+}
+.workspace-rail button:focus-visible,
+.operator-workflows:focus-visible,
+.operator-workflows button:focus-visible {
+  outline: 2px solid var(--text-link);
+  outline-offset: -2px;
 }
 
 /* Custom Scrollbar Styles matching Light/Dark themes */

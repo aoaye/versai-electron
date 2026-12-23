@@ -85,7 +85,13 @@ export function OperatorHelp({
           }}
         />
       </form>
-      <div ref={topicList} className="h-[min(46vh,432px)] overflow-y-auto p-lg">
+      <div
+        ref={topicList}
+        role="region"
+        aria-label="Workflow instructions"
+        tabIndex={0}
+        className="operator-workflows min-h-0 h-[min(46vh,432px)] overflow-y-auto scroll-py-md p-lg"
+      >
         <h3 className="text-sm font-semibold text-text-primary mb-sm">
           {query ? 'Search results' : 'Workflows for this workspace'}
         </h3>
@@ -121,7 +127,10 @@ export function OperatorHelp({
                 <CaretDown className={open ? 'rotate-180' : ''} size={15} aria-hidden />
               </button>
               {open && (
-                <div id={id} className="px-xs pb-md text-sm text-text-secondary">
+                <div
+                  id={id}
+                  className="flex flex-col gap-[var(--ui-space)] px-xs pt-[var(--ui-gap)] pb-[var(--ui-space)] text-sm text-text-secondary"
+                >
                   <div className="flex items-center justify-between gap-md flex-wrap">
                     <p className="text-xs font-medium">{topic.path}</p>
                     {isHelpAction(action) && (
@@ -136,7 +145,7 @@ export function OperatorHelp({
                       </Button>
                     )}
                   </div>
-                  <ol className="list-decimal pl-lg mt-sm space-y-xs leading-relaxed">
+                  <ol className="flex flex-col gap-[var(--ui-gap)] list-decimal pl-lg leading-relaxed">
                     {topic.steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
