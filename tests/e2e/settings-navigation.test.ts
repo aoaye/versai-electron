@@ -10,6 +10,38 @@ import {
   waitForMainWindow
 } from './helpers/launchElectron'
 
+async function checkSegmentedFields(content: Locator): Promise<void> {
+  const fields = content.locator('[data-settings-segmented]')
+  const problems = await fields.evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const [label, track] = Array.from(row.children)
+      if (!row.clientWidth) return []
+      const box = row.getBoundingClientRect()
+      const l = label.getBoundingClientRect()
+      const t = track.getBoundingClientRect()
+      const beside = l.bottom > t.top && t.bottom > l.top
+      const style = getComputedStyle(track)
+      const buttons = Array.from(track.children)
+      const tight =
+        buttons.reduce((w, b) => w + b.getBoundingClientRect().width, 0) +
+        parseFloat(style.columnGap) * (buttons.length - 1) +
+        parseFloat(style.paddingLeft) +
+        parseFloat(style.paddingRight) +
+        parseFloat(style.borderLeftWidth) +
+        parseFloat(style.borderRightWidth)
+      const fits = l.width + t.width + parseFloat(getComputedStyle(row).columnGap) < box.width - 1
+      return Math.abs(t.right - box.right) > 1 ||
+        t.left < box.left - 1 ||
+        t.width > tight + 2 ||
+        (fits && !beside) ||
+        (beside && l.right > t.left + 1)
+        ? [label.textContent]
+        : []
+    })
+  )
+  expect(problems).toEqual([])
+}
+
 test('settings separates setup tasks and finds advanced controls without changing preferences', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'versai-settings-'))
   const app = await launchVersai({ userDataDir: dir })
@@ -28,6 +60,12 @@ test('settings separates setup tasks and finds advanced controls without changin
       ).toHaveCount(1)
     }
     await expect(row('startup')).toBeVisible()
+    await expect(row('startup').locator('[data-settings-segmented]')).toBeVisible()
+    await checkSegmentedFields(content)
+    const choices = row('startup').getByRole('radio')
+    await choices.first().focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(choices.nth(1)).toBeFocused()
     await expect(row('presentation-mode')).toHaveCount(0)
     await expect(row('local-ai-assistant')).toHaveCount(0)
     for (const [section, setting] of [
@@ -37,7 +75,8 @@ test('settings separates setup tasks and finds advanced controls without changin
       ['media', 'quick-media'],
       ['branding', 'church-logo'],
       ['presentation', 'presentation-mode'],
-      ['storage', 'transcript-retention-mode'],
+      ['storage', 'service-recording-retention-days'],
+      ['audio', 'transcript-retention-mode'],
       ['audio', 'live-audio-capture']
     ]) {
       await nav(section).click()
@@ -130,6 +169,7 @@ test('settings separates setup tasks and finds advanced controls without changin
           { message: 'Clipped settings labels on ' + id }
         )
         .toEqual([])
+      await checkSegmentedFields(content)
       await page.screenshot({ path: test.info().outputPath(id + '.png') })
     }
   } finally {

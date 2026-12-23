@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { RecentPlans } from '../../workspace/RecentPlans'
 import { Trash } from '@phosphor-icons/react'
-import { Badge, Button, Input, SegmentedControl, useToast } from '../../ui'
+import { Badge, Button, Input, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { PresentationMode, ProjectMetadata } from '../../../../../shared/types'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
 import {
+  SettingsSegmentedField,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -137,11 +138,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       description="Startup behavior, presentation mode, updates, and plan defaults."
     >
       <SettingsRow id="operator-language" visible={show('operator-language')}>
-        <SettingsFieldLabel
+        <SettingsSegmentedField
           label="Live control language"
           tooltip="Preview translated output controls. Other menus and help remain in English."
-        />
-        <SegmentedControl
           aria-label="Live control language"
           value={language ?? 'en'}
           onChange={(value) => updateSettings({ language: value })}
@@ -157,10 +156,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       </SettingsRow>
       <SettingsGroup visible={show('startup')}>
         <SettingsRow id="startup" visible={show('startup')}>
-          <SettingsFieldLabel label="Preferred Startup Behavior" />
-          <SegmentedControl
+          <SettingsSegmentedField
+            label="Preferred Startup Behavior"
             aria-label="Preferred startup behavior"
-            className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
             value={startupBehavior}
             onChange={(value) =>
               updateSettings({
@@ -178,13 +176,10 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
 
       <SettingsGroup visible={show('presentation-mode')}>
         <SettingsRow id="presentation-mode" visible={show('presentation-mode')}>
-          <SettingsFieldLabel
+          <SettingsSegmentedField
             label="Presentation Mode"
             tooltip="Direct Live uses one monitor and sends slides or verses live on a single click."
-          />
-          <SegmentedControl
             aria-label="Presentation mode"
-            className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
             value={presentationMode}
             onChange={(value) =>
               updateSettings({
