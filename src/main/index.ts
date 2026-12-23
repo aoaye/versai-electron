@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { finishOperatorSession } from './autosaveService'
 import { guardOperatorExit } from './operatorExit'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -67,7 +68,7 @@ function createWindow(): void {
     createSplashWindow()
   }
   const win = createMainWindow()
-  const respond = guardOperatorExit(app, win)
+  const respond = guardOperatorExit(app, win, finishOperatorSession)
   ipcMain.on('window:exit-response', respond)
   win.once('closed', () => ipcMain.removeListener('window:exit-response', respond))
 

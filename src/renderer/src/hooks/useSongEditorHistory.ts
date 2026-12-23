@@ -25,7 +25,7 @@ export interface SongEditorHistoryApi {
   replaceDocument: (doc: SongEditorDocument) => void
   undo: () => void
   redo: () => void
-  markSaved: () => void
+  markSaved: (snapshot?: SongEditorDocument) => void
 }
 
 export function useSongEditorHistory(initial: SongEditorDocument): SongEditorHistoryApi {
@@ -70,8 +70,8 @@ export function useSongEditorHistory(initial: SongEditorDocument): SongEditorHis
     setLastConflicts([])
   }, [])
 
-  const markSaved = useCallback(() => {
-    const next = markSongEditorSaved(stateRef.current)
+  const markSaved = useCallback((snapshot?: SongEditorDocument) => {
+    const next = markSongEditorSaved(stateRef.current, snapshot)
     stateRef.current = next
     setState(next)
   }, [])

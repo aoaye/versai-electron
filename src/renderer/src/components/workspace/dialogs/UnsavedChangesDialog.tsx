@@ -25,6 +25,14 @@ export const UnsavedChangesDialog: React.FC<UnsavedChangesDialogProps> = ({
   return (
     <Dialog
       isOpen={isOpen}
+      contentProps={{
+        onKeyDown: (event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            event.preventDefault()
+            event.stopPropagation()
+          }
+        }
+      }}
       onClose={onClose}
       title={title || 'Unsaved Changes'}
       footer={

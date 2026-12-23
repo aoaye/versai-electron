@@ -53,6 +53,10 @@ export function useOperatorExit(options: ExitOptions): {
   )
   const finish = (allow: boolean): void => {
     if (request === null || saving.current) return
+    if (allow && latest.current.blocked()) {
+      setError('A save is in progress. Wait for it to finish and try again.')
+      return
+    }
     if (allow) approve()
     setRequest(null)
     window.api.window.resolveExit(request, allow)

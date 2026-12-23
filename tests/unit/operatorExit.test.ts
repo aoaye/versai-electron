@@ -8,6 +8,7 @@ function setup(): {
   contents: EventEmitter & { send: jest.Mock }
   event: { preventDefault: jest.Mock }
   reply: ReturnType<typeof guardOperatorExit>
+  finishSession: jest.Mock
   sender: IpcMainEvent
 } {
   const app = Object.assign(new EventEmitter(), { quit: jest.fn() })
@@ -25,13 +26,18 @@ function setup(): {
     show: jest.fn(),
     close: jest.fn()
   })
-  const reply = guardOperatorExit(app as unknown as App, win as unknown as BrowserWindow)
+  const finishSession = jest.fn()
+  const reply = guardOperatorExit(
+    app as unknown as App,
+    win as unknown as BrowserWindow,
+    finishSession
+  )
   const sender = { sender: contents, senderFrame: contents.mainFrame } as unknown as IpcMainEvent
-  return { app, win, contents, event, reply, sender }
+  return { app, win, contents, event, reply, sender, finishSession }
 }
 
 it('coalesces requests and rejects stale, malformed, subframe and other window replies', () => {
-  const { app, win, contents, event, reply, sender } = setup()
+  const { app, win, contents, event, reply, sender, finishSession } = setup()
   reply(sender, 'ready', undefined)
   win.emit('close', event)
   app.emit('before-quit', event)
@@ -52,7 +58,9 @@ it('coalesces requests and rejects stale, malformed, subframe and other window r
   event.preventDefault.mockClear()
   win.emit('close', event)
   expect(event.preventDefault).not.toHaveBeenCalled()
+  expect(finishSession).not.toHaveBeenCalled()
   win.emit('closed')
+  expect(finishSession).toHaveBeenCalledTimes(1)
   expect(app.listenerCount('before-quit')).toBe(0)
 })
 

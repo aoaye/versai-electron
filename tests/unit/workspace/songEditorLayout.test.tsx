@@ -285,6 +285,38 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     )
   })
 
+  it('serializes a delayed new song save and leaves newer changes dirty', async () => {
+    let release!: () => void
+    const saveContentVersion = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ success: true, data: { versionId: 'v1' } })
+        })
+    )
+    installBaseMockApi({ saveContentVersion })
+    const editor = createRef<SongEditorRef>()
+    const onSave = jest.fn()
+    render(<SongEditor ref={editor} song={null} onSave={onSave} onCancel={jest.fn()} />)
+    const field = screen.getByLabelText('Title *')
+    fireEvent.change(field, { target: { value: 'Original' } })
+    let pending!: Promise<boolean>
+    act(() => {
+      pending = editor.current!.save()
+    })
+    expect(await editor.current!.save()).toBe(false)
+    expect(saveContentVersion).toHaveBeenCalledTimes(1)
+    expect(field.closest('[inert]')).not.toBeNull()
+    // Simulate an already queued edit even though the form is inert.
+    fireEvent.change(field, { target: { value: 'Newer' } })
+    await act(async () => {
+      release()
+      await pending
+    })
+    expect(editor.current?.isDirty()).toBe(true)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(field).toHaveValue('Newer')
+  })
+
   it('tracks a pasted draft as unsaved and persists it directly with typed comma-separated tags', async () => {
     const editor = createRef<SongEditorRef>()
     const onSave = jest.fn()

@@ -69,8 +69,8 @@ export function useDeckEditorHistory(
     setState(redoDeckHistory)
   }, [])
   const saveRevision = useCallback(() => {
-    setState(saveDeckRevision)
-  }, [])
+    setState((current) => saveDeckRevision(current, state.currentRevision))
+  }, [state.currentRevision])
 
   return useMemo(
     () => ({

@@ -12,6 +12,7 @@ jest.mock('electron', () => ({
 import { app } from 'electron'
 import { writeCrashRecoveryIndexSync, setAppQuitting } from '../../src/main/crashRecovery'
 import {
+  finishOperatorSession,
   resolveAutosaveDir,
   probeAutosaveRecovery,
   writeAutosaveSnapshot
@@ -58,6 +59,15 @@ describe('probeAutosaveRecovery', () => {
     setAppQuitting(false)
     fs.rmSync(userData, { recursive: true, force: true })
     fs.rmSync(autosaveDir, { recursive: true, force: true })
+  })
+
+  it('keeps discarded work out of recovery after window close and tracks the next session', async () => {
+    const pending = writeAutosaveSnapshot(sampleSnapshot())
+    finishOperatorSession()
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+    await pending
+    await writeAutosaveSnapshot(sampleSnapshot())
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(true)
   })
 
   it('returns needsRecovery false when cleanExit', async () => {

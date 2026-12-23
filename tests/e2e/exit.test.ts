@@ -86,3 +86,45 @@ test('cancel repeated quit keeps audience and editor open, explicit discard exit
     if (!page.isClosed()) await closeRehearsal(app)
   }
 })
+
+test('Save and close on an existing song without a plan persists the edit and exits', async () => {
+  test.setTimeout(60000)
+  const dir = createE2eUserDataDir()
+  const app = await launchVersai({ userDataDir: dir })
+  const page = await waitForMainWindow(app)
+  try {
+    await dismissLaunchOverlay(page)
+    const row = page
+      .getByTestId('song-library-browser')
+      .getByTitle('Click to preview, Double click to add to Agenda')
+      .filter({ hasText: 'Amazing Grace' })
+      .first()
+    await row.hover()
+    await row.getByRole('button', { name: 'Edit song' }).click()
+    const title = page.getByLabel('Title *', { exact: true })
+    await expect(title).toHaveValue('Amazing Grace')
+    await title.fill('Rehearsal hymn')
+    const win = await app.browserWindow(page)
+    await win.evaluate((w) => w.close())
+    const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
+    await expect(prompt.getByRole('listitem')).toHaveCount(1)
+    await Promise.all([
+      page.waitForEvent('close', { timeout: 10000 }),
+      prompt.getByRole('button', { name: 'Save and close' }).click()
+    ])
+  } finally {
+    if (!page.isClosed()) await closeRehearsal(app)
+    else if (process.platform === 'darwin') await app.close()
+  }
+  const next = await launchVersai({ userDataDir: dir })
+  const reopened = await waitForMainWindow(next)
+  try {
+    await dismissLaunchOverlay(reopened)
+    await expect(
+      reopened.getByTestId('song-library-browser').getByText('Rehearsal hymn', { exact: true })
+    ).toBeVisible()
+    await Promise.all([next.waitForEvent('close'), next.evaluate(({ app }) => app.quit())])
+  } finally {
+    if (!reopened.isClosed()) await closeRehearsal(next)
+  }
+})

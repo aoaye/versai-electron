@@ -66,9 +66,12 @@ export function redoSongEditorHistory(state: SongEditorHistoryState): SongEditor
   }
 }
 
-export function markSongEditorSaved(state: SongEditorHistoryState): SongEditorHistoryState {
+export function markSongEditorSaved(
+  state: SongEditorHistoryState,
+  snapshot = state.present
+): SongEditorHistoryState {
   return {
     ...state,
-    savedFingerprint: fingerprintDocument(state.present)
+    savedFingerprint: fingerprintDocument(snapshot)
   }
 }

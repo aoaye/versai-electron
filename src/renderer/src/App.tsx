@@ -39,6 +39,7 @@ import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
+import { editorSavePending } from './hooks/useEditorSave'
 import { useOperatorExit } from './hooks/useOperatorExit'
 import { Banner, useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
@@ -1782,7 +1783,8 @@ function App(): React.JSX.Element {
   const exit = useOperatorExit({
     planDirty,
     savePlan: saveCurrentPlan,
-    blocked: () => Boolean(documentCloseResolverRef.current || savingPlan.current)
+    blocked: () =>
+      Boolean(documentCloseResolverRef.current || savingPlan.current || editorSavePending())
   })
 
   const handleApplyTemplate = useCallback(

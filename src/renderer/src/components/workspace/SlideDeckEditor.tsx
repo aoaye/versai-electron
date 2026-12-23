@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+import { useEditorSave } from '../../hooks/useEditorSave'
 import { useContext } from 'react'
 import { EditorActionsContext } from '../../workspace/EditorActionsContext'
 import { useStudio, copyStudio, exportStudio } from '../../studio'
@@ -388,9 +390,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     const [overDragId, setOverDragId] = useState<string | null>(null)
     const isDirty = history.isDirty || title !== savedTitle || loop !== savedLoop
 
-    useEffect(() => {
-      onDirtyChange?.(isDirty)
-    }, [isDirty, onDirtyChange])
+    const { isSaving, saveOnce } = useEditorSave(isDirty, onDirtyChange)
 
     useEffect(() => {
       if (initialDeck.compatibility && !initialDeck.compatibility.ok) {
@@ -1190,26 +1190,32 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       }
     }
 
-    const handleSave = useCallback(async (): Promise<boolean> => {
-      if (!title.trim()) {
-        toast('Slide deck title cannot be empty', 'danger')
-        return false
-      }
+    const handleSave = useCallback(
+      (): Promise<boolean> =>
+        saveOnce(async () => {
+          if (!title.trim()) {
+            toast('Slide deck title cannot be empty', 'danger')
+            return false
+          }
 
-      const payload = serializeNativeDeckEnvelope(history.document, loop)
+          const payload = serializeNativeDeckEnvelope(history.document, loop)
 
-      try {
-        await onSave(deck.id, title.trim(), payload)
-        history.saveRevision()
-        setSavedTitle(title.trim())
-        setTitle(title.trim())
-        setSavedLoop(loop)
-        return true
-      } catch (err) {
-        console.error('Failed to save slide deck:', err)
-        return false
-      }
-    }, [title, loop, history, deck.id, onSave, toast])
+          try {
+            await onSave(deck.id, title.trim(), payload)
+            flushSync(() => {
+              history.saveRevision()
+              setSavedTitle(title.trim())
+              setTitle((current) => (current === title ? title.trim() : current))
+              setSavedLoop(loop)
+            })
+            return true
+          } catch (err) {
+            console.error('Failed to save slide deck:', err)
+            return false
+          }
+        }),
+      [saveOnce, title, loop, history, deck.id, onSave, toast]
+    )
 
     useImperativeHandle(
       ref,
@@ -1261,6 +1267,8 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     return (
       <div
         {...deckEditorScope}
+        inert={isSaving}
+        aria-busy={isSaving}
         className="@container/deck editor-frame bg-background select-none border border-border-subtle rounded-md"
       >
         <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap items-center gap-xs shrink-0">

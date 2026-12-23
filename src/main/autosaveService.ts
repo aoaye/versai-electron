@@ -45,6 +45,13 @@ export function resolveAutosaveDir(project: AutosaveSnapshot['project']): string
 const slots = ['current', 'previous', 'backup1', 'backup2'] as const
 let writes: Promise<void> = Promise.resolve()
 
+/** Serialize the end of an operator session with any beforeunload autosave. */
+export function finishOperatorSession(): void {
+  writes = writes
+    .then(() => markCleanExit())
+    .catch((error) => console.warn('Could not finish autosave session', error))
+}
+
 async function safeRename(from: string, to: string): Promise<void> {
   try {
     await fs.rename(from, to)
@@ -128,6 +135,7 @@ async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWrit
  * Probe dirty-exit + readable autosave. Try each slot in order, newest first.
  */
 export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
+  await writes
   const index = await readCrashRecoveryIndex()
   const autosaveDir = index.autosaveDir
 
