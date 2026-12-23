@@ -63,3 +63,7 @@ UX at 36323761 reproduced an untouched verse losing its reviewed breaks when rew
 ## Implementation review 15 — CHANGES_REQUIRED
 
 Security passed at 73f4abb7. UX found that distinct punctuation and line-break variants could exchange cues after edits and an insertion. Typecheck, lint, build, 152 focused tests, 3 desktop workflows and 3,728 active unit tests passed (one skipped). Keep line shape in normalized occurrence identity, then pair remaining variants in group order without absolute position guesses. Cover both orderings and every insertion slot.
+
+## Implementation review 16 — CHANGES_REQUIRED
+
+Security passed at 6cff22ba. UX identified that deleting a repeat while changing punctuation on another could move cues or chords. The editor guide also described slide breaks as section markers. Typecheck, lint, build, 156 focused tests, 3 desktop workflows and 3,732 active unit tests passed (one skipped). After exact reservations, require matching residual counts for normalized variants and withhold ambiguous destinations from fallback matching. Added cue and chord regressions and corrected the guide.

@@ -94,25 +94,32 @@ export function matchOccurrences(
         if (key(row) === key(prior[i])) assign(row, prior[i])
       })
     }
-    function pairBy(identity: (row: Occurrence) => string | number | undefined): void {
-      // Match remaining variants in performance order within their own
-      // bucket. An unrelated insertion must not change this ordering.
-      const byKey = new Map<number | string | undefined, Occurrence[]>()
-      for (const source of remaining) {
-        const bucket = byKey.get(identity(source)) ?? []
-        bucket.push(source)
-        byKey.set(identity(source), bucket)
-      }
-      for (const target of targets) {
-        if (matched.has(target)) continue
-        const exact = byKey.get(identity(target))?.shift()
-        if (exact) assign(target, exact)
-      }
+    const exact = new Map<number | undefined, Occurrence[]>()
+    for (const source of remaining) {
+      const bucket = exact.get(key(source)) ?? []
+      bucket.push(source)
+      exact.set(key(source), bucket)
     }
-    pairBy(key)
-    pairBy(normalized)
+    for (const target of targets) {
+      if (matched.has(target)) continue
+      const source = exact.get(key(target))?.shift()
+      if (source) assign(target, source)
+    }
+    // A changed number of unmatched variants makes attribution ambiguous.
+    // Keep those destinations out of the subsequent shared-line fallback.
+    const residual = byHash([...remaining])
+    const ambiguous = new Set<Occurrence>()
+    for (const [hash, rows] of byHash(targets.filter((row) => !matched.has(row)))) {
+      const prior = residual.get(hash)
+      if (!prior) continue
+      if (prior.length !== rows.length) {
+        for (const row of rows) ambiguous.add(row)
+        continue
+      }
+      rows.forEach((row, i) => assign(row, prior[i]))
+    }
     // Anchor wording changes to distinguishing lines.
-    const unmatched = targets.filter((t) => !matched.has(t))
+    const unmatched = targets.filter((t) => !matched.has(t) && !ambiguous.has(t))
     // Identical repeats form a single candidate even when every occurrence
     // was edited. Only resolve whole runs with an unambiguous destination.
     const runs = new Map<string, Occurrence[]>()

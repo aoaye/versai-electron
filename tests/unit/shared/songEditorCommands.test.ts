@@ -1051,3 +1051,37 @@ it('preserves line-shape identity when punctuation-edited choruses move', () => 
     )
   }
 })
+
+it('blocks moving an occurrence-only cue on removal and repunctuation of repeated variants', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nChorus\nLight\nVerse 2\nSouth\nChorus\nLight!'
+  }).doc
+  doc.structure.occurrences[1].performance = { cue: 'First only' }
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nVerse 2\nSouth\nChorus\nLight?'
+  })
+  expect(result.conflicts[0].kind).toBe('performance_conflict')
+  expect(result.doc.structure).toEqual(doc.structure)
+})
+
+it('blocks moving an isolated chord after removing and editing similar repeats', () => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nChorus\nLight!'
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[0].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight?'
+  })
+  expect(result.conflicts[0].kind).toBe('chord_anchor_conflict')
+  expect(result.doc.structure).toEqual(doc.structure)
+})
