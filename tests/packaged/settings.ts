@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { ffprobeModulePath } from '../../src/media/mediaToolPaths'
 import { join, resolve } from 'node:path'
 
 export function executable(platform: NodeJS.Platform, arch: string): string {
@@ -28,9 +30,24 @@ export function tools(resources: string, platform: NodeJS.Platform, arch: string
   const ext = platform === 'win32' ? '.exe' : ''
   return [
     join(root, 'ffmpeg-static', 'ffmpeg' + ext),
-    join(root, 'ffprobe-static', 'bin', platform, arch, 'ffprobe' + ext)
+    join(root, ffprobeModulePath(platform, arch))
   ]
 }
+// Qualification only. lipo is provided by the Mac builder, never required at runtime.
+export function verifyMacToolArchitectures(
+  paths: string[],
+  platform: NodeJS.Platform,
+  arch: string,
+  run: (tool: string, args: string[]) => void = (tool, args) => {
+    execFileSync(tool, args, { timeout: 15000 })
+  }
+): void {
+  if (platform !== 'darwin') return
+  if (arch !== 'arm64' && arch !== 'x64') throw Error('Unsupported Mac architecture')
+  for (const path of paths)
+    run('/usr/bin/lipo', [path, '-verify_arch', arch === 'x64' ? 'x86_64' : arch])
+}
+
 export const phases = [
   'package',
   'launch',

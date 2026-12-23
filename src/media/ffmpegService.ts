@@ -2,11 +2,8 @@
 // Probes files for duration/resolution/audio topology and generates thumbnail PNGs.
 // Bypasses fluent-ffmpeg to call static binaries directly via execFile for reliability.
 //
-// NOTE (Production / vrs-076): ffmpeg-static and ffprobe-static ship binary executables
-// inside the npm package. When packaging with electron-builder these binaries must be
-// unpacked from the asar archive:
-//   asarUnpack: ["node_modules/ffmpeg-static", "node_modules/ffprobe-static"]
-
+// Keep media tools outside app.asar (see electron-builder.yml).
+import { bundledFFprobe, normalizeUnpackedAsarPath } from './mediaToolPaths'
 import path from 'path'
 import fs from 'fs/promises'
 import { createHash } from 'crypto'
@@ -18,12 +15,8 @@ import { createAudioTopology, type AudioTopology } from '../shared/audioTopology
 const cjsRequire =
   typeof require !== 'undefined' ? require : createRequire((0, eval)('import.meta.url'))
 const rawFfmpegPath = cjsRequire('ffmpeg-static') as unknown
-const rawFfprobePath = cjsRequire('ffprobe-static') as { path?: unknown } | null | undefined
 const ffmpegPath: string = typeof rawFfmpegPath === 'string' ? rawFfmpegPath : ''
-const ffprobePath: string =
-  typeof rawFfprobePath?.path === 'string'
-    ? (normalizeUnpackedAsarPath(rawFfprobePath.path) ?? '')
-    : ''
+const ffprobePath = bundledFFprobe(cjsRequire.resolve)
 
 /** Resolved static binary paths (for diagnostics / status checks). */
 export function getFfmpegBinaryPaths(): { ffmpeg: string; ffprobe: string } {
@@ -40,11 +33,6 @@ let pendingFfmpegResolution: Promise<string | null> | null = null
 
 function isEnoentError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as NodeJS.ErrnoException).code === 'ENOENT'
-}
-
-function normalizeUnpackedAsarPath(binPath: string | null | undefined): string | null {
-  if (!binPath || !binPath.trim()) return null
-  return binPath.replace(/([/\\])app\.asar([/\\])/, '$1app.asar.unpacked$2')
 }
 
 function warnFfmpegUnavailableOnce(detail?: string): void {
@@ -260,6 +248,16 @@ export async function probeFile(filePath: string): Promise<MediaMetadata | null>
   }
 
   try {
+    if (!ffprobePath)
+      return {
+        duration: null,
+        width: null,
+        height: null,
+        audioTopology: null,
+        contentFingerprint,
+        audioProbeError:
+          'The bundled media inspector is missing. Reinstall VersAI to restore media inspection.'
+      }
     const { stdout } = await execFileAsync(ffprobePath, [
       '-v',
       'error',

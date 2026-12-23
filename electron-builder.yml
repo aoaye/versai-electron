@@ -3,10 +3,13 @@ productName: VersAI
 directories:
   buildResources: build
 files:
-  - out/**/*
-  - resources/icon.png
-  - package.json
+  - &compiled out/**/*
+  - &icon resources/icon.png
+  - &manifest package.json
+  - '!node_modules/ffprobe-static/bin/darwin/arm64/**'
+  - '!node_modules/ffprobe-static/bin/*/!(${arch})/**'
 asarUnpack:
+  - node_modules/@ffprobe-installer/darwin-arm64/**/*
   - resources/**
   - node_modules/better-sqlite3/prebuilds/**
   - node_modules/ffmpeg-static/**/*
@@ -44,6 +47,11 @@ extraResources:
   - from: resources/models/punctuation
     to: models/punctuation
 win:
+  files:
+    - *compiled
+    - *icon
+    - *manifest
+    - '!node_modules/ffprobe-static/bin/{darwin,linux}/**'
   executableName: VersAI
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
@@ -51,6 +59,11 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  files:
+    - *compiled
+    - *icon
+    - *manifest
+    - '!node_modules/ffprobe-static/bin/{linux,win32}/**'
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -61,6 +74,11 @@ mac:
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
+  files:
+    - *compiled
+    - *icon
+    - *manifest
+    - '!node_modules/ffprobe-static/bin/{darwin,win32}/**'
   target:
     - AppImage
     - snap
