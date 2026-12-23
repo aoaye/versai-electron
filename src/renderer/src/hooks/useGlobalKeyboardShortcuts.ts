@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useEffect, useRef, type RefObject } from 'react'
 import type { KeyboardShortcuts, OutputMode, ProjectSlide } from '../../../shared/types'
 import type { WorkspacePanelId } from '../../../shared/workspacePanels'
 import { WORKSPACE_PANEL_IDS } from '../../../shared/workspacePanels'
@@ -35,6 +35,7 @@ function dispatchOrFallback(
 }
 
 export interface GlobalKeyboardShortcutDeps {
+  closeDecisionOpen?: boolean
   undo: () => void
   redo: () => void
   nextSlide: () => void
@@ -199,6 +200,17 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 
   const activeShortcuts = mergeWithDefaults(shortcuts)
 
+  // Native save pickers can return focus to body. While deciding whether to
+  // close, keep emergency controls available and let Escape dismiss the dialog.
+  const deciding =
+    deps.closeDecisionOpen ||
+    e
+      .composedPath()
+      .some((node) => node instanceof Element && node.matches('[data-kbd-scope="unsaved-changes"]'))
+  if (deciding) {
+    handleEmergency()
+    return
+  }
   if (matchShortcut(e, activeShortcuts.save)) {
     // Scoped surfaces (display-template-editor) own Ctrl+S — never save the service plan.
     if (activeScope === 'display-template-editor') {
@@ -289,28 +301,32 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
-  if (matchShortcut(e, activeShortcuts.blackout)) {
-    e.preventDefault()
-    const nextActive = !isBlackout
-    dispatchOrFallback('live.blackout', () => setBlackout(nextActive), { active: nextActive })
-    toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
-    return
-  }
+  if (handleEmergency()) return
+  function handleEmergency(): boolean {
+    if (matchShortcut(e, activeShortcuts.blackout)) {
+      e.preventDefault()
+      const nextActive = !isBlackout
+      dispatchOrFallback('live.blackout', () => setBlackout(nextActive), { active: nextActive })
+      toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
+      return true
+    }
 
-  if (matchShortcut(e, activeShortcuts.logo)) {
-    e.preventDefault()
-    const nextActive = !isLogoOnly
-    dispatchOrFallback('live.logo', () => setLogoOnly(nextActive), { active: nextActive })
-    toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
-    return
-  }
+    if (matchShortcut(e, activeShortcuts.logo)) {
+      e.preventDefault()
+      const nextActive = !isLogoOnly
+      dispatchOrFallback('live.logo', () => setLogoOnly(nextActive), { active: nextActive })
+      toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
+      return true
+    }
 
-  if (toggleFreeze && matchShortcut(e, activeShortcuts.freeze)) {
-    e.preventDefault()
-    dispatchOrFallback('live.freeze', toggleFreeze)
-    return
-  }
+    if (toggleFreeze && matchShortcut(e, activeShortcuts.freeze)) {
+      e.preventDefault()
+      dispatchOrFallback('live.freeze', toggleFreeze)
+      return true
+    }
 
+    return false
+  }
   if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
     e.preventDefault()
     nextPreviewSlide()
@@ -373,7 +389,7 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
   const { getHandlers } = useKeyboardScopeState()
   const depsRef = useRef(deps)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     depsRef.current = { ...deps, getScopeHandlers: getHandlers }
   })
 

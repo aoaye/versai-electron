@@ -15,3 +15,9 @@ Serialize editor saves, block duplicate shortcuts, save the specific song and de
 Two fresh reviewers found that making the whole editor inert during a save could send subsequent keystrokes to the live workspace. Changing the editor key on first save also dropped edits made during adoption of the song ID. Typecheck and lint passed with four existing warnings. The build, 69 focused tests, 3 Linux desktop tests and 3,649 unit tests passed with one skip.
 
 Keep the same editor through first save, skip the redundant reload of its own saved song, retain focus and use the persisted revision as the dirty baseline. A delayed write through the real document panel and a desktop Ctrl+S followed by Space and more typing exercise this transition.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+Security review passed. UX review reproduced Space sending the preview live while the native file chooser was pending and after cancellation, when disabling the save button moved focus to the window body. The build, typecheck, lint (four existing warnings), 3,650 unit tests with one skip and all 56 Linux desktop workflows passed before adding this regression case. Both reviewers also identified a separate second-save conflict in the deck editor. Follow up independently.
+
+The operator authorized additional independent rounds for this queue until all gates pass. Keep focus on the saving or error message and guard global shortcuts for the whole decision, including loss of focus and dismissal. Retain blackout, freeze and logo. Hold the save picker in Electron, cancel it and check Live before and after Space.

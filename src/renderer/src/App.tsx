@@ -2169,6 +2169,7 @@ function App(): React.JSX.Element {
   )
 
   useGlobalKeyboardShortcuts({
+    closeDecisionOpen: exit.dialog.isOpen || unsavedChangesDialog.isOpen,
     undo,
     redo,
     nextSlide,

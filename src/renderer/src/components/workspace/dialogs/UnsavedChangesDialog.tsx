@@ -22,10 +22,15 @@ export const UnsavedChangesDialog: React.FC<UnsavedChangesDialogProps> = ({
   onDiscard,
   onSave
 }) => {
+  const feedback = React.useRef<HTMLParagraphElement>(null)
+  React.useLayoutEffect(() => {
+    if (isOpen && (busy || error)) feedback.current?.focus()
+  }, [isOpen, busy, error])
   return (
     <Dialog
       isOpen={isOpen}
       contentProps={{
+        'data-kbd-scope': 'unsaved-changes',
         onKeyDown: (event) => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
             event.preventDefault()
@@ -72,9 +77,14 @@ export const UnsavedChangesDialog: React.FC<UnsavedChangesDialogProps> = ({
                 </li>
               ))}
             </ul>
-            {error && (
-              <p role="alert" className="mt-sm text-danger">
-                {error}
+            {(busy || error) && (
+              <p
+                ref={feedback}
+                tabIndex={-1}
+                role={busy ? 'status' : 'alert'}
+                className={busy ? 'mt-sm' : 'mt-sm text-danger'}
+              >
+                {busy ? 'Saving changes…' : error}
               </p>
             )}
           </>

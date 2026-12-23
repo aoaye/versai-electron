@@ -30,11 +30,26 @@ test('operator close keeps a temporary plan through canceled and failed saves, t
     const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
     await expect(prompt.getByText('Service plan')).toBeVisible()
     const save = prompt.getByRole('button', { name: 'Save and close' })
-    await app.evaluate(({ dialog }) => {
-      dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' })
+    const live = page.getByTestId('live-monitor-box')
+    const before = await live.innerText()
+    await app.evaluate(({ dialog, ipcMain }) => {
+      dialog.showSaveDialog = async () => {
+        await new Promise<void>((resolve) => ipcMain.once('cancel-test-picker', () => resolve()))
+        return { canceled: true, filePath: '' }
+      }
     })
     await save.click()
+    await expect(prompt.getByRole('status')).toBeFocused()
+    await page.keyboard.press('Space')
+    expect(await live.innerText()).toBe(before)
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.emit('cancel-test-picker')
+    })
+    await expect(prompt.getByRole('alert')).toBeFocused()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
     await expect(prompt.getByRole('alert')).toBeVisible()
+    expect(await live.innerText()).toBe(before)
     await prompt.getByRole('button', { name: 'Cancel' }).click()
     const win = await app.browserWindow(page)
     await win.evaluate((w) => w.close())
