@@ -1,19 +1,12 @@
-import { eq } from 'drizzle-orm'
+import type { SlideInfo, SlideUpdate } from '../../shared/types'
+import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '../db'
 import { slides } from '../schema'
 import { buildClonedSlideInfo } from './slideClone'
 
 export { buildClonedSlideInfo } from './slideClone'
 
-export interface SlideInfo {
-  id: string
-  title: string
-  category?: string
-  content: string | null
-  isFavorite?: boolean
-  createdAt: Date
-  updatedAt: Date
-}
+export type { SlideInfo }
 
 export async function getAllSlides(): Promise<SlideInfo[]> {
   const db = getDb()
@@ -39,10 +32,20 @@ export async function createSlide(slideData: SlideInfo): Promise<void> {
 
 export async function updateSlide(
   id: string,
-  slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
-): Promise<void> {
-  const db = getDb()
-  await db.update(slides).set(slideData).where(eq(slides.id, id)).run()
+  { expectedUpdatedAtMs, ...changes }: SlideUpdate
+): Promise<SlideInfo | null> {
+  // SQLite stores seconds. Advance even on rapid saves or a backward clock step.
+  return (
+    getDb()
+      .update(slides)
+      .set({
+        ...changes,
+        updatedAt: sql`max(${slides.updatedAt}+1, unixepoch())`
+      })
+      .where(and(eq(slides.id, id), eq(slides.updatedAt, new Date(expectedUpdatedAtMs))))
+      .returning()
+      .get() ?? null
+  )
 }
 
 export async function deleteSlide(id: string): Promise<void> {

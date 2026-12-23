@@ -16,7 +16,6 @@ export interface SlideState {
   toggleFavorite: (id: string) => Promise<void>
   logUsage: (id: string) => Promise<void>
   createSlideDeck: (title: string, content: string, category?: string) => Promise<SlideInfo | null>
-  updateSlideDeck: (id: string, title: string, content: string, category?: string) => Promise<void>
   cloneSlideDeck: (id: string) => Promise<boolean>
   importPptxDeck: (filePath?: string) => Promise<SlideInfo | null>
   deleteSlideDeck: (id: string) => Promise<boolean>
@@ -113,36 +112,6 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       console.error('Failed to create slide deck:', err)
     }
     return null
-  },
-
-  updateSlideDeck: async (id: string, title: string, content: string, category?: string) => {
-    try {
-      const updateData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>> = {
-        title,
-        content,
-        updatedAt: new Date()
-      }
-      if (category !== undefined) {
-        updateData.category = category
-      }
-      const res = await window.api.slides.update(id, updateData)
-      if (res.success) {
-        const { reconcileAgendaDeckUpdate } = await import('../agenda/reconcileAgendaWithLibrary')
-        reconcileAgendaDeckUpdate(
-          res.data ?? {
-            id,
-            title,
-            content,
-            category: category ?? 'General',
-            createdAt: new Date(),
-            updatedAt: new Date()
-          }
-        )
-        await get().fetchSlides()
-      }
-    } catch (err) {
-      console.error('Failed to update slide deck:', err)
-    }
   },
 
   cloneSlideDeck: async (id: string) => {

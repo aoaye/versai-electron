@@ -6,6 +6,7 @@ import {
   reconcileAgendaSongUpdate
 } from '../../../src/renderer/src/agenda/reconcileAgendaWithLibrary'
 import { convertSlideDeckToNative } from '../../../src/renderer/src/documents/slideDeckDocumentConvert'
+import { slideDeckDocumentAdapter } from '../../../src/renderer/src/documents/slideDeckDocumentAdapter'
 import { saveSlideDeckDocumentSession } from '../../../src/renderer/src/documents/slideDeckDocumentSave'
 import { saveSongDocumentSession } from '../../../src/renderer/src/documents/songDocumentSave'
 import { adoptSongSession } from '../../../src/renderer/src/documents/songDocumentAdapter'
@@ -330,7 +331,18 @@ describe('reconcileAgendaWithLibrary', () => {
       configurable: true,
       value: {
         slides: {
-          update: jest.fn().mockResolvedValue({ success: true }),
+          update: jest
+            .fn()
+            .mockImplementation(async (id, { title, content, expectedUpdatedAtMs }) => ({
+              success: true,
+              data: {
+                id,
+                title: title ?? 'Deck Converted',
+                content,
+                createdAt: new Date(0),
+                updatedAt: new Date(expectedUpdatedAtMs + 1000)
+              }
+            })),
           getById: jest.fn().mockResolvedValue({
             success: true,
             data: {
@@ -342,7 +354,7 @@ describe('reconcileAgendaWithLibrary', () => {
                 slides: [{ id: 's1', text: 'Slide A' }]
               }),
               createdAt: new Date(),
-              updatedAt: new Date()
+              updatedAt: new Date(1000)
             }
           }),
           getAll: jest.fn().mockResolvedValue({ success: true, data: [] })
@@ -417,13 +429,13 @@ describe('reconcileAgendaWithLibrary', () => {
     expect(useServiceFlowStore.getState().items[0]?.title).toBe('Song Saved')
     expect(useServiceFlowStore.getState().items[0]?.songVersionId).toBe('v2')
 
+    await slideDeckDocumentAdapter.load('sess-deck', { kind: 'slide-deck', resourceId: 'deck-1' })
     await expect(
       saveSlideDeckDocumentSession(
         'sess-deck',
         'deck-1',
         'Deck Saved',
         JSON.stringify([{ id: 's2', text: 'Deck Body 2' }]),
-        null,
         toast
       )
     ).resolves.toBe(true)
@@ -437,7 +449,7 @@ describe('reconcileAgendaWithLibrary', () => {
           title: 'Deck Converted',
           content: JSON.stringify({ slides: [{ id: 's1', text: 'Converted Text' }] }),
           createdAt: new Date(),
-          updatedAt: new Date()
+          updatedAt: new Date(2000)
         },
         { toast }
       )

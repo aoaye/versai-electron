@@ -104,7 +104,6 @@ export function SlideDeckDocumentPanel({
         deckId,
         deckTitle,
         deckContent,
-        deck,
         toast
       )
       if (!ok) {
@@ -114,7 +113,7 @@ export function SlideDeckDocumentPanel({
       setConflictMessage(null)
       refreshSessionCommands(sessionId)
     },
-    [sessionId, deck, toast, refreshSessionCommands]
+    [sessionId, toast, refreshSessionCommands]
   )
 
   const handleDirtyChange = useCallback(
@@ -139,7 +138,7 @@ export function SlideDeckDocumentPanel({
     if (!deck || !sessionId) return
     if (!window.confirm(CONVERT_TO_NATIVE_CONFIRM)) return
     void (async () => {
-      await convertSlideDeckToNative(deck, { sessionId, toast })
+      if (!(await convertSlideDeckToNative(deck, { sessionId, toast }))) return
       setDeckRevisionKey((key) => key + 1)
       refreshSessionCommands(sessionId)
     })()
@@ -147,6 +146,7 @@ export function SlideDeckDocumentPanel({
 
   const handleReloadDeck = useCallback(() => {
     if (!sessionId) return
+    if (!window.confirm('Reload the latest deck? This discards your unsaved edits.')) return
     void (async () => {
       const ok = await reloadSlideDeckDocumentSession(sessionId)
       if (!ok) {

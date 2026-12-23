@@ -28,8 +28,10 @@ type SlideDeckSessionData = {
   externalRevisionConflict: string | null
 }
 
-function deckUpdatedAtMs(deck: SlideInfo): number {
-  return deck.updatedAt ? new Date(deck.updatedAt).getTime() : Date.now()
+export function deckUpdatedAtMs(deck: SlideInfo): number | null {
+  if (!deck.updatedAt) return null
+  const ms = new Date(deck.updatedAt).getTime()
+  return Number.isSafeInteger(ms) && ms >= 0 && ms % 1000 === 0 ? ms : null
 }
 
 function emptySessionData(overrides?: Partial<SlideDeckSessionData>): SlideDeckSessionData {
@@ -135,7 +137,7 @@ export function hydrateSlideDeckRecoveryDraft(
       deck,
       mode: slideDeckSessionMode(deck),
       activeSlideId: '',
-      baselineUpdatedAt: deckUpdatedAtMs(deck),
+      baselineUpdatedAt: null,
       externalRevisionConflict: null
     })
     return true

@@ -158,6 +158,7 @@ import type {
   ScriptureSearchHit,
   CanonicalRef,
   SlideInfo,
+  SlideUpdate,
   SongWithTags,
   StagePayload,
   StreamPayload,
@@ -1208,10 +1209,7 @@ export interface VersaiSlidesApi {
   getAll: () => Promise<IpcResponse<SlideInfo[]>>
   getById: (id: string) => Promise<IpcResponse<SlideInfo | null>>
   create: (slideData: SlideInfo) => Promise<IpcResponse<void>>
-  update: (
-    id: string,
-    slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
-  ) => Promise<IpcResponse<void>>
+  update: (id: string, slideData: SlideUpdate) => Promise<IpcResponse<SlideInfo>>
   delete: (id: string) => Promise<IpcResponse<void>>
   clone: (id: string) => Promise<IpcResponse<SlideInfo>>
   toggleFavorite: (id: string) => Promise<IpcResponse<void>>
