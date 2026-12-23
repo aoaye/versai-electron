@@ -3,7 +3,6 @@ import { Broadcast, Desktop, Monitor, VideoCamera } from '@phosphor-icons/react'
 import {
   Input,
   Label,
-  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -35,6 +34,7 @@ import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
 import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../../../../../shared/stageProfiles'
 import {
+  SettingsSegmentedField,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -494,79 +494,72 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         </SettingsRow>
 
         <SettingsRow id="output-aspect-ratio" visible={show('output-aspect-ratio')}>
-          <SettingsFieldLabel
+          <SettingsSegmentedField
             label="Output Aspect Ratio"
             tooltip="Matches Preview, Live monitors, and Church Logo preview to your projector or LED wall aspect ratio."
+            aria-label="Output aspect ratio"
+            value={activeAspectMode}
+            onChange={handleAspectPresetChange}
+            items={[
+              ...OUTPUT_ASPECT_RATIO_PRESETS.map((preset) => ({ id: preset, label: preset })),
+              { id: 'custom', label: 'Custom' }
+            ]}
           />
-          <div className="flex flex-col gap-xs mt-2xs">
-            <SegmentedControl
-              aria-label="Output aspect ratio"
-              className="w-fit bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
-              value={activeAspectMode}
-              onChange={handleAspectPresetChange}
-              items={[
-                ...OUTPUT_ASPECT_RATIO_PRESETS.map((preset) => ({ id: preset, label: preset })),
-                { id: 'custom', label: 'Custom' }
-              ]}
-            />
-            {activeAspectMode === 'custom' ? (
-              <div className="flex flex-col gap-2xs">
-                <div className="flex items-center gap-xs flex-wrap">
-                  <Input
-                    aria-label="Custom aspect width"
-                    inputSize="sm"
-                    type="number"
-                    min={1}
-                    max={10000}
-                    step="any"
-                    value={customWidth}
-                    onChange={(e) => updateCustomAspectDraft({ width: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleApplyCustomRatio()
-                      }
-                    }}
-                    className="w-20"
-                  />
-                  <span className="text-xs font-semibold text-text-muted">:</span>
-                  <Input
-                    aria-label="Custom aspect height"
-                    inputSize="sm"
-                    type="number"
-                    min={1}
-                    max={10000}
-                    step="any"
-                    value={customHeight}
-                    onChange={(e) => updateCustomAspectDraft({ height: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleApplyCustomRatio()
-                      }
-                    }}
-                    className="w-20"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleApplyCustomRatio}
-                  >
-                    Apply
-                  </Button>
-                  <span className="text-2xs text-text-muted">
-                    Active: {resolvedRatio.canonical}
-                  </span>
-                </div>
-                {customRatioError ? (
-                  <p className="text-2xs text-status-danger" role="alert">
-                    {customRatioError}
-                  </p>
-                ) : null}
+          {activeAspectMode === 'custom' ? (
+            <div className="flex flex-col gap-2xs">
+              <div className="flex items-center gap-xs flex-wrap">
+                <Input
+                  aria-label="Custom aspect width"
+                  inputSize="sm"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step="any"
+                  value={customWidth}
+                  onChange={(e) => updateCustomAspectDraft({ width: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleApplyCustomRatio()
+                    }
+                  }}
+                  className="w-20"
+                />
+                <span className="text-xs font-semibold text-text-muted">:</span>
+                <Input
+                  aria-label="Custom aspect height"
+                  inputSize="sm"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step="any"
+                  value={customHeight}
+                  onChange={(e) => updateCustomAspectDraft({ height: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleApplyCustomRatio()
+                    }
+                  }}
+                  className="w-20"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleApplyCustomRatio}
+                >
+                  Apply
+                </Button>
+                <span className="text-2xs text-text-muted">Active: {resolvedRatio.canonical}</span>
               </div>
-            ) : null}
-          </div>
+              {customRatioError ? (
+                <p className="text-2xs text-status-danger" role="alert">
+                  {customRatioError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </SettingsRow>
 
         <SettingsRow id="display-templates" visible={show('display-templates')}>
@@ -591,13 +584,10 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         </SettingsRow>
 
         <SettingsRow id="default-presentation-font" visible={show('default-presentation-font')}>
-          <SettingsFieldLabel
+          <SettingsSegmentedField
             label="Default Presentation Font"
             tooltip="Fallback font for song and slide text when a Display Template does not specify one."
-          />
-          <SegmentedControl
             aria-label="Default presentation font"
-            className="w-full max-w-lg mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
             value={defaultPresentationFont}
             onChange={(value) =>
               updateSettings({ defaultPresentationFont: value as PresentationFontId })

@@ -1,10 +1,11 @@
 import { DownloadSimple, UploadSimple, BookOpen } from '@phosphor-icons/react'
 import React, { useCallback, useState } from 'react'
-import { Button, SegmentedControl, useToast } from '../../ui'
+import { Button, useToast } from '../../ui'
 import { useBibleStore, useScriptureStore, useSettingsStore } from '../../../stores'
 import { useSongImport } from '../../../hooks/useSongImport'
 import { SongImportReviewDialog } from '../../workspace/dialogs/SongImportReviewDialog'
 import {
+  SettingsSegmentedField,
   SettingsSectionChrome,
   SettingsGroup,
   SettingsRow,
@@ -227,10 +228,9 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
           }
         >
           <SettingsRow id="scripture-version-display" visible={show('scripture-version-display')}>
-            <SettingsFieldLabel label="Translation label format" />
-            <SegmentedControl
+            <SettingsSegmentedField
+              label="Translation label format"
               aria-label="Translation label format"
-              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
               value={translationLabelFormat}
               onChange={(value) =>
                 updateSettings({ translationLabelFormat: value as 'id' | 'name' })
@@ -243,13 +243,10 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
           </SettingsRow>
 
           <SettingsRow id="scripture-browse-mode" visible={show('scripture-browse-mode')}>
-            <SettingsFieldLabel
+            <SettingsSegmentedField
               label="Scripture Browse Mode"
               tooltip="One chapter is the default; Whole book scrolls continuously and uses one column."
-            />
-            <SegmentedControl
               aria-label="Scripture browse mode"
-              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
               value={scriptureBrowseMode}
               onChange={(value) => {
                 const mode = value as 'chapter' | 'continuous'
@@ -274,13 +271,10 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds, title, 
           </SettingsRow>
 
           <SettingsRow id="scripture-viewer-columns" visible={show('scripture-viewer-columns')}>
-            <SettingsFieldLabel
+            <SettingsSegmentedField
               label="Scripture Viewer Columns"
               tooltip="One column reads top-to-bottom; Two columns splits verses side-by-side for denser browsing."
-            />
-            <SegmentedControl
               aria-label="Scripture viewer columns"
-              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
               value={String(scriptureViewerColumns)}
               onChange={(value) => {
                 if (scriptureBrowseMode === 'continuous') return

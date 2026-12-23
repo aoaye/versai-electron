@@ -1,6 +1,13 @@
 import React from 'react'
 import { CaretDown } from '@phosphor-icons/react'
-import { Button, InfoTooltip, Label, Switch } from '../../ui'
+import {
+  Button,
+  InfoTooltip,
+  Label,
+  Switch,
+  SegmentedControl,
+  type SegmentedControlProps
+} from '../../ui'
 
 interface SettingsSectionChromeProps {
   title: string
@@ -122,6 +129,28 @@ export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
         className="shrink-0"
       />
     ) : null}
+  </div>
+)
+
+type SettingsSegmentedFieldProps = Pick<SettingsFieldLabelProps, 'label' | 'tooltip'> &
+  Pick<SegmentedControlProps, 'items' | 'value' | 'onChange' | 'aria-label'>
+
+export const SettingsSegmentedField: React.FC<SettingsSegmentedFieldProps> = ({
+  label,
+  tooltip,
+  'aria-label': name = label,
+  ...control
+}) => (
+  <div
+    data-settings-segmented=""
+    className="flex w-full min-w-0 flex-wrap items-center justify-between gap-sm"
+  >
+    <SettingsFieldLabel label={label} tooltip={tooltip} />
+    <SegmentedControl
+      {...control}
+      aria-label={name}
+      className="ml-auto w-fit max-w-full flex-wrap"
+    />
   </div>
 )
 

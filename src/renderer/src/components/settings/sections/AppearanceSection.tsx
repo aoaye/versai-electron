@@ -4,12 +4,17 @@ import {
   type OperatorAppearance
 } from '../../../../../shared/operatorAppearance'
 import React from 'react'
-import { Button, SegmentedControl, THEME_CONTROL_ITEMS, useToast, Switch } from '../../ui'
+import { Button, THEME_CONTROL_ITEMS, useToast, Switch } from '../../ui'
 import { useTheme } from '../../../hooks/useTheme'
 import { useSettingsStore } from '../../../stores'
 import { resolveOutputLogoSrc } from '../../../utils/outputBranding'
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../../shared/outputAspectRatio'
-import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
+import {
+  SettingsSegmentedField,
+  SettingsSectionChrome,
+  SettingsRow,
+  SettingsFieldLabel
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface AppearanceSectionProps {
@@ -57,15 +62,13 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
         visible={isSettingsRowVisible('operator-theme', matchingIds)}
         className="gap-md"
       >
-        <div className="flex items-center justify-between flex-wrap gap-sm">
-          <SettingsFieldLabel label="Operator Theme" />
-          <SegmentedControl
-            aria-label="Operator theme"
-            value={theme}
-            items={THEME_CONTROL_ITEMS}
-            onChange={(value) => void setTheme(value as OperatorMode)}
-          />
-        </div>
+        <SettingsSegmentedField
+          label="Operator Theme"
+          aria-label="Operator theme"
+          value={theme}
+          items={THEME_CONTROL_ITEMS}
+          onChange={(value) => void setTheme(value as OperatorMode)}
+        />
         <div
           role="group"
           aria-label="Workspace palettes"
@@ -134,15 +137,14 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
           </div>
         </div>
         {choices.map(([key, label, values]) => (
-          <div key={key} className="flex justify-between gap-sm items-center flex-wrap">
-            <SettingsFieldLabel label={label} />
-            <SegmentedControl
-              aria-label={label}
-              items={values.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }))}
-              value={prefs[key]}
-              onChange={(id) => change({ [key]: id })}
-            />
-          </div>
+          <SettingsSegmentedField
+            key={key}
+            label={label}
+            aria-label={label}
+            items={values.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }))}
+            value={prefs[key]}
+            onChange={(id) => change({ [key]: id })}
+          />
         ))}
         <label className="flex justify-between items-center text-text-primary font-medium">
           Reduce motion

@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import {
+  SettingsSegmentedField,
   SettingsFieldLabel,
   SettingsGroup,
   SettingsRow,
@@ -8,6 +9,28 @@ import {
 } from '../../../src/renderer/src/components/settings/sections/SettingsSectionChrome'
 
 describe('SettingsSectionChrome primitives (UI-27)', () => {
+  it('names the compact field and preserves selection and disabled choices', () => {
+    const change = jest.fn()
+    render(
+      <SettingsSegmentedField
+        label="Columns"
+        items={[
+          { id: 'one', label: 'One' },
+          { id: 'two', label: 'Two' },
+          { id: 'three', label: 'Three', disabled: true }
+        ]}
+        value="one"
+        onChange={change}
+      />
+    )
+    expect(screen.getByRole('radiogroup', { name: 'Columns' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'One' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Three' }))
+    expect(change).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Two' }))
+    expect(change).toHaveBeenCalledWith('two')
+  })
+
   it('hides SettingsGroup when visible is false and renders children when visible', () => {
     render(
       <SettingsSectionChrome title="Test Section" description="Section description">
