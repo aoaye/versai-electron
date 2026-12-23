@@ -221,11 +221,22 @@ export function attachLyricPages(
     const arrangement = previous.arrangements.find((a) => a.isDefault) ?? previous.arrangements[0]
     const matches = arrangement ? matchOccurrences(previous, structure, arrangement.id) : undefined
     const order = arrangement?.orderedOccurrenceIds
+    // A rewritten section may have no text in common with its previous
+    // wording. That disqualifies cue transfer, but does not move its pages.
+    const types = new Map(
+      [...previous.definitions, ...structure.definitions].map((d) => [d.id, d.type])
+    )
+    const originalById = new Map(previous.occurrences.map((o) => [o.id, o]))
     const sameOrder =
       order &&
-      matches?.size === order.length &&
+      matches &&
       structure.occurrences.length === order.length &&
-      structure.occurrences.every((occ, i) => matches.get(occ)?.id === order[i])
+      structure.occurrences.every((occ, i) => {
+        const prior = originalById.get(order[i])
+        if (!prior || types.get(prior.definitionId) !== types.get(occ.definitionId)) return false
+        const matched = matches.get(occ)
+        return !matched || matched.id === prior.id
+      })
     const original = buildSourceDocumentFromStructure(previous).atoms
     const oldIds = previous.projectionSlideGroups.flatMap((group) => group.sourceSpanIds)
     if (

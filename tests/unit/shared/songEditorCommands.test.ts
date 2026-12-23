@@ -990,3 +990,19 @@ it('does not use a shared refrain as evidence after another verse is matched', (
   })
   expect(result.conflicts[0].kind).toBe('performance_conflict')
 })
+
+it('retains explicit verse pagination when the entire chorus wording changes in place', () => {
+  const doc = emptySongEditorDocument({ songId: 'fresh' })
+  doc.structure = structureWithReviewedPages(
+    doc.structure,
+    [['One'], ['Two', 'Three'], ['Holy']],
+    true,
+    { text: 'Verse 1\nOne\n\nTwo\nThree\nChorus\nHoly', marker: '' }
+  )
+  const next = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    preferredLines: 3,
+    lyrics: '[verse]\nOne\nTwo\nThree\n[chorus]\nHallelujah'
+  }).doc
+  expect(editorLyricPageText(next.structure)).toBe('One\n\nTwo\nThree\n\nHallelujah')
+})

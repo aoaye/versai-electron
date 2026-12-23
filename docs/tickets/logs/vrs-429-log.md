@@ -55,3 +55,7 @@ Security passed at 5f407a54. UX identified that reordered verses could exchange 
 ## Implementation review 13 — CHANGES_REQUIRED
 
 Security passed at 152a2df1. UX reproduced the loss of a cue when an accepted formatting proposal relabeled one of two repeated sections. Build, typecheck, lint, 98 focused tests, 3 desktop workflows and 3,726 unit tests passed (one skipped). Proposals conserve ordered source spans, so retain annotated occurrences by their exact source boundaries during relabeling and report conflicting splits or merges in the review dialog. Added a validated proposal regression for both repeats.
+
+## Implementation review 14 — CHANGES_REQUIRED
+
+UX at 36323761 reproduced an untouched verse losing its reviewed breaks when rewriting all words in a chorus. Security review found no new IPC or filesystem issue. Typecheck, lint, build, 151 focused tests, 3 desktop workflows and 3,727 unit tests passed (one skipped). Keep page boundaries when type, position and line shape are stable and no known occurrence moved. Cue matching remains stricter. Added the exact reproduction.
