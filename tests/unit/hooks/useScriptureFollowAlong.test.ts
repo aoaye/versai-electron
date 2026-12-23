@@ -280,10 +280,17 @@ describe('useScriptureFollowAlong hook', () => {
       activeSlideId: 'queued'
     })
     renderHook(() => useScriptureFollowAlong())
-    return async (committedText: string, provisionalTail = '', delta = 3000) => {
+    return async (
+      committedText: string,
+      provisionalTail = '',
+      delta = 3000,
+      snapshot?: StabilizedTranscriptSnapshot
+    ) => {
       time += delta
       await act(async () =>
-        listener({ ...emptyStabilizedSnapshot(), display: { committedText, provisionalTail } })
+        listener(
+          snapshot ?? { ...emptyStabilizedSnapshot(), display: { committedText, provisionalTail } }
+        )
       )
     }
   }
@@ -610,6 +617,66 @@ describe('useScriptureFollowAlong hook', () => {
           expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
           expect(usePresentationStore.getState().activeSlideId).toBe('queued')
           await speak(final + ' ' + ephesians[3] + ' ' + ephesians[4])
+        }
+        const state = usePresentationStore.getState()
+        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      }
+    )
+  }
+
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it.each(['withdrawal', 'correction'])(
+      'tracks actual ' + mode + ' LocalAgreement2 %s across an empty tail',
+      async (reason) => {
+        let finish!: (value: typeof fetched) => void
+        if (reason === 'correction')
+          jest
+            .spyOn(navigation, 'fetchNextVerseForSlide')
+            .mockImplementationOnce(
+              () =>
+                new Promise((resolve) => {
+                  finish = resolve
+                })
+            )
+            .mockResolvedValue(null)
+        const speak = replay(mode, reason === 'correction' ? [deck[3]!] : deck.slice(3))
+        const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+        const phrase = 'and having done all to stand stand therefore'
+        const send = async (
+          text: string,
+          revision: number,
+          kind: 'partial' | 'final',
+          delta: number
+        ): Promise<void> => {
+          const update = stabilizer.ingest({
+            text,
+            kind,
+            utteranceId: 'b',
+            revision,
+            backendId: 'test',
+            profileId: 'moonshine-base-unified-2000-v1',
+            hypothesisContract: 'cumulative-utterance',
+            audioTimeMs: 0,
+            wallTimeMs: 0,
+            windowStartMs: 0,
+            windowEndMs: 1000,
+            hopMs: 1000
+          })!
+          expect(update.hasPendingSpeech).toBe(kind === 'partial')
+          await speak('', '', delta, update)
+        }
+        if (reason === 'correction') {
+          await send(phrase + ' friends', 1, 'partial', 1100)
+          await send(phrase + ' church', 2, 'final', 100)
+          await act(async () => finish(fetched))
+        } else {
+          await send(phrase, 1, 'partial', 500)
+          await send('and having done all to stand', 2, 'partial', 200)
+          expect(stabilizer.getSnapshot().display.provisionalTail).toBe('')
+          await send(phrase, 3, 'final', 1100)
+          expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+          expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+          await speak(phrase + ' ' + readingThrough(3))
         }
         const state = usePresentationStore.getState()
         expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)

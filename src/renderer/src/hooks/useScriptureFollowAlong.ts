@@ -158,13 +158,8 @@ export function useScriptureFollowAlong(): void {
       let busy = false
       let fetched: FetchedScriptureVerse | null = null
       const pending: { text: string; at: number; evidence: VerseSpeechEvidence }[] = []
-      const retained = (text: string): boolean =>
-        text === lastSpeech ||
-        (' ' + lastSpeech + ' ').includes(
-          ' ' +
-            text.split(' ').slice(-DEFAULT_VERSE_FOLLOW_ALONG_CONFIG.recentSearchWords).join(' ') +
-            ' '
-        )
+      const retained = (phrase: string): boolean =>
+        (' ' + lastSpeech + ' ').includes(' ' + phrase + ' ')
       let retryAfter = 0
       function load(): void {
         if (loading || Date.now() < retryAfter) return
@@ -178,8 +173,7 @@ export function useScriptureFollowAlong(): void {
             fetched = result
             tracker.setNextVerseText(result.verse.text)
             for (const event of pending.splice(0)) {
-              if (Date.now() - event.at <= 2000 && retained(event.text))
-                processSpeech(event.text, event.at, event.evidence)
+              if (Date.now() - event.at <= 2000) processSpeech(event.text, event.at, event.evidence)
             }
           })
       }
@@ -195,6 +189,7 @@ export function useScriptureFollowAlong(): void {
           committedText: text,
           provisionalTail: '',
           nowMs: at,
+          requireRetainedIn: lastSpeech,
           evidence
         })
         if (decision.tailCoverage >= 0.6)
@@ -208,7 +203,8 @@ export function useScriptureFollowAlong(): void {
           currentSlide: slide!,
           fetchedNext: fetched,
           // A revision withdrawing the opening invalidates an in-flight build.
-          stillCurrent: () => current() && Date.now() - at <= 2000 && retained(text),
+          stillCurrent: () =>
+            current() && Date.now() - at <= 2000 && retained(decision.matchedSpeech ?? text),
           beforeStage: () => {
             staging = true
           }
@@ -256,7 +252,7 @@ export function useScriptureFollowAlong(): void {
         )
           anchor()
       }),
-      api.onStabilized(({ display, retrieval }) => {
+      api.onStabilized(({ display, retrieval, hasPendingSpeech }) => {
         heard = true
         // Display polishing can change offsets without any new speech.
         const { provisionalTail } = display
@@ -280,8 +276,9 @@ export function useScriptureFollowAlong(): void {
         const history = partials
         // Keep evidence through partial withdrawal and restoration within
         // an utterance. Once finalized, the next reading starts afresh.
-        partials = provisionalTail ? [...partials.slice(-15), recent.current] : []
-        if (!provisionalTail && end < baseline) {
+        const partial = hasPendingSpeech ?? !!provisionalTail
+        partials = partial ? [...partials.slice(-15), recent.current] : []
+        if (!partial && end < baseline) {
           baseline = end
           anchoredSpeech = recent.current
         }

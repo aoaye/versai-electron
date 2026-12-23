@@ -94,7 +94,8 @@ export class TranscriptStabilizer {
   private commitSnapshot(
     rawCommitted: string,
     provisionalTail: string,
-    precedingSpeechGapMs?: number
+    precedingSpeechGapMs?: number,
+    hasPendingSpeech = this.utteranceQueue.length > 0
   ): StabilizedTranscriptSnapshot {
     const previousCommitted = this.rawCommitted
     const revision =
@@ -111,6 +112,7 @@ export class TranscriptStabilizer {
     const displayCommitted = this.buildPolishedDisplay(rawCommitted)
 
     this.snapshot = {
+      hasPendingSpeech,
       display: { committedText: displayCommitted, provisionalTail },
       retrieval: {
         committedText: this.retrievalCommittedText(rawCommitted),
@@ -222,7 +224,8 @@ export class TranscriptStabilizer {
     return this.commitSnapshot(
       capitalizeEnglish(result.committedText),
       result.provisionalTail,
-      precedingSpeechGapMs
+      precedingSpeechGapMs,
+      hypothesis.kind === 'partial'
     )
   }
 

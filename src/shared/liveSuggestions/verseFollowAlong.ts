@@ -56,6 +56,8 @@ export type VerseFollowAlongDecision =
     }
   | {
       readonly action: 'advance'
+      /** Ordered evidence through the next opening, excluding later commentary. */
+      readonly matchedSpeech?: string
       readonly reason: 'tail_and_next_opening' | 'next_opening_strong' | 'tail_completed_boundary'
       readonly tailCoverage: number
       readonly nextOpeningMatches: number
@@ -215,6 +217,7 @@ export class VerseFollowAlongTracker {
     nowMs: number
     /** Full bounded snapshots include speech displaced across a take by late finals. */
     evidence?: VerseSpeechEvidence
+    requireRetainedIn?: string
   }): VerseFollowAlongDecision {
     if (!this.anchor || this.currentTokens.length === 0) {
       return { action: 'none', reason: 'no_anchor', tailCoverage: 0, nextOpeningMatches: 0 }
@@ -272,6 +275,12 @@ export class VerseFollowAlongTracker {
         )
           continue
       }
+      const matchedSpeech = recentTokens.slice(0, end).join(' ')
+      if (
+        input.requireRetainedIn !== undefined &&
+        !occurrences(input.requireRetainedIn, matchedSpeech)
+      )
+        continue
       const before = recentTokens.slice(0, split)
       const tailCoverage = tailScore(this.tailTokens, before)
       const completed = tailCoverage >= tailThreshold
@@ -285,6 +294,7 @@ export class VerseFollowAlongTracker {
       this.tailMatchedAtMs = null
       return {
         action: 'advance',
+        matchedSpeech,
         reason: completed ? 'tail_and_next_opening' : 'next_opening_strong',
         tailCoverage,
         nextOpeningMatches: count
