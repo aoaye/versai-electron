@@ -19,3 +19,7 @@ security447b and ux447b independently passed all seven dimensions at ea994f1c. T
 ## Completion summary
 
 Qualified package contents, unpacked FFprobe and the desktop import and restart workflow with an empty PATH. Reports distinguish skipped manual checks from automated installation, including early failures and cleanup. See docs/desktop-qualification.md for the signed distribution, physical device, optional tool and hardware matrix. No claim of manual verification.
+
+## PR runner availability
+
+All three x64 native PR jobs and four standard checks passed. GitHub could not allocate a macOS 15 ARM runner in three PR attempts. Keep Intel on macOS 15 and use macOS 26 for Apple Silicon with identical checks. This revises only the CI host image and corresponding documentation. All jobs must pass before merge.

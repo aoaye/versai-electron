@@ -10,7 +10,7 @@ The [native workflow](../.github/workflows/packaged.yml) runs on pull requests, 
 | --- | --- | --- |
 | Ubuntu 24.04 x64 | Debian package installed on an ephemeral runner | X11 with Xvfb and Chromium sandbox enabled |
 | Windows Server 2022 x64 | NSIS silent installation in a disposable runner directory | Windows desktop with no Office dependency |
-| macOS 15 | Unsigned app bundle copied to a fresh directory | Native runner architecture recorded in the report |
+| macOS 15 Intel and macOS 26 Apple Silicon | Unsigned app bundle copied to a fresh directory | Native runner architecture recorded in the report |
 
 Each run uses a temporary profile outside the checkout and an empty tool search path. It checks packaged status, native architecture and profile identity. It creates a one-second WAV, checks its duration with bundled FFprobe and imports it through the media library. It reads embedded MP4 subtitles, verifies missing OCR and YouTube guidance, imports a separate SRT via New Song and saves the result. It creates and saves a plan through the desktop API, quits, relaunches and verifies both the exact plan and library lyrics. Only the native file chooser is substituted. Remote websites, installer prompts, signed distribution, updates, OS trust dialogs and physical equipment require separate testing.
 
