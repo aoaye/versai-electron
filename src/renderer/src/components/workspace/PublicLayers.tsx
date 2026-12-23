@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TimedBanner } from './NoticeBanner'
 import type { Layers } from '../../../../shared/production'
 export function PublicLayers(): React.JSX.Element {
   const [frame, set] = useState<Layers>({})
@@ -27,14 +28,7 @@ export function PublicLayers(): React.JSX.Element {
           src={frame.image}
         />
       )}
-      {frame.notice && (
-        <div
-          dir="auto"
-          className="absolute bottom-[5%] left-[5%] w-[90%] z-30 bg-black/90 text-white text-center p-[1%] text-[4cqw] leading-tight break-words"
-        >
-          {frame.notice}
-        </div>
-      )}
+      {frame.notice && <TimedBanner key={frame.notice.expiresAt} notice={frame.notice} />}
     </>
   )
 }

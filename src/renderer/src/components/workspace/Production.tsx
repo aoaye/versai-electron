@@ -1,8 +1,8 @@
-import { useEffect, useState, useRef } from 'react'
+import { NoticeEditor, CurrentNotice } from './NoticeEditor'
+import { useState, useRef } from 'react'
 import { VideoCamera, Megaphone, Minus, X, ArrowsLeftRight } from '@phosphor-icons/react'
 import {
   Button,
-  Input,
   SegmentedControl,
   Select,
   SelectTrigger,
@@ -27,8 +27,6 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
   const video = useRef<HTMLVideoElement>(null)
   const [error, warn] = useState('')
   const [inset, pip] = useState(true)
-  const [text, write] = useState('')
-  const [seconds, duration] = useState(15)
   const {
     valid,
     active,
@@ -44,11 +42,6 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
   const capturing = camera.status !== 'idle'
   const preview = camera.status === 'ready'
   const cameraTab = tool === 'camera'
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(clearNotice, seconds * 1000)
-    return () => clearTimeout(timer)
-  }, [notice, seconds, clearNotice])
   function dismiss(): void {
     if (cameraTab) {
       camera.stop()
@@ -77,7 +70,7 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
       aria-label="Public output controls"
       data-public-controls
       className={
-        'fixed top-[5.5rem] z-50 max-h-[calc(100vh-6rem)] overflow-y-auto w-[22rem] max-w-[calc(100vw-1rem)] bg-background-elevated text-text-primary border border-border-subtle rounded-xl shadow-lg p-md space-y-sm text-xs ' +
+        'fixed top-[5.5rem] z-50 max-h-[calc(100vh-6rem)] flex flex-col overflow-hidden w-[22rem] max-w-[calc(100vw-1rem)] bg-background-elevated text-text-primary border border-border-subtle rounded-xl shadow-lg p-md space-y-sm text-xs [&>*:not(:last-child)]:shrink-0 ' +
         (left ? 'left-2' : 'right-2')
       }
     >
@@ -146,6 +139,7 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
       {error && <p role="alert">{error}</p>}
       {camera.error && <p role="alert">{camera.error}</p>}
       {!valid && <p>Return to live mode and unfreeze before sending.</p>}
+      {notice && <CurrentNotice key={notice.expiresAt} notice={notice} />}
       {active && (
         <div className="flex flex-wrap gap-xs">
           {sending && (
@@ -160,7 +154,7 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
           )}
         </div>
       )}
-      <div className={minimized ? 'hidden' : 'space-y-md'}>
+      <div className={minimized ? 'hidden' : 'min-h-0 overflow-y-auto space-y-sm px-1 pb-xs'}>
         <SegmentedControl
           aria-label="Public tools"
           fullWidth
@@ -172,20 +166,20 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
             { id: 'notices', label: 'Notices' }
           ]}
         />
-        <div className="space-y-xs">
-          <p className="text-text-secondary">
-            {active ? 'Clear active layers to change destination' : 'Destination'}
-          </p>
-          <SegmentedControl
-            aria-label="Destination"
-            size="sm"
-            className="[&_button:disabled]:opacity-100 [&_button:disabled]:text-text-primary [&_button[data-state=on]]:ring-1 [&_button[data-state=on]]:ring-text-link"
-            fullWidth
-            value={target}
-            onChange={(id) => choose(id === 'Audience' ? 'Audience' : 'Stream')}
-            items={['Audience', 'Stream'].map((id) => ({ id, label: id, disabled: active }))}
-          />
-        </div>
+        {!active && (
+          <div className="space-y-xs">
+            <p className="text-text-secondary">Destination</p>
+            <SegmentedControl
+              aria-label="Destination"
+              size="sm"
+              className="[&_button:disabled]:opacity-100 [&_button:disabled]:text-text-primary [&_button[data-state=on]]:ring-1 [&_button[data-state=on]]:ring-text-link"
+              fullWidth
+              value={target}
+              onChange={(id) => choose(id === 'Audience' ? 'Audience' : 'Stream')}
+              items={['Audience', 'Stream'].map((id) => ({ id, label: id, disabled: active }))}
+            />
+          </div>
+        )}
         <div className={cameraTab ? 'space-y-sm' : 'hidden'}>
           <div className="space-y-xs">
             <p>Camera input</p>
@@ -255,29 +249,13 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
             </>
           )}
         </div>
-        {!cameraTab && (
-          <div className="space-y-sm">
-            <label className="block">
-              Public notice
-              <Input value={text} maxLength={120} onChange={(e) => write(e.target.value)} />
-            </label>
-            <label className="block">
-              Seconds (1–300)
-              <Input
-                type="number"
-                disabled={!!notice}
-                value={seconds || ''}
-                onChange={(e) => duration(Number(e.target.value))}
-              />
-            </label>
-            <Button
-              disabled={!valid || !text.trim() || !!notice || seconds < 1 || seconds > 300}
-              onClick={() => startLayer('notice', text.trim())}
-            >
-              Send notice
-            </Button>
-          </div>
-        )}
+        <div hidden={cameraTab}>
+          <NoticeEditor
+            valid={valid}
+            running={!!notice}
+            publish={(draft) => startLayer('notice', draft)}
+          />
+        </div>
       </div>
     </aside>
   )

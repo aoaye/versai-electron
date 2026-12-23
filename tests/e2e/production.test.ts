@@ -73,6 +73,18 @@ test('private camera preview and independent public layers', async () => {
     await click('Send notice')
     const notice = audience.getByText('Rehearsal starting')
     await expect(notice).toBeVisible()
+    await panel.getByLabel('Seconds', { exact: true }).fill('2')
+    await click('Replace notice')
+    await expect(notice).toHaveCount(0, { timeout: 5000 })
+    await expect(camera).toBeVisible()
+    await panel.getByLabel('Seconds', { exact: true }).fill('30')
+    await click('Send notice')
+    await expect(notice).toBeVisible()
+    await click('Clear notice')
+    await expect(notice).toHaveCount(0)
+    await expect(camera).toBeVisible()
+    await click('Send notice')
+    await expect(notice).toBeVisible()
     await click('Clear camera')
     await expect(camera).toHaveCount(0)
     await expect(notice).toBeVisible()
@@ -167,6 +179,94 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     }
     await expect(replacement.getByText('Only the original stream')).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'Clear notice' })).toHaveCount(0)
+  } finally {
+    await closeRehearsal(app)
+  }
+})
+
+test('private notice drafts, explicit replacement and safe-area rendering without camera access', async () => {
+  test.setTimeout(75000)
+  const app = await launchVersai({ fakeCamera: true })
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => {
+        throw Error('Unexpected camera request')
+      }
+    })
+    const opened = app.waitForEvent('window')
+    await page.evaluate(() => window.api.audience.openWindow())
+    const output = await opened
+    await output.waitForLoadState('load')
+    await page.bringToFront()
+    await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    await page.getByRole('menuitem', { name: 'Notices', exact: true }).click()
+    const panel = page.getByLabel('Public output controls')
+    const text = panel.getByLabel('Public notice')
+    const seconds = panel.getByLabel('Seconds', { exact: true })
+    const banner = output.locator('[data-notice-banner]')
+    const preview = panel.locator('[data-notice-banner]')
+    const click = async (name: string): Promise<void> =>
+      panel.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
+    await text.fill('Welcome')
+    await seconds.fill('2.5')
+    await expect(panel.getByRole('button', { name: 'Send notice' })).toBeDisabled()
+    await seconds.fill('60')
+    await expect(banner).toHaveCount(0)
+    await click('Send notice')
+    await expect(banner).toHaveText('Welcome')
+    await panel.getByLabel('Notice position').getByLabel('Top').click()
+    await panel.getByLabel('Notice text size').getByLabel('Large').click()
+    await panel.getByLabel('Notice background').getByLabel('Light').click()
+    for (const [width, message, dir] of [
+      [1440, 'W'.repeat(120), 'ltr'],
+      [1440, 'WWWWWWWWWW '.repeat(11).trim(), 'ltr'],
+      [1024, 'WWWWWWWWWW '.repeat(11).trim(), 'ltr'],
+      [1024, 'مرحبا '.repeat(20).trim(), 'rtl']
+    ] as const) {
+      await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 900 })
+      await text.fill(message)
+      await expect(preview).toHaveText(message)
+      if ((await banner.textContent()) === message) {
+        await text.fill('Next announcement')
+        await expect(banner).toHaveText(message)
+        await text.fill(message)
+      } else await expect(banner).not.toHaveText(message)
+      await click('Replace notice')
+      await expect(banner).toHaveText(message)
+      await expect(banner).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(banner).toHaveCSS('direction', dir)
+      for (const layer of [preview, banner]) {
+        expect(
+          await layer.evaluate((el) => {
+            const box = el.getBoundingClientRect()
+            const host = el.offsetParent!.getBoundingClientRect()
+            return (
+              el.scrollWidth <= el.clientWidth &&
+              box.left >= host.left + host.width * 0.049 &&
+              box.right <= host.right - host.width * 0.049 &&
+              box.top >= host.top + host.height * 0.049 &&
+              box.bottom <= host.bottom - host.height * 0.049
+            )
+          })
+        ).toBe(true)
+      }
+      await panel
+        .getByLabel('Public notice')
+        .evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
+      await expect(panel.getByRole('timer')).toBeInViewport()
+      await panel.screenshot({ path: test.info().outputPath('notice-' + width + '.png') })
+      await click('Minimise')
+      await expect(panel.getByRole('timer')).toBeVisible()
+      await expect(panel.getByText(message, { exact: true }).first()).toBeVisible()
+      await click('Expand')
+    }
+    await seconds.fill('2')
+    await click('Replace notice')
+    await expect(banner).toHaveCount(0, { timeout: 5000 })
+    await expect(panel.getByRole('timer')).toHaveCount(0)
+    await expect(panel.getByRole('alert')).toHaveCount(0)
   } finally {
     await closeRehearsal(app)
   }

@@ -8,7 +8,7 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.5</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.6</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
@@ -117,7 +117,8 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <article id="notices" data-terms="notice announcement message public">
 <h2>Show a timed public notice</h2><p>Output Preview › Outputs › Notices</p>
 <ol><li>Choose Notices under Outputs or Edit › Notices. Select Audience or Stream. Camera and notice share the same destination.</li>
-<li>Enter the message and duration. Choose Send notice and check the destination. Clear notice removes it early and leaves camera video running.</li></ol></article>
+<li>Enter up to 120 characters and a whole number of seconds from 1 to 300. Preview the position, text size and background, then choose Send notice. Check the destination window.</li>
+<li>The current message and countdown stay visible when minimised. Editing the next draft leaves the current notice alone. Replace notice sends the new version and restarts its timer. Clear notice removes it early and leaves camera video running.</li></ol></article>
 <article id="outputs" data-terms="audience stage monitor displays ndi stream routing">
 <h2>Check display routing</h2><p>Settings › Outputs &amp; displays</p>
 <ol><li>Identify the audience, stage and stream destinations. Check their assigned displays before connecting an audience screen.</li>

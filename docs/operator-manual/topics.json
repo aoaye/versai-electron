@@ -1,5 +1,5 @@
 {
-  "edition": "1.5",
+  "edition": "1.6",
   "topics": [
     {
       "id": "new-song",
@@ -397,7 +397,8 @@
       "path": "Output Preview › Outputs › Notices",
       "steps": [
         "Choose Notices under Outputs or Edit › Notices. Select Audience or Stream. Camera and notice share the same destination.",
-        "Enter the message and duration. Choose Send notice and check the destination. Clear notice removes it early and leaves camera video running."
+        "Enter up to 120 characters and a whole number of seconds from 1 to 300. Preview the position, text size and background, then choose Send notice. Check the destination window.",
+        "The current message and countdown stay visible when minimised. Editing the next draft leaves the current notice alone. Replace notice sends the new version and restarts its timer. Clear notice removes it early and leaves camera video running."
       ],
       "action": "notices",
       "actionLabel": "Open Notices"
