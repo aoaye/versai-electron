@@ -157,7 +157,7 @@ describe('AudioSection', () => {
       })
       const download = await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
       fireEvent.click(download)
-      expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+      expect(await screen.findByText('Offline')).toHaveAttribute('role', 'alert')
       expect(updateSettings).not.toHaveBeenCalled()
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' }))
       await waitFor(() =>
@@ -246,7 +246,7 @@ describe('AudioSection', () => {
       const option = await screen.findByRole('option', { name: 'Phrase by phrase' })
       fireEvent.keyDown(option, { key: 'Enter' })
       await waitFor(() =>
-        expect(screen.getByRole('alert')).toHaveTextContent('Pack index unreachable')
+        expect(screen.getByText('Pack index unreachable')).toHaveAttribute('role', 'alert')
       )
       expect(updateSettings).not.toHaveBeenCalled()
     } finally {
