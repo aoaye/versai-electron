@@ -44,9 +44,19 @@ export function matchOccurrences(
     }
     return grouped
   }
-  const hashes = new Map(
-    [...current.definitions, ...next.definitions].map((d) => [d.id, d.contentHash])
-  )
+  // The tracking hash flattens line breaks. Retain the shape of the
+  // performed lines when resolving cues for otherwise similar sections.
+  const hashes = new Map<string, string>()
+  const rows = new Map<string, string[]>()
+  for (const line of [...current.lines, ...next.lines]) {
+    if (!line.displayText.trim()) continue
+    const values = rows.get(line.definitionId) ?? []
+    values[line.ordinal] = line.matchingText
+    rows.set(line.definitionId, values)
+  }
+  for (const def of [...current.definitions, ...next.definitions]) {
+    hashes.set(def.id, JSON.stringify([def.type, rows.get(def.id)?.filter((v) => v !== undefined)]))
+  }
   const lines = new Map<string, Set<string>>()
   for (const line of [...current.lines, ...next.lines]) {
     if (!line.matchingText) continue
@@ -85,17 +95,8 @@ export function matchOccurrences(
       })
     }
     function pairBy(identity: (row: Occurrence) => string | number | undefined): void {
-      // Appending a new section must not change any earlier repeat's identity.
-      targets.forEach((target, i) => {
-        const source = sources[i]
-        if (
-          source &&
-          remaining.has(source) &&
-          !matched.has(target) &&
-          identity(target) === identity(source)
-        )
-          assign(target, source)
-      })
+      // Match remaining variants in performance order within their own
+      // bucket. An unrelated insertion must not change this ordering.
       const byKey = new Map<number | string | undefined, Occurrence[]>()
       for (const source of remaining) {
         const bucket = byKey.get(identity(source)) ?? []
@@ -110,10 +111,10 @@ export function matchOccurrences(
     }
     pairBy(key)
     pairBy(normalized)
-    // Anchor wording changes to shared lines before positional fallback.
+    // Anchor wording changes to distinguishing lines.
     const unmatched = targets.filter((t) => !matched.has(t))
     // Identical repeats form a single candidate even when every occurrence
-    // was edited. Resolve whole runs before falling back to individual slots.
+    // was edited. Only resolve whole runs with an unambiguous destination.
     const runs = new Map<string, Occurrence[]>()
     for (const source of remaining) {
       const run = runs.get(source.definitionId) ?? []

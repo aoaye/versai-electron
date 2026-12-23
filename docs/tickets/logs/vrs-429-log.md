@@ -59,3 +59,7 @@ Security passed at 152a2df1. UX reproduced the loss of a cue when an accepted fo
 ## Implementation review 14 — CHANGES_REQUIRED
 
 UX at 36323761 reproduced an untouched verse losing its reviewed breaks when rewriting all words in a chorus. Security review found no new IPC or filesystem issue. Typecheck, lint, build, 151 focused tests, 3 desktop workflows and 3,727 unit tests passed (one skipped). Keep page boundaries when type, position and line shape are stable and no known occurrence moved. Cue matching remains stricter. Added the exact reproduction.
+
+## Implementation review 15 — CHANGES_REQUIRED
+
+Security passed at 73f4abb7. UX found that distinct punctuation and line-break variants could exchange cues after edits and an insertion. Typecheck, lint, build, 152 focused tests, 3 desktop workflows and 3,728 active unit tests passed (one skipped). Keep line shape in normalized occurrence identity, then pair remaining variants in group order without absolute position guesses. Cover both orderings and every insertion slot.

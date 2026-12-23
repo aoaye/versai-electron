@@ -1006,3 +1006,48 @@ it('retains explicit verse pagination when the entire chorus wording changes in 
   }).doc
   expect(editorLyricPageText(next.structure)).toBe('One\n\nTwo\nThree\n\nHallelujah')
 })
+
+it.each([0, 1, 2])(
+  'aligns distinct normalized variants when both change across insertion at %i',
+  (index) => {
+    const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nLight\nChorus\nLight!'
+    }).doc
+    doc.structure.occurrences.forEach((o, i) => {
+      o.performance = { cue: String(i) }
+    })
+    const words = ['Light?', 'Light...']
+    words.splice(index, 0, 'New')
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: words.map((word) => 'Chorus\n' + word).join('\n')
+    })
+    const cues: (string | undefined)[] = ['0', '1']
+    cues.splice(index, 0, undefined)
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
+  }
+)
+
+it('preserves line-shape identity when punctuation-edited choruses move', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nToday\nChorus\nLight Today'
+  }).doc
+  doc.structure.occurrences.forEach((o, i) => {
+    o.performance = { cue: String(i) }
+  })
+  for (const reverse of [false, true]) {
+    const words = ['Light\nToday!', 'Light Today!']
+    if (reverse) words.reverse()
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nNew\n' + words.map((word) => 'Chorus\n' + word).join('\n')
+    })
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(
+      reverse ? [undefined, '1', '0'] : [undefined, '0', '1']
+    )
+  }
+})
