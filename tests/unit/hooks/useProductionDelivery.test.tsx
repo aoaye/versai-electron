@@ -1,3 +1,5 @@
+import { defaultNotice } from '../../../src/shared/production'
+const draft = { ...defaultNotice, text: 'Hello' }
 import { act, renderHook } from '@testing-library/react'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useProductionDelivery } from '../../../src/renderer/src/hooks/useProductionDelivery'
@@ -35,7 +37,7 @@ describe('public layer interruption', () => {
         })
       )
       const { result } = renderHook(useTestDelivery)
-      act(() => result.current.startLayer('notice', 'Hello'))
+      act(() => result.current.startLayer('notice', draft))
       expect(result.current.accepted).toBe(false)
       await act(async () => {
         useOutputStore.setState(mode === 'freeze' ? { isFrozen: true } : { outputMode: mode })
@@ -56,8 +58,8 @@ describe('public layer interruption', () => {
       })
     )
     const { result } = renderHook(useTestDelivery)
-    await act(async () => result.current.startLayer('notice', 'Hello'))
-    expect(send).toHaveBeenCalledWith('id', { notice: 'Hello' })
+    await act(async () => result.current.startLayer('notice', draft))
+    expect(send).toHaveBeenCalledWith('id', { notice: expect.objectContaining(draft) })
     act(() => result.current.clearNotice())
     await act(async () => resolve(true))
     expect(end).toHaveBeenCalledWith('id')
@@ -66,7 +68,7 @@ describe('public layer interruption', () => {
   })
   it('clears a notice immediately while the camera is waiting for its first frame', async () => {
     const { result } = renderHook(useTestDelivery)
-    await act(async () => result.current.startLayer('notice', 'Hello'))
+    await act(async () => result.current.startLayer('notice', draft))
     await act(async () => result.current.startLayer('camera'))
     expect(result.current.accepted).toBe(true)
     expect(result.current.cameraPending).toBe(true)
@@ -76,13 +78,31 @@ describe('public layer interruption', () => {
     expect(result.current.accepted).toBe(false)
     expect(result.current.cameraPending).toBe(true)
   })
+  it('restarts identical text only on replacement and ignores the earlier deadline', async () => {
+    jest.useFakeTimers()
+    try {
+      const { result } = renderHook(useTestDelivery)
+      await act(async () => result.current.startLayer('notice', { ...draft, seconds: 2 }))
+      await act(async () => jest.advanceTimersByTimeAsync(1000))
+      await act(async () =>
+        result.current.startLayer('notice', { ...draft, seconds: 2, contrast: 'light' })
+      )
+      await act(async () => jest.advanceTimersByTimeAsync(1100))
+      expect(result.current.notice?.contrast).toBe('light')
+      await act(async () => jest.advanceTimersByTimeAsync(1000))
+      expect(result.current.notice).toBeNull()
+      expect(end).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
   it('refuses a missing destination and requires a deliberate retry', async () => {
     begin.mockResolvedValueOnce(null)
     const { result, unmount } = renderHook(useTestDelivery)
-    await act(async () => result.current.startLayer('notice', 'Hello'))
+    await act(async () => result.current.startLayer('notice', draft))
     expect(result.current.active).toBe(false)
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/Send stopped/))
-    await act(async () => result.current.startLayer('notice', 'Hello'))
+    await act(async () => result.current.startLayer('notice', draft))
     expect(result.current.accepted).toBe(true)
     await act(async () => unmount())
     expect(end).toHaveBeenCalledWith('id')

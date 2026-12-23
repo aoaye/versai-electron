@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow, IpcMainInvokeEvent, WebContents, WebFrameMain } from 'electron'
 import { z } from 'zod'
-import type { Destination, Layers } from '../shared/production'
+import { publishedNoticeSchema, type Destination, type Layers } from '../shared/production'
 
 const schema = z
   .object({
@@ -11,7 +11,7 @@ const schema = z
       .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/)
       .optional(),
     inset: z.boolean().optional(),
-    notice: z.string().trim().min(1).max(120).optional()
+    notice: publishedNoticeSchema.optional()
   })
   .strict()
   .refine((frame) => Object.keys(frame).length === 0 || !!(frame.image || frame.notice))
@@ -132,7 +132,20 @@ export class ProductionSessions {
     const current = this.session(event, id)
     if (!current) return false
     const frame = schema.safeParse(data)
-    if (!frame.success || !this.deliver(current.output, frame.data)) {
+    if (!frame.success) {
+      this.stop()
+      return false
+    }
+    const notice = frame.data.notice
+    if (notice) {
+      const remaining = notice.expiresAt - Date.now()
+      if (remaining > notice.seconds * 1000) {
+        this.stop()
+        return false
+      }
+      if (remaining <= 0) delete frame.data.notice
+    }
+    if (!this.deliver(current.output, frame.data)) {
       this.stop()
       return false
     }

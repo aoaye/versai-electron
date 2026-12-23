@@ -1,6 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useOutputStore } from '../stores/outputStore'
-import type { Destination, Layers } from '../../../shared/production'
+import {
+  noticeDraftSchema,
+  type Destination,
+  type Layers,
+  type NoticeDraft,
+  type PublishedNotice
+} from '../../../shared/production'
 
 interface Run {
   session: Promise<string | null>
@@ -17,8 +23,8 @@ interface Delivery {
   accepted: boolean
   cameraPending: boolean
   sending: boolean
-  notice: string
-  startLayer: (layer: 'camera' | 'notice', text?: string) => void
+  notice: PublishedNotice | null
+  startLayer: (layer: 'camera' | 'notice', draft?: NoticeDraft) => void
   clearCamera: () => void
   clearNotice: () => void
 }
@@ -30,7 +36,7 @@ export function useProductionDelivery(
 ): Delivery {
   const current = useRef<Run | null>(null)
   const [sending, send] = useState(false)
-  const [notice, announce] = useState('')
+  const [notice, announce] = useState<PublishedNotice | null>(null)
   const [accepted, ack] = useState(false)
   const [cameraReady, ready] = useState(false)
   const valid = useOutputStore(permitted)
@@ -46,7 +52,7 @@ export function useProductionDelivery(
   const stop = useCallback(() => {
     release()
     send(false)
-    announce('')
+    announce(null)
     ack(false)
   }, [release])
 
@@ -60,8 +66,19 @@ export function useProductionDelivery(
     }
   }, [release, stop])
 
+  useLayoutEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(
+      () => announce((value) => (value === notice ? null : value)),
+      Math.max(0, notice.expiresAt - Date.now())
+    )
+    return () => clearTimeout(timer)
+  }, [notice])
+
   // Only a deliberate operator action may acquire a destination.
-  function startLayer(layer: 'camera' | 'notice', text = ''): void {
+  function startLayer(layer: 'camera' | 'notice', draft?: NoticeDraft): void {
+    const parsed = layer === 'notice' ? noticeDraftSchema.safeParse(draft) : null
+    if (parsed && !parsed.success) return
     const api = window.api.production
     if (!api || !permitted(useOutputStore.getState())) return
     if (!current.current)
@@ -72,7 +89,10 @@ export function useProductionDelivery(
     if (layer === 'camera') {
       ready(false)
       send(true)
-    } else announce(text)
+    } else if (parsed?.success) {
+      ack(false)
+      announce({ ...parsed.data, expiresAt: Date.now() + parsed.data.seconds * 1000 })
+    }
   }
 
   useLayoutEffect(() => {
@@ -98,7 +118,7 @@ export function useProductionDelivery(
         if (!live()) return
         if (!session) throw new Error()
         const frame: Layers = {}
-        if (notice) frame.notice = notice
+        if (notice && notice.expiresAt > Date.now()) frame.notice = notice
         const el = video.current
         if (sending) {
           if (el && el.readyState >= 2 && el.videoWidth) {
@@ -147,6 +167,6 @@ export function useProductionDelivery(
     notice,
     startLayer,
     clearCamera: useCallback(() => send(false), []),
-    clearNotice: useCallback(() => announce(''), [])
+    clearNotice: useCallback(() => announce(null), [])
   }
 }
