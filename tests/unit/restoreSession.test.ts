@@ -122,6 +122,8 @@ describe('buildSessionRestorePlan', () => {
   it('ignores inherited selection keys in malformed sessions', () => {
     const snapshot = sampleSnapshot()
     snapshot.session.activeId = 'constructor'
+    snapshot.session.activeDocumentSessionId = '__proto__'
+    expect(buildSessionRestorePlan(snapshot).activeDocumentSessionId).toBeNull()
     expect(buildSessionRestorePlan(snapshot).activeId).toBe('opening')
   })
 

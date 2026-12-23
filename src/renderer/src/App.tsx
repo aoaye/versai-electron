@@ -77,7 +77,7 @@ import {
 } from '../../shared/types'
 import { logPanelError, logPerfMs } from './diagnostics/log'
 import { startPerfTimer } from './boot/perfMetrics'
-import { useAppBoot } from './boot/useAppBoot'
+import { useAppBoot, type CrashRecoveryDialogState } from './boot/useAppBoot'
 import { useOutputPayloadSync } from './outputs/useOutputPayloadSync'
 import { useDisplayHotplug } from './outputs/useDisplayHotplug'
 import { useStageRuntime, useStageTimerControls } from './hooks/useStageRuntime'
@@ -172,7 +172,7 @@ import {
   migrateScriptureProjectItems
 } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
-import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
+import type { AutosaveStatus } from '../../shared/types'
 import { useNdiStatus } from './hooks/useNdiStatus'
 import { useAudioRoutingHydrate } from './hooks/useAudioRoutingHydrate'
 
@@ -293,12 +293,9 @@ function App(): React.JSX.Element {
     onConfirm?: () => void
     onSaveAndConfirm?: () => Promise<void>
   }>({ isOpen: false })
-  const [crashRecoveryDialog, setCrashRecoveryDialog] = useState<{
-    isOpen: boolean
-    summary?: AutosaveProbeSummary
-    onRestore?: () => void
-    onDiscard?: () => void
-  }>({ isOpen: false })
+  const [crashRecoveryDialog, setCrashRecoveryDialog] = useState<CrashRecoveryDialogState>({
+    isOpen: false
+  })
   const [exportDegradationDialog, setExportDegradationDialog] = useState<{
     isOpen: boolean
     report: ExportDegradationReport | null
@@ -3204,6 +3201,7 @@ function App(): React.JSX.Element {
             ? crashRecoveryDialog.summary.itemCount
             : undefined
         }
+        draftCount={crashRecoveryDialog.draftCount}
         onDiscard={crashRecoveryDialog.onDiscard}
         onRestore={crashRecoveryDialog.onRestore}
       />

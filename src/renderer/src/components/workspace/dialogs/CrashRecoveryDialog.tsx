@@ -5,6 +5,7 @@ export interface CrashRecoveryDialogProps {
   isOpen: boolean
   projectName: string
   savedAtLabel: string
+  draftCount?: number
   itemCount?: number
   onDiscard?: () => void
   onRestore?: () => void
@@ -15,6 +16,7 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
   projectName,
   savedAtLabel,
   itemCount,
+  draftCount,
   onDiscard,
   onRestore
 }) => {
@@ -64,9 +66,10 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
           <p>
             <span className="text-text-secondary font-medium">Last saved:</span> {savedAtLabel}
           </p>
+          {draftCount ? <p>Unsaved drafts: {draftCount}</p> : null}
           {itemCount != null && (
             <p>
-              <span className="text-text-secondary font-medium">Items:</span> {itemCount}
+              <span className="text-text-secondary font-medium">Plan items:</span> {itemCount}
             </p>
           )}
         </div>

@@ -23,3 +23,11 @@ Independent security442b and ux442b on a82af8a2. Normal UX, cached capture and p
 ## Iteration 3
 
 Use a synchronous current plan ref during flow replacement. Store drafts locally in the profile, key by plan identity and path, use exclusive staging, reject linked directories and detach legacy or mismatched paths. Guard active selection, warn if startup fails, bound expanded controls, reference lengths and legacy conversions. Added corresponding cases. 114 focused checks passed.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+Independent security442c and ux442c on 40d29eb2. Architecture, performance and local storage passed. Preserve recovery through startup failure and atomic replacement failure, reject inherited document keys and refresh save commands after deck registration. Typecheck and lint passed (four existing warnings), 3,754 unit passes with one skip, 114 focused tests and 11 X11 workflows plus build passed. Evidence /tmp/vr442c-*.
+
+## Iteration 4
+
+Extra rounds explicitly authorized. Keep current until atomic promotion, record ownership only in a writing session, guard document identifiers, show draft count separately and test the recovered deck shortcut. 116 focused checks passed.

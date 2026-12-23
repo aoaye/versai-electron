@@ -62,6 +62,7 @@ export function resetDeferredEnabledOutputsForTests(): void {
 
 export interface CrashRecoveryDialogState {
   isOpen: boolean
+  draftCount?: number
   summary?: AutosaveProbeSummary
   onRestore?: () => void
   onDiscard?: () => void
@@ -118,11 +119,15 @@ export function useAppBoot(opts: {
     if (hasInitialized.current) return
     hasInitialized.current = true
 
-    const promptCrashRecovery = (summary?: AutosaveProbeSummary): Promise<'restore' | 'discard'> =>
+    const promptCrashRecovery = (
+      draftCount: number,
+      summary?: AutosaveProbeSummary
+    ): Promise<'restore' | 'discard'> =>
       new Promise((resolve) => {
         setCrashRecoveryDialog({
           isOpen: true,
           summary,
+          draftCount,
           onRestore: () => {
             setCrashRecoveryDialog({ isOpen: false })
             resolve('restore')
@@ -176,7 +181,11 @@ export function useAppBoot(opts: {
       if (!probeRes.success) throw new Error('Recovery probe failed')
       if (probeRes.data?.needsRecovery && probeRes.data.snapshot) {
         const snapshot: AutosaveSnapshot = probeRes.data.snapshot
-        const choice = await promptCrashRecovery(probeRes.data.summary)
+        const choice = await promptCrashRecovery(
+          snapshot.documentRecovery?.sessions.filter((s) => s.isDirty && s.draft?.payload).length ??
+            0,
+          probeRes.data.summary
+        )
         if (choice === 'restore') {
           setItems([], true)
           await applySessionRestore(snapshot, {

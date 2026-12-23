@@ -169,6 +169,7 @@ test('recover latest song and deck after repeated interruptions', async () => {
       page = await waitForMainWindow(app)
       const prompt = page.getByRole('dialog', { name: 'Restore Previous Session?' })
       await expect(prompt).toBeVisible()
+      await expect(prompt).toContainText('Unsaved drafts: 2')
       await page.keyboard.press('Escape')
       await page.mouse.click(4, 4)
       await expect(prompt).toBeVisible()
@@ -183,7 +184,8 @@ test('recover latest song and deck after repeated interruptions', async () => {
     await page.locator('.dv-tab').filter({ hasText: 'Latest deck' }).click()
     const recovered = page.locator('[data-deck-meta="title"]')
     await expect(recovered).toHaveValue('Latest deck')
-    await page.getByRole('button', { name: 'Save as copy' }).click()
+    await expect(page.getByRole('button', { name: 'Save as copy' })).toBeVisible()
+    await recovered.press('ControlOrMeta+s')
     const titles = (): Promise<string[] | undefined> =>
       page.evaluate(async () => (await window.api.slides.getAll()).data?.map((row) => row.title))
     await expect.poll(titles).toEqual(expect.arrayContaining(['Rehearsal deck', 'Latest deck']))

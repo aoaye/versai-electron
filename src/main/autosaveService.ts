@@ -7,7 +7,12 @@ import path from 'path'
 import { app } from 'electron'
 import type { AutosaveProbeResult, AutosaveSnapshot, AutosaveWriteResult } from '../shared/types'
 import { autosaveSlotPath, planAutosaveRotation } from './autosaveRotation'
-import { markCleanExit, markDirtyExit, readCrashRecoveryIndex } from './crashRecovery'
+import {
+  markCleanExitSync,
+  markCleanExit,
+  markDirtyExit,
+  readCrashRecoveryIndex
+} from './crashRecovery'
 
 export {
   AUTOSAVE_SLOT_FILES,
@@ -52,10 +57,21 @@ async function readableDirectory(dir: string): Promise<boolean> {
 const slots = ['current', 'previous', 'backup1', 'backup2'] as const
 let writes: Promise<void> = Promise.resolve()
 
+// A new process must not clear the previous session's marker simply by quitting
+// before startup has succeeded. A completed write transfers ownership.
+let ownsRecovery = false
+export function finishOperatorSessionSync(): void {
+  if (ownsRecovery) markCleanExitSync()
+  ownsRecovery = false
+}
+
 /** Serialize the end of an operator session with any beforeunload autosave. */
 export function finishOperatorSession(): void {
   writes = writes
-    .then(() => markCleanExit())
+    .then(async () => {
+      if (ownsRecovery) await markCleanExit()
+      ownsRecovery = false
+    })
     .catch((error) => console.warn('Could not finish autosave session', error))
 }
 
@@ -140,7 +156,19 @@ async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWrit
 
     const rotation = planAutosaveRotation(dir)
     for (const { from, to } of rotation) {
-      await safeRename(from, to)
+      if (from !== currentPath) {
+        await safeRename(from, to)
+        continue
+      }
+      // Never move the only recoverable draft before the atomic replacement.
+      // Rotation vacated previous. Copy exclusively so a linked target cannot be followed.
+      try {
+        const previous = await fs.lstat(from)
+        if (previous.isFile() && previous.size <= maxSlotBytes)
+          await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
     }
 
     await fs.rename(tempPath, currentPath)
@@ -148,6 +176,7 @@ async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWrit
     await fs.unlink(tempPath).catch(() => {})
   }
 
+  ownsRecovery = true
   await markDirtyExit({
     autosaveDir: dir,
     projectName: snapshot.project?.name,

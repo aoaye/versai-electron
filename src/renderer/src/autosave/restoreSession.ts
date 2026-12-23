@@ -84,7 +84,11 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
     panelStates,
     workspaceLayout,
     previewSource,
-    activeDocumentSessionId: snapshot.session.activeDocumentSessionId ?? null,
+    activeDocumentSessionId:
+      typeof snapshot.session.activeDocumentSessionId === 'string' &&
+      !Object.hasOwn(Object.prototype, snapshot.session.activeDocumentSessionId)
+        ? snapshot.session.activeDocumentSessionId
+        : null,
     documentRecovery,
     hasUnsavedChanges: true
   }

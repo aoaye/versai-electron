@@ -13,6 +13,7 @@ import { app } from 'electron'
 import { writeCrashRecoveryIndexSync, setAppQuitting } from '../../src/main/crashRecovery'
 import {
   finishOperatorSession,
+  finishOperatorSessionSync,
   resolveAutosaveDir,
   probeAutosaveRecovery,
   writeAutosaveSnapshot
@@ -61,6 +62,45 @@ describe('probeAutosaveRecovery', () => {
     fs.rmSync(autosaveDir, { recursive: true, force: true })
   })
 
+  it('preserves a previous process marker on shutdown before a successful probe or write', async () => {
+    fs.writeFileSync(autosaveSlotPath(autosaveDir, 'current'), JSON.stringify(sampleSnapshot()))
+    writeCrashRecoveryIndexSync({ cleanExit: false, autosaveDir })
+    finishOperatorSession()
+    await probeAutosaveRecovery()
+    finishOperatorSessionSync()
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(true)
+  })
+  it('keeps the previous draft current when the atomic replacement fails', async () => {
+    const previous = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [
+          {
+            sessionId: 'old',
+            kind: 'song',
+            title: 'Keep',
+            isDirty: true,
+            draft: { kind: 'song', title: 'Keep', payload: '{}' }
+          }
+        ]
+      }
+    })
+    const { currentPath } = await writeAutosaveSnapshot(previous)
+    const rename = fs.promises.rename
+    const fault = jest.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+      if (to === currentPath) throw new Error('injected failure')
+      await rename(from, to)
+    })
+    try {
+      await expect(writeAutosaveSnapshot(sampleSnapshot())).rejects.toThrow('injected failure')
+      expect((await probeAutosaveRecovery()).snapshot?.documentRecovery).toEqual(
+        previous.documentRecovery
+      )
+    } finally {
+      fault.mockRestore()
+    }
+  })
   it('keeps discarded work out of recovery after window close and tracks the next session', async () => {
     const pending = writeAutosaveSnapshot(sampleSnapshot())
     finishOperatorSession()

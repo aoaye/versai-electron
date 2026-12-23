@@ -121,6 +121,15 @@ export function useAutosaveSession(opts: {
       prevDocument = state
     })
 
+    const unsubReady = useUIStore.subscribe((state, previous) => {
+      if (
+        state.isReady &&
+        !previous.isReady &&
+        Object.values(useDocumentWorkspaceStore.getState().sessions).some((s) => s.isDirty)
+      ) {
+        engine.schedule('debounced')
+      }
+    })
     const flushOnHide = (): void => {
       void autosaveEngineRef.current?.flush()
     }
@@ -128,6 +137,7 @@ export function useAutosaveSession(opts: {
 
     return () => {
       window.removeEventListener('beforeunload', flushOnHide)
+      unsubReady()
       unsubFlow()
       unsubPresentation()
       unsubSettings()

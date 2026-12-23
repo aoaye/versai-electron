@@ -95,7 +95,10 @@ export async function reconcileDocumentWorkspace(input: {
   }
 
   const activeId = input.activeDocumentSessionId
-  if (activeId && useDocumentWorkspaceStore.getState().sessions[activeId]) {
+  if (
+    typeof activeId === 'string' &&
+    Object.hasOwn(useDocumentWorkspaceStore.getState().sessions, activeId)
+  ) {
     focusDocumentPanel(activeId)
     store.focusSession(activeId)
   }

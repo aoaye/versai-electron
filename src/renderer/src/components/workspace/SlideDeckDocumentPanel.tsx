@@ -189,6 +189,7 @@ export function SlideDeckDocumentPanel({
         }
     })
 
+    refreshSessionCommands(sessionId)
     return () => registerSlideDeckEditorHandle(sessionId, null)
   }, [sessionId, mode, refreshSessionCommands])
 
