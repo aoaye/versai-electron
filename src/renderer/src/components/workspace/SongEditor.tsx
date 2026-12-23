@@ -878,7 +878,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     ref={bulkTextareaRef}
                     aria-label="Bulk lyrics paste field"
                     className="min-h-[140px] text-sm leading-relaxed"
-                    placeholder="Type or paste lyrics. Use blank lines or [verse] and [chorus] to start sections."
+                    placeholder="Type or paste lyrics. Use blank lines for slides and [verse] or [chorus] for sections."
                     value={bulkLyricsDraft}
                     onFocus={() => {
                       bulkToolbarTargetRef.current = true

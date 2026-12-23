@@ -537,3 +537,18 @@ it('leaves unrecognised bracket labels editable rather than silently deleting th
   expect(await screen.findByText(/Could not preserve every line/)).toBeTruthy()
   expect(field.value).toBe('[Instrumental]\nLight')
 })
+
+it('keeps a headings-only draft editable on both Apply and Save', async () => {
+  installBaseMockApi()
+  const onSave = jest.fn()
+  render(<SongEditor song={null} onSave={onSave} onCancel={jest.fn()} />)
+  const field = (await screen.findByLabelText('Bulk lyrics paste field')) as HTMLTextAreaElement
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Test' } })
+  fireEvent.change(field, { target: { value: 'Verse 1\nChorus' } })
+  for (const name of ['Apply lyrics', 'Save Song']) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(await screen.findByText(/Add lyrics under/)).toBeTruthy()
+    expect(field.value).toBe('Verse 1\nChorus')
+    expect(onSave).not.toHaveBeenCalled()
+  }
+})

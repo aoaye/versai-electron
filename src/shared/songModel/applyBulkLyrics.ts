@@ -1,4 +1,4 @@
-import { preserveOccurrencePerformance } from './preserveOccurrencePerformance'
+import { preserveOccurrencePerformance, exactSectionKeys } from './preserveOccurrencePerformance'
 import { buildPersistedStructureFromLyrics } from './buildFromLyrics'
 import type { ChordAnchorConflict } from './editorTypes'
 import type { ChordEventRecord, LyricLineRecord, PersistedSongStructure } from './types'
@@ -43,23 +43,8 @@ function matchLyricLines(
   const used = new Set<string>()
   const before = linesInOccurrenceOrder(previous)
   const after = linesInOccurrenceOrder(next)
-  const keys = new Map<string, number>()
-  const sections = new Map<string, number>()
-  const kinds = new Map<string, string>()
-  for (const structure of [previous, next]) {
-    for (const def of structure.definitions) {
-      kinds.set(def.id, def.type)
-      const signature = JSON.stringify([
-        def.type,
-        structure.lines
-          .filter((l) => l.definitionId === def.id)
-          .sort((a, b) => a.ordinal - b.ordinal)
-          .map((l) => l.displayText)
-      ])
-      if (!sections.has(signature)) sections.set(signature, sections.size)
-      keys.set(def.id, sections.get(signature)!)
-    }
-  }
+  const keys = exactSectionKeys(previous, next)
+  const kinds = new Map([...previous.definitions, ...next.definitions].map((d) => [d.id, d.type]))
   function group(
     lines: LyricLineRecord[],
     key: (line: LyricLineRecord) => string
@@ -90,7 +75,7 @@ function matchLyricLines(
     }
   }
   pair((l) => JSON.stringify([keys.get(l.definitionId), l.ordinal]))
-  pair((l) => JSON.stringify([kinds.get(l.definitionId), l.displayText]))
+  pair((l) => JSON.stringify([kinds.get(l.definitionId), l.displayText]), true)
   pair((l) => JSON.stringify([kinds.get(l.definitionId), l.matchingText]), true)
   pair((l) => l.matchingText, true)
   return mapped

@@ -411,6 +411,18 @@ export function applySongEditorCommand(
         true,
         existingLines
       )
+      if (
+        !draft.pages.length &&
+        command.lyrics.trim() &&
+        (structure.lines.some((line) => line.displayText.trim()) ||
+          command.lyrics
+            .split(/\r?\n/)
+            .some(
+              (row) => row.trim() && !/^\[(verse|chorus|bridge|tag|outro)\]$/i.test(row.trim())
+            ))
+      ) {
+        throw Error('Add lyrics under the section headings before applying.')
+      }
       const applied = applyBulkLyricsToStructure(
         structure,
         draft.lyrics,
@@ -418,7 +430,7 @@ export function applySongEditorCommand(
       )
       next.structure = applied.conflicts.length
         ? applied.structure
-        : attachLyricPages(applied.structure, draft.pages)
+        : attachLyricPages(applied.structure, draft.pages, structure)
       conflicts.push(...applied.conflicts)
       break
     }

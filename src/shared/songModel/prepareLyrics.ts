@@ -199,7 +199,8 @@ export function structureWithReviewedPages(
 
 export function attachLyricPages(
   structure: PersistedSongStructure,
-  pages: string[][]
+  pages: string[][],
+  previous?: PersistedSongStructure
 ): PersistedSongStructure {
   const atoms = buildSourceDocumentFromStructure(structure).atoms
   if (!pages.length) return { ...structure, projectionSlideGroups: null }
@@ -212,6 +213,30 @@ export function attachLyricPages(
     throw Error(
       'Could not preserve every line. Check bracketed labels and use [verse], [chorus], [bridge], [tag] or [outro].'
     )
+  }
+  // A wording-only edit must retain reviewed slide breaks, including breaks
+  // which are not represented in projectedLyrics. Structural edits repaginate.
+  if (previous?.projectionSlideGroups?.length) {
+    const original = buildSourceDocumentFromStructure(previous).atoms
+    const oldIds = previous.projectionSlideGroups.flatMap((group) => group.sourceSpanIds)
+    if (
+      original.length === atoms.length &&
+      oldIds.length === atoms.length &&
+      original.every(
+        (atom, i) =>
+          oldIds[i] === atom.id &&
+          atom.text.endsWith('\n') === atoms[i].text.endsWith('\n') &&
+          !!atom.text.trim() === !!atoms[i].text.trim()
+      )
+    ) {
+      let cursor = 0
+      return {
+        ...structure,
+        projectionSlideGroups: previous.projectionSlideGroups.map((group) => ({
+          sourceSpanIds: group.sourceSpanIds.map(() => atoms[cursor++].id)
+        }))
+      }
+    }
   }
   let index = 0
   const groups = pages.map((page) => {

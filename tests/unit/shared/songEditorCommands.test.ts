@@ -1,4 +1,8 @@
 import {
+  editorLyricPageText,
+  structureWithReviewedPages
+} from '../../../src/shared/songModel/prepareLyrics'
+import {
   applySongEditorCommand,
   projectFlatFromStructure
 } from '../../../src/shared/songModel/applySongEditorCommand'
@@ -586,4 +590,55 @@ it('keeps the chord on the chorus when the verse repeats its words', () => {
     lyrics: 'Verse 1\nLight\nVerse 2\nStar'
   })
   expect(removed.conflicts).toHaveLength(1)
+})
+
+it('retains reviewed import pagination after bulk wording changes', () => {
+  const doc = emptySongEditorDocument({ songId: 'fresh' })
+  doc.structure = structureWithReviewedPages(doc.structure, [['One'], ['Two', 'Three']], true, {
+    text: 'One\n\nTwo\nThree',
+    marker: ''
+  })
+  const next = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: '[verse]\nOne\nTwos\nThree'
+  }).doc
+  expect(editorLyricPageText(next.structure)).toBe('One\n\nTwos\nThree')
+  expect(() =>
+    applySongEditorCommand(next, { type: 'apply_bulk_lyrics', lyrics: 'Verse 1\nChorus' })
+  ).toThrow('Add lyrics')
+  expect(
+    applySongEditorCommand(next, { type: 'apply_bulk_lyrics', lyrics: '' }).doc.projectedLyrics
+  ).toBeNull()
+})
+it('blocks ambiguous chords on rearranged edited verses', () => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nLight\nVerse 2\nSouth\nLight'
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[1].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nSouth!\nLight\nVerse 2\nNorth!\nLight'
+  })
+  expect(result.conflicts).toHaveLength(1)
+  expect(result.doc.structure.chords).toEqual(doc.structure.chords)
+})
+it('keeps the surviving exact verse cue after deleting a similar verse', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nMorning\nVerse 2\nMórning!'
+  }).doc
+  doc.structure.occurrences[0].performance = { cue: 'first' }
+  doc.structure.occurrences[1].performance = { cue: 'second' }
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 2\nMórning!'
+  })
+  expect(result.doc.structure.occurrences[0].performance?.cue).toBe('second')
 })
