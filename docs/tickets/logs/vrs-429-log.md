@@ -51,3 +51,7 @@ Both independent reviewers at 5ae3cc5d identified incorrect cue assignments afte
 ## Implementation review 12 — CHANGES_REQUIRED
 
 Security passed at 5f407a54. UX identified that reordered verses could exchange slide breaks and a shared refrain could attach an unrelated cue. Changing the number of identical sections also made an occurrence-specific cue ambiguous. Build, typecheck, lint, 95 focused tests, 6 repeated desktop workflows and 3,723 active unit tests passed (one skipped). Require preserved occurrence order before reusing page groups, check line uniqueness against all source definitions and prompt for ambiguous repeat changes.
+
+## Implementation review 13 — CHANGES_REQUIRED
+
+Security passed at 152a2df1. UX reproduced the loss of a cue when an accepted formatting proposal relabeled one of two repeated sections. Build, typecheck, lint, 98 focused tests, 3 desktop workflows and 3,726 unit tests passed (one skipped). Proposals conserve ordered source spans, so retain annotated occurrences by their exact source boundaries during relabeling and report conflicting splits or merges in the review dialog. Added a validated proposal regression for both repeats.

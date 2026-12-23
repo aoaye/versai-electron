@@ -11,7 +11,6 @@ import {
   lineIdFromSourceSpanId
 } from './buildSourceDocumentFromEditor'
 import { newSongModelId } from './ids'
-import { preserveOccurrencePerformance } from './preserveOccurrencePerformance'
 import type {
   ChordEventRecord,
   LyricLineRecord,
@@ -202,7 +201,37 @@ export function applyLyricFormattingProposal(
     chords
   }
 
-  preserveOccurrencePerformance(current, structure, arrangement.id)
+  // Proposals conserve every source line in order. Exact span boundaries
+  // identify annotated occurrences even when a label or section type changes.
+  const annotated = new Map<number, SongSectionOccurrenceRecord>()
+  const byId = new Map(current.occurrences.map((o) => [o.id, o]))
+  const counts = new Map(current.definitions.map((d) => [d.id, d.orderedLineIds.length]))
+  let offset = 0
+  for (const id of arrangement.orderedOccurrenceIds) {
+    const occurrence = byId.get(id)
+    if (!occurrence) continue
+    if (occurrence.performance) annotated.set(offset, occurrence)
+    offset += counts.get(occurrence.definitionId) ?? 0
+  }
+  offset = 0
+  for (const [i, section] of proposal.sections.entries()) {
+    const prior = annotated.get(offset)
+    const length = section.slides.length
+      ? section.slides.reduce((total, slide) => total + slide.sourceSpanIds.length, 0)
+      : section.sourceSpanIds.length
+    if (prior?.performance && counts.get(prior.definitionId) === length) {
+      occurrences[i].performance = { ...prior.performance }
+      annotated.delete(offset)
+    }
+    offset += length
+  }
+  if (annotated.size)
+    return {
+      ok: false,
+      errors: [
+        'Keep section boundaries around musician cues and musical settings or remove the settings before restructuring.'
+      ]
+    }
   structure.occurrences.push(...others)
   const grouped = proposal.sections.flatMap((section) =>
     section.slides.length ? section.slides : [{ sourceSpanIds: section.sourceSpanIds }]

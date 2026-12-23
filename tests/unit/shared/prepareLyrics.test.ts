@@ -121,3 +121,46 @@ it('rejects uncertain scene texture and keeps the original lines of a confident 
     )
   ).toEqual(['Sing on', 'Together'])
 })
+
+it('keeps both occurrence cues on validated relabeling and rejects a merge across them', async () => {
+  const { validateLyricFormattingProposal } =
+    await import('../../../src/shared/structuredGeneration/tasks/lyricFormatting')
+  const { applyLyricFormattingProposal } =
+    await import('../../../src/shared/songModel/applyLyricFormattingProposal')
+  const { buildSourceDocumentFromStructure } =
+    await import('../../../src/shared/songModel/buildSourceDocumentFromEditor')
+  const structure = buildPersistedStructureFromLyrics({
+    songId: 's',
+    lyrics: '[chorus]\nLight\n[chorus]\nLight'
+  })
+  structure.occurrences[0].performance = { cue: 'First' }
+  structure.occurrences[1].performance = { cue: 'Lift' }
+  const document = buildSourceDocumentFromStructure(structure)
+  const proposal = validateLyricFormattingProposal(
+    { document },
+    {
+      schemaVersion: 1,
+      sourceHash: document.hash,
+      taskVersion: '1.0.0',
+      warnings: [],
+      sections: document.atoms.map((atom, i) => ({
+        proposedType: i ? 'tag' : 'chorus',
+        sourceSpanIds: [atom.id],
+        slides: [{ sourceSpanIds: [atom.id] }]
+      }))
+    }
+  )
+  expect(proposal.errors).toEqual([])
+  if (!proposal.value) throw Error('Missing proposal')
+  const result = applyLyricFormattingProposal(structure, document, proposal.value)
+  expect(result.ok && result.structure.occurrences.map((o) => o.performance?.cue)).toEqual([
+    'First',
+    'Lift'
+  ])
+  const ids = document.atoms.map((a) => a.id)
+  const merged = applyLyricFormattingProposal(structure, document, {
+    ...proposal.value,
+    sections: [{ proposedType: 'chorus', sourceSpanIds: ids, slides: [{ sourceSpanIds: ids }] }]
+  })
+  expect(merged).toMatchObject({ ok: false, errors: [expect.stringContaining('musician cues')] })
+})

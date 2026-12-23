@@ -140,7 +140,14 @@ export function useLyricStructureProposal(document: SongEditorDocument): {
     )
     if (!validation.ok || !validation.value)
       return { ok: false as const, errors: validation.errors }
-    return applyLyricFormattingProposal(document.structure, state.sourceDocument, validation.value)
+    const result = applyLyricFormattingProposal(
+      document.structure,
+      state.sourceDocument,
+      validation.value
+    )
+    if (!result.ok)
+      setState((current) => ({ ...current, phase: 'error', validationErrors: result.errors }))
+    return result
   }, [document.structure, isStale, state.proposal, state.sourceDocument])
 
   return {
