@@ -13,6 +13,8 @@ it('ranks a task above the current context and rejects out-of-catalog actions', 
   expect(searchManual('deck themes', '')[0].id).toBe('deck-themes')
   expect(searchManual('zzzz', 'songs')).toEqual([])
   expect(searchManual('', '').every((topic) => isHelpAction(topic.action))).toBe(true)
+  expect(searchManual('webcam', '')[0].action).toBe('camera')
+  expect(searchManual('public notice', '')[0].action).toBe('notices')
   expect(isHelpAction('go-live')).toBe(false)
 })
 

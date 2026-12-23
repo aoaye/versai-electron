@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import {
   closeRehearsal,
+  setMainWindowSize,
   dismissLaunchOverlay,
   launchVersai,
   waitForMainWindow
@@ -18,17 +19,48 @@ test('private camera preview and independent public layers', async () => {
     await page.evaluate(() => window.api.audience.openWindow())
     const audience = await opened
     await page.bringToFront()
-    await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
-    await page.getByRole('menuitem', { name: 'Camera and notices' }).click()
-    const panel = page.getByLabel('Camera and notices')
+    await page.locator('[aria-controls="output-routing-drawer"]').first().click()
+    await page
+      .locator('#output-routing-drawer')
+      .getByRole('button', { name: 'Camera', exact: true })
+      .click()
+    const panel = page.getByLabel('Public output controls')
     const click = async (name: string): Promise<void> =>
       panel.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
     await click('Preview camera')
     await expect(panel.locator('video')).toBeVisible()
     const camera = audience.locator('img[src^="data:image/jpeg"]')
     await expect(camera).toHaveCount(0)
+    const input = panel.getByRole('combobox', { name: 'Camera input' })
+    await expect(input).toHaveText(/fake_device_0/)
+    await input.click()
+    await page.getByRole('option', { name: 'fake_device_1' }).click()
+    await expect(panel.locator('video')).toBeHidden()
+    await click('Preview camera')
+    await expect(panel.getByText(/Private camera preview/)).toBeVisible()
+    expect(
+      await panel
+        .locator('video')
+        .evaluate(
+          (el) => ((el as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0].label
+        )
+    ).toBe('fake_device_1')
+    await expect(camera).toHaveCount(0)
+    await panel.getByText('Full frame', { exact: true }).click()
     await click('Send camera')
     await expect(camera).toBeVisible()
+    await expect(camera).toHaveClass(/object-contain/)
+    for (const width of [1440, 1024]) {
+      await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 900 })
+      await expect(panel.getByText('Camera sending to Audience')).toBeVisible()
+      await expect(panel.getByText('Picture in picture', { exact: true })).toBeVisible()
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await panel.screenshot({ path: test.info().outputPath('camera-' + width + '.png') })
+    }
+    await click('Minimise')
+    await expect(panel.getByText('Camera sending to Audience')).toBeVisible()
+    await click('Expand')
+    await panel.getByText('Notices', { exact: true }).first().click()
     await panel.getByLabel('Public notice').fill('Rehearsal starting')
     await click('Send notice')
     const notice = audience.getByText('Rehearsal starting')
@@ -36,7 +68,10 @@ test('private camera preview and independent public layers', async () => {
     await click('Clear camera')
     await expect(camera).toHaveCount(0)
     await expect(notice).toBeVisible()
-    await click('Stop & close')
+    await panel.getByText('Camera', { exact: true }).first().click()
+    await click('Stop and close camera')
+    await expect(notice).toBeVisible()
+    await click('Clear notice')
     await expect(notice).toHaveCount(0)
   } finally {
     await closeRehearsal(app)
@@ -69,8 +104,8 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     const audience = await open('Audience')
     const stream = await open('Stream')
     await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
-    await page.getByRole('menuitem', { name: 'Camera and notices' }).click()
-    const panel = page.getByLabel('Camera and notices')
+    await page.getByRole('menuitem', { name: 'Camera', exact: true }).click()
+    const panel = page.getByLabel('Public output controls')
     const click = async (name: string): Promise<void> =>
       panel.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
     await click('Preview camera')
@@ -89,10 +124,11 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     await page.bringToFront()
     await expect(panel.getByRole('alert')).toBeVisible()
     await expect(reassigned.locator(image)).toHaveCount(0)
-    await click('Stream')
+    await panel.getByText('Stream', { exact: true }).click()
     await page.getByLabel('Search workspace', { exact: true }).focus()
     await page.keyboard.type('grace')
     await expect(page.locator('input:focus')).toHaveValue('grace')
+    await panel.getByText('Notices', { exact: true }).first().click()
     await panel.getByLabel('Public notice').fill('Only the original stream')
     await click('Send notice')
     await expect(stream.getByText('Only the original stream')).toBeVisible()

@@ -1,9 +1,11 @@
+import { usePublicControls } from './publicControls'
 import React, { useState } from 'react'
 import { useSettingsStore } from '../../stores'
 import { OutputProfile } from '../../../../shared/types'
 import {
   Monitor,
   Gear,
+  Megaphone,
   VideoCamera,
   Desktop,
   CaretDown,
@@ -222,6 +224,24 @@ export const OutputManager: React.FC = () => {
           id="output-routing-drawer"
           className="min-h-0 overflow-y-auto divide-y divide-border-subtle px-2"
         >
+          <div className="flex flex-wrap gap-xs py-xs">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => usePublicControls.getState().open('camera')}
+            >
+              <VideoCamera size={14} />
+              Camera
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => usePublicControls.getState().open('notices')}
+            >
+              <Megaphone size={14} />
+              Notices
+            </Button>
+          </div>
           {outputs?.audience &&
             renderProfileRow(outputs.audience, <Monitor size={12} />, ROLE_LABELS.audience)}
           {outputs?.stage &&

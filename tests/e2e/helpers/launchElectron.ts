@@ -38,7 +38,7 @@ export async function launchVersai(options?: {
   const userDataDir = options?.userDataDir ?? createE2eUserDataDir()
   return electron.launch({
     args: [
-      ...(options?.fakeCamera ? ['--use-fake-device-for-media-stream'] : []),
+      ...(options?.fakeCamera ? ['--use-fake-device-for-media-stream=device-count=2'] : []),
       `--user-data-dir=${userDataDir}`,
       ...(options?.microphoneFixture
         ? [

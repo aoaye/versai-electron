@@ -8,7 +8,7 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.4</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.5</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
@@ -108,6 +108,16 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <h2>Find a keyboard shortcut</h2><p>Settings › Keyboard shortcuts</p>
 <ol><li>Open Shortcuts at the bottom of the workspace to see the key assignments.</li>
 <li>Check for conflicts before changing a shortcut you use during a service.</li></ol></article>
+<article id="camera" data-terms="camera webcam input video picture in picture">
+<h2>Preview and send a camera</h2><p>Output Preview › Outputs › Camera</p>
+<ol><li>Open Camera under Outputs. In a compact workspace or with the monitor hidden, choose Edit › Camera. Choose Audience or Stream and check that output is open.</li>
+<li>Select Camera input and choose Preview camera. Approve video access. If only System default appears, preview first to reveal available inputs. Switching input stops preview. Preview the new picture before sending.</li>
+<li>Choose Picture in picture or Full frame, then Send camera. Verify the destination window itself. Clear camera returns to private preview. Stop camera also releases the device. Neither action clears a notice.</li>
+<li>Minimise keeps the camera running. After interruption or a destination change, check the preview and send again.</li></ol></article>
+<article id="notices" data-terms="notice announcement message public">
+<h2>Show a timed public notice</h2><p>Output Preview › Outputs › Notices</p>
+<ol><li>Choose Notices under Outputs or Edit › Notices. Select Audience or Stream. Camera and notice share the same destination.</li>
+<li>Enter the message and duration. Choose Send notice and check the destination. Clear notice removes it early and leaves camera video running.</li></ol></article>
 <article id="outputs" data-terms="audience stage monitor displays ndi stream routing">
 <h2>Check display routing</h2><p>Settings › Outputs &amp; displays</p>
 <ol><li>Identify the audience, stage and stream destinations. Check their assigned displays before connecting an audience screen.</li>
