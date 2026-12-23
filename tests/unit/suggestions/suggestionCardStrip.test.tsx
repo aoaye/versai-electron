@@ -114,6 +114,33 @@ describe('SuggestionCardStrip', () => {
     expect(accept).not.toHaveBeenCalled()
   })
 
+  it('passes blackout, freeze and save through history controls while keeping activation local', () => {
+    const outer = jest.fn()
+    const accept = jest.fn()
+    render(
+      <div onKeyDown={outer}>
+        <SuggestionCardStrip onAccept={accept} />
+      </div>
+    )
+    const trigger = screen.getByRole('button', { name: 'Recent (1)' })
+    fireEvent.click(trigger)
+    for (const control of [
+      trigger,
+      ...['All', 'Shown', 'John 3:15', 'Pin John 3:15'].map((name) =>
+        screen.getByRole('button', { name })
+      )
+    ]) {
+      outer.mockClear()
+      fireEvent.keyDown(control, { key: 'Enter' })
+      fireEvent.keyDown(control, { key: ' ' })
+      expect(outer).not.toHaveBeenCalled()
+      for (const key of ['b', 'e', 's'])
+        fireEvent.keyDown(control, { key, ctrlKey: true, shiftKey: key === 'e' })
+      expect(outer).toHaveBeenCalledTimes(3)
+    }
+    expect(accept).not.toHaveBeenCalled()
+  })
+
   it('accepts the focused verse exactly once after reranking and ignores held Enter', async () => {
     const accept = jest.fn()
     const other = { ...card, canonicalVerseId: 'JHN.3.17', referenceLabel: 'John 3:17' }

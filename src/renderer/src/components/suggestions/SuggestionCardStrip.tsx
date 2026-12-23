@@ -11,6 +11,11 @@ import { Button } from '../ui'
 
 const RECENT_LIMIT = 10
 
+// Leave blackout, freeze and other workspace shortcuts available on every control.
+function keepButtonActivationLocal(event: React.KeyboardEvent<HTMLButtonElement>): void {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+}
+
 export interface SuggestionCardStripProps {
   recentHost?: HTMLElement | null
   mentionedTranslation?: string | null
@@ -66,7 +71,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
         aria-pressed={pinned}
         title={full ? 'Unpin a passage first' : label}
         disabled={full}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepButtonActivationLocal}
         onClick={(e) => {
           e.stopPropagation()
           togglePin(card)
@@ -263,7 +268,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       aria-label={`Recent (${Math.min(RECENT_LIMIT, recentCards.length)})`}
       title="Recent scripture suggestions"
       aria-expanded={recentOpen}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={keepButtonActivationLocal}
       onClick={() => setRecentOpen((open) => !open)}
     >
       <ClockCounterClockwise size={14} aria-hidden />
@@ -317,7 +322,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   key={name}
                   aria-pressed={shownOnly === Boolean(i)}
                   className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
-                  onKeyDown={(event) => event.stopPropagation()}
+                  onKeyDown={keepButtonActivationLocal}
                   onClick={() => setShownOnly(Boolean(i))}
                 >
                   {name}
@@ -341,7 +346,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 size="xs"
                 type="button"
                 className="px-2 py-1"
-                onKeyDown={(event) => event.stopPropagation()}
+                onKeyDown={keepButtonActivationLocal}
                 onClick={() => {
                   recallRecent(card)
                   setRecentOpen(false)
@@ -467,11 +472,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                           size="sm"
                           data-testid={`suggestion-add-agenda-${card.canonicalVerseId}`}
                           className="h-5 px-1.5 text-[10px] font-medium"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.stopPropagation()
-                            }
-                          }}
+                          onKeyDown={keepButtonActivationLocal}
                           onClick={(e) => {
                             e.stopPropagation()
                             onAddToAgenda(effectiveCard)
@@ -487,11 +488,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                         aria-label={`Dismiss ${card.referenceLabel}`}
                         data-testid={`suggestion-dismiss-${card.canonicalVerseId}`}
                         className="text-text-muted hover:text-text-primary h-5 px-1 text-xs leading-none"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.stopPropagation()
-                          }
-                        }}
+                        onKeyDown={keepButtonActivationLocal}
                         onClick={(e) => {
                           e.stopPropagation()
                           dismissCard(card.canonicalVerseId)
@@ -531,11 +528,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                             className={`h-5 px-1.5 text-[10px] font-medium ${
                               pill.isMentioned && !isActive ? 'border-primary/50 border' : ''
                             }`}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.stopPropagation()
-                              }
-                            }}
+                            onKeyDown={keepButtonActivationLocal}
                             onClick={(e) => {
                               e.stopPropagation()
                               handleSelectTranslation(card, pill.id)

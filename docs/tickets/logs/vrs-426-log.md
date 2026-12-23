@@ -27,3 +27,7 @@ Paused before PR under the three-pass rule. Await explicit authorization for a f
 ## Resumed after pass 3
 
 The user authorized resuming on 2026-12-23. Apply the proposed keyboard fix and run a fresh fourth review. Keep bare strip focus separate from card acceptance and ensure the visible reference matches the focused card even if ranking changes.
+
+## Implementation Review 4 — CHANGES_REQUIRED
+
+One PASS and one CHANGES_REQUIRED. Both verified visible keyboard selection. The remaining issue is blanket key suppression on Recent, filters and recall which can prevent emergency shortcuts reaching the window handler. Limit suppression to button activation keys and test modified commands. Build, typecheck and lint passed (four existing warnings), 3,640 tests passed with one skip, 69 focused tests and three desktop tests passed. The user explicitly authorized further independent review rounds for this sequential queue until each ticket passes.
