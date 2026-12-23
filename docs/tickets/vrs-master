@@ -2363,3 +2363,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-438 — Move Media Browser actions into the dock header (Not started)
 
 - ### VRS-439 — Improve vertical spacing in workspace navigation and operator help (Not started)
+
+## Operator safety
+
+- ### VRS-440 — Offer a safe, explicit exit with unsaved agenda or document changes (In progress)

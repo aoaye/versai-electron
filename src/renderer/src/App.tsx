@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { Recovery } from './components/workspace/Recovery'
 import { Production } from './components/workspace/Production'
 import { VolunteerGuide } from './components/workspace/VolunteerGuide'
@@ -38,7 +39,7 @@ import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
-import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
+import { useOperatorExit } from './hooks/useOperatorExit'
 import { Banner, useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import type { SettingsSectionId } from './components/settings/settingsSearch'
@@ -278,9 +279,6 @@ function App(): React.JSX.Element {
 
   // Slide Deck Editing — per-session document panels (VRS-200)
 
-  const hasDirtyDocumentSessions = useDocumentWorkspaceStore((s) =>
-    Object.values(s.sessions).some((sess) => sess.isDirty)
-  )
   const documentCloseResolverRef = useRef<((decision: DocumentCloseDecision) => void) | null>(null)
   const [unsavedChangesDialog, setUnsavedChangesDialog] = useState<{
     isOpen: boolean
@@ -351,8 +349,11 @@ function App(): React.JSX.Element {
   const [newProjectError, setNewProjectError] = useState('')
 
   // Save State and Search States
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
-  useUnsavedChangesGuard(hasDirtyDocumentSessions || hasUnsavedChanges)
+  const [explicitChanges, setHasUnsavedChanges] = useState(false)
+  const [savedDraft, setSavedDraft] = useState<Pick<
+    ReturnType<typeof useServiceFlowStore.getState>,
+    'items' | 'slidesByItemId'
+  > | null>(null)
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle')
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
@@ -417,6 +418,18 @@ function App(): React.JSX.Element {
     canUndo,
     canRedo
   } = useServiceFlowStore()
+  const planDirty = (): boolean => {
+    const draft = useServiceFlowStore.getState()
+    if (!activeProject) return explicitChanges || draft.items.length > 0
+    return (
+      explicitChanges ||
+      Boolean(
+        savedDraft &&
+        (draft.items !== savedDraft.items || draft.slidesByItemId !== savedDraft.slidesByItemId)
+      )
+    )
+  }
+  const hasUnsavedChanges = activeProject ? planDirty() : explicitChanges
   const mostUsedSongs = useSongStore((s) => s.mostUsedSongs)
   const {
     transientPreviewSlides,
@@ -1570,6 +1583,8 @@ function App(): React.JSX.Element {
         setActiveSlideId('')
       }
 
+      const loaded = useServiceFlowStore.getState()
+      setSavedDraft({ items: loaded.items, slidesByItemId: loaded.slidesByItemId })
       setHasUnsavedChanges(false)
       requestEditorFocusOnProjectOpen(
         dockviewControllerRef.current,
@@ -1719,38 +1734,56 @@ function App(): React.JSX.Element {
   useEffect(() => {
     currentPlan.current = activeProject
   }, [activeProject])
-  const handleSavePlan = useCallback((): void => {
+  const saveCurrentPlan = useCallback(async (): Promise<boolean> => {
     if (savingPlan.current) {
       toast('Saving the current plan…', 'info', { replacementKey: 'plan-status' })
-      return
+      return false
     }
     const snapshot = useServiceFlowStore.getState()
     savingPlan.current = true
-    void window.api.project
-      .save(activeProject, snapshot.items, snapshot.slidesByItemId)
-      .then((res) => {
-        if (res.success && res.data) {
-          addRecentProject(res.data)
-          if (currentPlan.current !== activeProject) return
-          setActiveProject(res.data)
-          const latest = useServiceFlowStore.getState()
-          const edited =
-            latest.items !== snapshot.items || latest.slidesByItemId !== snapshot.slidesByItemId
-          setHasUnsavedChanges(edited)
-          toast(
-            edited ? 'Plan saved. Save again to include newer edits.' : 'Plan saved',
-            edited ? 'info' : 'success',
-            { replacementKey: 'plan-status' }
-          )
-        } else if (res.error?.message !== 'Save canceled') {
+    try {
+      const res = await window.api.project.save(
+        activeProject,
+        snapshot.items,
+        snapshot.slidesByItemId
+      )
+      if (!res.success || !res.data) {
+        if (res.error?.message !== 'Save canceled')
           toast(res.error?.message || 'Failed to save plan', 'danger')
-        }
+        return false
+      }
+      addRecentProject(res.data)
+      if (currentPlan.current !== activeProject) return false
+      const latest = useServiceFlowStore.getState()
+      const edited =
+        latest.items !== snapshot.items || latest.slidesByItemId !== snapshot.slidesByItemId
+      // Exit must re-check the committed plan before answering Electron.
+      flushSync(() => {
+        setSavedDraft({ items: snapshot.items, slidesByItemId: snapshot.slidesByItemId })
+        setActiveProject(res.data!)
+        setHasUnsavedChanges(edited)
       })
-      .catch(() => toast('Could not save this plan. Your edits are still open.', 'danger'))
-      .finally(() => {
-        savingPlan.current = false
-      })
+      toast(
+        edited ? 'Plan saved. Save again to include newer edits.' : 'Plan saved',
+        edited ? 'info' : 'success',
+        { replacementKey: 'plan-status' }
+      )
+      return !edited
+    } catch {
+      toast('Could not save this plan. Your edits are still open.', 'danger')
+      return false
+    } finally {
+      savingPlan.current = false
+    }
   }, [activeProject, addRecentProject, toast])
+  const handleSavePlan = useCallback((): void => {
+    void saveCurrentPlan()
+  }, [saveCurrentPlan])
+  const exit = useOperatorExit({
+    planDirty,
+    savePlan: saveCurrentPlan,
+    blocked: () => Boolean(documentCloseResolverRef.current || savingPlan.current)
+  })
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -2205,6 +2238,8 @@ function App(): React.JSX.Element {
         )
       )
         return
+      if (!exit.canRestart())
+        throw new Error('Save your plan and editor changes before restarting.')
       const install = await window.api.app.installUpdate()
       if (!install.success)
         throw new Error(install.error?.message || 'Could not install this update.')
@@ -3081,6 +3116,7 @@ function App(): React.JSX.Element {
         onSave={handleSaveTemplateSubmit}
       />
 
+      <UnsavedChangesDialog {...exit.dialog} />
       <UnsavedChangesDialog
         isOpen={unsavedChangesDialog.isOpen}
         title={unsavedChangesDialog.title}

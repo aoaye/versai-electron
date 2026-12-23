@@ -472,6 +472,15 @@ const api: VersaiAPI = {
     memory: () => ipcRenderer.invoke('diagnostics:memory')
   },
   window: {
+    onExitRequested: (callback) => {
+      const listener = (_event: unknown, id: number): void => callback(id)
+      ipcRenderer.on('window:request-exit', listener)
+      ipcRenderer.send('window:exit-response', 'ready')
+      return () => {
+        ipcRenderer.removeListener('window:request-exit', listener)
+      }
+    },
+    resolveExit: (id, allow) => ipcRenderer.send('window:exit-response', id, allow),
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),
     close: () => ipcRenderer.invoke('window:close'),

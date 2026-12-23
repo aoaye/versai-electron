@@ -35,8 +35,12 @@ export function SongDocumentPanel({ panelId }: SongDocumentPanelProps): React.JS
       tags: string[],
       options?: { songId: string; usedContentVersion: boolean; versionId?: string | null }
     ): Promise<void> => {
-      if (!sessionId) return
-      await saveSongDocumentSession(sessionId, songData, tags, options, toast)
+      if (
+        !sessionId ||
+        !(await saveSongDocumentSession(sessionId, songData, tags, options, toast))
+      ) {
+        throw new Error('Song save failed')
+      }
       refreshSessionCommands(sessionId)
     },
     [sessionId, toast, refreshSessionCommands]

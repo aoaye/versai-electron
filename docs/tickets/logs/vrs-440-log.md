@@ -1,0 +1,5 @@
+# VRS-440
+
+## Design Review
+
+Independent review approved one close decision for TitleBar, File Exit, native close and application quit. Reproduced on main via Playwright in a disposable Linux profile. Adding Amazing Grace and clicking Close emitted will-prevent-unload with no visible dialog. App.tsx 281–355, 1717–1753 and 2325 supply dirty documents, plan save and temporary work. Retain the void save wrapper for shortcuts, menu, banner and title bar. Use the existing editor adapters and dialog without finalizing any discarded documents before approval. Protect a pending document prompt. Guard the operator close in windowManager.ts 129–139, defer app quit until approval, and move shutdown from before-quit to will-quit in index.ts 246–281. Handle startup, duplicate requests, stale responses, renderer loss and update restart. Restrict typed responses to the active operator main frame via preload and window handlers. Test coordinator, canceled saves, document handling and real desktop close, cancellation with outputs, quit and save to disk. Require two fresh reviews including IPC security, full checks and green CI.
