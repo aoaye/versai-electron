@@ -1,3 +1,4 @@
+import { MediaHeaderHost, RegisterMediaHeader } from './MediaHeader'
 import { useDiagnosticsMode } from '../hooks/useDiagnosticsMode'
 import { EditorActionsContext } from './EditorActionsContext'
 import { Button, Dropdown } from '../components/ui'
@@ -99,6 +100,7 @@ export interface DockviewWorkspaceProps {
 }
 
 function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.JSX.Element | null {
+  const registerMedia = useContext(RegisterMediaHeader)
   const actions = useContext(EditorActionsContext)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -148,6 +150,16 @@ function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.J
         </Button>
       </div>
     )
+  if (activePanel?.id === 'media-browser')
+    return (
+      <div
+        key="media"
+        ref={registerMedia}
+        data-testid="media-actions"
+        data-kbd-scope="media-grid"
+        className="flex items-center shrink-0"
+      />
+    )
   if (activePanel?.id !== 'live-transcript') return null
   return <div ref={ref} id="transcript-actions" className="flex items-center" />
 }
@@ -176,6 +188,7 @@ export function DockviewWorkspace({
   onActivePanelChange,
   onBeforeDocumentPanelRemove
 }: DockviewWorkspaceProps): React.JSX.Element {
+  const [mediaHost, setMediaHost] = useState<HTMLDivElement | null>(null)
   const [colorScheme, setColorScheme] = useState<'dark' | 'light'>(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('light')
       ? 'light'
@@ -702,43 +715,47 @@ export function DockviewWorkspace({
   )
 
   return (
-    <WorkspacePanelsContext.Provider value={panels}>
-      <div
-        ref={hostRef}
-        className="h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border-subtle"
-        data-testid="dockview-workspace"
-        data-layout-locked={locked}
-        onPointerDownCapture={(event) => {
-          if (
-            locked &&
-            (event.target as Element).closest(
-              '.dv-floating-titlebar, .dv-floating-overlay-host .dv-tabs-and-actions-container'
-            )
-          ) {
-            event.stopPropagation()
-          }
-        }}
-        onDragStartCapture={(event) => {
-          if (locked && (event.target as Element).closest('.dv-tabs-and-actions-container'))
-            event.preventDefault()
-        }}
-      >
-        <DockviewReact
-          locked={locked}
-          disableDnd={locked}
-          className="h-full w-full"
-          theme={theme}
-          popoutUrl={popoutUrl}
-          components={components}
-          rightHeaderActionsComponent={WorkspaceActions}
-          defaultTabComponent={defaultTabComponent}
-          onReady={onReady}
-          getTabContextMenuItems={getTabContextMenuItems}
-          floatingGroupBounds="boundedWithinViewport"
-          keyboardNavigation
-          singleTabMode="fullwidth"
-        />
-      </div>
-    </WorkspacePanelsContext.Provider>
+    <RegisterMediaHeader.Provider value={setMediaHost}>
+      <MediaHeaderHost.Provider value={mediaHost}>
+        <WorkspacePanelsContext.Provider value={panels}>
+          <div
+            ref={hostRef}
+            className="h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border-subtle"
+            data-testid="dockview-workspace"
+            data-layout-locked={locked}
+            onPointerDownCapture={(event) => {
+              if (
+                locked &&
+                (event.target as Element).closest(
+                  '.dv-floating-titlebar, .dv-floating-overlay-host .dv-tabs-and-actions-container'
+                )
+              ) {
+                event.stopPropagation()
+              }
+            }}
+            onDragStartCapture={(event) => {
+              if (locked && (event.target as Element).closest('.dv-tabs-and-actions-container'))
+                event.preventDefault()
+            }}
+          >
+            <DockviewReact
+              locked={locked}
+              disableDnd={locked}
+              className="h-full w-full"
+              theme={theme}
+              popoutUrl={popoutUrl}
+              components={components}
+              rightHeaderActionsComponent={WorkspaceActions}
+              defaultTabComponent={defaultTabComponent}
+              onReady={onReady}
+              getTabContextMenuItems={getTabContextMenuItems}
+              floatingGroupBounds="boundedWithinViewport"
+              keyboardNavigation
+              singleTabMode="fullwidth"
+            />
+          </div>
+        </WorkspacePanelsContext.Provider>
+      </MediaHeaderHost.Provider>
+    </RegisterMediaHeader.Provider>
   )
 }

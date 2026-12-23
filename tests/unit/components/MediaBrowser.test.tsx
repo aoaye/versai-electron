@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { MediaHeaderHost } from '../../../src/renderer/src/workspace/MediaHeader'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MediaBrowser } from '../../../src/renderer/src/components/workspace/MediaBrowser'
@@ -333,5 +334,50 @@ describe('MediaBrowser channel topology & compact chrome (UI-19)', () => {
     )
     expect(screen.queryByRole('button', { name: 'Root' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'New Folder' })).toBeNull()
+  })
+
+  it('moves one set of keyboard actions to the active media header and preserves toggle focus', async () => {
+    const user = userEvent.setup()
+    const importFiles = jest.fn().mockResolvedValue(undefined)
+    const original = useMediaStore.getState().importFiles
+    Object.assign(window.api.media, {
+      getFavorites: jest.fn().mockResolvedValue({ success: true, data: [stereoVideo] })
+    })
+    useMediaStore.setState({ importFiles, favoriteMedia: [stereoVideo] })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const panel = (target: HTMLElement | null): React.JSX.Element => (
+      <ToastProvider>
+        <MediaHeaderHost.Provider value={target}>
+          <MediaBrowser {...baseProps} />
+        </MediaHeaderHost.Provider>
+      </ToastProvider>
+    )
+    const view = render(panel(host))
+    try {
+      const button = (name: string): HTMLElement => screen.getByRole('button', { name })
+      expect(host).toContainElement(button('Import File'))
+      button('Import File').focus()
+      await user.keyboard('{Enter}')
+      expect(importFiles).toHaveBeenCalledTimes(1)
+      button('Quick Access').focus()
+      await user.keyboard(' ')
+      expect(button('Quick Access')).toHaveFocus()
+      expect(button('Quick Access')).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('Pinned')).toBeVisible()
+      await user.keyboard('{Enter}')
+      expect(screen.queryByText('Pinned')).toBeNull()
+      button('New Folder').focus()
+      await user.keyboard(' ')
+      expect(screen.getByPlaceholderText('Folder Name')).toBeVisible()
+      await user.keyboard('{Escape}')
+      view.rerender(panel(null))
+      expect(host).toBeEmptyDOMElement()
+      expect(button('New Folder')).toBeVisible()
+    } finally {
+      view.unmount()
+      host.remove()
+      useMediaStore.setState({ importFiles: original })
+    }
   })
 })

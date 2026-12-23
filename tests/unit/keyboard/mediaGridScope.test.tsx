@@ -1,3 +1,4 @@
+import { MEDIA_GRID_SCOPE_HANDLERS } from '../../../src/renderer/src/keyboard/scope'
 import React, { act } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { KeyboardScopeProvider } from '../../../src/renderer/src/keyboard/KeyboardScopeProvider'
@@ -10,15 +11,12 @@ import type { ProjectSlide } from '../../../src/shared/types'
 
 const slides: ProjectSlide[] = [
   { id: 'slide-1', text: 'One' },
-  { id: 'slide-2', text: 'Two' }
+  { id: 'slide-2', text: 'Two' },
+  { id: 'slide-3', text: 'Three' }
 ]
 
 function MediaGridHarness(): React.ReactElement {
-  const scope = useKeyboardScope('media-grid', {
-    ArrowLeft: () => true,
-    ArrowRight: () => true,
-    Escape: () => true
-  })
+  const scope = useKeyboardScope('media-grid', MEDIA_GRID_SCOPE_HANDLERS)
   const deps: GlobalKeyboardShortcutDeps = {
     undo: jest.fn(),
     redo: jest.fn(),
@@ -59,16 +57,16 @@ describe('media-grid keyboard scope', () => {
     act(() => {
       useOutputStore.setState({
         outputMode: 'live',
-        liveOutputText: 'One',
+        liveOutputText: 'Two',
         isBlackout: false,
         isLogoOnly: false,
         isClear: false
       })
       usePresentationStore.setState({
         transientPreviewSlides: slides,
-        activeSlideId: 'slide-1',
+        activeSlideId: 'slide-2',
         liveSlides: slides,
-        liveSlideId: 'slide-1',
+        liveSlideId: 'slide-2',
         autoAdvanceTimeoutId: null
       })
     })
@@ -78,15 +76,22 @@ describe('media-grid keyboard scope', () => {
     render(
       <KeyboardScopeProvider>
         <MediaGridHarness />
+        <div data-kbd-scope="media-grid">
+          <button>Import File</button>
+        </div>
       </KeyboardScopeProvider>
     )
 
-    const grid = screen.getByTestId('media-grid')
-    grid.focus()
-    fireEvent.keyDown(window, { key: 'ArrowRight', bubbles: true })
-    fireEvent.keyDown(window, { key: 'ArrowLeft', bubbles: true })
-
-    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
-    expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
+    for (const control of [
+      screen.getByTestId('media-grid'),
+      screen.getByRole('button', { name: 'Import File' })
+    ]) {
+      act(() => control.focus())
+      for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) {
+        fireEvent.keyDown(control, { key, bubbles: true })
+        expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
+        expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
+      }
+    }
   })
 })
