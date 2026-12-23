@@ -4,8 +4,7 @@
  * Preaching-safe design:
  * - Never advances on silence/pause alone.
  * - Tracks only words spoken *after* anchoring on the current live slide (via baseline offset).
- * - Requires either (a) strong tail-of-N match followed by N+1 opening or brief end-of-verse
- *   boundary confirmation, OR (b) strong opening-phrase match on N+1 after sufficient progress in N.
+ * - Requires either (a) strong tail-of-N match followed by N+1 opening (or confirmed end when the next text is unknown), OR (b) strong opening-phrase match on N+1 after sufficient progress in N.
  * - Enforces dwell + cooldown hysteresis so ASR revisions or repeated phrases never double-advance.
  */
 
@@ -98,24 +97,16 @@ function orderedCoverage(target: readonly string[], spoken: readonly string[]): 
   return tIdx / target.length
 }
 
-/** Count consecutive opening tokens from `opening` matched inside the recent tail of `spoken`. */
-function matchOpeningSequence(opening: readonly string[], spoken: readonly string[]): number {
-  if (opening.length === 0 || spoken.length === 0) return 0
-  let best = 0
-  for (let start = 0; start < spoken.length; start += 1) {
-    if (spoken[start] !== opening[0]) continue
-    let count = 0
-    while (
-      count < opening.length &&
-      start + count < spoken.length &&
-      spoken[start + count] === opening[count]
-    ) {
-      count += 1
-    }
-    if (count > best) best = count
-    if (best === opening.length) break
+// Allow one missing interior word in a normal-length tail. Keep its final
+// word mandatory so a repeated boundary word cannot count for both verses.
+function tailScore(target: readonly string[], spoken: readonly string[]): number {
+  const best = orderedCoverage(target, spoken)
+  if (best === 1 || target.length < 4) return best
+  for (let skip = 0; skip < target.length - 1; skip++) {
+    const shorter = target.filter((_, i) => i !== skip)
+    if (orderedCoverage(shorter, spoken) === 1) return shorter.length / target.length
   }
-  return best
+  return 0
 }
 
 const MAX_SPOKEN_TAIL_CHARS = 600
@@ -236,48 +227,38 @@ export class VerseFollowAlongTracker {
 
     const isShortVerse = this.currentTokens.length <= 3
     const tailThreshold = isShortVerse ? 1.0 : this.config.tailCoverageThreshold
-    const tailCoverage = orderedCoverage(this.tailTokens, recentTokens)
-    const currentProgress = orderedCoverage(this.currentTokens, recentTokens)
-    const nextOpeningMatches = matchOpeningSequence(this.nextOpeningTokens, recentTokens)
-
-    const tailCompleted = tailCoverage >= tailThreshold
-
-    // Guard 1: Tail of N matched AND opening of N+1 started (highest confidence).
-    if (
-      tailCompleted &&
-      this.nextOpeningTokens.length > 0 &&
-      nextOpeningMatches >= Math.min(2, this.nextOpeningTokens.length)
-    ) {
+    let nextOpeningMatches = 0
+    const opening = this.nextOpeningTokens
+    // Score each possible split separately. A later repeat can be the real
+    // opening even when the same phrase occurred earlier in the reading.
+    for (let split = recentTokens.length - 1; split > 0 && opening.length; split--) {
+      if (recentTokens[split] !== opening[0]) continue
+      let count = 1
+      while (count < opening.length && recentTokens[split + count] === opening[count]) count++
+      nextOpeningMatches = Math.max(nextOpeningMatches, count)
+      if (count < Math.min(2, opening.length)) continue
+      const before = recentTokens.slice(0, split)
+      const tailCoverage = tailScore(this.tailTokens, before)
+      const completed = tailCoverage >= tailThreshold
+      const strong =
+        !isShortVerse &&
+        opening.length >= 2 &&
+        count >= Math.min(this.config.nextOpeningMinMatch, opening.length) &&
+        orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump
+      if (!completed && !strong) continue
       this.lastAdvanceAtMs = nowMs
       this.tailMatchedAtMs = null
       return {
         action: 'advance',
-        reason: 'tail_and_next_opening',
+        reason: completed ? 'tail_and_next_opening' : 'next_opening_strong',
         tailCoverage,
-        nextOpeningMatches
+        nextOpeningMatches: count
       }
     }
 
-    // Guard 2: Strong opening match on N+1 after partial progress in N.
-    const requiredStrongOpening = Math.min(
-      this.config.nextOpeningMinMatch,
-      this.nextOpeningTokens.length
-    )
-    if (
-      !isShortVerse &&
-      this.nextOpeningTokens.length >= 2 &&
-      nextOpeningMatches >= requiredStrongOpening &&
-      currentProgress >= this.config.minCurrentProgressForNextJump
-    ) {
-      this.lastAdvanceAtMs = nowMs
-      this.tailMatchedAtMs = null
-      return {
-        action: 'advance',
-        reason: 'next_opening_strong',
-        tailCoverage,
-        nextOpeningMatches
-      }
-    }
+    const tailCoverage = tailScore(this.tailTokens, recentTokens)
+    // With a known next verse, commentary after a quote is not evidence.
+    const tailCompleted = opening.length === 0 && tailCoverage >= tailThreshold
 
     // Guard 3: Tail of N completed and held across a brief confirmation window.
     // Never advances on silence alone — tail itself MUST have been spoken and confirmed.
@@ -294,12 +275,7 @@ export class VerseFollowAlongTracker {
       }
       const elapsed = nowMs - this.tailMatchedAtMs
       const spokeMore = spokenTokens.length > this.tailMatchedTokenCount
-      // Only confirm on a brief boundary when either N+1 is unavailable (end-of-verse
-      // single-verse fetch case) or speaker reached the exact end and continued past it.
-      if (
-        elapsed >= this.config.tailOnlyConfirmMs &&
-        (this.nextOpeningTokens.length === 0 || spokeMore)
-      ) {
+      if (elapsed >= this.config.tailOnlyConfirmMs && spokeMore) {
         this.lastAdvanceAtMs = nowMs
         this.tailMatchedAtMs = null
         return {

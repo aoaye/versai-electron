@@ -117,10 +117,16 @@ describe('VerseFollowAlongTracker', () => {
     expect(first.action).toBe('none')
     expect(first.reason).toBe('awaiting_tail_confirm')
 
-    const confirm = tracker.ingest({
+    const repeat = tracker.ingest({
       committedText: 'that he gave his only begotten Son',
       provisionalTail: '',
       nowMs: 2800
+    })
+    expect(repeat.action).toBe('none')
+    const confirm = tracker.ingest({
+      committedText: 'that he gave his only begotten Son that whosoever',
+      provisionalTail: '',
+      nowMs: 3000
     })
     expect(confirm.action).toBe('advance')
     expect(confirm.reason).toBe('tail_completed_boundary')
@@ -154,5 +160,33 @@ describe('VerseFollowAlongTracker', () => {
     })
     expect(afterDwell.action).toBe('advance')
     expect(afterDwell.reason).toBe('next_opening_strong')
+  })
+})
+
+describe('ordered evidence across a verse boundary', () => {
+  const verse =
+    'Wherefore take unto you the whole armour of God that ye may be able to withstand in the evil day and having done all to stand'
+  const next = 'Stand therefore having your loins girt about with truth'
+  it.each([
+    [
+      'the whole armour of God that ye may be able to withstand in the evil day and done all to stand stand therefore having your',
+      'advance'
+    ],
+    ['and having done all to stand therefore having your', 'none'],
+    ['stand therefore having your and having done all to stand', 'none'],
+    ['and having done all to stand', 'none'],
+    ['having done all to stand and listen to what that means today', 'none'],
+    ['stand therefore having your', 'none']
+  ])('scores %s', (committedText, expected) => {
+    const tracker = new VerseFollowAlongTracker()
+    tracker.reset({ slideId: '13', currentVerseText: verse, nextVerseText: next, anchoredAtMs: 0 })
+    expect(tracker.ingest({ committedText, provisionalTail: '', nowMs: 3000 }).action).toBe(
+      expected
+    )
+    if (expected === 'none') {
+      expect(
+        tracker.ingest({ committedText, provisionalTail: 'listen church', nowMs: 6000 }).action
+      ).toBe('none')
+    }
   })
 })

@@ -1,256 +1,255 @@
 import { useEffect, useRef } from 'react'
 import { extractScripturePassageKey } from '../../../shared/liveSuggestions/passageHistory'
-import { VerseFollowAlongTracker } from '../../../shared/liveSuggestions/verseFollowAlong'
+import { getScriptureAutomationSuppression } from '../../../shared/liveSuggestions/scriptureAutomationExecutor'
+import {
+  VerseFollowAlongTracker,
+  normalizeVerseTokens
+} from '../../../shared/liveSuggestions/verseFollowAlong'
+import { createScripturePreviewSource } from '../../../shared/presentationSource'
 import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import type { ProjectSlide } from '../../../shared/types'
-import { applyDoubleClickSlideLive } from '../live/goLiveSequences'
+import { stepLiveScripture } from '../live/goLiveSequences'
 import {
   fetchNextVerseForSlide,
+  isLiveNavigationStillValid,
   isLiveSongActive,
+  presentFetchedVersesIfValid,
   type FetchedScriptureVerse
 } from '../live/scriptureNavigation'
 import { useOutputStore } from '../stores/outputStore'
 import { usePresentationStore } from '../stores/presentationStore'
 import { useScriptureHistoryStore } from '../stores/scriptureHistoryStore'
+import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { buildScriptureSlidesFromCurrentSettings } from './useAlignedScriptureSlides'
 
-function isAdvanceStillValid(
-  expectedSlideId: string,
-  expectedMode: 'pre-stage' | 'auto-advance',
-  requireLiveOutput: boolean
-): boolean {
-  if (usePresentationStore.getState().liveSlideId !== expectedSlideId) return false
-  const settings = useSettingsStore.getState()
-  if (settings.scriptureFollowAlongMode !== expectedMode) return false
-  if (isLiveSongActive()) return false
-  if (requireLiveOutput) {
-    const output = useOutputStore.getState()
-    if (output.isFrozen || output.outputMode !== 'live') return false
-  }
-  return true
-}
-
-/**
- * Pure execution helper exported for unit testing.
- * Returns true if an advance or pre-stage was performed.
- */
 export async function executeFollowAlongAdvance(params: {
   mode: 'pre-stage' | 'auto-advance'
   currentSlides: readonly ProjectSlide[]
   currentIndex: number
   currentSlide: ProjectSlide
   fetchedNext: FetchedScriptureVerse | null
+  stillCurrent?: () => boolean
+  beforeStage?: () => void
 }): Promise<boolean> {
   const { mode, currentSlides, currentIndex, currentSlide, fetchedNext } = params
-  const hasNextInDeck = currentIndex >= 0 && currentIndex < currentSlides.length - 1
-
-  if (mode === 'auto-advance') {
-    const output = useOutputStore.getState()
-    // Safety gate: never auto-advance when frozen, blacked out, logo-only, or cleared.
-    if (output.isFrozen || output.outputMode !== 'live' || isLiveSongActive()) {
-      return false
-    }
-    if (hasNextInDeck) {
-      usePresentationStore.getState().nextSlide()
-      return true
-    }
+  const valid = (): boolean =>
+    isLiveNavigationStillValid(currentSlide.id) && (params.stillCurrent?.() ?? true)
+  if (!valid() || currentIndex < 0 || currentSlides[currentIndex] !== currentSlide) return false
+  let next = currentSlides[currentIndex + 1]
+  let slides = currentSlides
+  if (next) {
+    if (!isScriptureSlide(next)) return false
+    if (mode === 'auto-advance') return stepLiveScripture(next, 'next')
+  } else {
     if (!fetchedNext) return false
-    let nextSlides: ProjectSlide[]
-    try {
-      nextSlides = await buildScriptureSlidesFromCurrentSettings(
-        [fetchedNext.verse],
-        fetchedNext.referenceLabel
+    const { verse, referenceLabel } = fetchedNext
+    if (mode === 'auto-advance') {
+      return presentFetchedVersesIfValid(
+        { verses: [verse], referenceLabel },
+        verse.translationId,
+        valid
       )
+    }
+    try {
+      slides = await buildScriptureSlidesFromCurrentSettings([verse], referenceLabel)
     } catch {
       return false
     }
-    if (nextSlides.length === 0) return false
-    // Re-check live slide, mode, song state, and output safety after async IPC/build.
-    if (!isAdvanceStillValid(currentSlide.id, 'auto-advance', true)) {
-      return false
-    }
-    applyDoubleClickSlideLive(nextSlides, nextSlides[0]!.id, '')
-    return true
+    next = slides[0]
+    if (!next || !valid()) return false
   }
 
-  // 'pre-stage': stage N+1 in Preview without changing Live output.
-  if (hasNextInDeck) {
-    const nextSlide = currentSlides[currentIndex + 1]!
-    const presentation = usePresentationStore.getState()
-    presentation.setTransientPreviewSlides([...currentSlides])
-    presentation.clearPreviewSource()
-    presentation.setActiveSlideId(nextSlide.id)
-    const nextRef =
-      nextSlide.scripture?.primary.reference?.trim() ||
-      extractScripturePassageKey(nextSlide)?.referenceLabel ||
-      'Next slide'
-    useScriptureHistoryStore.getState().setPreStagedNextRef(nextRef)
-    return true
-  }
-
-  if (!fetchedNext) return false
-  let nextSlides: ProjectSlide[]
-  try {
-    nextSlides = await buildScriptureSlidesFromCurrentSettings(
-      [fetchedNext.verse],
-      fetchedNext.referenceLabel
-    )
-  } catch {
-    return false
-  }
-  if (nextSlides.length === 0) return false
-  if (!isAdvanceStillValid(currentSlide.id, 'pre-stage', false)) {
-    return false
-  }
-  const presentation = usePresentationStore.getState()
-  presentation.setTransientPreviewSlides(nextSlides)
-  presentation.clearPreviewSource()
-  presentation.setActiveSlideId(nextSlides[0]!.id)
-  useScriptureHistoryStore.getState().setPreStagedNextRef(fetchedNext.referenceLabel)
+  const ref =
+    next.scripture?.primary.reference?.trim() ||
+    extractScripturePassageKey(next)?.referenceLabel ||
+    'Next slide'
+  params.beforeStage?.()
+  usePresentationStore.setState({
+    transientPreviewSlides: [...slides],
+    previewLockedToLive: false,
+    activeSlideId: next.id,
+    previewSource: createScripturePreviewSource(next.id, ref, next.id)
+  })
+  useScriptureHistoryStore.getState().setPreStagedNextRef(ref)
   return true
 }
 
-/**
- * Mount once at app root. Listens to stabilized transcript updates only when
- * `audioCaptureEnabled` and `scriptureFollowAlongMode !== 'off'` (VRS-347).
- */
+function speechKey(committed: string, provisional: string): string {
+  // Retain more than the matcher's 600-character evidence window without
+  // repeatedly normalizing the full service on every partial.
+  return normalizeVerseTokens(
+    (committed.slice(-1200) + ' ' + provisional.slice(-1200)).trim().slice(-1200)
+  )
+    .slice(-120)
+    .join(' ')
+}
+
+const verseText = (slide: ProjectSlide): string => slide.scripture?.primary.text ?? slide.text ?? ''
+
+/** One subscription while enabled. Each Live take owns its pending fetch and build. */
 export function useScriptureFollowAlong(): void {
   const mode = useSettingsStore((s) => s.scriptureFollowAlongMode)
-  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
-  const liveSlides = usePresentationStore((s) => s.liveSlides)
-  const liveSlideId = usePresentationStore((s) => s.liveSlideId)
+  const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
+  const lastSpeech = useRef('')
 
-  const trackerRef = useRef<VerseFollowAlongTracker | null>(null)
-  const lastCommittedRef = useRef('')
-  const fetchedNextRef = useRef<FetchedScriptureVerse | null>(null)
-  const preStagedForSlideIdRef = useRef<string | null>(null)
-  const advancingRef = useRef(false)
-
-  // Re-anchor tracker whenever live slide or mode changes.
   useEffect(() => {
-    if (mode === 'off' || !audioCaptureEnabled) {
-      trackerRef.current?.reset(null)
-      fetchedNextRef.current = null
-      preStagedForSlideIdRef.current = null
+    if (!enabled || mode === 'off') return
+    const activeMode = mode
+    const api = window.api?.transcription
+    if (!api?.onStabilized) return
+    const suppression = getScriptureAutomationSuppression()
+    const tracker = new VerseFollowAlongTracker()
+    let generation = 0
+    let pause = suppression.pauseVersion
+    let receive: (text: string) => void = () => {}
+
+    let staging = false
+    function anchor(): void {
+      const ticket = ++generation
+      staging = false
+      pause = suppression.pauseVersion
+      receive = () => {}
       useScriptureHistoryStore.getState().setPreStagedNextRef(null)
-      return
-    }
-
-    const activeSlide =
-      liveSlideId && liveSlides.length > 0
-        ? (liveSlides.find((slide) => slide.id === liveSlideId) ?? null)
-        : null
-    if (!activeSlide || !isScriptureSlide(activeSlide) || isLiveSongActive()) {
-      trackerRef.current?.reset(null)
-      fetchedNextRef.current = null
-      preStagedForSlideIdRef.current = null
-      useScriptureHistoryStore.getState().setPreStagedNextRef(null)
-      return
-    }
-
-    const tracker = trackerRef.current ?? new VerseFollowAlongTracker()
-    trackerRef.current = tracker
-    const currentIndex = liveSlides.findIndex((slide) => slide.id === activeSlide.id)
-    const nextInDeck =
-      currentIndex >= 0 && currentIndex < liveSlides.length - 1
-        ? liveSlides[currentIndex + 1]!
-        : null
-    const currentVerseText = activeSlide.scripture?.primary.text ?? activeSlide.text ?? ''
-    const nextInDeckText = nextInDeck
-      ? (nextInDeck.scripture?.primary.text ?? nextInDeck.text ?? '')
-      : null
-
-    fetchedNextRef.current = null
-    preStagedForSlideIdRef.current = null
-    useScriptureHistoryStore.getState().setPreStagedNextRef(null)
-    tracker.reset({
-      slideId: activeSlide.id,
-      currentVerseText,
-      nextVerseText: nextInDeckText,
-      anchoredAtMs: Date.now(),
-      baselineCommittedText: lastCommittedRef.current
-    })
-
-    if (nextInDeck) return
-
-    let cancelled = false
-    void fetchNextVerseForSlide(activeSlide).then((fetched) => {
-      if (cancelled || !fetched) return
-      fetchedNextRef.current = fetched
-      if (tracker.getAnchorSlideId() === activeSlide.id) {
-        tracker.setNextVerseText(fetched.verse.text)
+      const { liveSlides, liveSlideId } = usePresentationStore.getState()
+      const index = liveSlides.findIndex((s) => s.id === liveSlideId)
+      const slide = liveSlides[index]
+      if (!slide || !isScriptureSlide(slide) || !isLiveNavigationStillValid(liveSlideId)) return
+      const next = liveSlides[index + 1]
+      if (next && !isScriptureSlide(next)) return
+      const current = (): boolean => {
+        const settings = useSettingsStore.getState()
+        return (
+          ticket === generation &&
+          pause === suppression.pauseVersion &&
+          !suppression.isHeldOrSnoozed(Date.now()) &&
+          settings.audioCaptureEnabled &&
+          settings.scriptureFollowAlongMode === mode &&
+          isLiveNavigationStillValid(liveSlideId)
+        )
       }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [mode, audioCaptureEnabled, liveSlides, liveSlideId])
-
-  // Subscribe to stabilized transcripts only when follow-along is enabled and capture is on.
-  useEffect(() => {
-    if (mode === 'off' || !audioCaptureEnabled) return
-    const onStabilized = window.api?.transcription?.onStabilized
-    if (!onStabilized) return
-
-    const unsub = onStabilized((snapshot) => {
-      const committedText = snapshot.display.committedText
-      lastCommittedRef.current = committedText
-      const tracker = trackerRef.current
-      if (!tracker || advancingRef.current) return
-
-      const currentState = usePresentationStore.getState()
-      const currentSlideId = currentState.liveSlideId
-      if (!currentSlideId || isLiveSongActive()) return
-      if (mode === 'pre-stage' && preStagedForSlideIdRef.current === currentSlideId) return
-
-      const currentIndex = currentState.liveSlides.findIndex((s) => s.id === currentSlideId)
-      const currentSlide = currentIndex >= 0 ? currentState.liveSlides[currentIndex] : undefined
-      if (!currentSlide || !isScriptureSlide(currentSlide)) return
-
-      const hasNextInDeck = currentIndex >= 0 && currentIndex < currentState.liveSlides.length - 1
-      // Do not consume/reset the tracker when output is blocked or N+1 is not available yet.
-      if (!hasNextInDeck && !fetchedNextRef.current) return
-      if (mode === 'auto-advance') {
-        const output = useOutputStore.getState()
-        if (output.isFrozen || output.outputMode !== 'live') return
-      }
-
-      const decision = tracker.ingest({
-        committedText,
-        provisionalTail: snapshot.display.provisionalTail,
-        nowMs: Date.now()
+      tracker.reset({
+        slideId: slide.id,
+        currentVerseText: verseText(slide),
+        nextVerseText: next ? verseText(next) : null,
+        anchoredAtMs: Date.now(),
+        baselineCommittedText: lastSpeech.current
       })
-      if (decision.tailCoverage >= 0.6) {
-        useScriptureHistoryStore.getState().recordVerseReadingActivity(Date.now())
+      let loading = false
+      let busy = false
+      let fetched: FetchedScriptureVerse | null = null
+      let pending: { text: string; at: number } | undefined
+      let retryAfter = 0
+      function load(): void {
+        if (loading || Date.now() < retryAfter) return
+        loading = true
+        void fetchNextVerseForSlide(slide!)
+          .catch(() => null)
+          .then((result) => {
+            loading = false
+            retryAfter = Date.now() + 2000
+            if (!current() || !result?.verse?.text?.trim()) return
+            fetched = result
+            tracker.setNextVerseText(result.verse.text)
+            if (pending && pending.text === lastSpeech.current && Date.now() - pending.at <= 2000)
+              processSpeech(pending.text, pending.at)
+            pending = undefined
+          })
       }
-      if (decision.action !== 'advance') return
-
-      // Immediately clear anchor to prevent double-advance while async build/transition runs.
-      tracker.reset(null)
-      advancingRef.current = true
-
-      void executeFollowAlongAdvance({
-        mode,
-        currentSlides: currentState.liveSlides,
-        currentIndex,
-        currentSlide,
-        fetchedNext: fetchedNextRef.current
-      })
-        .then((didAdvance) => {
-          if (didAdvance && mode === 'pre-stage') {
-            preStagedForSlideIdRef.current = currentSlideId
+      function processSpeech(text: string, at: number): void {
+        if (!current() || busy) return
+        if (!next && !fetched) {
+          pending = { text, at }
+          load()
+          return
+        }
+        const decision = tracker.ingest({ committedText: text, provisionalTail: '', nowMs: at })
+        if (decision.tailCoverage >= 0.6)
+          useScriptureHistoryStore.getState().recordVerseReadingActivity(at)
+        if (decision.action !== 'advance') return
+        busy = true
+        void executeFollowAlongAdvance({
+          mode: activeMode,
+          currentSlides: liveSlides,
+          currentIndex: index,
+          currentSlide: slide!,
+          fetchedNext: fetched,
+          // A revision withdrawing the opening invalidates an in-flight build.
+          stillCurrent: () =>
+            current() &&
+            Date.now() - at <= 2000 &&
+            (text === lastSpeech.current || lastSpeech.current.includes(text.slice(-90) + ' ')),
+          beforeStage: () => {
+            staging = true
           }
         })
-        .catch(() => {
-          /* Never surface unhandled rejection on live follow-along path. */
-        })
-        .finally(() => {
-          advancingRef.current = false
-        })
-    })
-    return () => {
-      unsub()
+          .catch(() => false)
+          .then((done) => {
+            busy = done
+            if (generation === ticket) staging = false
+          })
+      }
+      receive = (text) => processSpeech(text, Date.now())
+      if (!next) load()
     }
-  }, [mode, audioCaptureEnabled])
+
+    anchor()
+    let heard = false
+    const subscriptions = [
+      usePresentationStore.subscribe((s, prev) => {
+        if (
+          s.liveSlides !== prev.liveSlides ||
+          s.liveSlideId !== prev.liveSlideId ||
+          (mode === 'pre-stage' &&
+            !staging &&
+            (s.activeSlideId !== prev.activeSlideId ||
+              s.transientPreviewSlides !== prev.transientPreviewSlides))
+        )
+          anchor()
+      }),
+      useServiceFlowStore.subscribe((s, prev) => {
+        if (
+          s.liveId !== prev.liveId ||
+          (s.items !== prev.items &&
+            isLiveSongActive() !== (prev.items.find((i) => i.id === prev.liveId)?.type === 'song'))
+        )
+          anchor()
+      }),
+      useOutputStore.subscribe((s, prev) => {
+        if (s.outputMode !== prev.outputMode || s.isFrozen !== prev.isFrozen) anchor()
+      }),
+      useSettingsStore.subscribe((s, prev) => {
+        if (
+          s.audioCaptureEnabled !== prev.audioCaptureEnabled ||
+          s.scriptureFollowAlongMode !== prev.scriptureFollowAlongMode
+        )
+          anchor()
+      }),
+      api.onStabilized(({ display }) => {
+        heard = true
+        const text = speechKey(display.committedText, display.provisionalTail)
+        if (pause !== suppression.pauseVersion) anchor()
+        if (lastSpeech.current === text) return
+        lastSpeech.current = text
+        if (!text) anchor()
+        else if (suppression.isHeldOrSnoozed(Date.now())) tracker.setBaselineCommittedText(text)
+        else receive(text)
+      })
+    ]
+    void api
+      .getStabilized?.()
+      .then((result) => {
+        if (heard || !result.success || !result.data) return
+        const { display } = result.data
+        lastSpeech.current = speechKey(display.committedText, display.provisionalTail)
+        tracker.setBaselineCommittedText(lastSpeech.current)
+      })
+      .catch(() => {})
+    return () => {
+      heard = true
+      generation++
+      for (const unsubscribe of subscriptions) unsubscribe()
+      useScriptureHistoryStore.getState().setPreStagedNextRef(null)
+    }
+  }, [enabled, mode])
 }

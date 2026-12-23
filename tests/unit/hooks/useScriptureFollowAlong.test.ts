@@ -1,4 +1,8 @@
 /** @jest-environment jsdom */
+import { ephesians, readingThrough } from '../../fixtures/ephesians'
+import * as navigation from '../../../src/renderer/src/live/scriptureNavigation'
+import * as aligned from '../../../src/renderer/src/hooks/useAlignedScriptureSlides'
+import { getScriptureAutomationSuppression } from '../../../src/shared/liveSuggestions/scriptureAutomationExecutor'
 import { act, renderHook } from '@testing-library/react'
 import {
   executeFollowAlongAdvance,
@@ -241,7 +245,8 @@ describe('useScriptureFollowAlong hook', () => {
       listener?.({
         ...emptyStabilizedSnapshot(),
         display: {
-          committedText: 'if the Lord be God follow him Then said Elijah unto the people',
+          committedText:
+            'if the Lord be God follow him Then said Elijah if the Lord be God follow him Then said Elijah unto the people',
           provisionalTail: ''
         }
       })
@@ -249,4 +254,149 @@ describe('useScriptureFollowAlong hook', () => {
     expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
     unmount()
   })
+
+  const deck = ephesians.map((text, i) =>
+    makeScripture('scripture-KJV-49-6-' + (10 + i), 'Ephesians 6:' + (10 + i), text)
+  )
+  function replay(mode: 'pre-stage' | 'auto-advance', slides: ProjectSlide[]) {
+    let listener: (snap: StabilizedTranscriptSnapshot) => void
+    let time = 10000
+    jest.spyOn(Date, 'now').mockImplementation(() => time)
+    Object.assign(window, {
+      api: {
+        transcription: {
+          onStabilized: (cb: typeof listener) => {
+            listener = cb
+            return () => {}
+          }
+        }
+      }
+    })
+    useSettingsStore.setState({ scriptureFollowAlongMode: mode, audioCaptureEnabled: true })
+    usePresentationStore.setState({
+      liveSlides: slides,
+      liveSlideId: slides[0]!.id,
+      activeSlideId: 'queued'
+    })
+    renderHook(() => useScriptureFollowAlong())
+    return async (committedText: string, provisionalTail = '') => {
+      time += 3000
+      await act(async () =>
+        listener({ ...emptyStabilizedSnapshot(), display: { committedText, provisionalTail } })
+      )
+    }
+  }
+
+  it.each(['pre-stage', 'auto-advance'] as const)(
+    'reads 10–14 with one missing word in %s',
+    async (mode) => {
+      const speak = replay(mode, deck)
+      for (let i = 0; i < 4; i++) {
+        const words = readingThrough(i)
+        await speak(words.split(' ').slice(0, -2).join(' '), words.split(' ').slice(-2).join(' '))
+        const state = usePresentationStore.getState()
+        if (mode === 'pre-stage') {
+          expect(state.liveSlideId).toBe(deck[i]!.id)
+          expect(state.activeSlideId).toBe(deck[i + 1]!.id)
+          expect(useScriptureHistoryStore.getState().preStagedNextRef).toBe(
+            'Ephesians 6:' + (11 + i)
+          )
+          act(() => usePresentationStore.setState({ liveSlideId: state.activeSlideId }))
+        } else {
+          expect(state.activeSlideId).toBe('queued')
+        }
+        await speak(words)
+        expect(usePresentationStore.getState().liveSlideId).toBe(deck[i + 1]!.id)
+      }
+    }
+  )
+
+  const fetched = {
+    referenceLabel: 'Ephesians 6:14',
+    verse: {
+      id: 'KJV-49-6-14',
+      translationId: 'KJV',
+      bookNumber: 49,
+      bookName: 'Ephesians',
+      bookAbbreviation: 'Eph',
+      chapter: 6,
+      verse: 14,
+      text: ephesians[4]!
+    }
+  }
+  it.each(['ready', 'blackout', 'pause', 'capture', 'preview', 'navigation', 'expired'])(
+    'revalidates delayed verse load after %s',
+    async (reason) => {
+      let finish!: (value: typeof fetched) => void
+      jest
+        .spyOn(navigation, 'fetchNextVerseForSlide')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve
+            })
+        )
+        .mockResolvedValue(null)
+      const speak = replay('pre-stage', [deck[3]!])
+      await speak(readingThrough(3))
+      const suppression = getScriptureAutomationSuppression()
+      await act(async () => {
+        if (reason === 'blackout') {
+          useOutputStore.setState({ outputMode: 'blackout' })
+          useOutputStore.setState({ outputMode: 'live' })
+        }
+        if (reason === 'pause') {
+          suppression.press(Date.now())
+          suppression.release(Date.now(), 0, true)
+        }
+        if (reason === 'capture') {
+          useSettingsStore.setState({ audioCaptureEnabled: false })
+          useSettingsStore.setState({ audioCaptureEnabled: true })
+        }
+        if (reason === 'preview') usePresentationStore.setState({ activeSlideId: 'manual' })
+        if (reason === 'navigation') usePresentationStore.setState({ liveSlideId: 'other' })
+        if (reason === 'expired') jest.spyOn(Date, 'now').mockReturnValue(20000)
+        finish(fetched)
+      })
+      expect(usePresentationStore.getState().activeSlideId).toBe(
+        reason === 'ready' ? deck[4]!.id : reason === 'preview' ? 'manual' : 'queued'
+      )
+    }
+  )
+  it.each(['empty', 'reject'])('rearms after %s build only on fresh speech', async (failure) => {
+    jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+    const build = jest.spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+    if (failure === 'reject') build.mockRejectedValueOnce(Error('failed'))
+    else build.mockResolvedValueOnce([])
+    const speak = replay('auto-advance', [deck[3]!])
+    await speak(readingThrough(3))
+    await speak(readingThrough(3) + '.')
+    expect(build).toHaveBeenCalledTimes(1)
+    expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+    await speak(readingThrough(3) + ' loins')
+    expect(usePresentationStore.getState().liveSlideId).toBe(deck[4]!.id)
+  })
+
+  it.each(['pre-stage', 'auto-advance'] as const)(
+    'withdraws a provisional match while %s builds',
+    async (mode) => {
+      jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+      let finish!: (slides: ProjectSlide[]) => void
+      const build = jest
+        .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve
+            })
+        )
+      const speak = replay(mode, [deck[3]!])
+      await speak('', readingThrough(3))
+      expect(build).toHaveBeenCalledTimes(1)
+      await speak('', 'unrelated commentary')
+      await act(async () => finish([deck[4]!]))
+      expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+      expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+    }
+  )
 })
