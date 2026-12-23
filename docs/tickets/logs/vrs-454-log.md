@@ -48,3 +48,7 @@ review454j reproduced a stale match when an earlier final inserted the opening b
 ## Implementation review 10 — CHANGES_REQUIRED
 
 safety454k reproduced 10–13 then a stalled 14 when “stand therefore” in an earlier sermon rolled outside the bounded transcript. Align previous counts to the shared window. review454k verified recovery on post-rejection speech. An in-flight build still intentionally ignores new triggers until it succeeds or fails. Architecture, performance and consistency passed. Types, lint, build and 176 focused tests passed. X11 6/6 and 6/6 repeated. Full suite pending.
+
+## Implementation review 11 — CHANGES_REQUIRED
+
+review454l reproduced stale anchor counts after a partial corrected “onto” to “unto” and safety454l reproduced an unintended transition on “the word stand therefore means…” after a long commentary gap. Compare stable overlap without requiring an unchanged ending and demand close evidence for weak openings. Types, lint, build and 176 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the queued serial run before launch on rejection.

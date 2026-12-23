@@ -773,4 +773,79 @@ describe('useScriptureFollowAlong hook', () => {
       expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
     })
   }
+
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it('rejects commentary before the opening in ' + mode, async () => {
+      const speak = replay(mode, deck.slice(3))
+      const first = 'and done all to stand'
+      const sermon =
+        first +
+        ' let us pause there and think about this the word stand therefore means to hold your ground'
+      await speak(first)
+      await speak(sermon, '', 12000)
+      expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+      expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+      await speak(sermon + ' ' + first + ' stand therefore')
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+    })
+    it('follows corrected partial speech across a shifted sermon window in ' + mode, async () => {
+      const speak = replay(mode, deck.slice(2))
+      const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+      const common = {
+        backendId: 'test',
+        profileId: 'moonshine-base-unified-2000-v1',
+        hypothesisContract: 'cumulative-utterance',
+        audioTimeMs: 0,
+        wallTimeMs: 0,
+        windowStartMs: 0,
+        windowEndMs: 1000,
+        hopMs: 1000
+      } as const
+      const prefix = 'stand therefore ' + 'word '.repeat(43) + ephesians.slice(0, 3).join(' ')
+      await speak(
+        '',
+        '',
+        3000,
+        stabilizer.ingest({
+          ...common,
+          kind: 'final',
+          text: prefix,
+          utteranceId: 'a',
+          revision: 1
+        })!
+      )
+      const verse = ephesians[3]!.replace('and having done', 'and done')
+      const updates = [
+        'Wherefore take onto you',
+        verse.split(' ').slice(0, 8).join(' '),
+        verse.split(' ').slice(0, 16).join(' '),
+        verse + ' Stand therefore having your',
+        verse + ' ' + ephesians[4]
+      ]
+      for (const [i, text] of updates.entries()) {
+        await speak(
+          '',
+          '',
+          3000,
+          stabilizer.ingest({
+            ...common,
+            kind: i === 4 ? 'final' : 'partial',
+            text,
+            utteranceId: 'b',
+            revision: i + 1
+          })!
+        )
+        if (i === 0 && mode === 'pre-stage')
+          act(() =>
+            usePresentationStore.setState({
+              liveSlideId: usePresentationStore.getState().activeSlideId
+            })
+          )
+        if (i < 3) expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+      }
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+    })
+  }
 })

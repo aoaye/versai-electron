@@ -148,17 +148,25 @@ export type VerseSpeechEvidence = {
   history: readonly string[]
 }
 
-/** Compare counts over the same surviving transcript. Only remove a prefix
- * on a long exact suffix-to-prefix overlap, never on a short ASR correction. */
+/** Find the stable overlap even when the last partial was revised.
+ * Keep the whole prior suffix (including withdrawn words) as evidence. */
 function survivingWindow(prior: string, current: string): string {
-  if (prior.length < 48 || current.startsWith(prior)) return prior
-  const head = current.split(' ', 12).join(' ')
-  if (!head || head.split(' ').length < 12) return prior
-  for (let i = prior.indexOf(' ' + head); i >= 0; i = prior.indexOf(' ' + head, i + 1)) {
-    const overlap = prior.slice(i + 1)
-    if (current.startsWith(overlap + ' ')) return overlap
+  if (!prior || current.startsWith(prior)) return prior
+  const old = prior.split(' ')
+  if (old.length < 12) return prior
+  const next = current.split(' ')
+  let best = 11
+  let offset = 0
+  for (let i = 0; i + best < old.length; i++) {
+    if (old[i] !== next[0]) continue
+    let length = 1
+    while (length < next.length && old[i + length] === next[length]) length++
+    if (length > best) {
+      best = length
+      offset = i
+    }
   }
-  return prior
+  return offset ? old.slice(offset).join(' ') : prior
 }
 
 function occurrences(text: string, phrase: string): number {
@@ -232,6 +240,14 @@ export class VerseFollowAlongTracker {
     return this.matchBoundary(tokens, evidence, minimum).action === 'advance'
   }
 
+  // A weak opening must directly follow the verse ending. With a
+  // longer opening, tolerate intervening words in the reading.
+  private boundaryScore(before: readonly string[], size: number): number {
+    const strong = Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length)
+    const close = this.currentTokens.length <= 3 || size < strong || this.nextTokens.length < 3
+    return tailScore(this.tailTokens, close ? before.slice(-this.tailTokens.length - 1) : before)
+  }
+
   /** Count openings with their own preceding verse evidence. A late
    * insertion before the reading cannot make an old opening fresh. */
   private orderedCount(text: string, phrase: string): number {
@@ -245,7 +261,7 @@ export class VerseFollowAlongTracker {
       const before = tokens.slice(Math.max(0, i - this.config.recentSearchWords + size), i)
       const short = this.currentTokens.length <= 3
       if (
-        tailScore(this.tailTokens, before) >= (short ? 1 : this.config.tailCoverageThreshold) ||
+        this.boundaryScore(before, size) >= (short ? 1 : this.config.tailCoverageThreshold) ||
         (!short &&
           size >= Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length) &&
           orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump)
@@ -279,7 +295,7 @@ export class VerseFollowAlongTracker {
       const basic = Math.min(2, opening.length)
       if (count < basic) continue
       const before = tokens.slice(0, split)
-      const tailCoverage = tailScore(this.tailTokens, before)
+      const tailCoverage = this.boundaryScore(before, count)
       const completed = tailCoverage >= threshold
       const strong = Math.min(this.config.nextOpeningMinMatch, opening.length)
       if (
@@ -290,7 +306,10 @@ export class VerseFollowAlongTracker {
           orderedCoverage(this.currentTokens, before) < this.config.minCurrentProgressForNextJump)
       )
         continue
-      let required = Math.max(minimum, completed ? basic : strong)
+      let required = Math.max(
+        minimum,
+        completed && this.boundaryScore(before, basic) >= threshold ? basic : strong
+      )
       if (evidence) {
         const { current } = evidence
         const anchor = survivingWindow(evidence.anchor, current)
