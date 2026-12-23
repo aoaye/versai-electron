@@ -1295,7 +1295,7 @@ independent sessions; duplicate saved-song opens focus the existing document and
 Support simultaneous native editable and imported read-only deck sessions with independent slide selection, history,
 dirty/capability state, conversion identity, resource-conflict handling, and no implicit Preview/Live mutation.
 
-### VRS-201 — Coordinate Documents with Preview, Live, Persistence, and Recovery
+### VRS-201 — Coordinate Documents with Preview, Live, Persistence, and Recovery 2026-12-23 — Follow-up work in VRS-442.
 
 Separate active document, document-local slide, Preview source, and immutable Live payload; add explicit bridges and
 bounded autosave recovery of multiple unsaved sessions without placing raw drafts in ordinary layout settings.
@@ -2330,7 +2330,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - VRS-417 — Epic 55 · Library maintenance and local usage review (Complete)
 - VRS-418 — Epic 56 · Multilingual song presentation (Complete)
 - VRS-419 — Epic 57 · Guided volunteer operation (Complete)
-- VRS-420 — Epic 58 · Media playback and public layers (Complete)
+- VRS-420 — Epic 58 · Media playback and public layers (Complete) 2026-12-23 — Follow-up work in VRS-444, VRS-445 and VRS-446.
 - VRS-421 — Epic 59 · Venue recovery and display standby (Complete)
 
 ## Service Review, Recording & Lyric Tracking Audit (2026-12-21)
@@ -2369,3 +2369,15 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-440 — Offer a safe, explicit exit with unsaved agenda or document changes (Complete)
 
 - ### VRS-441 — Save the same slide deck repeatedly without false conflicts (Complete)
+
+- ### VRS-443 — Record operator workflow risks and cross-platform evidence (Complete)
+
+- ### VRS-442 — Recover the latest unsaved song and deck edits after a crash (Not started)
+
+- ### VRS-444 — Stop public layers when their destination changes (Not started)
+
+- ### VRS-445 — Select a camera and preview it privately beside output controls (Not started)
+
+- ### VRS-446 — Compose and preview timed notices independently of camera capture (Not started)
+
+- ### VRS-447 — Qualify installed desktop workflows on Windows, macOS and Linux (Not started)
