@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-15]
+        os: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -36,6 +36,23 @@ jobs:
         run: |
           npx electron-vite build
           npx electron-builder --dir --publish never
+      - name: Install Windows NSIS package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --prepackaged dist/win-unpacked --publish never -c.compression=normal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $setup = Get-ChildItem dist/*-setup.exe
+          $dest = Join-Path $PWD 'dist/installed'
+          $result = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
+          if ($result.ExitCode) { exit $result.ExitCode }
+          "VERSAI_TEST_ARTIFACT=nsis" >> $env:GITHUB_ENV
+      - name: Install macOS app bundle
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist/installed
+          ditto dist/mac*/VersAI.app dist/installed/VersAI.app
+          echo VERSAI_TEST_ARTIFACT=app-bundle >> "$GITHUB_ENV"
       - name: Linux packaged smoke
         if: runner.os == 'Linux'
         env:
@@ -43,8 +60,9 @@ jobs:
           ELECTRON_OZONE_PLATFORM_HINT: x11
         run: |
           npx playwright install-deps chromium
-          sudo chown root:root dist/linux-unpacked/chrome-sandbox
-          sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          XZ_OPT='-T2 -1' npx electron-builder --linux deb --prepackaged dist/linux-unpacked --publish never
+          sudo apt-get install -y ./dist/*.deb
+          export VERSAI_TEST_ARTIFACT=deb
           xvfb-run -a -s '-screen 0 2048x1200x24' npm run test:packaged-desktop
       - name: Native packaged smoke
         if: runner.os != 'Linux'

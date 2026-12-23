@@ -3,22 +3,28 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, rm, writeFile, realpath } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
-import { chooseCaptions } from '../e2e/helpers/captions'
-import { dismissLaunchOverlay, waitForMainWindow } from '../e2e/helpers/launchElectron'
-import { executable, isolatedEnv, tools, report, type Phase } from './settings'
+import { chooseCaptions, chooseFixture } from '../e2e/helpers/captions'
+import {
+  closeRehearsal,
+  dismissLaunchOverlay,
+  waitForMainWindow
+} from '../e2e/helpers/launchElectron'
+import { artifacts, installedExecutable, isolatedEnv, tools, report, type Phase } from './settings'
 
 test('packaged desktop without developer tools', async () => {
   const root = await mkdtemp(join(tmpdir(), 'versai-native-'))
   const profile = join(root, 'profile')
   const empty = join(root, 'empty')
-  const binary = executable(process.platform, process.arch)
+  const artifact = artifacts.find(
+    (item) => item === (process.env.VERSAI_TEST_ARTIFACT ?? 'directory')
+  )
+  if (!artifact) throw Error('Unknown package format')
+  const binary = installedExecutable(artifact)
   const env = isolatedEnv(process.env, empty)
   const evidence = resolve('dist/qualification.json')
-  let phase: Phase | null = 'package'
   let app: ElectronApplication | undefined
   const mark = async (next: Phase | null): Promise<void> => {
-    phase = next
-    await writeFile(evidence, JSON.stringify(report(phase), null, 2))
+    await writeFile(evidence, JSON.stringify(report(next, artifact), null, 2))
   }
   const launch = async (): Promise<ElectronApplication> => {
     const desktop = await electron.launch({
@@ -77,6 +83,41 @@ test('packaged desktop without developer tools', async () => {
         ).toString()
       )
     ).toBeCloseTo(1)
+    const duration = await page.evaluate(
+      async (file) =>
+        (await window.api.media.importFromPaths([file], 'audio', null)).data?.[0]?.duration,
+      wav
+    )
+    expect(duration).toBeCloseTo(1)
+    const fixture = join(root, 'fixture.srt')
+    await chooseCaptions(first, fixture)
+    const video = join(root, 'subtitles.mp4')
+    execFileSync(
+      ffmpeg,
+      [
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=black:s=320x240:d=4',
+        '-i',
+        fixture,
+        '-c:v',
+        'mpeg4',
+        '-c:s',
+        'mov_text',
+        video
+      ],
+      opts
+    )
+    await chooseFixture(first, video)
+    const lines = await page.evaluate(async () =>
+      (
+        await window.api.recordingLyrics({ id: 'embedded-check', method: 'captions' })
+      )?.cues.flatMap((c) => c.lines)
+    )
+    expect(lines).toContain('Across the hills')
     await mark('fallback')
     await expect(page.evaluate(() => window.api.recordingTools!())).resolves.toMatchObject({
       youtube: false,
@@ -84,6 +125,8 @@ test('packaged desktop without developer tools', async () => {
       ffmpeg: true,
       ocrStatus: 'missing'
     })
+    const host = await first.browserWindow(page)
+    await host.evaluate((win) => win.setContentSize(1280, 900))
     await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
     await page.getByRole('button', { name: 'Import lyrics', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Import lyrics' })
@@ -96,7 +139,7 @@ test('packaged desktop without developer tools', async () => {
     await expect(dialog.getByText(/install Tesseract OCR/)).toBeVisible()
     await url.clear()
     await mark('captions')
-    await chooseCaptions(first, join(root, 'fixture.srt'))
+    await chooseFixture(first, fixture)
     await dialog.getByRole('button', { name: 'Choose file' }).click()
     await expect(dialog.getByLabel('Slide preview', { exact: true })).toContainText(
       'Across the hills'
@@ -142,7 +185,11 @@ test('packaged desktop without developer tools', async () => {
     await quit(next)
     await mark(null)
   } finally {
-    if (app) app.process().kill('SIGKILL')
-    await rm(root, { recursive: true, force: true, maxRetries: 5 })
+    if (app) await closeRehearsal(app).catch(() => {})
+
+    await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch((error) => {
+      if (!app) throw error
+      console.warn('Could not remove temporary test profile after failure.')
+    })
   }
 })

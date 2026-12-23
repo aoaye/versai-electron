@@ -44,11 +44,31 @@ export const phases = [
   'exit'
 ] as const
 export type Phase = (typeof phases)[number]
-export function report(phase: Phase | null): object {
+export const artifacts = ['directory', 'deb-extracted', 'deb', 'nsis', 'app-bundle'] as const
+export type Artifact = (typeof artifacts)[number]
+export function installedExecutable(artifact: Artifact): string {
+  switch (artifact) {
+    case 'directory':
+      return executable(process.platform, process.arch)
+    case 'deb-extracted':
+      return resolve('dist/deb-install/opt/VersAI/versai-electron')
+    case 'deb':
+      return '/opt/VersAI/versai-electron'
+    case 'nsis':
+      return resolve('dist/installed/VersAI.exe')
+    case 'app-bundle':
+      return resolve('dist/installed/VersAI.app/Contents/MacOS/VersAI')
+  }
+}
+export function report(phase: Phase | null, artifact: Artifact = 'directory'): object {
   return {
     os: process.platform,
     arch: process.arch,
-    artifact: 'electron-builder --dir',
+    artifact,
+    failedPhase: phase,
+    action: phase
+      ? 'Check the ' + phase + ' step in the packaged desktop workflow.'
+      : 'Complete the separate hardware checklist.',
     status: phase ? 'failed' : 'passed',
     checks: Object.fromEntries(
       phases.map((key, i) => [
@@ -57,7 +77,7 @@ export function report(phase: Phase | null): object {
       ])
     ),
     manual: {
-      installer: 'skipped',
+      installer: artifact === 'deb' || artifact === 'nsis' ? 'passed' : 'skipped',
       devices: 'skipped',
       displays: 'skipped',
       ndi: 'skipped',
