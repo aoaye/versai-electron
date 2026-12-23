@@ -17,7 +17,6 @@ export function applyDoubleClickSlideLive(
   const targetSlide = slides.find((s) => s.id === slideId)
   if (!targetSlide) return
 
-  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slideId)
   usePresentationStore.getState().lockPreviewToSlide(slideId)
@@ -31,7 +30,7 @@ export function applyDoubleClickSlideLive(
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
-    previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slideId
@@ -47,7 +46,6 @@ export function applyAgendaItemLive(
   itemId: string,
   hasPreviewBackground: boolean
 ): void {
-  const previousLiveId = useServiceFlowStore.getState().liveId
   const firstSlide = itemSlides[0]
   usePresentationStore.getState().setLiveSlides(itemSlides)
   useServiceFlowStore.getState().setLiveId(itemId)
@@ -67,7 +65,7 @@ export function applyAgendaItemLive(
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
-    previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: itemId,
     nextSlides: itemSlides,
     nextSlideId: firstSlide?.id ?? ''
@@ -79,7 +77,6 @@ export function applyAgendaItemLive(
  */
 export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   if (slides.length === 0) return
-  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slides[0].id)
   usePresentationStore.getState().lockPreviewToSlide(slides[0].id)
@@ -95,7 +92,7 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
-    previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slides[0].id
@@ -107,7 +104,6 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
  * Caller still sets library tab / preview chrome.
  */
 export function applyMediaHotTake(filePath: string): void {
-  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides([])
   usePresentationStore.getState().setLiveSlideId('')
   syncLiveOutputText('')
@@ -117,7 +113,7 @@ export function applyMediaHotTake(filePath: string): void {
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'hot-take',
-    previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: '',
     nextSlides: [],
     nextSlideId: ''
@@ -136,7 +132,6 @@ export function applyMediaBackgroundOnly(filePath: string): void {
  * agenda item live, and clear stale foreground live slides.
  */
 export function applyAgendaMediaLive(filePath: string, itemId: string): void {
-  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides([])
   usePresentationStore.getState().setLiveSlideId('')
   syncLiveOutputText('')
@@ -146,7 +141,7 @@ export function applyAgendaMediaLive(filePath: string, itemId: string): void {
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'hot-take',
-    previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: itemId,
     nextSlides: [],
     nextSlideId: ''

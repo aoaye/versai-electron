@@ -26,7 +26,7 @@ export interface ServiceEventState {
   ) => Promise<ServiceRun | null>
   endRun: (runId?: string) => Promise<ServiceRun | null>
   discardRun: (runId?: string) => Promise<boolean>
-  appendBatch: (events: ServiceEventInput[], runId?: string) => void
+  appendBatch: (events: ServiceEventInput[], runId?: string) => Promise<boolean>
   list: (runId: string, options?: ListServiceEventsOptions) => Promise<ServiceEvent[]>
   clearFallbackNotice: () => void
   setFallbackNotice: (notice: string | null) => void
@@ -192,18 +192,21 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
     return true
   },
 
-  /** Fire-and-forget; never await on the render / live path. */
-  appendBatch: (events, runId) => {
-    const id = runId ?? get().openRun?.id
-    if (!id || events.length === 0) return
-    if (get().openRun?.status !== 'ACTIVE') return
+  /** Await only from background instrumentation, never on the render / live path. */
+  appendBatch: async (events, runId) => {
+    const run = get().openRun
+    if (!run || run.status !== 'ACTIVE' || (runId && runId !== run.id) || !events.length)
+      return false
     const api = serviceEventsApi()
-    if (!api) return
-    void api.appendBatch(id, events).then((res) => {
-      if (!res.success) {
-        set({ lastError: res.error?.message ?? 'Failed to append service events' })
-      }
-    })
+    try {
+      const result = await api?.appendBatch(run.id, events)
+      if (result?.success) return true
+      if (get().openRun?.id === run.id)
+        set({ lastError: result?.error?.message ?? 'Failed to append service events' })
+    } catch {
+      if (get().openRun?.id === run.id) set({ lastError: 'Failed to append service events' })
+    }
+    return false
   },
 
   list: async (runId, options) => {

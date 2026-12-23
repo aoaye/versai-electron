@@ -44,6 +44,8 @@ export const LyricFollowPanel: React.FC = () => {
         useServiceFlowStore.getState().setActiveId(liveId)
       } else if (pres.liveSlides.length > 0) {
         pres.setTransientPreviewSlides(pres.liveSlides)
+        pres.setPreviewSource(pres.liveTakenFrom?.takenFrom ?? null)
+        useServiceFlowStore.getState().setActiveId('')
       }
       setActiveSlideId(deckSlideId)
       void window.api?.lyricTracking?.recordOperatorCue?.({ slideId: deckSlideId })

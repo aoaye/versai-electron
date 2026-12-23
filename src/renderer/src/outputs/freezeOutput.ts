@@ -15,7 +15,7 @@ import { getStageChordContextCache } from './stageChordContextCache'
 export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
   const { liveOutputText } = useOutputStore.getState()
   const { liveBackgroundMedia, previewBackgroundMedia } = useMediaStore.getState()
-  const { liveSlideId, liveSlides } = usePresentationStore.getState()
+  const { liveSlideId, liveSlides, liveTakenFrom } = usePresentationStore.getState()
   const { liveId, items, liveItem: captured } = useServiceFlowStore.getState()
   const liveItem =
     captured?.id === liveId
@@ -27,6 +27,7 @@ export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
   const chordCtx = getStageChordContextCache()
 
   return {
+    liveTakenFrom,
     liveSlides,
     liveSlideId,
     liveOutputText,
@@ -147,6 +148,8 @@ export function unfreezeReturnToOnAir(): void {
   flowStore.setActiveId(snapshot.liveId)
 
   usePresentationStore.setState({
+    liveTakenFrom: snapshot.liveTakenFrom ?? null,
+    previewSource: snapshot.liveTakenFrom?.takenFrom ?? null,
     liveSlides: snapshot.liveSlides,
     liveSlideId: snapshot.liveSlideId,
     activeSlideId: snapshot.liveSlideId,

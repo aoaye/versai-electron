@@ -12,6 +12,7 @@ import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
 export interface FrozenOutputSnapshot {
   publicLayersOnly?: boolean
+  liveTakenFrom?: import('../../../shared/presentationSource').PresentationLiveSnapshot | null
   liveSlides: ProjectSlide[]
   liveSlideId: string
   liveOutputText: string

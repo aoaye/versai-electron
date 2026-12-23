@@ -7,7 +7,10 @@ import { useServiceRecordingStore } from './serviceRecordingStore'
 import { useSettingsStore } from './settingsStore'
 
 export type ServiceStartPromptTrigger =
-  'explicit' | 'auto-live' | 'auto-transcription' | 'record-audio'
+  | 'explicit'
+  | 'auto-live'
+  | 'auto-transcription'
+  | 'record-audio'
 
 export interface OpenServiceStartPromptOptions {
   trigger: ServiceStartPromptTrigger
@@ -17,6 +20,7 @@ export interface OpenServiceStartPromptOptions {
 }
 
 interface ServiceStartPromptState {
+  backfill: ((runId: string) => void) | null
   open: boolean
   trigger: ServiceStartPromptTrigger | null
   pendingTitle: string
@@ -38,6 +42,7 @@ interface ServiceStartPromptState {
 }
 
 export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, get) => ({
+  backfill: null,
   open: false,
   trigger: null,
   pendingTitle: 'Untitled service',
@@ -95,7 +100,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
 
   close: () => {
     if (get().busy) return
-    set({ open: false, trigger: null, dontAskAgain: false, error: null })
+    set({ open: false, trigger: null, backfill: null, dontAskAgain: false, error: null })
   },
 
   confirm: async () => {
@@ -111,6 +116,19 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
     } = get()
     if (busy || !pendingTitle.trim()) return false
 
+    const complete = (runId: string): boolean => {
+      const { backfill } = get()
+      set({
+        open: false,
+        trigger: null,
+        backfill: null,
+        dontAskAgain: false,
+        busy: false,
+        error: null
+      })
+      backfill?.(runId)
+      return true
+    }
     set({ busy: true, error: null })
     try {
       if (dontAskAgain && trigger !== 'record-audio') {
@@ -128,8 +146,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
             return false
           }
         }
-        set({ open: false, trigger: null, dontAskAgain: false, busy: false, error: null })
-        return true
+        return complete(openRun.id)
       }
 
       const items = useServiceFlowStore.getState().items
@@ -178,8 +195,7 @@ export const useServiceStartPromptStore = create<ServiceStartPromptState>((set, 
         return false
       }
 
-      set({ open: false, trigger: null, dontAskAgain: false, busy: false, error: null })
-      return true
+      return complete(run.id)
     } catch (err) {
       set({
         busy: false,

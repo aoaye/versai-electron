@@ -12,6 +12,7 @@ export interface PresentationPreviewSource {
   sourceId: string
   title: string
   documentKind?: DocumentKind
+  songVersionId?: string
   resourceId?: string
   /** Revision token captured at preview time (updatedAt ms, content hash, etc.) */
   sourceRevision: string
@@ -103,6 +104,9 @@ export function normalizePresentationPreviewSource(raw: unknown): PresentationPr
     sourceId: o.sourceId,
     title: o.title,
     documentKind,
+    ...(typeof o.songVersionId === 'string' && o.songVersionId
+      ? { songVersionId: o.songVersionId }
+      : {}),
     resourceId: typeof o.resourceId === 'string' ? o.resourceId : undefined,
     sourceRevision: o.sourceRevision,
     capturedAt: o.capturedAt

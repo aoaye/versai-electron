@@ -1,3 +1,4 @@
+import { alignLyricPages } from './sectionSlideChunks'
 import type { ProjectSlide } from '../types'
 import type {
   BuildLyricTrackingDocumentInput,
@@ -41,11 +42,44 @@ function lineIdsForPageText(
   return logicalLineIds
 }
 
+// Preview may repaginate sections, combine short stanzas or retain copied IDs.
+// A complete ordered match takes precedence over coincidentally matching IDs.
+// Never infer position from partial text, especially with repeated choruses.
+function matchOrderedDeck(
+  structure: LyricStructureBuildResult,
+  logical: LyricLogicalSlideMap[],
+  slides: ProjectSlide[]
+): LyricTrackingSlide[] | null {
+  const lines = structure.linesById
+  // The same source line can span multiple adjacent logical pages.
+  const ids = logical
+    .flatMap((map) => map.lineIds)
+    .filter((id, i, all) => id !== all[i - 1] && lines[id]?.displayText.trim())
+  const ranges = alignLyricPages(
+    ids.map((id) => lines[id].displayText),
+    slides.map((slide) => slide.text ?? '')
+  )
+  if (!ranges) return null
+  return slides.map((slide, i) => {
+    const { lineStart, lineEnd } = ranges[i]
+    return {
+      slideId: slide.id,
+      sourceSlideId: slide.sourceSlideId,
+      occurrenceId: lines[ids[lineStart]].occurrenceId,
+      lineIds: ids.slice(lineStart, lineEnd + 1),
+      pageIndex: slide.pageIndex,
+      pageCount: slide.pageCount
+    }
+  })
+}
+
 function mapFinalSlides(
   structure: LyricStructureBuildResult,
   logicalSlideMaps: LyricLogicalSlideMap[],
-  finalSlides: ProjectSlide[]
+  deck: ProjectSlide[]
 ): LyricTrackingSlide[] {
+  // A blank spacer is a valid presentation cue, but has no lyric to anchor.
+  const finalSlides = deck.filter((slide) => slide.text?.trim())
   const logicalById = new Map(logicalSlideMaps.map((m) => [m.slideId, m]))
   const trackingSlides: LyricTrackingSlide[] = []
   const pageGroups = new Map<string, ProjectSlide[]>()
@@ -56,16 +90,23 @@ function mapFinalSlides(
     else pageGroups.set(sourceId, [slide])
   }
 
+  for (const pages of pageGroups.values()) {
+    if (pages.length > 1 && pages.every((page) => page.pageIndex != null))
+      pages.sort((a, b) => a.pageIndex! - b.pageIndex!)
+  }
+  const orderedDeck = matchOrderedDeck(structure, logicalSlideMaps, [...pageGroups.values()].flat())
+  if (orderedDeck) {
+    const byId = new Map(orderedDeck.map((slide) => [slide.slideId, slide]))
+    return finalSlides.map((slide) => byId.get(slide.id)!)
+  }
+
   // A complete pagination gives the exact occurrence of repeated lines. Text
   // search alone assigns identical pages to the first occurrence in a section.
   const partition = new Map<string, string[]>()
   for (const [sourceId, group] of pageGroups) {
     const logical = logicalById.get(sourceId)
     if (!logical || group.length < 2) continue
-    const ordered = group.every((page) => page.pageIndex != null)
-      ? [...group].sort((a, b) => a.pageIndex! - b.pageIndex!)
-      : group
-    const pages = ordered.map((page) => (page.text ?? '').split('\n'))
+    const pages = group.map((page) => (page.text ?? '').split('\n'))
     const text = pages.flat()
     if (
       text.length !== logical.lineIds.length ||
@@ -73,7 +114,7 @@ function mapFinalSlides(
     )
       continue
     let offset = 0
-    for (const [i, page] of ordered.entries()) {
+    for (const [i, page] of group.entries()) {
       const end = offset + pages[i]!.length
       partition.set(page.id, logical.lineIds.slice(offset, end))
       offset = end

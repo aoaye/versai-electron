@@ -107,6 +107,12 @@ describe('VRS-423 recapAndExports helpers', () => {
     expect(recap).not.toContain('Summary')
   })
 
+  it.each(['=1+2', '  +1', '-1', '@name', '＝1'])('exports imported title %s as text', (title) => {
+    const song = { ...events[0], payload: { ...events[0].payload, title } } as ServiceEvent
+    expect(formatSongReportCsv([song])).toContain("'" + title + ',1,01:05')
+    expect(song.payload).toMatchObject({ title })
+  })
+
   it('escapes Song Report CSV fields properly', () => {
     const csv = formatSongReportCsv(events)
     expect(csv).toBe('Title,Times Displayed,First Shown\n"Great Is Thy Faithfulness, Lord",2,01:05')

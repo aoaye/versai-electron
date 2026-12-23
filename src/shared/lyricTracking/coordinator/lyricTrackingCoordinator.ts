@@ -1,3 +1,4 @@
+import { parseLyricsIntoSections } from '../../lyrics/parseLyricsIntoSections'
 import {
   attachTrackingToFinalSlides,
   buildLyricsSlidesAndTracking
@@ -221,17 +222,33 @@ export class LyricTrackingCoordinator {
           this.document = provisional
         }
       } else {
+        // Portable songs may carry raw section markers on their slides. Parse
+        // both sides from the same normalized source, without changing output.
+        const inlinePages = context.slides?.map((slide) => slide.text ?? '')
+        const normalizedPages =
+          inlinePages?.join('\n\n') === context.lyrics
+            ? inlinePages.map((text) =>
+                text
+                  .split(/\r\n?|\n/)
+                  .map((line) => line.trim())
+                  .join('\n')
+              )
+            : undefined
         const built = buildLyricsSlidesAndTracking({
-          lyrics: context.lyrics,
+          lyrics: normalizedPages?.join('\n\n') ?? context.lyrics,
           idPrefix: context.itemId,
           songId: context.songId,
           songUpdatedAt: context.songUpdatedAt
         })
         if (context.slides && context.slides.length > 0) {
           const finalSlides = context.slides.map(
-            (slide): ProjectSlide => ({
+            (slide, index): ProjectSlide => ({
               id: slide.id,
-              text: slide.text ?? '',
+              text: normalizedPages
+                ? parseLyricsIntoSections(normalizedPages[index])
+                    .map((section) => section.content)
+                    .join('\n')
+                : (slide.text ?? ''),
               sourceSlideId: slide.sourceSlideId,
               pageIndex: slide.pageIndex,
               pageCount: slide.pageCount
@@ -250,6 +267,10 @@ export class LyricTrackingCoordinator {
       if (context.sourceRevision && context.sourceRevision !== this.document.sourceRevision) {
         this.health = 'DEGRADED'
         this.lastError = 'Lyric revision mismatch; using derived document revision'
+      }
+      if (!this.document.slides.some((slide) => slide.lineIds.length)) {
+        this.health = 'DEGRADED'
+        this.lastError = 'No lyrics could be matched to the live slides. Advance slides manually.'
       }
       this.lyricLines = new Set(
         Object.values(this.document.linesById).map(

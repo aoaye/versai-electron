@@ -2661,6 +2661,7 @@ function App(): React.JSX.Element {
               <EditorActionsContext.Provider
                 value={{
                   song: handleNewSongAction,
+                  previewSong: handlePreviewLibrarySong,
                   themes: () => setThemesOpen(true),
                   deck: handleNewDeckAction,
                   focus: handleToggleEditorFocus,

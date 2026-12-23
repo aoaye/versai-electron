@@ -1,3 +1,5 @@
+import { createBlankDisplayTemplate } from '../../../src/shared/displayTemplates/library'
+import { lyricsToSlidesWithDisplayFitAndTracking } from '../../../src/renderer/src/utils/lyricsSlidesWithDisplayFit'
 import { createLexicalEvidenceMatcher } from '../../../src/shared/lyricTracking/evidence'
 import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking'
 import {
@@ -218,6 +220,142 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     coordinator.ingestTranscript(transcript('How sweet the sound'))
     coordinator.ingestTranscript(transcript('How sweet the sound', 'how sweet the sound', false))
     expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
+  })
+
+  it.each([
+    [{ maxWords: 2 }, 'One Two Three Four', ['One Two', 'Three Four', 'Five Six']],
+    [{ maxCharacters: 6 }, 'One Two Three Four', ['One', 'Two', 'Three', 'Four', 'Five', 'Six']],
+    [{ linesPerSlide: 2 }, 'One\nTwo  \nOne\nTwo', ['One\nTwo', 'One\nTwo', 'Five Six']],
+    [{ maxWords: 2 }, 'One Two Three\nFour', ['One Two', 'Three\nFour', 'Five Six']]
+  ] as const)(
+    'maps every projected page and anchor with %j and %s',
+    async (splitRules, verse, expected) => {
+      const lyrics = '[verse]\n' + verse + '\n[chorus]\nFive Six'
+      const template = createBlankDisplayTemplate('manual-test')
+      template.splitRules = splitRules
+      const { slides, document: preview } = await lyricsToSlidesWithDisplayFitAndTracking(
+        lyrics,
+        'song:a',
+        { songId: 'a', templates: [template], assignments: { defaults: { song: template.id } } }
+      )
+      expect(slides.map((s) => s.text)).toEqual(expected)
+      for (const slide of slides) {
+        const session = createLyricTrackingCoordinator().bindLiveSong({
+          serviceRunId: 'run',
+          itemId: 'song:a',
+          songId: 'a',
+          lyrics,
+          slides,
+          initialSlideId: slide.id
+        })
+        const doc = session.document!
+        expect(session.tracker?.slideId).toBe(slide.id)
+        for (const deck of [preview, doc]) {
+          const content = deck.slidesById[slide.id].lineIds
+            .map((id) => deck.linesById[id].displayText)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+          expect(content).toContain(slide.text.replace(/\s+/g, ' '))
+        }
+      }
+    }
+  )
+
+  it('anchors the final custom split after a repeated lyric without shifting the chorus', () => {
+    const lyrics = '[verse]\nOne\nTwo\nOne\nTwo\n[chorus]\nFive\nSix'
+    const { slides } = buildLyricsSlidesAndTracking({
+      lyrics,
+      songId: 'a',
+      idPrefix: 'song:a',
+      splitRules: { linesPerSlide: 2 }
+    })
+    expect(slides).toHaveLength(3)
+    const result = createLyricTrackingCoordinator().bindLiveSong({
+      serviceRunId: 'run',
+      itemId: 'song:a',
+      songId: 'a',
+      lyrics,
+      slides,
+      initialSlideId: slides[2].id
+    })
+    const doc = result.document!
+    expect(doc.slides.map((s) => s.lineIds.map((id) => doc.linesById[id].displayText))).toEqual([
+      ['One', 'Two'],
+      ['One', 'Two'],
+      ['Five', 'Six']
+    ])
+    expect(doc.slides[1].lineIds).not.toEqual(doc.slides[0].lineIds)
+    expect(result.tracker?.slideId).toBe(slides[2].id)
+  })
+
+  it.each(['orig', 'copy'])(
+    'keeps imported blank spacers out of lyric anchors for %s',
+    (itemId) => {
+      const slides = [
+        '',
+        'One',
+        '  ',
+        'Three',
+        '',
+        '[Instrumental]',
+        '[Chorus]\nFour',
+        '  [Verse] \rFive',
+        '[Chorus]\r\nSix',
+        '[Verse]\rSeven',
+        '[Chorus] ',
+        'Eight'
+      ].map((text, index) => ({ id: 'orig-' + (index + 1), text }))
+      const lyrics = slides.map((s) => s.text).join('\n\n')
+      const result = createLyricTrackingCoordinator().bindLiveSong({
+        serviceRunId: 'run',
+        itemId,
+        songId: itemId,
+        lyrics,
+        slides,
+        initialSlideId: 'orig-4'
+      })
+      expect(result.tracker?.slideId).toBe('orig-4')
+      const doc = result.document!
+      expect(
+        doc.slides.map((s) => [s.slideId, s.lineIds.map((id) => doc.linesById[id].displayText)])
+      ).toEqual([
+        ['orig-2', ['One']],
+        ['orig-4', ['Three']],
+        ['orig-7', ['Four']],
+        ['orig-8', ['Five']],
+        ['orig-9', ['Six']],
+        ['orig-10', ['Seven']],
+        ['orig-12', ['Eight']]
+      ])
+    }
+  )
+
+  it('anchors copied pages with foreign IDs only when the ordered lyrics still match', () => {
+    const coordinator = createLyricTrackingCoordinator()
+    const context = {
+      serviceRunId: 'run',
+      itemId: 'new-id',
+      songId: 's',
+      lyrics:
+        '[verse]\nRadiant morning breaks\nGolden rivers carry us\n[chorus]\nRadiant morning breaks\nGolden rivers carry us',
+      initialSlideId: 'c2',
+      slides: [
+        { id: 'v1', sourceSlideId: 'old-1', text: 'Radiant morning breaks' },
+        { id: 'v2', sourceSlideId: 'old-1', text: 'Golden rivers carry us' },
+        { id: 'c1', sourceSlideId: 'old-2', text: 'Radiant morning breaks' },
+        { id: 'c2', sourceSlideId: 'old-2', text: 'Golden rivers carry us' }
+      ]
+    }
+    const result = coordinator.bindLiveSong(context)
+    const slides = result.document!.slides
+    expect(slides.map((s) => s.slideId)).toEqual(['v1', 'v2', 'c1', 'c2'])
+    expect(slides[1].occurrenceId).not.toEqual(slides[3].occurrenceId)
+    expect(result.tracker?.slideId).toBe('c2')
+    context.slides[0].text = 'Different song'
+    const mismatch = coordinator.bindLiveSong(context)
+    expect(mismatch.document?.slides).toHaveLength(0)
+    expect(mismatch.health).toBe('DEGRADED')
+    expect(mismatch.lastError).toContain('Advance slides manually')
   })
 
   it('withholds a provisional cue when another occurrence supports the same transition', () => {

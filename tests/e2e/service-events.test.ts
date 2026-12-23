@@ -1,3 +1,5 @@
+import { buildLiveLogItems } from '../../src/shared/serviceReview/liveLog'
+import { formatSongReportCsv } from '../../src/shared/serviceReview/recapAndExports'
 import { test, expect, type Page } from '@playwright/test'
 import type { ServiceEvent } from '../../src/shared/serviceEvents'
 import { mkdtemp, rm } from 'fs/promises'
@@ -126,5 +128,79 @@ test('service event stream survives start, live, end, and restart', async () => 
     }
   } finally {
     await rm(userDataDir, { recursive: true, force: true })
+  }
+})
+
+test('unplanned songs from Library, Search and saved editor reach tracking and the service report', async () => {
+  test.setTimeout(80000)
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await setMainWindowSize(page, app, { width: 1440, height: 800 })
+    await dismissLaunchOverlay(page)
+    const library = page.getByTestId('song-library-browser')
+    const take = page.getByRole('button', { name: 'Go Live', exact: true }).first()
+    await library.getByText('Amazing Grace', { exact: true }).first().click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('How sweet')
+    await take.click()
+    const prompt = page.getByRole('dialog', { name: 'Start service?' })
+    const toggle = prompt.getByTestId('service-start-record-toggle')
+    if ((await toggle.getAttribute('aria-checked')) === 'true') await toggle.click()
+    await prompt.getByTestId('service-start-confirm').click()
+    await expect(prompt).toBeHidden()
+    const runId = await page.evaluate(
+      async () => (await window.api.serviceEvents.getOpenRun()).data!.id
+    )
+    const assertSong = async (title: string, count: number): Promise<void> => {
+      await expect
+        .poll(async () =>
+          page.evaluate(
+            async ({ runId, title }) => {
+              const tracking = (await window.api.lyricTracking!.getSnapshot()).data
+              const events = (await window.api.serviceEvents.list(runId, {})).data ?? []
+              return events.filter(
+                (e) =>
+                  e.eventType === 'SONG_STARTED' &&
+                  'title' in e.payload &&
+                  e.payload.title === title &&
+                  e.payload.itemId === tracking?.itemId &&
+                  tracking?.serviceRunId === runId &&
+                  tracking.document?.slides[0]?.slideId === tracking.itemId + '-1' &&
+                  tracking.tracker?.slideId === tracking.document.slides[0].slideId &&
+                  tracking.document.slides[0].lineIds.length > 0
+              ).length
+            },
+            { runId, title }
+          )
+        )
+        .toBe(count)
+    }
+    await assertSong('Amazing Grace', 1)
+    await page.keyboard.press('Control+k')
+    const input = page.getByLabel('Search workspace', { exact: true })
+    await input.fill('song: Be Thou')
+    await expect(page.getByText('Song · Eleanor Hull').first()).toBeVisible()
+    await input.press('Shift+Enter')
+    await assertSong('Be Thou My Vision', 1)
+    await library.getByTitle('Edit song', { exact: true }).first().click()
+    const preview = page.getByRole('button', { name: 'Send to Preview', exact: true })
+    await expect(preview).toBeEnabled()
+    await preview.click()
+    await expect(page.getByTestId('preview-monitor-box')).toContainText('How sweet')
+    await expect(page.getByTestId('live-monitor-box')).toContainText(/Be Thou/i)
+    await take.click()
+    await assertSong('Amazing Grace', 2)
+    const events = await page.evaluate(
+      async (id) => (await window.api.serviceEvents.list(id, {})).data!,
+      runId
+    )
+    expect(buildLiveLogItems({ events }).map((e) => e.title)).toEqual([
+      'Amazing Grace',
+      'Be Thou My Vision',
+      'Amazing Grace'
+    ])
+    expect(formatSongReportCsv(events)).toMatch(/Amazing Grace.*?,2,/)
+  } finally {
+    await closeRehearsal(app)
   }
 })
