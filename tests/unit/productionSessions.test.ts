@@ -69,9 +69,19 @@ describe('production delivery authorization', () => {
       expect(sessions.send(event, id, { notice: 'Old' })).toBe(false)
     }
   })
+  it('requires a fresh window when moving a previously published output, even just after clear', () => {
+    const id = sessions.begin(event, 'Audience')
+    expect(sessions.hasAuthorizedLayers(output)).toBe(true)
+    expect(sessions.send(event, id, { notice: 'Private to this destination' })).toBe(true)
+    expect(sessions.send(event, id, {})).toBe(true)
+    expect(output.send).toHaveBeenLastCalledWith('production:update', {})
+    expect(sessions.end(event, id)).toBe(true)
+    expect(sessions.hasAuthorizedLayers(output)).toBe(true)
+    expect(sessions.hasAuthorizedLayers(windowStub().webContents)).toBe(false)
+  })
   it('fails closed on malformed frames and delivery errors', () => {
     for (const bad of [
-      {},
+      { inset: true },
       { notice: 'abc', extra: 1 },
       { notice: 'x'.repeat(121) },
       { image: 'file:private' }

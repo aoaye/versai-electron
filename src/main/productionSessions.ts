@@ -14,7 +14,7 @@ const schema = z
     notice: z.string().trim().min(1).max(120).optional()
   })
   .strict()
-  .refine((frame) => !!(frame.image || frame.notice))
+  .refine((frame) => Object.keys(frame).length === 0 || !!(frame.image || frame.notice))
 
 export function isOperatorFrame(
   event: IpcMainInvokeEvent,
@@ -42,6 +42,12 @@ interface Publication {
 export class ProductionSessions {
   private ready = new WeakSet<WebContents>()
   private active?: Publication
+  // A queued clear cannot prove the previously painted frame has disappeared.
+  private used = new WeakSet<WebContents>()
+
+  hasAuthorizedLayers(contents: WebContents): boolean {
+    return this.used.has(contents)
+  }
 
   watch(contents: WebContents): void {
     const invalidate = (): void => {
@@ -101,6 +107,7 @@ export class ProductionSessions {
     if (!output) return null
     this.stop()
     const id = randomUUID()
+    this.used.add(output)
     this.active = { id, owner: event.senderFrame, target, output }
     return id
   }

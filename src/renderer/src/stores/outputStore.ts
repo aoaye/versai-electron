@@ -11,6 +11,7 @@ import type {
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
 export interface FrozenOutputSnapshot {
+  publicLayersOnly?: boolean
   liveSlides: ProjectSlide[]
   liveSlideId: string
   liveOutputText: string
@@ -28,6 +29,7 @@ export interface FrozenOutputSnapshot {
 }
 
 export interface OutputState {
+  publicLayersActive: boolean
   testUntil?: number
   // Single canonical mode
   outputMode: OutputMode
@@ -61,6 +63,7 @@ export interface OutputState {
 let stageNoticeTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useOutputStore = create<OutputState>((set, get) => ({
+  publicLayersActive: false,
   outputMode: 'live',
   isBlackout: false,
   isLogoOnly: false,

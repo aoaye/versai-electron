@@ -42,6 +42,17 @@ function deps(overrides: Partial<GlobalKeyboardShortcutDeps> = {}): GlobalKeyboa
 }
 
 describe('handleGlobalKeyDown', () => {
+  it('clears public output on the first Escape even with a stale library search', () => {
+    const panel = document.createElement('aside')
+    panel.setAttribute('data-public-controls', '')
+    const event = key({ key: 'Escape' })
+    jest.spyOn(event, 'composedPath').mockReturnValue([panel])
+    const d = deps({ searchQuery: 'grace', activeScope: 'text-entry' })
+    handleGlobalKeyDown(event, d)
+    expect(d.setClear).toHaveBeenCalledTimes(1)
+    expect(d.setSearchQuery).not.toHaveBeenCalled()
+  })
+
   it('protects Live during close decisions even on body while retaining emergency blackout', () => {
     for (const activeScope of [null, 'text-entry'] as const) {
       const d = deps({ closeDecisionOpen: true, activeScope })

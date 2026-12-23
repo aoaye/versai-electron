@@ -210,7 +210,6 @@ function relocateWindow(
   displayId: number | undefined,
   options: { fullscreenWhenAssigned: boolean; fixedSize?: { width: number; height: number } }
 ): void {
-  productionSessions.stop(win.webContents)
   const { bounds, isFullscreen } = resolveDisplayBounds(displayId, options)
   if (win.isFullScreen()) {
     win.setFullScreen(false)
@@ -272,6 +271,16 @@ export function createAudienceWindow(
         fixedSize: { width: 1280, height: 720 }
       }
 
+  if (
+    audienceWindow &&
+    !audienceWindow.isDestroyed() &&
+    (displayId !== audienceDisplayId || wantFullscreen !== audienceFullscreen) &&
+    productionSessions.hasAuthorizedLayers(audienceWindow.webContents)
+  ) {
+    const old = audienceWindow
+    audienceWindow = null
+    old.destroy()
+  }
   if (audienceWindow && !audienceWindow.isDestroyed()) {
     if (displayId !== audienceDisplayId || wantFullscreen !== audienceFullscreen) {
       relocateWindow(audienceWindow, hostDisplayId, placeOptions)
@@ -319,7 +328,9 @@ export function createAudienceWindow(
     notifyOutputWindowReady('audience')
   })
 
+  const createdAudience = audienceWindow
   audienceWindow.on('closed', () => {
+    if (audienceWindow !== createdAudience) return
     audienceWindow = null
     audienceDisplayId = undefined
     audienceFullscreen = false
@@ -452,11 +463,14 @@ export function createStreamWindow(
 
   if (streamWindow && !streamWindow.isDestroyed()) {
     // Transparent flag requires recreate (Electron cannot toggle after create)
-    if (wantTransparent !== streamTransparent) {
+    if (
+      wantTransparent !== streamTransparent ||
+      (displayId !== streamDisplayId &&
+        productionSessions.hasAuthorizedLayers(streamWindow.webContents))
+    ) {
       const old = streamWindow
       streamWindow = null
       streamDisplayId = undefined
-      old.removeAllListeners('closed')
       old.destroy()
     } else {
       if (displayId !== streamDisplayId) {
@@ -512,7 +526,9 @@ export function createStreamWindow(
     notifyOutputWindowReady('stream')
   })
 
+  const createdStream = streamWindow
   streamWindow.on('closed', () => {
+    if (streamWindow !== createdStream) return
     streamWindow = null
     streamDisplayId = undefined
     notifyOutputWindowsChanged()

@@ -64,6 +64,18 @@ describe('public layer interruption', () => {
     expect(result.current.accepted).toBe(false)
     expect(result.current.active).toBe(false)
   })
+  it('clears a notice immediately while the camera is waiting for its first frame', async () => {
+    const { result } = renderHook(useTestDelivery)
+    await act(async () => result.current.startLayer('notice', 'Hello'))
+    await act(async () => result.current.startLayer('camera'))
+    expect(result.current.accepted).toBe(true)
+    expect(result.current.cameraPending).toBe(true)
+    await act(async () => result.current.clearNotice())
+    expect(send).toHaveBeenLastCalledWith('id', {})
+    expect(end).not.toHaveBeenCalled()
+    expect(result.current.accepted).toBe(false)
+    expect(result.current.cameraPending).toBe(true)
+  })
   it('refuses a missing destination and requires a deliberate retry', async () => {
     begin.mockResolvedValueOnce(null)
     const { result, unmount } = renderHook(useTestDelivery)

@@ -215,7 +215,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     const shortcutAllowed =
       activeScope !== 'text-entry' || e.ctrlKey || e.altKey || e.metaKey || e.key === 'Escape'
     if (!e.repeat && shortcutAllowed) {
-      if (matchShortcut(e, activeShortcuts.clear)) handleClear()
+      if (matchShortcut(e, activeShortcuts.clear)) handleClear(true)
       else handleEmergency()
     }
     return
@@ -294,8 +294,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   }
 
   if (matchShortcut(e, activeShortcuts.clear)) return handleClear()
-  function handleClear(): void {
-    if (isSearchFocused || searchQuery) {
+  function handleClear(fromPublicControls = false): void {
+    if (!fromPublicControls && (isSearchFocused || searchQuery)) {
       setSearchQuery('')
       if (searchInputRef.current) {
         searchInputRef.current.blur()

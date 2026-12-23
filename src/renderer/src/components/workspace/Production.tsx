@@ -14,8 +14,17 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
   const [inset, pip] = useState(true)
   const [text, write] = useState('')
   const [seconds, duration] = useState(15)
-  const { valid, active, accepted, sending, notice, startLayer, clearCamera, clearNotice } =
-    useProductionDelivery(target, video, inset, warn)
+  const {
+    valid,
+    active,
+    accepted,
+    cameraPending,
+    sending,
+    notice,
+    startLayer,
+    clearCamera,
+    clearNotice
+  } = useProductionDelivery(target, video, inset, warn)
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(clearNotice, seconds * 1000)
@@ -64,7 +73,9 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
       <div className="flex flex-wrap gap-xs items-center">
         <strong>
           {active
-            ? (accepted ? 'Sending to ' : 'Connecting to ') + target
+            ? accepted && cameraPending
+              ? 'Notice sending to ' + target + ' · Waiting for camera'
+              : (accepted ? 'Sending to ' : 'Connecting to ') + target
             : stream
               ? 'Private preview'
               : 'Camera and notices'}

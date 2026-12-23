@@ -92,7 +92,10 @@ export interface ToggleFreezeResult {
 export function toggleOutputFreeze(): ToggleFreezeResult {
   const output = useOutputStore.getState()
   if (output.isFrozen) {
-    if (hasNavigatedAwayFromFrozen()) {
+    if (output.frozenSnapshot?.publicLayersOnly) {
+      // A blank program must remain blank even if a preview is selected.
+      output.setFrozen(false, null)
+    } else if (hasNavigatedAwayFromFrozen()) {
       unfreezeReturnToOnAir()
     } else {
       unfreezeAndGoLive()
@@ -112,11 +115,12 @@ export function toggleOutputFreeze(): ToggleFreezeResult {
     Boolean(output.liveOutputText) ||
     Boolean(liveBackgroundMedia)
 
-  if (!hasLiveContent) {
+  if (!hasLiveContent && !output.publicLayersActive) {
     return { ok: false, isFrozen: false, reason: 'nothing_live' }
   }
 
   const snapshot = captureFrozenOutputSnapshot()
+  if (!hasLiveContent) snapshot.publicLayersOnly = true
   output.setFrozen(true, snapshot)
   return { ok: true, isFrozen: true }
 }

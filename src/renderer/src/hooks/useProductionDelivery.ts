@@ -4,6 +4,7 @@ import type { Destination, Layers } from '../../../shared/production'
 
 interface Run {
   session: Promise<string | null>
+  queued?: () => void
   pending: boolean
 }
 
@@ -14,6 +15,7 @@ interface Delivery {
   valid: boolean
   active: boolean
   accepted: boolean
+  cameraPending: boolean
   sending: boolean
   notice: string
   startLayer: (layer: 'camera' | 'notice', text?: string) => void
@@ -30,12 +32,14 @@ export function useProductionDelivery(
   const [sending, send] = useState(false)
   const [notice, announce] = useState('')
   const [accepted, ack] = useState(false)
+  const [cameraReady, ready] = useState(false)
   const valid = useOutputStore(permitted)
   const active = !!notice || sending
 
   const release = useCallback(() => {
     const run = current.current
     current.current = null
+    if (run) useOutputStore.setState({ publicLayersActive: false })
     if (run)
       void run.session.then((id) => (id ? window.api.production?.end(id) : false)).catch(() => {})
   }, [])
@@ -62,10 +66,13 @@ export function useProductionDelivery(
     if (!api || !permitted(useOutputStore.getState())) return
     if (!current.current)
       current.current = { session: api.begin(target).catch(() => null), pending: false }
+    useOutputStore.setState({ publicLayersActive: true })
     warn('')
-    ack(false)
-    if (layer === 'camera') send(true)
-    else announce(text)
+    if (!active) ack(false)
+    if (layer === 'camera') {
+      ready(false)
+      send(true)
+    } else announce(text)
   }
 
   useLayoutEffect(() => {
@@ -80,7 +87,11 @@ export function useProductionDelivery(
     const live = (): boolean => !closed && current.current === run
     const started = Date.now()
     async function publish(): Promise<void> {
-      if (!run || !live() || run.pending) return
+      if (!run || !live()) return
+      if (run.pending) {
+        run.queued = () => void publish()
+        return
+      }
       run.pending = true
       try {
         const session = await run.session
@@ -100,10 +111,13 @@ export function useProductionDelivery(
             send(false)
             warn('No camera frames. Check the preview and try again.')
             return
-          } else if (!notice) return
+          }
         }
         if (!(await window.api.production?.send(session, frame))) throw new Error()
-        if (live()) ack(!sending || !!frame.image)
+        if (live()) {
+          ack(!!frame.notice || !!frame.image)
+          ready(!!frame.image)
+        }
       } catch {
         if (live()) {
           stop()
@@ -111,6 +125,9 @@ export function useProductionDelivery(
         }
       } finally {
         run.pending = false
+        const next = run.queued
+        run.queued = undefined
+        next?.()
       }
     }
     void publish()
@@ -125,6 +142,7 @@ export function useProductionDelivery(
     valid,
     active,
     accepted,
+    cameraPending: sending && !cameraReady,
     sending,
     notice,
     startLayer,

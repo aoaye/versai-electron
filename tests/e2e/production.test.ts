@@ -80,6 +80,15 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     await audience.reload()
     await expect(panel.getByRole('alert')).toBeVisible({ timeout: 4000 })
     await expect(audience.locator(image)).toHaveCount(0)
+    await click('Send camera')
+    await expect(audience.locator(image)).toBeVisible()
+    const nextAudience = app.waitForEvent('window')
+    await page.evaluate(() => window.api.audience.openWindow(undefined, { fullscreen: true }))
+    const reassigned = await nextAudience
+    await reassigned.waitForLoadState('load')
+    await page.bringToFront()
+    await expect(panel.getByRole('alert')).toBeVisible()
+    await expect(reassigned.locator(image)).toHaveCount(0)
     await click('Stream')
     await panel.getByLabel('Public notice').fill('Only the original stream')
     await click('Send notice')
@@ -90,7 +99,7 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     await click('Send notice')
     await expect(replacement.getByText('Only the original stream')).toBeVisible()
     await panel.getByLabel('Public notice').focus()
-    for (const key of ['Control+b', 'Control+l', 'Escape']) {
+    for (const key of ['Control+b', 'Control+l', 'Control+Shift+e', 'Escape']) {
       await page.keyboard.press(key)
       await expect(panel.getByText(/Return to live/)).toBeVisible()
       await page.keyboard.press(key)
