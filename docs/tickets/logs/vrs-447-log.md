@@ -11,3 +11,11 @@ The previous archive contained internal instructions, tests, coverage and local 
 ## Implementation review 1 — CHANGES_REQUIRED
 
 security447a and ux447a reviewed 2c607d34. Typecheck, lint (four existing warnings), build, 3762 tests (one skip), 13 focused tests, three lyric scenarios and Linux packaged smoke passed. Run 51324027867 failed on NSIS argument parsing and macOS ARM New Song discovery. Removed the redundant compression flag, opened Library from Workspace explicitly and separated navigation from tool availability. Added a smoke step timeout and phase diagnostics. Reports identify the attempted artifact and early phase, distinguish installation from manual upgrade and uninstall, and require successful cleanup. Added regression assertions. Local extracted Debian package passed on X11 with the revised navigation.
+
+## Implementation review 2 — PASS
+
+security447b and ux447b independently passed all seven dimensions at ea994f1c. Typecheck and lint passed (four existing warnings), 3762 unit tests passed with one skip, 14 focused tests passed, Electron production build passed, three lyric scenarios and all 66 X11 workflows passed. Local directory package passed including on a 1024×768 display. Run 51325385918 on 07bb2782 passed all 13 phases for Windows NSIS x64, Ubuntu Debian x64 and macOS Intel app bundle. Apple Silicon remained queued at review. Removed the temporary branch trigger. All PR jobs including Apple Silicon remain mandatory before merge.
+
+## Completion summary
+
+Qualified package contents, unpacked FFprobe and the desktop import and restart workflow with an empty PATH. Reports distinguish skipped manual checks from automated installation, including early failures and cleanup. See docs/desktop-qualification.md for the signed distribution, physical device, optional tool and hardware matrix. No claim of manual verification.
