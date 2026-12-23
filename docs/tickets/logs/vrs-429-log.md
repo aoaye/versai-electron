@@ -11,3 +11,7 @@ Both independent reviewers at b26e812b requested changes despite passing typeche
 ## Implementation review 2 — CHANGES_REQUIRED
 
 Both independent reviewers at 63f107d2 requested changes after 3,695 unit tests passed (one skipped), 67 focused tests, three X11 workflows, typecheck, lint and build. Protect imported page groups on wording changes, block heading-only replacements, match cues by exact variant where normalized words collide and flag ambiguous duplicate chord lines. Updated the placeholder and regression tests. Extra review rounds authorized by the operator for this queue.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+Security passed at 0142d03d. UX found that display templates with section regions lost the label for authored slides. Typecheck, lint, build, 71 focused tests, 3 X11 workflows and 3,699 unit tests passed (one skipped). The operator authorized continuing until each ticket passes. Use performed section labels from tracking on single-section pages, omit the label for mixed pages and test the production display-fit path.

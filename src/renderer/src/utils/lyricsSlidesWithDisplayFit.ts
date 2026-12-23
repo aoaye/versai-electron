@@ -55,7 +55,16 @@ export async function lyricsToSlidesWithDisplayFitAndTracking(
     if (structure && authored) {
       const document = toLyricTrackingDocument({ structure, songId: context.songId, idPrefix })
       const slides = await fitGeneratedPlainTextSlidesWithDisplayFit(
-        authored.map((slide) => withGeneratedRoleContent(slide, context.roleContent)),
+        authored.map((slide) => {
+          const map = document.slidesById[slide.id]
+          // A reviewed slide may span sections. Only label it when unambiguous.
+          const section = map?.lineIds.every(
+            (id) => document.linesById[id]?.occurrenceId === map.occurrenceId
+          )
+            ? document.occurrencesById[map.occurrenceId]?.label
+            : undefined
+          return withGeneratedRoleContent(slide, { section, ...context.roleContent })
+        }),
         { ...context, preservePageBreaks: true, contentType: 'song' }
       )
       return {
