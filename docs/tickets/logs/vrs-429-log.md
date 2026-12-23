@@ -19,3 +19,7 @@ Security passed at 0142d03d. UX found that display templates with section region
 ## Implementation review 4 — CHANGES_REQUIRED
 
 Security passed at bad2fd1a. UX identified that changing punctuation on one repeated chorus could lose the shared chord or assign the wrong performance cue. All 3,700 active unit tests, 72 focused tests, three X11 workflows, typecheck, lint and build had passed. Match aligned repeat splits by occurrence, copy chords with distinct IDs to separate matching definitions and flag merges of ambiguous chord placements. Test both first and second repeat edits.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+Both reviewers found incorrect cue and chord assignment for mixed variants at 01890a33 despite 3,702 passing unit tests (one skipped), 74 focused tests and three desktop tests. Build, typecheck and lint passed. Reserve unchanged occurrences within each section type, then match exact moves and normalized variants before aligned wording edits. Cover three repeats, reordered variants, ambiguous joins and an edit adjacent to a shared chord.

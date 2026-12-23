@@ -32,38 +32,76 @@ export function matchOccurrences(
   const keys = exactSectionKeys(current, next)
   type Occurrence = PersistedSongStructure['occurrences'][number]
   function groups(structure: PersistedSongStructure): Map<string, Occurrence[]> {
-    const hashes = new Map(structure.definitions.map((d) => [d.id, d.contentHash]))
+    const types = new Map(structure.definitions.map((d) => [d.id, d.type]))
     const grouped = new Map<string, Occurrence[]>()
     for (const occ of [...structure.occurrences].sort((a, b) => a.position - b.position)) {
       if (occ.arrangementId !== arrangementId) continue
-      const hash = hashes.get(occ.definitionId)
-      if (!hash) continue
-      const entries = grouped.get(hash) ?? []
+      const type = types.get(occ.definitionId)
+      if (!type) continue
+      const entries = grouped.get(type) ?? []
       entries.push(occ)
-      grouped.set(hash, entries)
+      grouped.set(type, entries)
     }
     return grouped
   }
+  const hashes = new Map(
+    [...current.definitions, ...next.definitions].map((d) => [d.id, d.contentHash])
+  )
   const previous = groups(current)
   const matched = new Map<Occurrence, Occurrence>()
-  for (const [hash, targets] of groups(next)) {
-    const sources = previous.get(hash)
+  for (const [type, targets] of groups(next)) {
+    const sources = previous.get(type)
     if (!sources) continue
-    const variants = (rows: Occurrence[]): number =>
-      new Set(rows.map((o) => keys.get(o.definitionId))).size
-    const aligned =
-      sources.length === targets.length && (variants(sources) === 1 || variants(targets) === 1)
-    const available = [...sources]
-    targets.forEach((target, i) => {
-      const index = aligned
-        ? i
-        : available.findIndex((o) => keys.get(o.definitionId) === keys.get(target.definitionId))
-      if (index < 0) return
-      const source = aligned ? sources[i] : available.splice(index, 1)[0]
+    const remaining = new Set(sources)
+    function assign(target: Occurrence, source: Occurrence): void {
+      remaining.delete(source)
       matched.set(target, source)
-    })
+    }
+    const key = (o: Occurrence): number | undefined => keys.get(o.definitionId)
+    // Reserve unchanged repeats first. Match moved exact variants next.
+    // Only then pair punctuation edits by their remaining performance order.
+    if (sources.length === targets.length) {
+      targets.forEach((target, i) => {
+        if (key(target) === key(sources[i])) assign(target, sources[i])
+      })
+    }
+    function pairBy(identity: (row: Occurrence) => string | number | undefined): void {
+      const byKey = new Map<number | string | undefined, Occurrence[]>()
+      for (const source of remaining) {
+        const bucket = byKey.get(identity(source)) ?? []
+        bucket.push(source)
+        byKey.set(identity(source), bucket)
+      }
+      for (const target of targets) {
+        if (matched.has(target)) continue
+        const exact = byKey.get(identity(target))?.shift()
+        if (exact) assign(target, exact)
+      }
+    }
+    pairBy(key)
+    if (sources.length === targets.length) {
+      targets.forEach((target, i) => {
+        const source = sources[i]
+        if (
+          !matched.has(target) &&
+          remaining.has(source) &&
+          hashes.get(source.definitionId) === hashes.get(target.definitionId)
+        )
+          assign(target, source)
+      })
+    }
+    pairBy((o) => hashes.get(o.definitionId))
+    if (sources.length === targets.length) {
+      targets.forEach((target, i) => {
+        const source = sources[i]
+        if (matched.has(target) || !remaining.has(source)) return
+        // A lyric rewrite within a retained section keeps its performance cue.
+        // Chord remounting independently requires a matching lyric line.
+        assign(target, source)
+      })
+    }
   }
-  return matched
+  return new Map([...matched].sort(([a], [b]) => a.position - b.position))
 }
 
 export function preserveOccurrencePerformance(

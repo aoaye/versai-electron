@@ -673,3 +673,65 @@ it.each([0, 1])('preserves both cues and shared chords when repeat %i is edited'
     }).conflicts.length
   ).toBeGreaterThan(0)
 })
+
+it('reserves unchanged repeat variants before assigning the edited slot and checks joins', () => {
+  const lyrics = (words: string[]): string => words.map((word) => 'Chorus\n' + word).join('\n')
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: lyrics(['Light', 'Light', 'Light!'])
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[0].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  doc.structure.occurrences.forEach((o, i) => {
+    o.performance = { cue: String(i) }
+  })
+  for (const words of [
+    ['Light?', 'Light', 'Light!'],
+    ['Light', 'Light?', 'Light!'],
+    ['Light!', 'Light', 'Light']
+  ]) {
+    const result = applySongEditorCommand(doc, { type: 'apply_bulk_lyrics', lyrics: lyrics(words) })
+    expect(result.conflicts).toEqual([])
+    const s = result.doc.structure
+    expect(s.occurrences.map((o) => o.performance?.cue)).toEqual(
+      words[0] === 'Light!' ? ['2', '1', '0'] : ['0', '1', '2']
+    )
+    const chordLines = s.chords.map((c) => s.lines.find((l) => l.id === c.lineId)?.displayText)
+    expect(chordLines.sort()).toEqual([...new Set(words.filter((w) => w !== 'Light!'))].sort())
+  }
+  const joined = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: lyrics(['Light!', 'Light', 'Light!'])
+  })
+  expect(joined.conflicts).toHaveLength(1)
+  expect(joined.doc.structure).toEqual(doc.structure)
+})
+
+it('keeps chords on unchanged lines when the adjacent lyric changes in a repeated section', () => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nToday\nChorus\nLight\nToday'
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[0].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  doc.structure.occurrences.forEach((o, i) => {
+    o.performance = { cue: String(i) }
+  })
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nTomorrow\nChorus\nLight\nToday'
+  })
+  expect(result.conflicts).toEqual([])
+  expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(['0', '1'])
+  expect(result.doc.structure.chords).toHaveLength(2)
+})
