@@ -92,6 +92,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
             'library-browser': false,
             'live-transcript': true
           },
+          speakerDetectionEnabled: false,
           recordingEnabledDefault: false,
           recordingRetentionDays: 30,
           recordingMaxGb: 10,

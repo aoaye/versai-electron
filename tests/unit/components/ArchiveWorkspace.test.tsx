@@ -1,5 +1,5 @@
 import { useElementWidth } from '../../../src/renderer/src/hooks/useElementWidth'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../src/renderer/src/components/ui'
 import { ServiceAudioPlayer } from '../../../src/renderer/src/components/archive/ServiceAudioPlayer'
@@ -50,6 +50,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       clearSearch: jest.fn()
     })
     useSettingsStore.setState({
+      speakerDetectionEnabled: false,
       reviewMarkers: {},
       reviewMarkerNotes: {},
       customHotwords: ''
@@ -81,6 +82,159 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
         getReviewBundle: jest.fn().mockResolvedValue({ success: true, data: null })
       }
     }
+  })
+
+  function renderRecording(): {
+    bundle: { playbackUri: string; clusters: never[]; turns: never[]; diarizationRun: null }
+    getReviewBundle: jest.Mock
+    regenerate: jest.Mock
+    getPackStatus: jest.Mock
+  } {
+    const bundle = { playbackUri: 'test.mp3', clusters: [], turns: [], diarizationRun: null }
+    const getReviewBundle = jest.fn().mockResolvedValue({ success: true, data: bundle })
+    const regenerate = jest.fn()
+    const getPackStatus = jest.fn().mockResolvedValue({
+      success: true,
+      data: { installed: true, progress: null, bytes: 58000000 }
+    })
+    Object.assign(window.api, {
+      speakerIdentity: { getReviewBundle },
+      speakerDiarization: { getPackStatus, regenerate }
+    })
+    useSettingsStore.setState({ speakerDetectionEnabled: true })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    return { bundle, getReviewBundle, regenerate, getPackStatus }
+  }
+
+  it('runs detection for saved audio without a transcript and refreshes the selected recording', async () => {
+    const { bundle, getReviewBundle, regenerate } = renderRecording()
+    const user = userEvent.setup()
+    const button = await screen.findByRole('button', { name: 'Detect speakers' })
+    const run = { status: 'COMPLETE', profileId: 'real_model_shipped' }
+    let finish!: () => void
+    regenerate.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ success: true, data: { status: 'ok', run } })
+      })
+    )
+    await user.click(button)
+    expect(regenerate).toHaveBeenCalledWith('run-1')
+    expect(screen.getByTestId('transcribe-recording-button')).toBeDisabled()
+    expect(button).toBeDisabled()
+    getReviewBundle.mockResolvedValue({
+      success: true,
+      data: {
+        ...bundle,
+        diarizationRun: run,
+        clusters: [{ id: 'one', label: 'speaker_1' }],
+        turns: [{ speakerClusterId: 'one', stale: false, transcriptSegmentIds: [] }]
+      }
+    })
+    await act(async () => finish())
+    expect(getReviewBundle).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('1 speaker detected')).toBeInTheDocument()
+    expect(screen.queryByTestId('speaker-panel-empty-state')).toBeNull()
+  })
+
+  it('rechecks a missing pack after a skipped detection and offers Settings', async () => {
+    const { regenerate, getPackStatus } = renderRecording()
+    const button = await screen.findByRole('button', { name: 'Detect speakers' })
+    getPackStatus.mockResolvedValue({
+      success: true,
+      data: { installed: false, progress: null, bytes: 58000000 }
+    })
+    regenerate.mockResolvedValue({
+      success: true,
+      data: { status: 'skipped', reason: 'speaker-pack-missing' }
+    })
+    await userEvent.click(button)
+    expect(await screen.findByText(/Optional speaker pack · Not installed/)).toBeInTheDocument()
+    expect(screen.getByTestId('speaker-empty-open-settings')).toBeInTheDocument()
+  })
+
+  it('keeps detection available after a failed run and labels a manual fallback honestly', async () => {
+    const { bundle, getReviewBundle, regenerate } = renderRecording()
+    const user = userEvent.setup()
+    const button = await screen.findByRole('button', { name: 'Detect speakers' })
+    regenerate.mockResolvedValueOnce({ success: true, data: { status: 'failed' } })
+    await user.click(button)
+    expect(await screen.findByText(/Could not detect speakers/)).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    const run = { status: 'COMPLETE', profileId: 'manual_baseline' }
+    regenerate.mockResolvedValueOnce({ success: true, data: { status: 'ok', run } })
+    getReviewBundle.mockResolvedValue({ success: true, data: { ...bundle, diarizationRun: run } })
+    await user.click(button)
+    expect(await screen.findByText('Only manual speaker labels are available.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Detect speakers' })).toBeEnabled()
+  })
+
+  it('blocks competing recording jobs and polls only until scheduled detection finishes', async () => {
+    jest.useFakeTimers()
+    try {
+      const { bundle, getReviewBundle } = renderRecording()
+      const run = { status: 'RUNNING', profileId: 'real_model_shipped' }
+      getReviewBundle.mockResolvedValue({ success: true, data: { ...bundle, diarizationRun: run } })
+      const getCurrent = jest.fn().mockResolvedValueOnce({ success: true, data: run })
+      Object.assign(window.api.speakerDiarization, { getCurrent })
+      await act(async () => jest.advanceTimersByTimeAsync(0))
+      expect(screen.getByText('Detecting speakers…')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Detect speakers' })).toBeDisabled()
+      expect(screen.getByTestId('transcribe-recording-button')).toBeDisabled()
+      await act(async () => jest.advanceTimersByTimeAsync(2000))
+      expect(getCurrent).toHaveBeenCalledWith('run-1')
+      expect(getReviewBundle).toHaveBeenCalledTimes(1)
+      const audio = document.querySelector('audio')!
+      audio.currentTime = 14
+      const done = { ...run, status: 'COMPLETE' }
+      getCurrent.mockResolvedValue({ success: true, data: done })
+      getReviewBundle.mockResolvedValue({
+        success: true,
+        data: {
+          ...bundle,
+          diarizationRun: done,
+          turns: [{ stale: false, transcriptSegmentIds: [] }]
+        }
+      })
+      await act(async () => jest.advanceTimersByTimeAsync(2000))
+      await act(async () => jest.advanceTimersByTimeAsync(5000))
+      expect(screen.getByText('No speakers identified.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Detect speakers' })).toBeEnabled()
+      expect(document.querySelector('audio')).toBe(audio)
+      expect(audio.currentTime).toBe(14)
+      expect(getCurrent).toHaveBeenCalledTimes(2)
+      expect(getReviewBundle).toHaveBeenCalledTimes(2)
+      expect(screen.getByTestId('transcribe-recording-button')).toBeEnabled()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('does not reload an old recording when the operator switches services during detection', async () => {
+    const { regenerate, getReviewBundle } = renderRecording()
+    let finish!: () => void
+    regenerate.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            success: true,
+            data: { status: 'ok', run: { status: 'COMPLETE', profileId: 'manual_baseline' } }
+          })
+      })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Detect speakers' }))
+    act(() =>
+      useArchiveStore.setState({
+        selectedServiceRunId: 'run-2',
+        services: [{ ...SAMPLE_SERVICE, serviceRunId: 'run-2' }]
+      })
+    )
+    await waitFor(() => expect(getReviewBundle).toHaveBeenLastCalledWith('run-2'))
+    await act(async () => finish())
+    expect(getReviewBundle).toHaveBeenCalledTimes(2)
   })
 
   it('renders unified 3-zone layout without removed legacy chrome or epistemic badges', () => {

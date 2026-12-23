@@ -1,3 +1,11 @@
+import { manualBaselineAdapter } from '../../../src/main/speakerDiarization/manualBaselineAdapter'
+jest.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }))
+jest.mock('../../../src/main/speakerDiarization/speakerPack', () => ({
+  resolveVerifiedSpeakerPack: async () =>
+    jest
+      .requireActual('../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter')
+      .resolveDiarizationModelPaths()
+}))
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,6 +32,7 @@ import type { DiarizationAdapter } from '../../../src/shared/speakerDiarization'
 
 jest.mock('../../../src/main/store', () => ({
   getAppSettings: () => ({
+    speakerDetectionEnabled: true,
     transcriptRetentionMode: 'SAVE_LOCAL'
   })
 }))
@@ -225,7 +234,7 @@ describe('AI-08 speakerDiarizationHost provenance & centroid purge paths', () =>
 
   it('purges cluster centroid files via deleteDiarizationForRun, purgeServiceUnderstandingForRun, and discardRun', async () => {
     const runA = await seedEndedRun(recordingsDir, 'Purge Run A')
-    const resA = await regenerateDiarizationForRun(runA)
+    const resA = await regenerateDiarizationForRun(runA, { adapter: manualBaselineAdapter })
     const diarIdA = resA.run!.id
     createdRunIds.push(diarIdA)
     clusterCentroidStore.saveRunClusterCentroids({
@@ -241,7 +250,7 @@ describe('AI-08 speakerDiarizationHost provenance & centroid purge paths', () =>
     expect(await getCurrentDiarizationRun(runA)).toBeNull()
 
     const runB = await seedEndedRun(recordingsDir, 'Purge Run B')
-    const resB = await regenerateDiarizationForRun(runB)
+    const resB = await regenerateDiarizationForRun(runB, { adapter: manualBaselineAdapter })
     const diarIdB = resB.run!.id
     createdRunIds.push(diarIdB)
     clusterCentroidStore.saveRunClusterCentroids({
@@ -285,7 +294,7 @@ describe('AI-08 speakerDiarizationHost provenance & centroid purge paths', () =>
     expect(clusterCentroidStore.loadRunClusterCentroids(created.id)).toBeNull()
   })
 
-  it('keeps COMPLETED status even if centroid disk write throws after commit', async () => {
+  it('does not write voiceprints when detecting speakers', async () => {
     const serviceRunId = await seedEndedRun(recordingsDir, 'Centroid Error Resilience')
     writeValidPcm16Wav(path.join(recordingsDir, `rec-${serviceRunId}.wav`), 16_000, 3)
 
@@ -329,7 +338,7 @@ describe('AI-08 speakerDiarizationHost provenance & centroid purge paths', () =>
       expect(outcome.run?.status).toBe('COMPLETE')
       expect(outcome.run?.profileId).toBe('real_model_shipped')
       expect(outcome.run?.configVersion).toBe(SHERPA_DIARIZATION_CONFIG_VERSION)
-      expect(warnSpy).toHaveBeenCalled()
+      expect(writeSpy.mock.calls.some(([file]) => String(file).includes('centroids'))).toBe(false)
       expect(clusterCentroidStore.loadRunClusterCentroids(outcome.run!.id)).toBeNull()
     } finally {
       writeSpy.mockRestore()

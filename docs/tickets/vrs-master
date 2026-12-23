@@ -2338,7 +2338,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-422 — Switch service recordings to compact Opus/M4A audio, auto-retain local transcripts, and add post-service transcription fallback (Complete)
 - ### VRS-423 — Rebuild Service Review as a unified 3-zone workspace (Complete)
 - ### VRS-424 — Log non-Agenda live songs and bind live lyric tracking across all entry points (Complete)
-- ### VRS-425 — Ship downloadable speaker diarization model pack and real Speaker Detection toggle in Settings (Not started)
+- ### VRS-425 — Ship downloadable speaker diarization model pack and real Speaker Detection toggle in Settings (Complete)
 - ### VRS-426 — Keep live transcript and recent suggestions readable in a compact dock (Complete) — Split 2026-12-23. VRS-438 covers Media Browser actions and VRS-439 covers rail and help spacing.
 - ### VRS-427 — Extend voice navigation cues (chapters & previous scripture), auto-switch live translations, and sync Editor view (Not started)
 - ### VRS-428 — Polish AI & Transcription Settings UX (hotword chips, Basic/Standard/High/Ultra labels, Auto-Live selector, defaults) (Not started)
@@ -2387,3 +2387,9 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-449 — Calibrate the lyric tracker's silence grace period and define `lyricStep` event semantics (Not started)
 
 - ### VRS-450 — Run native media tools on Apple Silicon without Rosetta (Complete)
+
+- ### VRS-451 — Smooth speaker colours on the recording timeline (Not started)
+
+- ### VRS-452 — Preview and re-split a selected voice in Service Review (Not started)
+
+- ### VRS-453 — Link a reviewed service speaker to a reusable person (Not started)

@@ -212,6 +212,29 @@ export async function appendCorrection(
   })
 }
 
+export type SegmentTiming = Pick<
+  TranscriptSegment,
+  'id' | 'sequence' | 'contentHash' | 'startServiceUs' | 'endServiceUs' | 'supersedesSegmentId'
+>
+
+/** Link anonymous turns to a saved transcript without loading any words. */
+export function listSavedSegmentTimings(sessionId: string): SegmentTiming[] {
+  const { id, sequence, contentHash, startServiceUs, endServiceUs, supersedesSegmentId } =
+    transcriptSegments
+  return getDb()
+    .select({ id, sequence, contentHash, startServiceUs, endServiceUs, supersedesSegmentId })
+    .from(transcriptSegments)
+    .innerJoin(transcriptSessions, eq(transcriptSessions.id, transcriptSegments.sessionId))
+    .where(
+      and(
+        eq(transcriptSegments.sessionId, sessionId),
+        eq(transcriptSessions.retentionMode, 'SAVE_LOCAL')
+      )
+    )
+    .orderBy(asc(sequence))
+    .all()
+}
+
 export async function listSegments(
   sessionId: string,
   options?: { afterSequence?: number; limit?: number }

@@ -516,6 +516,8 @@ export interface AppSettings {
    * Does not start recording by itself. Default false (VRS-141).
    */
   recordingEnabledDefault?: boolean
+  /** Optional anonymous grouping on finalized local recordings. */
+  speakerDetectionEnabled?: boolean
   /** Delete finalized recordings older than this many days. 0 = age prune off. Default 30. */
   recordingRetentionDays?: number
   /** Soft cap on total recordings size in GB. 0 = size prune off. Default 10. */
@@ -1078,7 +1080,12 @@ export interface ChunkGenerationProgressEvent extends PivotChunkGenerationStatus
 export type EmbeddingModelTier = 'fast' | 'balanced' | 'accurate'
 
 export type ModelInstallPhase =
-  'not_installed' | 'downloading' | 'verifying' | 'installed' | 'failed' | 'active'
+  | 'not_installed'
+  | 'downloading'
+  | 'verifying'
+  | 'installed'
+  | 'failed'
+  | 'active'
 
 export interface ModelInstallProgressEvent {
   modelId: string

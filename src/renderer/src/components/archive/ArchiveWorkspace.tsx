@@ -9,6 +9,8 @@ import { ArchiveServiceList } from './ArchiveServiceList'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
 import { ServiceHeaderBar } from './ServiceHeaderBar'
 import { ServiceAudioPlayer } from './ServiceAudioPlayer'
+import { useDetectSpeakers } from './useDetectSpeakers'
+import { SpeakerDetectionPrompt } from '../serviceReview/SpeakerDetectionPrompt'
 import { SyncedTranscriptPane } from './SyncedTranscriptPane'
 import { ServiceInspectorPane } from './ServiceInspectorPane'
 import { useArchiveDetailData } from './useArchiveDetailData'
@@ -146,6 +148,28 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   const { data: detailData, reload: reloadDetail } = useArchiveDetailData(selectedServiceRunId)
 
+  const speakerRun = detailData?.speakerBundle?.diarizationRun
+  const { detect, pending: detectingRunId } = useDetectSpeakers(
+    selectedServiceRunId,
+    speakerRun?.status === 'RUNNING',
+    reloadDetail
+  )
+  const detectedSpeakerCount = useMemo(() => {
+    const bundle = detailData?.speakerBundle
+    if (
+      !bundle ||
+      bundle.diarizationRun?.status !== 'COMPLETE' ||
+      bundle.diarizationRun.profileId !== 'real_model_shipped'
+    )
+      return null
+    const assigned = new Set(
+      bundle.turns.filter((t) => !t.stale && t.speakerClusterId).map((t) => t.speakerClusterId)
+    )
+    return bundle.clusters.filter(
+      (c) => assigned.has(c.id) && c.label !== 'cluster_worship_song' && c.label !== 'unknown'
+    ).length
+  }, [detailData?.speakerBundle])
+
   // Initial load + SLM status check + unmount cleanup for search debounce
   useEffect(() => {
     let active = true
@@ -274,10 +298,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   // Subscribe to offline transcription progress
   useEffect(() => {
     const unsub = window.api?.recording?.onTranscribeProgress?.((prog) => {
+      const finished = prog.phase === 'done' || prog.phase === 'error' || prog.phase === 'cancelled'
+      if (finished) setTranscribingRunId((prev) => (prev === prog.serviceRunId ? null : prev))
+      else setTranscribingRunId(prog.serviceRunId)
       if (prog.serviceRunId !== selectedServiceRunId) return
       setTranscribeProgress(prog)
-      if (prog.phase === 'done' || prog.phase === 'error' || prog.phase === 'cancelled') {
-        setTranscribingRunId((prev) => (prev === prog.serviceRunId ? null : prev))
+      if (finished) {
         if (prog.phase === 'done') {
           toast(prog.message || 'Transcript saved', 'success')
           reloadDetail()
@@ -924,6 +950,24 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                     : 'flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary'
                 }
               >
+                {playbackUri && detectedSpeakerCount !== null && (
+                  <p role="status" className="shrink-0 px-md py-xs text-xs text-text-secondary">
+                    {detectedSpeakerCount === 0
+                      ? 'No speakers identified.'
+                      : detectedSpeakerCount === 1
+                        ? '1 speaker detected'
+                        : detectedSpeakerCount + ' speakers detected'}
+                  </p>
+                )}
+                {playbackUri && !detectedSpeakerCount && (
+                  <SpeakerDetectionPrompt
+                    hasRecording
+                    manual={speakerRun?.profileId === 'manual_baseline'}
+                    busy={Boolean(transcribingRunId || detectingRunId)}
+                    detecting={detectingRunId === selectedServiceRunId}
+                    onDetect={() => void detect()}
+                  />
+                )}
                 <SyncedTranscriptPane
                   key={`transcript-${activeSummary.serviceRunId}`}
                   segments={segments}
@@ -933,6 +977,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   clusters={clusters}
                   turnsBySegmentId={turnsBySegmentId}
                   clusterDisplayNames={effectiveClusterNames}
+                  detectingSpeakers={Boolean(detectingRunId)}
                   transcribing={transcribing}
                   transcribeMessage={transcribeProgress?.message ?? null}
                   onTranscribeRecording={() => void handleTranscribeRecording()}

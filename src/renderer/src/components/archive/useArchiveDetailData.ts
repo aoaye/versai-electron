@@ -39,7 +39,7 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'start':
       return {
-        data: null,
+        data: state.loadedRunId === action.runId ? state.data : null,
         loading: true,
         error: null,
         loadedRunId: action.runId,
@@ -110,7 +110,12 @@ export function useArchiveDetailData(runId: string | null): UseArchiveDetailData
   }, [runId, load])
 
   return useMemo(
-    () => ({ data: state.data, loading: state.loading, error: state.error, reload }),
-    [state.data, state.loading, state.error, reload]
+    () => ({
+      data: state.loadedRunId === runId ? state.data : null,
+      loading: state.loading,
+      error: state.error,
+      reload
+    }),
+    [state.loadedRunId, runId, state.data, state.loading, state.error, reload]
   )
 }

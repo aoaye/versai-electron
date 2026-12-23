@@ -456,7 +456,15 @@ export interface VersaiDiarizationRunOutcome {
   summary?: DiarizationRunSummary
 }
 
+export interface SpeakerPackStatus {
+  bytes: number
+  progress: number | null
+  installed: boolean
+}
+
 export interface VersaiSpeakerDiarizationApi {
+  getPackStatus: () => Promise<IpcResponse<SpeakerPackStatus>>
+  installPack: () => Promise<IpcResponse<SpeakerPackStatus>>
   getCurrent: (serviceRunId: string) => Promise<IpcResponse<DiarizationRun | null>>
   getSummary: (serviceRunId: string) => Promise<IpcResponse<DiarizationRunSummary | null>>
   list: (serviceRunId: string) => Promise<IpcResponse<DiarizationRun[]>>

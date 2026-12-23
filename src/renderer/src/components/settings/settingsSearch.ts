@@ -766,6 +766,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['vad', 'sensitivity', 'threshold', 'noise', 'conservative']
   },
   {
+    id: 'speaker-detection',
+    section: 'audio',
+    label: 'Speaker detection',
+    keywords: ['speakers', 'diarization', 'diarisation', 'recordings', 'model pack', 'download']
+  },
+  {
     id: 'service-recording-default',
     section: 'audio',
     label: 'Record services by default',

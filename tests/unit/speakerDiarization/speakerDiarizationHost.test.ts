@@ -1,3 +1,4 @@
+import { listTurnsForRun } from '../../../src/db/repositories/diarizationRepository'
 /**
  * VRS-276 — speakerDiarizationHost: retention gate, missing recording, live
  * yield, cancel, reviewer preserve/stale, provenance analysis run pins.
@@ -13,9 +14,22 @@ jest.mock('electron', () => ({
   }
 }))
 
+let mockEnabled = true
+jest.mock('../../../src/main/speakerDiarization/speakerPack', () => ({
+  ...jest.requireActual('../../../src/main/speakerDiarization/speakerPack'),
+  resolveVerifiedSpeakerPack: async () => ({ embeddingModel: 'test', segmentationModel: 'test' })
+}))
+jest.mock('../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter', () => ({
+  createSherpaSpeakerDiarizationAdapter: () =>
+    jest.requireActual('../../../src/main/speakerDiarization/manualBaselineAdapter')
+      .manualBaselineAdapter
+}))
 let currentRetentionMode: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL' = 'SAVE_LOCAL'
 jest.mock('../../../src/main/store', () => ({
-  getAppSettings: () => ({ transcriptRetentionMode: currentRetentionMode })
+  getAppSettings: () => ({
+    speakerDetectionEnabled: mockEnabled,
+    transcriptRetentionMode: currentRetentionMode
+  })
 }))
 
 import { setRecordingsDirForTests } from '../../../src/main/recording/recordingService'
@@ -30,7 +44,7 @@ import {
 } from '../../../src/shared/serviceRecording'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
 import { getDb } from '../../../src/db/db'
-import { startRun } from '../../../src/db/repositories/serviceEventRepository'
+import { startRun, endRun } from '../../../src/db/repositories/serviceEventRepository'
 import {
   appendCommittedSegment,
   openOrGetTranscriptSession,
@@ -79,6 +93,7 @@ async function seedRunWithTranscript(text = 'hello world'): Promise<string> {
     language: 'en',
     confidence: 0.9
   })
+  await endRun(run.id)
   return run.id
 }
 
@@ -123,6 +138,7 @@ describe('speakerDiarizationHost (VRS-276)', () => {
     setRecordingsDirForTests(recordingsDir)
     resetDiarizationHostForTests()
     resetArchiveLiveWorkloadProvider()
+    mockEnabled = true
     currentRetentionMode = 'SAVE_LOCAL'
   })
 
@@ -132,17 +148,18 @@ describe('speakerDiarizationHost (VRS-276)', () => {
     setRecordingsDirForTests(null)
     fs.rmSync(recordingsDir, { recursive: true, force: true })
     closeActiveTestDatabase()
+    mockEnabled = true
     currentRetentionMode = 'SAVE_LOCAL'
   })
 
-  it('skips when transcript retention is OFF (privacy gate)', async () => {
+  it('skips when detection is disabled (privacy gate)', async () => {
     const runId = await seedRunWithTranscript()
     writeFinalizedSidecar(recordingsDir, runId)
-    currentRetentionMode = 'OFF'
+    mockEnabled = false
 
     const outcome = await regenerateDiarizationForRun(runId)
     expect(outcome.status).toBe('skipped')
-    expect(outcome.reason).toBe('transcript-retention-off')
+    expect(outcome.reason).toBe('speaker-detection-disabled')
     expect(await getCurrentDiarizationRun(runId)).toBeNull()
   })
 
@@ -166,6 +183,30 @@ describe('speakerDiarizationHost (VRS-276)', () => {
     expect(outcome.status).toBe('skipped')
     expect(outcome.reason).toBe('no-finalized-recording')
     expect(findFinalizedRecordingForRun(runId)).toBeNull()
+  })
+
+  it('can process saved audio without reading retained text when transcription is off', async () => {
+    const runId = await seedRunWithTranscript()
+    writeFinalizedSidecar(recordingsDir, runId)
+    currentRetentionMode = 'OFF'
+    const result = await regenerateDiarizationForRun(runId, {
+      adapter: {
+        profileId: 'manual_baseline',
+        run: async (input) => {
+          expect(input.transcriptSegments).toEqual([
+            expect.objectContaining({
+              id: expect.any(String),
+              startServiceUs: 0,
+              endServiceUs: 1000000,
+              text: ''
+            })
+          ])
+          return manualBaselineAdapter.run(input)
+        }
+      }
+    })
+    expect(result.status).toBe('ok')
+    expect((await listTurnsForRun(result.run!.id))[0].transcriptSegmentIds).toHaveLength(1)
   })
 
   it('runs with manual_baseline, pins provenance, and produces a CURRENT diarization run', async () => {

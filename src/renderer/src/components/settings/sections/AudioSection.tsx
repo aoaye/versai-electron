@@ -1,3 +1,4 @@
+import { SpeakerDetectionControl } from './SpeakerDetectionControl'
 import { AsrModelControl } from './AsrModelControl'
 import React, { useEffect, useState } from 'react'
 import {
@@ -604,6 +605,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
 
       <SettingsGroup
         visible={
+          show('speaker-detection') ||
           show('service-recording-default') ||
           show('transcript-retention-mode') ||
           show('transcript-retention-days')
@@ -621,6 +623,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           }}
           testId="service-recording-default-toggle"
         />
+
+        {show('speaker-detection') && <SpeakerDetectionControl />}
 
         <SettingsRow id="transcript-retention-mode" visible={show('transcript-retention-mode')}>
           <SettingsFieldLabel
