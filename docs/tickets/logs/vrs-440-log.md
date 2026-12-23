@@ -33,3 +33,11 @@ Gate menu actions at their shared command handler during both unsaved decisions.
 Security review passed. UX review reproduced a delayed Create Plan replacing the agenda after Cancel, and a pointer save losing editor focus. The build, 96 focused tests, 3,651 unit tests with one skip and five X11 workflows passed. Typecheck and lint passed with four existing warnings.
 
 Invalidate delayed plan creation, startup, template, portable service and checkpoint restore results across close decisions. Preserve created plan metadata in Recents and retain editor focus during pointer saves. Added Linux desktop regressions for both reported scenarios.
+
+## Implementation review 6 — PASS
+
+Independent UX and IPC security reviewers passed all seven dimensions at 50ef5132. The production build and typecheck passed. Lint exited zero with four unrelated formatting warnings. Serial Jest passed 3,651 tests with one skip. All 96 focused tests and ten Linux X11 exit and plan-history workflows passed. Native macOS, Windows, physical output devices and packaged update restart are unverified.
+
+## Completion summary
+
+Window close and application quit use a single operator decision. Save writes edited documents before the current plan. Cancel keeps work and output windows open. Discard requires an explicit choice. Repeated requests, invalid replies, stale project results and keyboard shortcuts cannot bypass the decision in the tested scenarios. Live service teardown now waits for confirmed quit. Exit tests use disposable profiles and real Electron windows with controlled native picker responses.
