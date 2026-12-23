@@ -87,9 +87,24 @@ describe('transcription IPC handlers', () => {
     setTranscriptStabilizerForTests(null)
   })
 
-  it('broadcasts the empty stabilized snapshot when worship capture pauses transcription', () => {
+  it('broadcasts the empty stabilized snapshot when worship capture pauses transcription', async () => {
+    await registeredHandle('transcription:start')(
+      { sender: { id: 1 } },
+      defaultTranscriptionConfig({ windowMs: 500 })
+    )
     const host = getTranscriptionHost()
     host.setCapturePaused(true)
+    emitHypothesis!({
+      text: 'Psalm 23',
+      kind: 'partial',
+      audioTimeMs: 0,
+      wallTimeMs: 0,
+      backendId: 'inject'
+    })
+    expect(getMainWindow()?.webContents.send).not.toHaveBeenCalledWith(
+      'transcription:hypothesis',
+      expect.anything()
+    )
     expect(getMainWindow()?.webContents.send).toHaveBeenCalledWith(
       'transcription:stabilized',
       expect.objectContaining({

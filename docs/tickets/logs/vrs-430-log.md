@@ -9,3 +9,9 @@ Independent design reviewer approved one ticket. Preserve chapter provenance fro
 Two independent reviewers including security at c1bc2349. UX, correctness, edge cases, testing and architecture required changes. Performance and consistency passed. Typecheck and lint passed (four existing warnings), 3,614 Jest tests passed and one skipped. Independent probes identified lost spoken-number continuations, numbered-book alias rescanning, repeated mentions, adjacent range fusion, missing fallback metadata in mixed results, ASR restarts and worship pause. Also guard malformed metadata and translation changes during hydration.
 
 Extended the production parser and pre-fusion cleanup, reused the existing stabilized IPC broadcast on pause and added lifecycle, real ordinal and delayed response regressions. The existing card hold and Recent rules apply after promotion.
+
+## Implementation Review 2 — CHANGES_REQUIRED
+
+Two fresh reviewers including security at bca76cbc. UX, correctness, performance, edge cases, testing and architecture required changes. Consistency passed. Typecheck and lint passed (four existing warnings), 3,620 tests passed and one skipped. Production probes found that a previous verse marker could eclipse the latest chapter, spoken ordinals were missed and unpunctuated preceding speech could exceed the IPC limit. Adjacent chapter starts could fuse into the preceding explicit verse. Queued utility hypotheses could arrive during worship pause.
+
+Bound the prefix before segmentation, retain the last book and chapter including spoken ordinals, isolate inferred candidates during expansion and guard paused hypothesis delivery. Added regressions to assembler, retrieval and IPC tests.

@@ -503,9 +503,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         const ids = [...exactOrdinals.keys()]
         const hits = sourceHitsFromCanonicalIds('reference', ids)
         const candidates = fuseSourceHits(hits, profile.rrfK)
+        // A missing ordinal keeps the inferred verse standalone during expansion.
         const passages = expandAdjacentCandidates(
           candidates,
-          (id) => exactOrdinals.get(id) ?? null,
+          (id) => (chapterFallbacks.has(id) ? null : (exactOrdinals.get(id) ?? null)),
           1,
           profile.maxSpanVerses
         )
@@ -601,7 +602,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 
       const finalCandidates = expandAdjacentCandidates(
         scoredFused,
-        deps.getOrdinal,
+        (id) => (chapterFallbacks.has(id) ? null : deps.getOrdinal(id)),
         profile.spanWindow,
         profile.maxSpanVerses
       )

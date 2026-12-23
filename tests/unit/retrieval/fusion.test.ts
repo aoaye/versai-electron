@@ -107,6 +107,12 @@ describe('fusion', () => {
         query: 'Psalm 23 then Romans 8 then Psalm 23'
       })
       expect(repeated.candidates.map((c) => c.canonicalVerseId)).toEqual(['ROM.8.1', 'PSA.23.1'])
+      const across = await engine.search({ surface: 'live', query: 'John 2:25 then John 3' })
+      expect(across.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+        ['JHN.2.25', 'JHN.2.25'],
+        ['JHN.3.1', 'JHN.3.1']
+      ])
+      expect(across.chapterFallbackIds).toEqual(['JHN.3.1'])
       const adjacent = await engine.search({ surface: 'live', query: 'John 3 then John 3 verse 2' })
       expect(adjacent.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
         ['JHN.3.2', 'JHN.3.2']

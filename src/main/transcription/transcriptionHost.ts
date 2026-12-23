@@ -262,6 +262,8 @@ export class TranscriptionHost {
   }
 
   private emitHypothesis(hypothesis: TranscriptionHypothesis): void {
+    // Utility results queued before reset can arrive while worship owns the input.
+    if (this.capturePaused) return
     for (const listener of this.listeners) {
       listener(hypothesis)
     }
