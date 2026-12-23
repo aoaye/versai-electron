@@ -20,7 +20,10 @@ const cjsRequire =
 const rawFfmpegPath = cjsRequire('ffmpeg-static') as unknown
 const rawFfprobePath = cjsRequire('ffprobe-static') as { path?: unknown } | null | undefined
 const ffmpegPath: string = typeof rawFfmpegPath === 'string' ? rawFfmpegPath : ''
-const ffprobePath: string = typeof rawFfprobePath?.path === 'string' ? rawFfprobePath.path : ''
+const ffprobePath: string =
+  typeof rawFfprobePath?.path === 'string'
+    ? (normalizeUnpackedAsarPath(rawFfprobePath.path) ?? '')
+    : ''
 
 /** Resolved static binary paths (for diagnostics / status checks). */
 export function getFfmpegBinaryPaths(): { ffmpeg: string; ffprobe: string } {
