@@ -1,4 +1,4 @@
-import { stripSectionMarkers } from '../../lyrics/parseLyricsIntoSections'
+import { parseLyricsIntoSections } from '../../lyrics/parseLyricsIntoSections'
 import {
   attachTrackingToFinalSlides,
   buildLyricsSlidesAndTracking
@@ -222,21 +222,33 @@ export class LyricTrackingCoordinator {
           this.document = provisional
         }
       } else {
+        // Portable songs may carry raw section markers on their slides. Parse
+        // both sides from the same normalized source, without changing output.
+        const inlinePages = context.slides?.map((slide) => slide.text ?? '')
+        const normalizedPages =
+          inlinePages?.join('\n\n') === context.lyrics
+            ? inlinePages.map((text) =>
+                text
+                  .split(/\r\n?|\n/)
+                  .map((line) => line.trim())
+                  .join('\n')
+              )
+            : undefined
         const built = buildLyricsSlidesAndTracking({
-          lyrics: context.lyrics,
+          lyrics: normalizedPages?.join('\n\n') ?? context.lyrics,
           idPrefix: context.itemId,
           songId: context.songId,
           songUpdatedAt: context.songUpdatedAt
         })
         if (context.slides && context.slides.length > 0) {
-          // A portable song can contain raw section markers on the projected pages.
-          // Mirror parsing only for lyrics derived directly from these slides.
-          const inline =
-            context.slides.map((slide) => slide.text ?? '').join('\n\n') === context.lyrics
           const finalSlides = context.slides.map(
-            (slide): ProjectSlide => ({
+            (slide, index): ProjectSlide => ({
               id: slide.id,
-              text: inline ? stripSectionMarkers(slide.text ?? '') : (slide.text ?? ''),
+              text: normalizedPages
+                ? parseLyricsIntoSections(normalizedPages[index])
+                    .map((section) => section.content)
+                    .join('\n')
+                : (slide.text ?? ''),
               sourceSlideId: slide.sourceSlideId,
               pageIndex: slide.pageIndex,
               pageCount: slide.pageCount

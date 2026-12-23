@@ -291,9 +291,20 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
   it.each(['orig', 'copy'])(
     'keeps imported blank spacers out of lyric anchors for %s',
     (itemId) => {
-      const slides = ['', 'One', '  ', 'Three', '', '[Instrumental]', '[Chorus]\nFour'].map(
-        (text, index) => ({ id: 'orig-' + (index + 1), text })
-      )
+      const slides = [
+        '',
+        'One',
+        '  ',
+        'Three',
+        '',
+        '[Instrumental]',
+        '[Chorus]\nFour',
+        '  [Verse] \rFive',
+        '[Chorus]\r\nSix',
+        '[Verse]\rSeven',
+        '[Chorus] ',
+        'Eight'
+      ].map((text, index) => ({ id: 'orig-' + (index + 1), text }))
       const lyrics = slides.map((s) => s.text).join('\n\n')
       const result = createLyricTrackingCoordinator().bindLiveSong({
         serviceRunId: 'run',
@@ -310,7 +321,11 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
       ).toEqual([
         ['orig-2', ['One']],
         ['orig-4', ['Three']],
-        ['orig-7', ['Four']]
+        ['orig-7', ['Four']],
+        ['orig-8', ['Five']],
+        ['orig-9', ['Six']],
+        ['orig-10', ['Seven']],
+        ['orig-12', ['Eight']]
       ])
     }
   )

@@ -113,3 +113,7 @@ Both review424g and ux424g confirmed that a word budget could split one line acr
 ## Implementation review 7 — CHANGES_REQUIRED
 
 ux424h passed d80eedfd. review424h reproduced blank and marker-only pages shifting or dropping anchors in portable songs. Typecheck, lint (three existing warnings), build, 221 focused and 11 X11 cases passed with 3,794 Jest passes and one skip. Both new original and copied song tests failed before correcting the mapping. Exclude blank spacers from tracking only, strip parsed markers from inline pages and warn the operator to advance manually if no lyrics map. All 84 focused mapper and split tests passed.
+
+## Implementation review 8 — CHANGES_REQUIRED
+
+review424i and ux424i independently reproduced different treatment of whitespace and carriage returns around imported section markers. On a7cf8447 typecheck, lint (three existing warnings), build, 223 focused and 11 X11 cases passed with 3,796 Jest passes and one skip. Expanded original and copied song tests failed before the fix. Normalize inline text once for both the page and the full song and use the same section parser on each. Projected text is unchanged. All 84 focused mapper and split tests passed.
