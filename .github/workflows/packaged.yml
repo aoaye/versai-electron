@@ -1,7 +1,7 @@
 name: Packaged desktop
 on:
   push:
-    branches: [main, vrs-447]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
