@@ -1,0 +1,67 @@
+name: Packaged desktop
+on:
+  push:
+    branches: [main, vrs-447]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaged-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build platform payload
+        run: |
+          npx electron-vite build
+          npx electron-builder --dir --publish never
+      - name: Linux packaged smoke
+        if: runner.os == 'Linux'
+        env:
+          XDG_SESSION_TYPE: x11
+          ELECTRON_OZONE_PLATFORM_HINT: x11
+        run: |
+          npx playwright install-deps chromium
+          sudo chown root:root dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          xvfb-run -a -s '-screen 0 2048x1200x24' npm run test:packaged-desktop
+      - name: Native packaged smoke
+        if: runner.os != 'Linux'
+        run: npm run test:packaged-desktop
+      - name: Record early failure
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f dist/qualification.json ]; then
+            mkdir -p dist
+            printf '{"os":"%s","arch":"%s","artifact":"electron-builder --dir","status":"failed","checks":{"package":"failed","desktop":"skipped"},"action":"Check dependency installation, packaging and launch logs."}\n' "$RUNNER_OS" "$RUNNER_ARCH" > dist/qualification.json
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packaged-${{ matrix.os }}-${{ runner.arch }}
+          path: dist/qualification.json
+          if-no-files-found: error
+          retention-days: 14

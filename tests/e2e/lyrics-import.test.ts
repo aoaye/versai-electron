@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test'
-import { writeFile } from 'node:fs/promises'
+import { chooseCaptions } from './helpers/captions'
 import {
   launchVersai,
   waitForMainWindow,
@@ -13,13 +13,7 @@ test('caption import preserves a reference and the reviewed slide boundaries', a
     const page = await waitForMainWindow(app)
     await dismissLaunchOverlay(page)
     const fixture = test.info().outputPath('example.srt')
-    await writeFile(
-      fixture,
-      '1\n00:00:00,000 --> 00:00:02,000\nMorning light\nAcross the hills\n\n2\n00:00:02,000 --> 00:00:04,000\nVoices rise\nWe sing together\n'
-    )
-    await app.evaluate(({ dialog }, file) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
-    }, fixture)
+    await chooseCaptions(app, fixture)
     const button = (name: string): Locator =>
       page.getByRole('button', { name, exact: true }).first()
     await button('New Song').click()

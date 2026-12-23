@@ -1,0 +1,148 @@
+import { test, expect, _electron as electron, type ElectronApplication } from '@playwright/test'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdir, mkdtemp, rm, writeFile, realpath } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { chooseCaptions } from '../e2e/helpers/captions'
+import { dismissLaunchOverlay, waitForMainWindow } from '../e2e/helpers/launchElectron'
+import { executable, isolatedEnv, tools, report, type Phase } from './settings'
+
+test('packaged desktop without developer tools', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'versai-native-'))
+  const profile = join(root, 'profile')
+  const empty = join(root, 'empty')
+  const binary = executable(process.platform, process.arch)
+  const env = isolatedEnv(process.env, empty)
+  const evidence = resolve('dist/qualification.json')
+  let phase: Phase | null = 'package'
+  let app: ElectronApplication | undefined
+  const mark = async (next: Phase | null): Promise<void> => {
+    phase = next
+    await writeFile(evidence, JSON.stringify(report(phase), null, 2))
+  }
+  const launch = async (): Promise<ElectronApplication> => {
+    const desktop = await electron.launch({
+      executablePath: binary,
+      args: ['--user-data-dir=' + profile],
+      cwd: root,
+      env,
+      timeout: 30000,
+      chromiumSandbox: process.env.CI === 'true'
+    })
+    app = desktop
+    const info = await desktop.evaluate(({ app }) => ({
+      packaged: app.isPackaged,
+      arch: process.arch,
+      profile: app.getPath('userData'),
+      resources: process.resourcesPath
+    }))
+    expect(info.packaged).toBe(true)
+    expect(info.arch).toBe(process.arch)
+    expect(await realpath(info.profile)).toBe(await realpath(profile))
+    return desktop
+  }
+  const quit = async (desktop: ElectronApplication): Promise<void> => {
+    const child = desktop.process()
+    await Promise.all([
+      desktop.waitForEvent('close', { timeout: 15000 }),
+      desktop.evaluate(({ app }) => app.quit())
+    ])
+    await expect.poll(() => child.exitCode).toBe(0)
+    app = undefined
+  }
+  try {
+    await mkdir(empty)
+    await mark('package')
+    await realpath(binary)
+    await mark('launch')
+    const first = await launch()
+    const page = await waitForMainWindow(first)
+    await dismissLaunchOverlay(page)
+    await mark('media')
+    const resources = await first.evaluate(() => process.resourcesPath)
+    const [ffmpeg, ffprobe] = tools(resources, process.platform, process.arch)
+    const wav = join(root, 'tone.wav')
+    const opts = { env, cwd: root, timeout: 15000, windowsHide: true }
+    execFileSync(
+      ffmpeg,
+      ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', wav],
+      opts
+    )
+    expect(
+      Number(
+        execFileSync(
+          ffprobe,
+          ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav],
+          opts
+        ).toString()
+      )
+    ).toBeCloseTo(1)
+    await mark('fallback')
+    await expect(page.evaluate(() => window.api.recordingTools!())).resolves.toMatchObject({
+      youtube: false,
+      ocr: false,
+      ffmpeg: true,
+      ocrStatus: 'missing'
+    })
+    await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Import lyrics', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Import lyrics' })
+    await dialog.getByLabel('Song name').fill('Package fixture')
+    await dialog.getByRole('button', { name: 'Recording', exact: true }).click()
+    const url = dialog.getByLabel('Recording link (optional)')
+    await url.fill('https://youtu.be/abcdefghijk')
+    await expect(dialog.getByText(/YouTube needs yt-dlp.*local file/)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Read link' })).toBeDisabled()
+    await expect(dialog.getByText(/install Tesseract OCR/)).toBeVisible()
+    await url.clear()
+    await mark('captions')
+    await chooseCaptions(first, join(root, 'fixture.srt'))
+    await dialog.getByRole('button', { name: 'Choose file' }).click()
+    await expect(dialog.getByLabel('Slide preview', { exact: true })).toContainText(
+      'Across the hills'
+    )
+    await dialog.getByRole('button', { name: 'Apply reviewed slides' }).click()
+    await page.getByRole('button', { name: 'Save Song', exact: true }).click()
+    await expect(
+      page.getByTestId('song-library-browser').getByText('Package fixture', { exact: true }).first()
+    ).toBeVisible()
+    await mark('plan')
+    const file = await page.evaluate(async (folder) => {
+      const p = await window.api.project.create('Native smoke', folder)
+      if (!p.success || !p.data) throw Error('Create failed')
+      const saved = await window.api.project.save(
+        p.data.metadata,
+        [{ type: 'other', title: 'Saved item', id: 'item' }],
+        { item: [{ text: 'Saved slide', id: 'slide' }] }
+      )
+      return saved.data?.path
+    }, root)
+    expect(file).toBeTruthy()
+    await mark('quit')
+    await quit(first)
+    await mark('restart')
+    const next = await launch()
+    const reopened = await waitForMainWindow(next)
+    await dismissLaunchOverlay(reopened)
+    await mark('persistence')
+    const persisted = await reopened.evaluate(async (path) => {
+      const songs = await window.api.songs.getAll()
+      const plan = await window.api.project.open(path)
+      const song = songs.data?.find((s) => s.title === 'Package fixture')
+      return {
+        song:
+          song &&
+          (await window.api.songs.getById(song.id)).data?.lyrics?.includes('Across the hills'),
+        item: plan.data?.items[0]?.title,
+        slide: plan.data?.slidesData.item?.[0]?.text
+      }
+    }, file!)
+    expect(persisted).toEqual({ song: true, item: 'Saved item', slide: 'Saved slide' })
+    await mark('exit')
+    await quit(next)
+    await mark(null)
+  } finally {
+    if (app) app.process().kill('SIGKILL')
+    await rm(root, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
