@@ -9,7 +9,15 @@ import {
   dismissLaunchOverlay,
   waitForMainWindow
 } from '../e2e/helpers/launchElectron'
-import { artifacts, installedExecutable, isolatedEnv, tools, report, type Phase } from './settings'
+import {
+  verifyMacToolArchitectures,
+  artifacts,
+  installedExecutable,
+  isolatedEnv,
+  tools,
+  report,
+  type Phase
+} from './settings'
 
 test('packaged desktop without developer tools', async () => {
   const root = await mkdtemp(join(tmpdir(), 'versai-native-'))
@@ -72,6 +80,7 @@ test('packaged desktop without developer tools', async () => {
     await mark('media')
     const resources = await first.evaluate(() => process.resourcesPath)
     const [ffmpeg, ffprobe] = tools(resources, process.platform, process.arch)
+    verifyMacToolArchitectures([ffmpeg, ffprobe], process.platform, process.arch)
     const wav = join(root, 'tone.wav')
     const opts = { env, cwd: root, timeout: 15000, windowsHide: true }
     execFileSync(

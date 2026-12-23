@@ -2385,3 +2385,5 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-448 — Highlight the tracked and suggested lyric slide in the SlideEditor grid (Not started)
 
 - ### VRS-449 — Calibrate the lyric tracker's silence grace period and define `lyricStep` event semantics (Not started)
+
+- ### VRS-450 — Run native media tools on Apple Silicon without Rosetta (In progress)
