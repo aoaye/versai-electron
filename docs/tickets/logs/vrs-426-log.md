@@ -23,3 +23,7 @@ Two fresh reviewers verified the ticker, ten-item overflow and first reference a
 Typecheck and lint passed with four existing warnings. Serial Jest without coverage passed 3,639 tests with one skip. All 68 focused tests, Electron build and three X11 workflows passed. The ten-passage test dragged the divider to minimum at 1024×768. The ticker tests passed at 1024 and 1440. Performance, architecture and consistency passed. UX, edge cases and test coverage require changes.
 
 Paused before PR under the three-pass rule. Await explicit authorization for a fourth pass. Proposed fix moves focus and scrolls the selected reference into view. Test at least two simultaneous cards with Recent open using real keyboard scope, unchanged output during navigation and exactly one acceptance on Enter. Alternative is requiring explicit card focus before Enter can accept. VRS-438 and VRS-439 remain queued.
+
+## Resumed after pass 3
+
+The user authorized resuming on 2026-12-23. Apply the proposed keyboard fix and run a fresh fourth review. Keep bare strip focus separate from card acceptance and ensure the visible reference matches the focused card even if ranking changes.

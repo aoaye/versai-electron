@@ -47,7 +47,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const primaryTranslationId = useSettingsStore((s) => s.primaryTranslationId)
   const secondaryTranslationId = useSettingsStore((s) => s.secondaryTranslationId)
   const diagnosticsEnabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled === true)
-  const [focusedIndex, setFocusedIndex] = useState(0)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
   const togglePin = useLiveSuggestionStore((s) => s.togglePin)
   const [shownOnly, setShownOnly] = useState(false)
   const pins = recentCards.filter((c) => c.pinned)
@@ -79,7 +80,10 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
   const requestSeqRef = useRef<Record<string, number>>({})
 
-  const clampedIndex = cards.length === 0 ? 0 : Math.min(focusedIndex, cards.length - 1)
+  const clampedIndex = Math.max(
+    0,
+    cards.findIndex((card) => card.canonicalVerseId === focusedId)
+  )
 
   const translationPills = useMemo(() => {
     const pills: Array<{ id: string; label: string; isMentioned: boolean }> = []
@@ -155,26 +159,20 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       })
   }, [])
 
-  const handlers = useMemo(
-    () => ({
-      ArrowDown: () => {
-        if (cards.length === 0) return true
-        setFocusedIndex((i) => Math.min(cards.length - 1, i + 1))
-        return true
-      },
-      ArrowUp: () => {
-        if (cards.length === 0) return true
-        setFocusedIndex((i) => Math.max(0, i - 1))
-        return true
-      },
-      Enter: () => {
-        const card = cards[clampedIndex]
-        if (card) onAccept(resolveEffectiveCard(card))
-        return true
-      }
-    }),
-    [cards, clampedIndex, onAccept, resolveEffectiveCard]
-  )
+  const handlers = useMemo(() => {
+    const focusCard = (index: number): boolean => {
+      const row = grid.current?.querySelectorAll<HTMLElement>('[data-card-state]')[index]
+      row?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+      return true
+    }
+    return {
+      ArrowDown: () => focusCard(Math.min(cards.length - 1, clampedIndex + 1)),
+      ArrowUp: () => focusCard(Math.max(0, clampedIndex - 1)),
+      // Only a focused card can accept. Enter on the strip reveals the selection.
+      Enter: () => focusCard(clampedIndex)
+    }
+  }, [cards.length, clampedIndex])
 
   const scopeProps = useKeyboardScope('suggestion-strip', handlers)
 
@@ -370,7 +368,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       )}
 
       {cards.length > 0 ? (
-        <div className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
+        <div ref={grid} className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
@@ -401,7 +399,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   role="button"
                   aria-label={`${sendsLive ? 'Go live with' : 'Preview'} ${card.referenceLabel}`}
                   title={sendsLive ? 'Send this passage directly to Live' : 'Preview this passage'}
-                  onFocus={() => setFocusedIndex(index)}
+                  onFocus={() => setFocusedId(card.canonicalVerseId)}
                   tabIndex={0}
                   data-testid={`suggestion-card-${card.canonicalVerseId}`}
                   data-held={card.heldUntilMs != null ? 'true' : undefined}
@@ -423,13 +421,32 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                     if (e.target !== e.currentTarget) return
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
+                      e.stopPropagation()
+                      if (e.repeat) return
+                      const strip = e.currentTarget
+                        .closest('.suggestion-strip')
+                        ?.getBoundingClientRect()
+                      const label = e.currentTarget
+                        .querySelector('[data-reference]')
+                        ?.getBoundingClientRect()
+                      if (
+                        strip &&
+                        label &&
+                        (label.top < strip.top || label.bottom > strip.bottom)
+                      ) {
+                        e.currentTarget.scrollIntoView({ block: 'start', behavior: 'instant' })
+                        return
+                      }
                       onAccept(effectiveCard)
                     }
                   }}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <div className="text-text-primary break-words text-sm font-semibold">
+                      <div
+                        data-reference=""
+                        className="text-text-primary break-words text-sm font-semibold"
+                      >
                         {card.referenceLabel}
                       </div>
                       {card.memoryHint ? (

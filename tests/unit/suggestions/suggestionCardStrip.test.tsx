@@ -114,6 +114,21 @@ describe('SuggestionCardStrip', () => {
     expect(accept).not.toHaveBeenCalled()
   })
 
+  it('accepts the focused verse exactly once after reranking and ignores held Enter', async () => {
+    const accept = jest.fn()
+    const other = { ...card, canonicalVerseId: 'JHN.3.17', referenceLabel: 'John 3:17' }
+    useLiveSuggestionStore.setState({ cards: [card, other] })
+    render(<SuggestionCardStrip onAccept={accept} />)
+    const target = screen.getByTestId('suggestion-card-JHN.3.17')
+    act(() => target.focus())
+    act(() => useLiveSuggestionStore.setState({ cards: [other, card] }))
+    expect(target).toHaveFocus()
+    fireEvent.keyDown(target, { key: 'Enter' })
+    fireEvent.keyDown(target, { key: 'Enter', repeat: true })
+    expect(accept).toHaveBeenCalledTimes(1)
+    expect(accept.mock.calls[0][0].canonicalVerseId).toBe('JHN.3.17')
+  })
+
   it('recalls a decayed card from recent suggestions', async () => {
     const user = userEvent.setup()
     render(<SuggestionCardStrip onAccept={jest.fn()} />)
