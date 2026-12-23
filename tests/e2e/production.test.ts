@@ -80,6 +80,11 @@ test('private camera preview and independent public layers', async () => {
     await panel.getByLabel('Seconds', { exact: true }).fill('30')
     await click('Send notice')
     await expect(notice).toBeVisible()
+    await click('Clear notice')
+    await expect(notice).toHaveCount(0)
+    await expect(camera).toBeVisible()
+    await click('Send notice')
+    await expect(notice).toBeVisible()
     await click('Clear camera')
     await expect(camera).toHaveCount(0)
     await expect(notice).toBeVisible()
@@ -214,16 +219,24 @@ test('private notice drafts, explicit replacement and safe-area rendering withou
     await panel.getByLabel('Notice position').getByLabel('Top').click()
     await panel.getByLabel('Notice text size').getByLabel('Large').click()
     await panel.getByLabel('Notice background').getByLabel('Light').click()
-    for (const width of [1440, 1024]) {
+    for (const [width, message, dir] of [
+      [1440, 'W'.repeat(120), 'ltr'],
+      [1440, 'WWWWWWWWWW '.repeat(11).trim(), 'ltr'],
+      [1024, 'WWWWWWWWWW '.repeat(11).trim(), 'ltr'],
+      [1024, 'مرحبا '.repeat(20).trim(), 'rtl']
+    ] as const) {
       await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 900 })
-      const message = width === 1440 ? 'W'.repeat(120) : 'مرحبا '.repeat(20).trim()
       await text.fill(message)
       await expect(preview).toHaveText(message)
-      await expect(banner).not.toHaveText(message)
+      if ((await banner.textContent()) === message) {
+        await text.fill('Next announcement')
+        await expect(banner).toHaveText(message)
+        await text.fill(message)
+      } else await expect(banner).not.toHaveText(message)
       await click('Replace notice')
       await expect(banner).toHaveText(message)
       await expect(banner).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-      await expect(banner).toHaveCSS('direction', width === 1440 ? 'ltr' : 'rtl')
+      await expect(banner).toHaveCSS('direction', dir)
       for (const layer of [preview, banner]) {
         expect(
           await layer.evaluate((el) => {
