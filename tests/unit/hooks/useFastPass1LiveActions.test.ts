@@ -119,6 +119,49 @@ describe('useFastPass1LiveActions', () => {
     unmount()
   })
 
+  it('remembers both completed and blocked endpoints across opt-out and re-enable', async () => {
+    let listener: ((h: TranscriptionHypothesis) => void) | undefined
+    const onHypothesis = (cb: (h: TranscriptionHypothesis) => void): (() => void) => {
+      listener = cb
+      return () => {
+        listener = undefined
+      }
+    }
+    Object.assign(window, { api: { ...originalApi, transcription: { onHypothesis } } })
+    const third = makeScripture('scripture-KJV-11-18-23', '1 Kings 18:23')
+    usePresentationStore.setState({ liveSlides: [v1, v2, third] })
+    const { unmount } = renderHook(() => useFastPass1LiveActions())
+    const send = async (utteranceId: string, pass: 'pass1' | 'pass2'): Promise<void> => {
+      await act(async () =>
+        listener?.({
+          text: 'next verse',
+          kind: pass === 'pass1' ? 'partial' : 'final',
+          pass,
+          isPass1Endpoint: pass === 'pass1',
+          utteranceId
+        } as TranscriptionHypothesis)
+      )
+    }
+    const now = jest.spyOn(Date, 'now').mockReturnValue(10000)
+    try {
+      await send('completed', 'pass1')
+      expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
+      await act(async () => useSettingsStore.setState({ voiceNavigationCuesEnabled: false }))
+      now.mockReturnValue(12000)
+      await send('blocked', 'pass1')
+      await act(async () => useSettingsStore.setState({ voiceNavigationCuesEnabled: true }))
+      now.mockReturnValue(14000)
+      await send('completed', 'pass2')
+      await send('blocked', 'pass2')
+      expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
+      await send('fresh', 'pass1')
+      expect(usePresentationStore.getState().liveSlideId).toBe(third.id)
+    } finally {
+      now.mockRestore()
+      unmount()
+    }
+  })
+
   it('blocks voice cues when frozen, blacked out, or VRS-394 hold/snooze is active', async () => {
     let listener: ((h: TranscriptionHypothesis) => void) | null = null
     Object.assign(window, {
@@ -175,9 +218,169 @@ describe('useFastPass1LiveActions', () => {
     // Unblocked after clearing snooze (manual 5s suppression does NOT block voice cues)
     resetScriptureAutomationSuppressionForTests()
     getScriptureAutomationSuppression().suppress(now, 5000)
+    for (const id of ['u-snooze', 'u-frozen', 'u-blackout']) {
+      await sendNext(id)
+      expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
+    }
     await sendNext('u-allowed')
     expect(usePresentationStore.getState().liveSlideId).toBe(v2.id)
     unmount()
+  })
+
+  it('leaves queued Preview and agenda identity intact for voice steps within the live deck', async () => {
+    const third = makeScripture('scripture-KJV-11-18-23', '1 Kings 18:23')
+    const slides = [v1, v2, third]
+    usePresentationStore.setState({
+      liveSlides: slides,
+      transientPreviewSlides: slides,
+      activeSlideId: third.id,
+      previewLockedToLive: false
+    })
+    useServiceFlowStore.setState({ liveId: 'reading' })
+    const execute = executeVoiceNavigationIntentWithFeedback
+    await execute({ type: 'next_verse' })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v2.id,
+      previewLockedToLive: false
+    })
+    await execute({ type: 'prev_verse' })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v1.id,
+      previewLockedToLive: false
+    })
+    await execute({ type: 'jump_to_verse', verse: 22 })
+    expect(usePresentationStore.getState()).toMatchObject({
+      activeSlideId: third.id,
+      liveSlideId: v2.id,
+      previewLockedToLive: false
+    })
+    expect(useServiceFlowStore.getState().liveId).toBe('reading')
+  })
+
+  it('cancels a slow chapter change even after a hold is released', async () => {
+    const getVersesByRange = jest.fn(
+      async (translationId: string, bookNumber: number, chapter: number, verse: number) => {
+        const suppression = getScriptureAutomationSuppression()
+        suppression.press(100)
+        suppression.release(700, 15)
+        return {
+          success: true,
+          data: [
+            { translationId, bookNumber, chapter, verse, bookName: '1 Kings', text: 'not live' }
+          ]
+        }
+      }
+    )
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    expect(
+      (await executeVoiceNavigationIntentWithFeedback({ type: 'next_chapter' })).executed
+    ).toBe(false)
+    expect(getVersesByRange).toHaveBeenCalledTimes(1)
+    expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
+  })
+
+  it('navigates chapters inside Ephesians and recalls passage history without taking Preview', async () => {
+    useSettingsStore.setState({
+      presentationMode: 'preview-live',
+      secondaryTranslationId: null,
+      primaryTranslationId: 'kjv'
+    })
+    const initial = makeScripture('scripture-KJV-49-6-13', 'Ephesians 6:13')
+    usePresentationStore.setState({
+      liveSlides: [initial],
+      liveSlideId: initial.id,
+      transientPreviewSlides: [v1],
+      activeSlideId: v1.id
+    })
+    useBibleStore.setState({
+      installedBibles: [{ id: 'kjv', name: 'King James Version', language: 'en' }] as never
+    })
+    const getVersesByRange = jest.fn(
+      async (translationId: string, bookNumber: number, chapter: number, verse: number) => ({
+        success: true,
+        data:
+          chapter <= 6
+            ? [
+                {
+                  translationId,
+                  bookNumber,
+                  bookName: 'Ephesians',
+                  chapter,
+                  verse,
+                  text: 'Sample chapter ' + chapter
+                }
+              ]
+            : []
+      })
+    )
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    const live = (): string | undefined =>
+      usePresentationStore.getState().liveSlides[0]?.scripture?.primary.reference
+    const execute = executeVoiceNavigationIntentWithFeedback
+    expect((await execute({ type: 'next_chapter' })).executed).toBe(false)
+    expect(live()).toBe('Ephesians 6:13')
+    expect((await execute({ type: 'prev_chapter' })).executed).toBe(true)
+    expect(getVersesByRange).toHaveBeenLastCalledWith('kjv', 49, 5, 1, 1)
+    expect(live()).toBe('Ephesians 5:1')
+    expect((await execute({ type: 'next_chapter' })).executed).toBe(true)
+    expect(live()).toBe('Ephesians 6:1')
+    expect((await execute({ type: 'jump_to_chapter', chapter: 2 })).executed).toBe(true)
+    expect(live()).toBe('Ephesians 2:1')
+    expect((await execute({ type: 'prev_scripture' })).executed).toBe(true)
+    expect(live()).toBe('Ephesians 6:1')
+    expect(usePresentationStore.getState().activeSlideId).toBe(v1.id)
+    expect(usePresentationStore.getState().transientPreviewSlides).toEqual([v1])
+  })
+
+  it('rejects late chapter responses when the operator withdraws permission', async () => {
+    const getVersesByRange = jest.fn(
+      async (translationId: string, bookNumber: number, chapter: number, verse: number) => {
+        useSettingsStore.setState({ voiceNavigationCuesEnabled: false })
+        useSettingsStore.setState({ voiceNavigationCuesEnabled: true })
+        return {
+          success: true,
+          data: [
+            { translationId, bookNumber, chapter, verse, bookName: '1 Kings', text: 'not live' }
+          ]
+        }
+      }
+    )
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    expect(
+      (await executeVoiceNavigationIntentWithFeedback({ type: 'next_chapter' })).executed
+    ).toBe(false)
+    expect(getVersesByRange).toHaveBeenCalledTimes(1)
+    expect(usePresentationStore.getState().liveSlideId).toBe(v1.id)
+  })
+
+  it('never narrows an entire chapter or expands a disjoint passage during a version change', async () => {
+    useBibleStore.setState({
+      installedBibles: [
+        { id: 'KJV', name: 'King James Version' },
+        { id: 'ASV', name: 'American Standard Version' }
+      ] as never
+    })
+    const getVersesByRange = jest.fn(async () => ({ success: true, data: [] }))
+    Object.assign(window, { api: { ...originalApi, bible: { getVersesByRange } } })
+    for (const [id, reference] of [
+      ['5-32-1', 'Ephesians 5:32; 6:1'],
+      ['6-1_3', 'Ephesians 6:1,3'],
+      ['6-1-24', 'Ephesians 6']
+    ]) {
+      const slide = makeScripture('scripture-KJV-49-' + id + '-continuous', reference)
+      usePresentationStore.setState({ liveSlides: [slide], liveSlideId: slide.id })
+      const result = await executeVoiceNavigationIntentWithFeedback({
+        type: 'switch_translation',
+        targetTranslationQuery: 'ASV'
+      })
+      expect(result.executed).toBe(false)
+      expect(result.toastType).toBe('warning')
+      expect(usePresentationStore.getState().liveSlideId).toBe(slide.id)
+    }
+    expect(getVersesByRange).toHaveBeenCalledTimes(1)
+    expect(getVersesByRange).toHaveBeenCalledWith('ASV', 49, 6, 1, 24)
   })
 
   it('switches live translation, bounces back via prev_translation, and handles missing translations without touching Stage Notes (VRS-361)', async () => {
@@ -357,22 +560,26 @@ describe('useFastPass1LiveActions', () => {
         usePresentationStore.getState().liveSlides[0]?.scripture?.primary?.label?.toUpperCase()
       ).toBe('KJV')
 
-      // 6. preview-live mode stages target translation in transientPreviewSlides without mutating liveSlides
+      // VRS-427 explicit live commands leave the operator's preview intact.
       useSettingsStore.setState({ presentationMode: 'preview-live' })
-      const staged = await executeVoiceNavigationIntentWithFeedback({
+      usePresentationStore.setState({ transientPreviewSlides: [v1], activeSlideId: v1.id })
+      const switchedInPreview = await executeVoiceNavigationIntentWithFeedback({
         type: 'switch_translation',
         targetTranslationQuery: 'NIV'
       })
-      expect(staged.executed).toBe(true)
-      expect(staged.toastMessage).toBe('Voice cue: Staged NIV in Preview')
+      expect(switchedInPreview.executed).toBe(true)
+      expect(switchedInPreview.toastMessage).toBe('Voice cue: Switched to NIV')
       expect(
-        usePresentationStore.getState().liveSlides[0]?.scripture?.primary?.label?.toUpperCase()
-      ).toBe('KJV')
-      expect(
-        usePresentationStore
-          .getState()
-          .transientPreviewSlides[0]?.scripture?.primary?.label?.toUpperCase()
+        usePresentationStore.getState().liveSlides[0]?.scripture?.primary.label?.toUpperCase()
       ).toBe('NIV')
+      expect(usePresentationStore.getState().transientPreviewSlides).toEqual([v1])
+      expect(usePresentationStore.getState().activeSlideId).toBe(v1.id)
+      expect(useSettingsStore.getState().primaryTranslationId).toBe('kjv')
+      const previous = await executeVoiceNavigationIntentWithFeedback({ type: 'prev_translation' })
+      expect(previous.executed).toBe(true)
+      expect(
+        usePresentationStore.getState().liveSlides[0]?.scripture?.primary.label?.toUpperCase()
+      ).toBe('KJV')
     } finally {
       jest.useRealTimers()
     }

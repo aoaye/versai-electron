@@ -11,14 +11,13 @@ import type { StageNotice } from '../../../shared/types'
 import type { TranscriptionHypothesis } from '../../../shared/transcription'
 import {
   fetchChapterVerseCount,
-  fetchVerseByNumber,
   fetchVersesRangeForTranslation,
   isLiveNavigationStillValid,
   isLiveSongActive,
-  presentFetchedVerseIfValid,
   presentFetchedVersesIfValid,
   resolveBookNumber
 } from '../live/scriptureNavigation'
+import { stepLiveScripture } from '../live/goLiveSequences'
 import type { ToastType } from '../components/ui/Toast'
 import { useBibleStore } from '../stores/bibleStore'
 import { useOutputStore } from '../stores/outputStore'
@@ -49,30 +48,70 @@ function translationDisplayLabel(id: string): string {
 export async function executeVoiceNavigationIntentWithFeedback(
   intent: VoiceNavigationIntent
 ): Promise<VoiceCueExecutionResult> {
+  // A stale request must stay cancelled even if Live or consent is restored
+  // before the database finishes fetching the requested passage.
+  const suppression = getScriptureAutomationSuppression()
+  const pauseVersion = suppression.pauseVersion
+  let cancelled = false
+  const stop = (): void => {
+    cancelled = true
+  }
+  const subscriptions = [
+    usePresentationStore.subscribe((s, prev) => {
+      if (s.liveSlideId !== prev.liveSlideId || s.liveSlides !== prev.liveSlides) stop()
+    }),
+    useOutputStore.subscribe((s) => {
+      if (s.isFrozen || s.outputMode !== 'live') stop()
+    }),
+    useSettingsStore.subscribe((s) => {
+      if (!s.audioCaptureEnabled || !s.voiceNavigationCuesEnabled) stop()
+    })
+  ]
+  try {
+    return await executeLiveCue(
+      intent,
+      () => cancelled || pauseVersion !== suppression.pauseVersion
+    )
+  } finally {
+    for (const unsubscribe of subscriptions) unsubscribe()
+  }
+}
+
+async function executeLiveCue(
+  intent: VoiceNavigationIntent,
+  cancelled: () => boolean
+): Promise<VoiceCueExecutionResult> {
   const presentation = usePresentationStore.getState()
   const liveSlideId = presentation.liveSlideId
   const liveSlides = presentation.liveSlides
   if (!liveSlideId || liveSlides.length === 0) return { executed: false }
-  if (!isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+  const stillValid = (): boolean => {
+    const settings = useSettingsStore.getState()
+    return (
+      !cancelled() &&
+      settings.voiceNavigationCuesEnabled &&
+      settings.audioCaptureEnabled &&
+      usePresentationStore.getState().liveSlides === liveSlides &&
+      isLiveNavigationStillValid(liveSlideId) &&
+      !getScriptureAutomationSuppression().isHeldOrSnoozed(Date.now())
+    )
+  }
+  if (!stillValid()) return { executed: false }
 
   const currentIndex = liveSlides.findIndex((s) => s.id === liveSlideId)
   const currentSlide = currentIndex >= 0 ? liveSlides[currentIndex] : undefined
   if (!currentSlide || !isScriptureSlide(currentSlide)) return { executed: false }
 
-  if (intent.type === 'go_back') {
-    return { executed: useScriptureHistoryStore.getState().goBackToPreviousPassage() !== null }
+  if (intent.type === 'go_back' || intent.type === 'prev_scripture') {
+    return {
+      executed: useScriptureHistoryStore.getState().goBackToPreviousPassage('voice') !== null
+    }
   }
 
-  if (intent.type === 'next_verse') {
-    if (currentIndex < liveSlides.length - 1) {
-      presentation.nextSlide()
-      return { executed: true }
-    }
-  } else if (intent.type === 'prev_verse') {
-    if (currentIndex > 0) {
-      presentation.prevSlide()
-      return { executed: true }
-    }
+  if (intent.type === 'next_verse' || intent.type === 'prev_verse') {
+    const next = intent.type === 'next_verse'
+    const adjacent = liveSlides[currentIndex + (next ? 1 : -1)]
+    if (adjacent) return { executed: stepLiveScripture(adjacent, next ? 'next' : 'previous') }
   }
 
   const extracted = extractScripturePassageKey(currentSlide)
@@ -124,8 +163,19 @@ export async function executeVoiceNavigationIntentWithFeedback(
       targetLabel = matched.canonicalCode
     }
 
+    // A non-contiguous selection must not silently expand into intervening verses.
+    if (
+      /[,;]/.test(extracted.referenceLabel) ||
+      /_\d[\d_-]*-continuous/.test(currentSlide.id) ||
+      (!extracted.referenceLabel.includes(':') && key.verseStart === key.verseEnd)
+    )
+      return {
+        executed: false,
+        toastType: 'warning',
+        toastMessage: 'Select a continuous passage to switch versions.'
+      }
     const bookNumber = await resolveBookNumber(key, targetTranslationId)
-    if (!bookNumber || !isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+    if (!bookNumber || !stillValid()) return { executed: false }
 
     const fetchedRange = await fetchVersesRangeForTranslation(
       targetTranslationId,
@@ -134,7 +184,7 @@ export async function executeVoiceNavigationIntentWithFeedback(
       key.verseStart,
       key.verseEnd
     )
-    if (!isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+    if (!stillValid()) return { executed: false }
     if (!fetchedRange) {
       return {
         executed: false,
@@ -143,31 +193,19 @@ export async function executeVoiceNavigationIntentWithFeedback(
       }
     }
 
-    const mode = settings.presentationMode === 'direct-live' ? 'direct-live' : 'preview-live'
     const didPresent = await presentFetchedVersesIfValid(
       fetchedRange,
-      liveSlideId,
       targetTranslationId,
-      mode
+      stillValid
     )
     if (!didPresent) return { executed: false }
-
-    const actuallyWentLive =
-      mode === 'direct-live' && useSettingsStore.getState().presentationMode === 'direct-live'
-    if (actuallyWentLive) {
-      useScriptureHistoryStore.getState().setPreviousTranslationId(currentTranslationId)
-      return {
-        executed: true,
-        toastMessage:
-          intent.type === 'prev_translation'
-            ? `Voice cue: Back to ${targetLabel}`
-            : `Voice cue: Switched to ${targetLabel}`,
-        toastType: 'info'
-      }
-    }
+    useScriptureHistoryStore.getState().setPreviousTranslationId(currentTranslationId)
     return {
       executed: true,
-      toastMessage: `Voice cue: Staged ${targetLabel} in Preview`,
+      toastMessage:
+        intent.type === 'prev_translation'
+          ? `Voice cue: Back to ${targetLabel}`
+          : `Voice cue: Switched to ${targetLabel}`,
       toastType: 'info'
     }
   }
@@ -185,15 +223,18 @@ export async function executeVoiceNavigationIntentWithFeedback(
       )
     })
     if (existing) {
-      presentation.setLiveSlideId(existing.id)
-      return { executed: true }
+      return { executed: stepLiveScripture(existing, 'take') }
     }
   }
 
-  const translationId = key.translationId || useSettingsStore.getState().primaryTranslationId
+  const rawId = key.translationId || useSettingsStore.getState().primaryTranslationId
+  const translationId =
+    useBibleStore
+      .getState()
+      .installedBibles.find((b) => b.id.toUpperCase() === rawId?.toUpperCase())?.id ?? rawId
   if (!translationId) return { executed: false }
   const bookNumber = await resolveBookNumber(key, translationId)
-  if (!bookNumber || !isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+  if (!bookNumber || !stillValid()) return { executed: false }
 
   let targetChapter = key.chapter
   let targetVerse: number | null = null
@@ -214,10 +255,19 @@ export async function executeVoiceNavigationIntentWithFeedback(
       break
     case 'chapter_end': {
       const count = await fetchChapterVerseCount(translationId, bookNumber, key.chapter)
-      if (!count || !isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+      if (!count || !stillValid()) return { executed: false }
       targetVerse = count
       break
     }
+    case 'jump_to_chapter':
+      targetChapter = intent.chapter
+      targetVerse = 1
+      break
+    case 'next_chapter':
+      targetChapter = key.chapter + 1
+      targetVerse = 1
+      break
+    case 'prev_chapter':
     case 'prev_chapter_start':
       if (key.chapter <= 1) return { executed: false }
       targetChapter = key.chapter - 1
@@ -227,16 +277,22 @@ export async function executeVoiceNavigationIntentWithFeedback(
       if (key.chapter <= 1) return { executed: false }
       targetChapter = key.chapter - 1
       const count = await fetchChapterVerseCount(translationId, bookNumber, targetChapter)
-      if (!count || !isLiveNavigationStillValid(liveSlideId)) return { executed: false }
+      if (!count || !stillValid()) return { executed: false }
       targetVerse = count
       break
     }
   }
 
   if (targetVerse === null || targetVerse < 1) return { executed: false }
-  const fetched = await fetchVerseByNumber(translationId, bookNumber, targetChapter, targetVerse)
-  if (!fetched) return { executed: false }
-  return { executed: await presentFetchedVerseIfValid(fetched, liveSlideId) }
+  const fetched = await fetchVersesRangeForTranslation(
+    translationId,
+    bookNumber,
+    targetChapter,
+    targetVerse,
+    targetVerse
+  )
+  if (!fetched || !stillValid()) return { executed: false }
+  return { executed: await presentFetchedVersesIfValid(fetched, translationId, stillValid) }
 }
 
 export async function executeVoiceNavigationIntent(
@@ -254,15 +310,9 @@ export async function executeVoiceNavigationIntent(
  * from Pass-1 endpoint emission through `TranscriptStabilizer`.)
  */
 export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
-  const enabled = useSettingsStore((s) => s.voiceNavigationCuesEnabled)
-  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const guardRef = useRef<VoiceNavigationCueGuard | null>(null)
 
   useEffect(() => {
-    if (!enabled || !audioCaptureEnabled) {
-      guardRef.current?.reset()
-      return
-    }
     const onHypothesis = window.api?.transcription?.onHypothesis
     if (!onHypothesis) return
 
@@ -270,18 +320,31 @@ export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
     guardRef.current = guard
 
     const unsub = onHypothesis((hypothesis: TranscriptionHypothesis) => {
+      // Preserve endpoint IDs across setting changes. Only inspect the
+      // opaque identifier while disabled so late finals cannot replay.
+      const settings = useSettingsStore.getState()
+      if (!settings.audioCaptureEnabled || !settings.voiceNavigationCuesEnabled) {
+        guard.discard(hypothesis.utteranceId)
+        return
+      }
       const nowMs = Date.now()
       const output = useOutputStore.getState()
-      if (output.isFrozen || output.outputMode !== 'live') return
-      if (isLiveSongActive()) return
-      if (getScriptureAutomationSuppression().isHeldOrSnoozed(nowMs)) return
+      if (
+        output.isFrozen ||
+        output.outputMode !== 'live' ||
+        isLiveSongActive() ||
+        getScriptureAutomationSuppression().isHeldOrSnoozed(nowMs)
+      ) {
+        guard.discard(hypothesis.utteranceId)
+        return
+      }
 
       const presentation = usePresentationStore.getState()
       const activeSlide = presentation.liveSlideId
         ? presentation.liveSlides.find((s) => s.id === presentation.liveSlideId)
         : undefined
       const isScriptureLive = isScriptureSlide(activeSlide)
-      if (!isScriptureLive) return
+      if (!isScriptureLive) return guard.discard(hypothesis.utteranceId)
 
       const lastReading = useScriptureHistoryStore.getState().lastVerseReadingAtMs
       const recentlyReadLiveVerse =
@@ -326,5 +389,5 @@ export function useFastPass1LiveActions(toast?: VoiceCueToastFn): void {
     return () => {
       unsub()
     }
-  }, [enabled, audioCaptureEnabled, toast])
+  }, [toast])
 }
