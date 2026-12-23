@@ -117,3 +117,11 @@ ux424h passed d80eedfd. review424h reproduced blank and marker-only pages shifti
 ## Implementation review 8 — CHANGES_REQUIRED
 
 review424i and ux424i independently reproduced different treatment of whitespace and carriage returns around imported section markers. On a7cf8447 typecheck, lint (three existing warnings), build, 223 focused and 11 X11 cases passed with 3,796 Jest passes and one skip. Expanded original and copied song tests failed before the fix. Normalize inline text once for both the page and the full song and use the same section parser on each. Projected text is unchanged. All 84 focused mapper and split tests passed.
+
+## Implementation review 9 — PASS
+
+review424j and ux424j passed all seven dimensions and the IPC security review at b09c25d1. Typecheck and lint exited zero with three formatting warnings in unchanged files. Production build completed. The 223 focused tests and 11 Linux X11 workflows passed. Full Jest passed 3,796 tests in 566 suites with one skip. The unplanned songs workflow verifies real coordinator anchors, Library, Search, editor preview safety, service log and CSV. Saved editor Preview was exercised at 1440 px, with a dirty editor in the compact layout.
+
+## Completion summary
+
+Use the captured live source for event history and the actual deck for lyric anchoring. Suppress stale lookups and confirm boundary writes before using them. Capture only the current live item on confirmation via a one-shot callback to avoid import cycles. Preserve the existing payload and song report fields. Keep display highlights and silence calibration in VRS-448 and VRS-449. This verifies binding and event handling, not acoustic tracking accuracy during a rehearsal.
