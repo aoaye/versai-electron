@@ -282,6 +282,10 @@ for (const width of [1440, 1024]) {
             await expect(
               archive.getByRole('button', { name: 'More actions', exact: true })
             ).toBeInViewport({ ratio: 0.99 })
+            const exportButton = archive.getByTestId('service-export-menu-trigger')
+            await audit.click('Export', exportButton)
+            await expect(archive.getByTestId('service-export-menu')).toBeInViewport({ ratio: 0.99 })
+            await audit.click('Close export', exportButton)
             await audit.capture('review-transcript')
             await audit.click('Inspector', tab('Inspector'))
             await expect(inspector).toBeInViewport({ ratio: 0.99 })

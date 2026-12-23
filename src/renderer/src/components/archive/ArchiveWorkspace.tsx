@@ -460,6 +460,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   const handleJumpToMs = useCallback(
     (ms: number, segmentId?: string) => {
+      if (!segmentId && !playbackUri) return
       setPane('transcript')
       seekToServiceUs(ms * 1000)
       if (segmentId) {
@@ -467,7 +468,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         setJumpRequestId((n) => n + 1)
       }
     },
-    [seekToServiceUs]
+    [seekToServiceUs, playbackUri]
   )
 
   const handleUpdateMetadata = useCallback(
@@ -961,34 +962,33 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
               </main>
 
               {/* Zone 3: Collapsible Right Inspector */}
-              {(compact || !rightCollapsed) && (
-                <div
-                  className={
-                    !showInspector
-                      ? 'hidden'
-                      : compact
-                        ? 'h-full w-full min-w-0'
-                        : 'h-full w-80 shrink-0 lg:w-96'
-                  }
-                >
-                  <ServiceInspectorPane
-                    key={activeSummary.serviceRunId}
-                    liveLogItems={liveLogItems}
-                    hasAgenda={(detailData?.alignmentPairs?.length ?? 0) > 0}
-                    slmConnected={slmConnected}
-                    summaryText={summaryText}
-                    summaryBusy={summaryBusy}
-                    highlightedSegments={highlightedSegments}
-                    markerNotes={markerNotes}
-                    onJumpToMs={handleJumpToMs}
-                    onSaveSummaryText={handleSaveSummaryText}
-                    onRegenerateSummary={handleRegenerateSummary}
-                    onOpenAiSettings={() => onOpenSettings?.('ai')}
-                    onUpdateMarkerNote={handleUpdateMarkerNote}
-                    onRemoveMarker={handleToggleHighlight}
-                  />
-                </div>
-              )}
+              <div
+                className={
+                  !showInspector
+                    ? 'hidden'
+                    : compact
+                      ? 'h-full w-full min-w-0'
+                      : 'h-full w-80 shrink-0 lg:w-96'
+                }
+              >
+                <ServiceInspectorPane
+                  key={activeSummary.serviceRunId}
+                  canSeekAudio={Boolean(playbackUri)}
+                  liveLogItems={liveLogItems}
+                  hasAgenda={(detailData?.alignmentPairs?.length ?? 0) > 0}
+                  slmConnected={slmConnected}
+                  summaryText={summaryText}
+                  summaryBusy={summaryBusy}
+                  highlightedSegments={highlightedSegments}
+                  markerNotes={markerNotes}
+                  onJumpToMs={handleJumpToMs}
+                  onSaveSummaryText={handleSaveSummaryText}
+                  onRegenerateSummary={handleRegenerateSummary}
+                  onOpenAiSettings={() => onOpenSettings?.('ai')}
+                  onUpdateMarkerNote={handleUpdateMarkerNote}
+                  onRemoveMarker={handleToggleHighlight}
+                />
+              </div>
             </div>
           </>
         )}

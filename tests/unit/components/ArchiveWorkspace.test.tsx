@@ -1,5 +1,5 @@
 import { useElementWidth } from '../../../src/renderer/src/hooks/useElementWidth'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../src/renderer/src/components/ui'
 import { ServiceAudioPlayer } from '../../../src/renderer/src/components/archive/ServiceAudioPlayer'
@@ -136,6 +136,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     const player = screen.getByTestId('service-audio-player-empty')
     const inspector = screen.getByTestId('service-inspector-pane')
     await user.click(screen.getByTestId('archive-toggle-left'))
+    await user.click(screen.getByTestId('archive-toggle-right'))
     jest.mocked(useElementWidth).mockReturnValue(456)
     rerender(view())
     expect(screen.getByTestId('archive-sidebar')).toBeVisible()
@@ -153,6 +154,68 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByTestId('archive-sidebar')).toBeNull()
     expect(screen.getByTestId('service-audio-player-empty')).toBe(player)
     expect(screen.getByTestId('service-inspector-pane')).toBe(inspector)
+  })
+
+  it('opens the saved transcript marker even without a recording', async () => {
+    jest.mocked(useElementWidth).mockReturnValue(456)
+    useSettingsStore.setState({ reviewMarkers: { 'run-1': ['seg-1'] } })
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'seg-1', sequence: 1, text: 'Saved moment', startServiceUs: 1000000 }]
+      })
+    })
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+    await user.click(await screen.findByText('Markers (1)'))
+    const row = screen
+      .getAllByText('Saved moment')
+      .find((node) => !node.closest('[data-testid="marker-item"]'))!
+    const jump = jest.fn()
+    const previous = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = jump
+    try {
+      await user.click(
+        within(screen.getByTestId('marker-item')).getByRole('button', { name: '00:01' })
+      )
+      expect(screen.getByRole('radio', { name: 'Transcript' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
+      expect(row.closest('.hidden')).toBeNull()
+      expect(jump).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previous
+    }
+  })
+
+  it('disables timestamp navigation when the service has no recording', async () => {
+    jest.mocked(useElementWidth).mockReturnValue(456)
+    const user = userEvent.setup()
+    jest.mocked(window.api.serviceEvents.list).mockResolvedValue({
+      success: true,
+      data: [
+        {
+          eventType: 'AGENDA_ITEM_DISPLAYED',
+          id: 'evt',
+          startMs: 1500,
+          payload: { itemType: 'song', title: 'Opening hymn', itemId: 'song' }
+        }
+      ]
+    } as Awaited<ReturnType<typeof window.api.serviceEvents.list>>)
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+    expect(await screen.findByRole('button', { name: /Opening hymn/ })).toBeDisabled()
   })
 
   it('leaves the list reachable without a selection', () => {
@@ -183,7 +246,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByTestId('archive-sidebar')).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId('archive-toggle-right'))
-    expect(screen.queryByTestId('service-inspector-pane')).not.toBeInTheDocument()
+    expect(screen.getByTestId('service-inspector-pane').closest('.hidden')).not.toBeNull()
   })
 
   it('shows strict SLM gate in Summary tab and routes to AI Settings when clicked', async () => {

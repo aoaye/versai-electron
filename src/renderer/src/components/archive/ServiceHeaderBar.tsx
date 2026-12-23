@@ -301,7 +301,7 @@ export function ServiceHeaderBar({
       </div>
 
       {/* Right actions: Copy Recap, Export ▾, ••• overflow, Right pane toggle */}
-      <div className="flex max-w-full flex-wrap items-center gap-1.5">
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
         <Button
           type="button"
           variant="primary"

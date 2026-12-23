@@ -7,3 +7,7 @@ Independent design review approved a test-only change at operator-workflows.test
 ### Amended design review
 
 The new geometry assertion reproduced a production defect at both sizes. Two fixed rails reserved 640px inside 456px and 659px docks. Independent review approved a responsive fix in the same workflow. Use the existing useElementWidth hook on ArchiveWorkspace (App.tsx 2700). Keep list, transcript/player and inspector accessible through a compact switcher, preserving mounted playback and draft state. Wide controls stay independent. ServiceHeaderBar has one production caller. Verify compact and wide transitions, empty selection, search and inspector, plus layout and live monitor on both widths.
+
+## Implementation Review 1 — CHANGES_REQUIRED
+
+Two independent reviewers found UX, correctness, edge case and coverage gaps. Performance, architecture and consistency passed. The 1024px wrapped Export menu could clip. The hidden wide inspector could unmount after a compact resize. A timestamp with no audio could navigate to a useless pane. Right-align controls, preserve the mounted inspector and disable unplayable timestamps. Both operator widths passed before the playback guard. Typecheck and lint passed (four existing warnings), 3,630 unit tests passed with one skip.
