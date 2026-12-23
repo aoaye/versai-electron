@@ -378,10 +378,10 @@ describe('useScriptureFollowAlong hook', () => {
     else build.mockResolvedValueOnce([])
     const speak = replay('auto-advance', [deck[3]!])
     await speak(readingThrough(3))
-    await speak(readingThrough(3) + '.')
+    await speak(readingThrough(3) + '.', '', 100)
     expect(build).toHaveBeenCalledTimes(1)
     expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
-    await speak(readingThrough(3) + ' loins')
+    await speak(readingThrough(3) + ' loins', '', 900)
     expect(usePresentationStore.getState().liveSlideId).toBe(deck[4]!.id)
   })
 
@@ -519,7 +519,7 @@ describe('useScriptureFollowAlong hook', () => {
   }
 
   for (const mode of ['pre-stage', 'auto-advance'] as const) {
-    it.each(['dwell', 'delayed', 'failure', 'blackout'])(
+    it.each(['dwell', 'delayed', 'failure', 'blackout', 'prepend'])(
       'rejects displaced ' + mode + ' evidence during %s',
       async (reason) => {
         let finish!: (value: typeof fetched) => void
@@ -537,7 +537,9 @@ describe('useScriptureFollowAlong hook', () => {
             .mockRejectedValueOnce(Error('failed'))
         const speak = replay(
           mode,
-          reason === 'dwell' || reason === 'blackout' ? deck.slice(3) : [deck[3]!]
+          reason === 'dwell' || reason === 'blackout' || reason === 'prepend'
+            ? deck.slice(3)
+            : [deck[3]!]
         )
         const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
         const common = {
@@ -558,17 +560,24 @@ describe('useScriptureFollowAlong hook', () => {
           revision: 1,
           kind: 'partial'
         })!.display
-        await speak(first.committedText, first.provisionalTail, reason === 'dwell' ? 500 : 3000)
+        await speak(
+          first.committedText,
+          first.provisionalTail,
+          reason === 'dwell' || reason === 'prepend' ? 500 : 3000
+        )
         if (reason === 'blackout') act(() => useOutputStore.setState({ outputMode: 'live' }))
         const revised = stabilizer.ingest({
           ...common,
           kind: 'final',
           revision: 2,
-          ...(reason === 'blackout'
+          ...(reason === 'blackout' || reason === 'prepend'
             ? {
                 utteranceId: 'a',
                 windowStartMs: 0,
-                text: 'that ye may be able to withstand in the evil day'
+                text:
+                  reason === 'prepend'
+                    ? 'stand therefore'
+                    : 'that ye may be able to withstand in the evil day'
               }
             : { text: 'day and done all to stand stand therefore listen church' })
         })!.display
@@ -640,6 +649,7 @@ describe('useScriptureFollowAlong hook', () => {
       'longer final',
       'blackout',
       'duplicates',
+      'overflow',
       'withdraw required'
     ])('tracks actual ' + mode + ' LocalAgreement2 %s across an empty tail', async (reason) => {
       let finish!: (value: typeof fetched) => void
@@ -745,6 +755,9 @@ describe('useScriptureFollowAlong hook', () => {
         await send(phrase, 1, 'partial', 500)
         await send('and having done all to stand', 2, 'partial', 200)
         expect(stabilizer.getSnapshot().display.provisionalTail).toBe('')
+        if (reason === 'overflow')
+          for (let rev = 3; rev <= 40; rev++)
+            await send('and having done all to stand comment ' + rev, rev, 'partial', 150)
         if (reason === 'duplicates')
           for (let rev = 3; rev <= 40; rev++)
             await send('and having done all to stand', rev, 'partial', 150)

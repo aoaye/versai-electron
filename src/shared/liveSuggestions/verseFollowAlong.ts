@@ -219,6 +219,34 @@ export class VerseFollowAlongTracker {
     return this.matchBoundary(tokens, evidence, minimum).action === 'advance'
   }
 
+  /** Count openings with their own preceding verse evidence. A late
+   * insertion before the reading cannot make an old opening fresh. */
+  private orderedCount(text: string, phrase: string): number {
+    if (!text.includes(phrase)) return 0
+    const tokens = text.split(' ')
+    const size = phrase.split(' ').length
+    let total = 0
+    for (let i = 1; i <= tokens.length - size; i++) {
+      if (tokens[i] !== this.nextTokens[0] || tokens.slice(i, i + size).join(' ') !== phrase)
+        continue
+      const before = tokens.slice(Math.max(0, i - this.config.recentSearchWords + size), i)
+      const short = this.currentTokens.length <= 3
+      if (
+        tailScore(this.tailTokens, before) >= (short ? 1 : this.config.tailCoverageThreshold) ||
+        (!short &&
+          size >= Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length) &&
+          orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump)
+      )
+        total++
+    }
+    return total
+  }
+
+  /** Failed builds did not change slides. The next fresh continuation can retry. */
+  rejectAdvance(at: number): void {
+    if (this.lastAdvanceAtMs === at) this.lastAdvanceAtMs = -Infinity
+  }
+
   private matchBoundary(
     tokens: readonly string[],
     evidence?: VerseSpeechEvidence,
@@ -259,9 +287,14 @@ export class VerseFollowAlongTracker {
         while (required <= length) {
           const phrase = this.nextTokens.slice(0, required).join(' ')
           const total = occurrences(current, phrase)
+          const ordered = this.orderedCount(current, phrase)
           if (
             total > occurrences(previous, phrase) &&
-            history.every((prior) => total > occurrences(prior, phrase))
+            ordered > this.orderedCount(previous, phrase) &&
+            history.every(
+              (prior) =>
+                total > occurrences(prior, phrase) && ordered > this.orderedCount(prior, phrase)
+            )
           )
             break
           required++

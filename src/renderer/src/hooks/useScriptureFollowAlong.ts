@@ -102,6 +102,7 @@ export function useScriptureFollowAlong(): void {
   const position = useRef(0)
   const recent = useRef('')
   const partials = useRef<string[]>([])
+  const overflow = useRef(false)
 
   useEffect(() => {
     if (!enabled || mode === 'off') return
@@ -140,6 +141,7 @@ export function useScriptureFollowAlong(): void {
         const settings = useSettingsStore.getState()
         return (
           ticket === generation &&
+          !overflow.current &&
           pause === suppression.pauseVersion &&
           !suppression.isHeldOrSnoozed(Date.now()) &&
           settings.audioCaptureEnabled &&
@@ -215,11 +217,14 @@ export function useScriptureFollowAlong(): void {
           .catch(() => false)
           .then((done) => {
             busy = done
-            if (generation === ticket) staging = false
+            if (generation === ticket) {
+              staging = false
+              if (!done) tracker.rejectAdvance(at)
+            }
           })
       }
       receive = (text, evidence) => processSpeech(text, Date.now(), evidence)
-      if (!next) load()
+      if (!next && !overflow.current) load()
     }
 
     anchor()
@@ -270,13 +275,21 @@ export function useScriptureFollowAlong(): void {
         // or a blackout. An empty provisional tail may still be a partial.
         const history = partials.current
         const partial = hasPendingSpeech ?? !!provisionalTail
-        if (!partial) partials.current = []
-        else if (recent.current && !history.includes(recent.current)) {
+        const suppressed = overflow.current
+        if (!partial) {
+          partials.current = []
+          overflow.current = false
+        } else if (recent.current && !history.includes(recent.current)) {
           // A shortened revision must not evict the longer evidence it withdrew.
           const distinct = history.filter((prior) => !recent.current.startsWith(prior + ' '))
           if (!distinct.some((prior) => prior.startsWith(recent.current + ' '))) {
-            partials.current = [...distinct.slice(-31), recent.current]
+            if (distinct.length >= 32) overflow.current = true
+            else partials.current = [...distinct, recent.current]
           }
+        }
+        if (suppressed || overflow.current) {
+          if (!suppressed || !partial) anchor(false)
+          return
         }
         if (!end || paused || seeding) {
           seeding = false

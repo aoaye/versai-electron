@@ -40,3 +40,7 @@ review454h and safety454h reproduced stalls when corrected tail wording or optio
 ## Implementation review 8 — CHANGES_REQUIRED
 
 review454i and safety454i reproduced a withdrawn repeated opening leaving only a stale match from dwell during fetch and build. Carry original counts into revalidation and require the latest bounded snapshot to still contain an eligible occurrence. Both passed architecture, performance and consistency. Types, lint, build and 168 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.
+
+## Implementation review 9 — CHANGES_REQUIRED
+
+review454j reproduced a stale match when an earlier final inserted the opening before the tail. safety454j caught unsuccessful advances consuming cooldown and 32 distinct partials evicting earlier evidence. Validate the ordered occurrence, defer cooldown until successful execution, and suppress overflow through finalization. Architecture, performance and consistency passed. Types, lint, build and 172 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the queued serial run before launch on rejection.
