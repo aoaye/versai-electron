@@ -534,3 +534,56 @@ it('keeps multiple chords anchored to one line after converting plain headings',
     Array(2).fill(result.doc.structure.lines[0].id)
   )
 })
+
+it('retains exact section variants, literal lines and explicit slide breaks on a second edit', () => {
+  const first = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics:
+      'Verse 1\nNorth\n\nWest\nEast\nHook\nMorning\nHook\nMórning!\nVerse 2\nTwo lines\nVerse 3\nTwo\nlines'
+  }).doc
+  expect(first.projectedLyrics).toContain('North\n\nWest')
+  expect(first.projectedLyrics).toContain('Mórning!')
+  expect(first.projectedLyrics).toContain('Two\nlines')
+  const second = applySongEditorCommand(first, {
+    type: 'apply_bulk_lyrics',
+    lyrics: first.projectedLyrics!.replace('East', 'East!')
+  }).doc
+  expect(second.structure.projectionSlideGroups?.map((g) => g.sourceSpanIds.length)).toEqual([
+    1, 3, 1, 1, 1, 2
+  ])
+  const literal = {
+    ...first,
+    structure: buildPersistedStructureFromLyrics({
+      songId: 'fresh',
+      lyrics: '[verse]\nCross this\nBridge\nInto tomorrow'
+    })
+  }
+  const edited = applySongEditorCommand(literal, {
+    type: 'apply_bulk_lyrics',
+    lyrics: '[verse]\nCross this\nBridge\nInto tomorrow!'
+  }).doc
+  expect(edited.projectedLyrics).toContain('Cross this\nBridge\nInto tomorrow!')
+})
+it('keeps the chord on the chorus when the verse repeats its words', () => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nLight\nChorus\nLight\nVerse 2\nStar'
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[1].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: doc.projectedLyrics!.replace('Star', 'Stars')
+  })
+  expect(result.doc.structure.chords[0].lineId).toBe(result.doc.structure.lines[1].id)
+  const removed = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nLight\nVerse 2\nStar'
+  })
+  expect(removed.conflicts).toHaveLength(1)
+})

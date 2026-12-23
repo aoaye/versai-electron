@@ -106,7 +106,8 @@ export function prepareLyricDraft(
   marker: string,
   keepPages: boolean,
   preferredLines = 3,
-  recognizeSections = false
+  recognizeSections = false,
+  existingLines?: ReadonlySet<string>
 ): { pages: string[][]; lyrics: string } {
   const lyrics: string[] = []
   if (!Number.isSafeInteger(preferredLines) || preferredLines < 1)
@@ -124,9 +125,12 @@ export function prepareLyricDraft(
     block = []
   }
   for (const row of text.replace(/\r\n?/g, '\n').split('\n')) {
-    const section = recognizeSections && sectionHeader(row)
-    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) flush()
-    else if (section) {
+    const section = recognizeSections && !existingLines?.has(row.trim()) && sectionHeader(row)
+    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) {
+      flush()
+      // Keep manual page breaks editable on subsequent bulk applies.
+      if (existingLines && !row.trim() && lyrics.at(-1)) lyrics.push('')
+    } else if (section) {
       flush()
       lyrics.push('[' + section + ']')
     } else {
@@ -198,8 +202,17 @@ export function attachLyricPages(
   pages: string[][]
 ): PersistedSongStructure {
   const atoms = buildSourceDocumentFromStructure(structure).atoms
-  if (!pages.length || atoms.filter((a) => a.text.trim()).length !== pages.flat().length)
-    return { ...structure, projectionSlideGroups: null }
+  if (!pages.length) return { ...structure, projectionSlideGroups: null }
+  const lines = pages.flat()
+  const visible = atoms.filter((atom) => atom.text.trim())
+  if (
+    visible.length !== lines.length ||
+    visible.some((atom, i) => atom.text.trim() !== lines[i].trim())
+  ) {
+    throw Error(
+      'Could not preserve every line. Check bracketed labels and use [verse], [chorus], [bridge], [tag] or [outro].'
+    )
+  }
   let index = 0
   const groups = pages.map((page) => {
     const ids: string[] = []

@@ -38,6 +38,7 @@ export function directRecordingUrl(value: string): URL {
     url.protocol !== 'https:' ||
     url.username ||
     url.password ||
+    url.pathname.lastIndexOf('.') <= url.pathname.lastIndexOf('/') + 1 ||
     !supported.has(url.pathname.slice(url.pathname.lastIndexOf('.')).toLowerCase())
   )
     throw new Error(

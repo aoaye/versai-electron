@@ -62,14 +62,14 @@ export function buildPersistedStructureFromLyrics(input: {
   const definitions: SongSectionDefinitionRecord[] = []
   const lines: LyricLineRecord[] = []
   const occurrences: SongSectionOccurrenceRecord[] = []
-  const definitionsByHash = new Map<string, SongSectionDefinitionRecord>()
+  const definitionsByText = new Map<string, SongSectionDefinitionRecord>()
 
   for (const section of sections) {
     if (!section.content.trim() && sections.length > 1) continue
 
     const contentHash = definitionContentHash(section.type, section.content)
-    const dedupeKey = `${section.type}:${contentHash}`
-    let definition = definitionsByHash.get(dedupeKey)
+    const dedupeKey = `${section.type}:${section.content}`
+    let definition = definitionsByText.get(dedupeKey)
     if (!definition) {
       const definitionId = newSongModelId()
       const contentLines = section.content.length > 0 ? section.content.split('\n') : ['']
@@ -94,7 +94,7 @@ export function buildPersistedStructureFromLyrics(input: {
         ordinal: definitions.length,
         orderedLineIds
       }
-      definitionsByHash.set(dedupeKey, definition)
+      definitionsByText.set(dedupeKey, definition)
       definitions.push(definition)
     }
 

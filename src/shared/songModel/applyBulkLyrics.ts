@@ -35,6 +35,67 @@ function linesInOccurrenceOrder(structure: PersistedSongStructure): LyricLineRec
   return out
 }
 
+function matchLyricLines(
+  previous: PersistedSongStructure,
+  next: PersistedSongStructure
+): Map<string, LyricLineRecord> {
+  const mapped = new Map<string, LyricLineRecord>()
+  const used = new Set<string>()
+  const before = linesInOccurrenceOrder(previous)
+  const after = linesInOccurrenceOrder(next)
+  const keys = new Map<string, number>()
+  const sections = new Map<string, number>()
+  const kinds = new Map<string, string>()
+  for (const structure of [previous, next]) {
+    for (const def of structure.definitions) {
+      kinds.set(def.id, def.type)
+      const signature = JSON.stringify([
+        def.type,
+        structure.lines
+          .filter((l) => l.definitionId === def.id)
+          .sort((a, b) => a.ordinal - b.ordinal)
+          .map((l) => l.displayText)
+      ])
+      if (!sections.has(signature)) sections.set(signature, sections.size)
+      keys.set(def.id, sections.get(signature)!)
+    }
+  }
+  function group(
+    lines: LyricLineRecord[],
+    key: (line: LyricLineRecord) => string
+  ): Map<string, LyricLineRecord[]> {
+    const buckets = new Map<string, LyricLineRecord[]>()
+    for (const line of lines) {
+      const k = key(line)
+      const rows = buckets.get(k) ?? []
+      rows.push(line)
+      buckets.set(k, rows)
+    }
+    return buckets
+  }
+  function pair(key: (line: LyricLineRecord) => string, unique = false): void {
+    const old = group(before, key),
+      fresh = group(after, key)
+    for (const [k, lines] of old) {
+      const candidates = fresh.get(k)
+      if (!candidates || candidates.length !== lines.length || (unique && lines.length !== 1))
+        continue
+      lines.forEach((line, i) => {
+        const target = candidates[i]
+        if (!mapped.has(line.id) && !used.has(target.id)) {
+          mapped.set(line.id, target)
+          used.add(target.id)
+        }
+      })
+    }
+  }
+  pair((l) => JSON.stringify([keys.get(l.definitionId), l.ordinal]))
+  pair((l) => JSON.stringify([kinds.get(l.definitionId), l.displayText]))
+  pair((l) => JSON.stringify([kinds.get(l.definitionId), l.matchingText]), true)
+  pair((l) => l.matchingText, true)
+  return mapped
+}
+
 /**
  * Rebuild structure from a pasted lyric sheet and remount chords onto matching lines.
  * Preserves version/arrangement IDs and version.meta. Does not invent chords.
@@ -63,19 +124,15 @@ export function applyBulkLyricsToStructure(
   }
   preserveOccurrencePerformance(current, scaffold, arrangement?.id)
 
-  const pool = new Map<string, LyricLineRecord[]>()
-  for (const line of linesInOccurrenceOrder(scaffold)) {
-    const key = line.matchingText
-    const bucket = pool.get(key)
-    if (bucket) bucket.push(line)
-    else pool.set(key, [line])
-  }
-
+  // Match every line, including unchorded ones. Never guess which duplicate
+  // kept its chords after an insertion or deletion.
+  const mappedLines = current.chords.length
+    ? matchLyricLines(current, scaffold)
+    : new Map<string, LyricLineRecord>()
   const conflicts: ChordAnchorConflict[] = []
   const remounted: ChordEventRecord[] = []
   const oldLinesById = new Map(current.lines.map((line) => [line.id, line]))
 
-  const mappedLines = new Map<string, LyricLineRecord>()
   for (const chord of current.chords) {
     const oldLine = oldLinesById.get(chord.lineId)
     if (!oldLine) {
@@ -86,17 +143,15 @@ export function applyBulkLyricsToStructure(
       })
       continue
     }
-    const bucket = pool.get(oldLine.matchingText)
-    const nextLine = mappedLines.get(oldLine.id) ?? bucket?.shift()
+    const nextLine = mappedLines.get(oldLine.id)
     if (!nextLine) {
       conflicts.push({
         kind: 'chord_anchor_conflict',
         chordId: chord.id,
-        reason: `No matching lyric line remains for chord after bulk apply ("${oldLine.displayText}")`
+        reason: `No unambiguous lyric line remains for chord after bulk apply ("${oldLine.displayText}")`
       })
       continue
     }
-    mappedLines.set(oldLine.id, nextLine)
     remounted.push(
       clampLyricRangeAnchor(
         {

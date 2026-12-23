@@ -265,26 +265,32 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       if (!hasDraft) return doc
       const lines = Number(localStorage.getItem('songEditor.preferredLines'))
       const preferredLines = Number.isSafeInteger(lines) && lines > 0 ? lines : 3
-      let result = history.dispatch({
-        type: 'apply_bulk_lyrics',
-        lyrics: bulkLyricsDraft,
-        preferredLines,
-        resolveConflicts: 'block'
-      })
-      if (result.conflicts.length > 0) {
-        const remove = window.confirm(
-          'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
-        )
-        if (!remove) return null
-        result = history.dispatch({
+      try {
+        let result = history.dispatch({
           type: 'apply_bulk_lyrics',
           lyrics: bulkLyricsDraft,
           preferredLines,
-          resolveConflicts: 'remove'
+          resolveConflicts: 'block'
         })
+        if (result.conflicts.length > 0) {
+          const remove = window.confirm(
+            'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
+          )
+          if (!remove) return null
+          result = history.dispatch({
+            type: 'apply_bulk_lyrics',
+            lyrics: bulkLyricsDraft,
+            preferredLines,
+            resolveConflicts: 'remove'
+          })
+        }
+        setError(null)
+        setPendingLyrics(null)
+        return result.doc
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not apply lyrics.')
+        return null
       }
-      setPendingLyrics(null)
-      return result.doc
     }, [bulkLyricsDraft, hasDraft, doc, history])
 
     const handleSave = useCallback(
@@ -899,7 +905,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     <p className="text-xs text-text-secondary flex-1 min-w-[160px]">
                       {hasDraft
                         ? 'Save Song includes your edits. Apply lyrics to edit chords and sections.'
-                        : 'Use blank lines or markers to separate sections.'}
+                        : 'Use blank lines for slide breaks and [verse] or [chorus] for sections.'}
                     </p>
                     {hasDraft && (
                       <Button

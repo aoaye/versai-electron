@@ -527,3 +527,13 @@ it('explains unavailable tools and rechecks without losing the recording URL', a
   expect(read.disabled).toBe(false)
   expect(screen.queryByText(/eng.traineddata/)).toBeNull()
 })
+
+it('leaves unrecognised bracket labels editable rather than silently deleting them', async () => {
+  installBaseMockApi()
+  render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+  const field = (await screen.findByLabelText('Bulk lyrics paste field')) as HTMLTextAreaElement
+  fireEvent.change(field, { target: { value: '[Instrumental]\nLight' } })
+  fireEvent.click(screen.getByText('Apply lyrics'))
+  expect(await screen.findByText(/Could not preserve every line/)).toBeTruthy()
+  expect(field.value).toBe('[Instrumental]\nLight')
+})

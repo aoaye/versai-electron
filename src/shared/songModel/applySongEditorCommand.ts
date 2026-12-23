@@ -402,7 +402,15 @@ export function applySongEditorCommand(
       break
     }
     case 'apply_bulk_lyrics': {
-      const draft = prepareLyricDraft(command.lyrics, '', false, command.preferredLines, true)
+      const existingLines = new Set(structure.lines.map((line) => line.displayText.trim()))
+      const draft = prepareLyricDraft(
+        command.lyrics,
+        '',
+        false,
+        command.preferredLines,
+        true,
+        existingLines
+      )
       const applied = applyBulkLyricsToStructure(
         structure,
         draft.lyrics,

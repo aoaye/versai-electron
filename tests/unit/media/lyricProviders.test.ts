@@ -47,6 +47,7 @@ it.each([
   ['https://youtube.com/shorts/abcdefghijk', 'youtube'],
   ['https://youtube.com/watch?v=x', 'invalid'],
   ['https://host/file.MP4?download=true', 'file'],
+  ['https://host/.srt', 'invalid'],
   ['https://me:pw@host/file.srt', 'invalid'],
   ['http://host/test.mp3', 'invalid']
 ])('classifies %s', (url, kind) => expect(classifyRecordingLink(url)).toBe(kind))
