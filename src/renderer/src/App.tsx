@@ -13,7 +13,7 @@ import { FolderOpen, FilePlus, MusicNotes, BookOpen, FilmStrip } from '@phosphor
 import { TextEntryDialog, type TextEntryRequest } from '@/components/ui/TextEntryDialog'
 import { OperatorHelp } from './help/OperatorHelp'
 import type { HelpAction, SongAction } from './help/operatorManual'
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
+import { useLayoutEffect, useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import {
   exportSong,
   formatFromExtension,
@@ -1560,8 +1560,12 @@ function App(): React.JSX.Element {
     toast('Cleared all items from the Agenda', 'info')
   }
 
+  // A native picker or async read can finish after a close decision starts.
+  const planOpenGeneration = useRef(0)
+  const decidingClose = useRef(false)
   const handleProjectOpenSuccess = useCallback(
     (projectData: ProjectData): void => {
+      if (decidingClose.current) return
       setActiveProject(projectData.metadata)
       addRecentProject(projectData.metadata)
       loadDraft({
@@ -1597,8 +1601,11 @@ function App(): React.JSX.Element {
   )
 
   const openPlanFile = useCallback(
-    async (path: string): Promise<boolean> => {
+    async (path: string): Promise<boolean | null> => {
+      if (decidingClose.current) return null
+      const generation = planOpenGeneration.current
       const result = await window.api.project.open(path)
+      if (generation !== planOpenGeneration.current || decidingClose.current) return null
       if (!result.success || !result.data) {
         toast(result.error?.message || 'Failed to open plan', 'danger')
         return false
@@ -1614,8 +1621,11 @@ function App(): React.JSX.Element {
   )
 
   const handleOpenPlan = useCallback((): void => {
+    if (decidingClose.current) return
+    const generation = planOpenGeneration.current
     void window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
-      if (res.success && res.data) return openPlanFile(res.data)
+      if (generation === planOpenGeneration.current && res.success && res.data)
+        return openPlanFile(res.data)
       return false
     })
   }, [openPlanFile])
@@ -1723,7 +1733,8 @@ function App(): React.JSX.Element {
 
   const handleOpenRecent = useCallback(
     async (project: ProjectMetadata): Promise<boolean> => {
-      if (await openPlanFile(project.path)) return true
+      const opened = await openPlanFile(project.path)
+      if (opened !== false) return opened === true
       void updateSettings({ recentProjects: recentProjects.filter((p) => p.path !== project.path) })
       return false
     },
@@ -1786,6 +1797,12 @@ function App(): React.JSX.Element {
     blocked: () =>
       Boolean(documentCloseResolverRef.current || savingPlan.current || editorSavePending())
   })
+
+  const closeDecisionOpen = exit.dialog.isOpen || unsavedChangesDialog.isOpen
+  useLayoutEffect(() => {
+    decidingClose.current = closeDecisionOpen
+    if (closeDecisionOpen) planOpenGeneration.current++
+  }, [closeDecisionOpen])
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -2169,7 +2186,7 @@ function App(): React.JSX.Element {
   )
 
   useGlobalKeyboardShortcuts({
-    closeDecisionOpen: exit.dialog.isOpen || unsavedChangesDialog.isOpen,
+    closeDecisionOpen,
     undo,
     redo,
     nextSlide,
@@ -2254,6 +2271,7 @@ function App(): React.JSX.Element {
   }
 
   useAppMenuActions({
+    closeDecisionOpen,
     onCheckUpdates: checkUpdates,
     onOpenHelp: () => setHelpOpen(true),
     onOpenSettings: () => setIsSettingsModalOpen(true),

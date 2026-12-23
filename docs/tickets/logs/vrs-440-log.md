@@ -21,3 +21,9 @@ Keep the same editor through first save, skip the redundant reload of its own sa
 Security review passed. UX review reproduced Space sending the preview live while the native file chooser was pending and after cancellation, when disabling the save button moved focus to the window body. The build, typecheck, lint (four existing warnings), 3,650 unit tests with one skip and all 56 Linux desktop workflows passed before adding this regression case. Both reviewers also identified a separate second-save conflict in the deck editor. Follow up independently.
 
 The operator authorized additional independent rounds for this queue until all gates pass. Keep focus on the saving or error message and guard global shortcuts for the whole decision, including loss of focus and dismissal. Retain blackout, freeze and logo. Hold the save picker in Electron, cancel it and check Live before and after Space.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+Both independent reviewers reproduced native Ctrl+O replacing a temporary plan while the exit dialog was open. The keyboard handler alone could not intercept Electron menu accelerators. Typecheck and lint passed with four existing warnings. The build, 95 focused tests, 3,651 unit tests with one skip and four Linux desktop exit workflows passed.
+
+Gate menu actions at their shared command handler during both unsaved decisions. Ignore stale native chooser and project read results. A regression invokes the installed Electron Open Plan command with a pending picker and again during close, then verifies Cancel retains the agenda.

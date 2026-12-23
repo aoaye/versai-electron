@@ -200,3 +200,70 @@ test('typing during a delayed first song save keeps focus, newer edits and Live 
     await closeRehearsal(app)
   }
 })
+
+test('native File menu cannot replace an agenda during a close decision or after cancel', async () => {
+  test.setTimeout(60000)
+  const dir = createE2eUserDataDir()
+  const app = await launchVersai({ userDataDir: dir })
+  try {
+    const page = await waitForMainWindow(app)
+    await startPlan(page)
+    await app.evaluate(
+      ({ dialog }, path) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
+      },
+      join(dir, 'Empty.json')
+    )
+    const saved = await page.evaluate(() => window.api.project.save(null, [], {}))
+    expect(saved.success).toBe(true)
+    const win = await app.browserWindow(page)
+    const open = async (): Promise<void> => {
+      await app.evaluate(({ Menu }) => {
+        const item = Menu.getApplicationMenu()
+          ?.items.find((item) => item.label === 'File')
+          ?.submenu?.items.find((item) => item.label === 'Open Plan')
+        if (!item) throw Error('Missing native Open Plan')
+        item.click()
+      })
+    }
+    await app.evaluate(
+      ({ dialog, ipcMain }, path) => {
+        const held = new Promise<void>((resolve) =>
+          ipcMain.once('release-test-open', () => resolve())
+        )
+        dialog.showOpenDialog = async () => {
+          ipcMain.emit('test-opened')
+          await held
+          return { canceled: false, filePaths: [path] }
+        }
+      },
+      join(dir, 'Empty.json')
+    )
+    const picked = app.evaluate(
+      ({ ipcMain }) => new Promise<void>((resolve) => ipcMain.once('test-opened', () => resolve()))
+    )
+    await open()
+    await picked
+    await win.evaluate((w) => w.close())
+    const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
+    await expect(prompt.getByText('Service plan')).toBeVisible()
+    await app.evaluate(({ ipcMain, dialog }) => {
+      ipcMain.emit('release-test-open')
+      dialog.showOpenDialog = async () => {
+        ipcMain.emit('unexpected-open')
+        return { canceled: true, filePaths: [] }
+      }
+      ipcMain.once('unexpected-open', () => {})
+    })
+    await open()
+    // Round trip through the renderer before checking that the picker stayed closed.
+    await page.evaluate(() => window.api.window.isMaximized())
+    expect(await app.evaluate(({ ipcMain }) => ipcMain.listenerCount('unexpected-open'))).toBe(1)
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await expect(
+      page.getByTestId('service-flow').getByText('Amazing Grace', { exact: true }).last()
+    ).toBeVisible()
+  } finally {
+    await closeRehearsal(app)
+  }
+})
