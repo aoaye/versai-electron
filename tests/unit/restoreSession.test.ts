@@ -119,6 +119,12 @@ describe('buildSessionRestorePlan', () => {
     })
   })
 
+  it('ignores inherited selection keys in malformed sessions', () => {
+    const snapshot = sampleSnapshot()
+    snapshot.session.activeId = 'constructor'
+    expect(buildSessionRestorePlan(snapshot).activeId).toBe('opening')
+  })
+
   it('falls back to first slide when preferred id is missing', () => {
     const plan = buildSessionRestorePlan(
       sampleSnapshot({

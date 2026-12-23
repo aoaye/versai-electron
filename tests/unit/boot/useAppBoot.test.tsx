@@ -100,6 +100,18 @@ describe('useAppBoot', () => {
     expect(window.api.app.signalReady).toHaveBeenCalled()
   })
 
+  it('keeps recovery paused and warns when the probe fails', async () => {
+    ;(window.api.project.probeAutosave as jest.Mock).mockResolvedValueOnce({ success: false })
+    const opts = bootOpts()
+    renderHook(() => useAppBoot(opts))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(useUIStore.getState().isReady).toBe(false)
+    expect(opts.toast).toHaveBeenCalledWith(expect.stringContaining('Recovery is paused'), 'danger')
+    expect(window.api.project.discardAutosave).not.toHaveBeenCalled()
+  })
+
   it('restores a crash snapshot and does not open last-project', async () => {
     const snapshot = {
       version: 1,

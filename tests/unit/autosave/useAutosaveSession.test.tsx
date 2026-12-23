@@ -8,6 +8,7 @@ import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlo
 import { useUIStore } from '../../../src/renderer/src/stores/uiStore'
 
 describe('useAutosaveSession', () => {
+  const activeProjectRef = { current: null }
   const autosave = jest.fn().mockResolvedValue({ success: true })
 
   beforeEach(() => {
@@ -29,7 +30,7 @@ describe('useAutosaveSession', () => {
 
   it('writes on item changes and disposes subscriptions on unmount', async () => {
     const onStatus = jest.fn()
-    const { unmount } = renderHook(() => useAutosaveSession({ activeProject: null, onStatus }))
+    const { unmount } = renderHook(() => useAutosaveSession({ activeProjectRef, onStatus }))
 
     act(() => {
       useServiceFlowStore.getState().setItems([{ id: 'a', type: 'song', title: 'Song' }], true)
@@ -63,7 +64,7 @@ describe('useAutosaveSession', () => {
       const latest = draft('Second')
       const { rerender, unmount } = renderHook(
         (reader: typeof first) => {
-          useAutosaveSession({ activeProject: null, onStatus: jest.fn() })
+          useAutosaveSession({ activeProjectRef, onStatus: jest.fn() })
           useRecoveryDraft(id, true, reader)
         },
         { initialProps: first }
@@ -91,5 +92,25 @@ describe('useAutosaveSession', () => {
       store.resetDocumentWorkspace()
       jest.useRealTimers()
     }
+  })
+
+  it('binds synchronous plan loads to the selected file before React renders', async () => {
+    const selected = { current: { id: 'A', path: '/A.json', name: 'A', lastModified: 1 } }
+    const { unmount } = renderHook(() =>
+      useAutosaveSession({ activeProjectRef: selected, onStatus: jest.fn() })
+    )
+    for (const id of ['A', 'B']) {
+      await act(async () => {
+        selected.current = { id, path: '/' + id + '.json', name: id, lastModified: 1 }
+        useServiceFlowStore
+          .getState()
+          .loadDraft({ items: [{ id, type: 'song', title: id }], slidesByItemId: {}, activeId: id })
+      })
+    }
+    expect(autosave.mock.calls.map(([s]) => [s.project.id, s.items[0].id])).toEqual([
+      ['A', 'A'],
+      ['B', 'B']
+    ])
+    unmount()
   })
 })

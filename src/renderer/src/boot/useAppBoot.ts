@@ -173,7 +173,8 @@ export function useAppBoot(opts: {
 
       const probeRes = await window.api.project.probeAutosave()
       if (generation !== planGeneration?.()) return
-      if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
+      if (!probeRes.success) throw new Error('Recovery probe failed')
+      if (probeRes.data?.needsRecovery && probeRes.data.snapshot) {
         const snapshot: AutosaveSnapshot = probeRes.data.snapshot
         const choice = await promptCrashRecovery(probeRes.data.summary)
         if (choice === 'restore') {
@@ -202,7 +203,8 @@ export function useAppBoot(opts: {
           )
           return
         }
-        await window.api.project.discardAutosave()
+        const discarded = await window.api.project.discardAutosave()
+        if (!discarded.success) throw new Error('Could not discard recovery')
       }
 
       if (generation !== planGeneration?.()) return
@@ -244,7 +246,17 @@ export function useAppBoot(opts: {
     }
 
     useUIStore.getState().setReady(false)
-    void initializeApp().then(() => useUIStore.getState().setReady(true))
+    void initializeApp().then(
+      () => useUIStore.getState().setReady(true),
+      () => {
+        // Do not overwrite an unreadable slot with a partially initialized session.
+        toast(
+          'Startup could not finish. Recovery is paused. Save work manually and restart VersAI.',
+          'danger'
+        )
+        setIsLaunchModalOpen(true)
+      }
+    )
   }, [
     fetchInstalled,
     onProjectOpenSuccess,

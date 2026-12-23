@@ -17,21 +17,16 @@ import { buildDocumentRecoverySnapshot } from '../documents/documentRecoveryCapt
 import { enrichWorkspaceLayoutSnapshot } from '../workspace/buildDocumentLayoutSnapshot'
 
 export function useAutosaveSession(opts: {
-  activeProject: ProjectMetadata | null
+  activeProjectRef: { current: ProjectMetadata | null }
   onStatus: (status: AutosaveStatus) => void
 }): void {
-  const { activeProject, onStatus } = opts
-  const activeProjectRef = useRef<ProjectMetadata | null>(activeProject)
+  const { activeProjectRef, onStatus } = opts
   const autosaveEngineRef = useRef<AutosaveEngine | null>(null)
   const onStatusRef = useRef(onStatus)
 
   useEffect(() => {
     onStatusRef.current = onStatus
   }, [onStatus])
-
-  useEffect(() => {
-    activeProjectRef.current = activeProject
-  }, [activeProject])
 
   useEffect(() => {
     let recovery: ReturnType<typeof buildDocumentRecoverySnapshot> | undefined
@@ -141,5 +136,5 @@ export function useAutosaveSession(opts: {
       engine.dispose()
       autosaveEngineRef.current = null
     }
-  }, [])
+  }, [activeProjectRef])
 }

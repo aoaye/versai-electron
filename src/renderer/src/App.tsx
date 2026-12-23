@@ -241,7 +241,13 @@ function App(): React.JSX.Element {
   const [packageFile, setPackageFile] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
-  const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
+  const [activeProject, showProject] = useState<ProjectMetadata | null>(null)
+  // loadDraft synchronously notifies autosave before React commits the new title.
+  const currentPlan = useRef<ProjectMetadata | null>(null)
+  const setActiveProject = useCallback((project: ProjectMetadata | null): void => {
+    currentPlan.current = project
+    showProject(project)
+  }, [])
 
   // Template Modal States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
@@ -898,7 +904,7 @@ function App(): React.JSX.Element {
   }, [previewSong, previewSlideDeck, previewBackgroundMedia, activeServiceId, items])
 
   useAutosaveSession({
-    activeProject,
+    activeProjectRef: currentPlan,
     onStatus: setAutosaveStatus
   })
   useOutputPayloadSync()
@@ -1598,7 +1604,14 @@ function App(): React.JSX.Element {
         setWorkspaceActivePanelId
       )
     },
-    [addRecentProject, loadDraft, setActiveServiceId, clearTransientPreviewSlides, setActiveSlideId]
+    [
+      addRecentProject,
+      setActiveProject,
+      loadDraft,
+      setActiveServiceId,
+      clearTransientPreviewSlides,
+      setActiveSlideId
+    ]
   )
 
   const openPlanFile = useCallback(
@@ -1755,10 +1768,6 @@ function App(): React.JSX.Element {
   )
 
   const savingPlan = useRef(false)
-  const currentPlan = useRef(activeProject)
-  useEffect(() => {
-    currentPlan.current = activeProject
-  }, [activeProject])
   const saveCurrentPlan = useCallback(async (): Promise<boolean> => {
     if (savingPlan.current) {
       toast('Saving the current plan…', 'info', { replacementKey: 'plan-status' })
@@ -1800,7 +1809,7 @@ function App(): React.JSX.Element {
     } finally {
       savingPlan.current = false
     }
-  }, [activeProject, addRecentProject, toast])
+  }, [activeProject, addRecentProject, setActiveProject, toast])
   const handleSavePlan = useCallback((): void => {
     void saveCurrentPlan()
   }, [saveCurrentPlan])

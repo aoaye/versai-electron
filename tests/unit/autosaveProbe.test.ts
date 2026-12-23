@@ -192,7 +192,7 @@ describe('probeAutosaveRecovery', () => {
       path: path.join(userData, 'plan.json'),
       id: '../../elsewhere'
     })
-    expect(path.dirname(actual)).toBe(path.join(userData, '.versai-autosave'))
+    expect(path.dirname(actual)).toBe(path.join(userData, 'autosave'))
   })
   it('serializes competing writes and recovers older backups after two damaged slots', async () => {
     const results = await Promise.all(
@@ -244,5 +244,32 @@ describe('probeAutosaveRecovery', () => {
     expect(result.snapshot?.documentRecovery).toBeUndefined()
     fs.truncateSync(currentPath, 65 * 1024 * 1024)
     expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+  })
+
+  it('isolates same-ID plans and detaches tampered recovery locations', async () => {
+    const snapshot = sampleSnapshot()
+    snapshot.project!.path = path.join(autosaveDir, 'first.json')
+    const { dir, currentPath } = await writeAutosaveSnapshot(snapshot)
+    expect((await probeAutosaveRecovery()).snapshot?.project?.path).toBe(snapshot.project!.path)
+    snapshot.project!.path = path.join(autosaveDir, 'other.json')
+    expect(resolveAutosaveDir(snapshot.project)).not.toBe(dir)
+    fs.writeFileSync(currentPath, JSON.stringify(snapshot))
+    expect((await probeAutosaveRecovery()).snapshot?.project).toBeNull()
+    expect(fs.readdirSync(autosaveDir)).toEqual([])
+  })
+  it('refuses linked recovery folders and never stages through predictable links', async () => {
+    const snapshot = sampleSnapshot()
+    const dir = resolveAutosaveDir(snapshot.project)
+    const target = path.join(autosaveDir, 'file')
+    fs.writeFileSync(target, 'untouched')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.symlinkSync(target, path.join(dir, 'current.json.tmp'))
+    await writeAutosaveSnapshot(snapshot)
+    expect(fs.readFileSync(target, 'utf8')).toBe('untouched')
+    fs.renameSync(dir, dir + '-old')
+    fs.symlinkSync(autosaveDir, dir, 'dir')
+    await expect(writeAutosaveSnapshot(snapshot)).rejects.toThrow('Invalid recovery directory')
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+    expect(fs.readdirSync(autosaveDir)).toEqual(['file'])
   })
 })

@@ -608,6 +608,22 @@ describe('Song recovery', () => {
       tags: ['Choir']
     })
     const doc = legacy!.document
+    expect(
+      parseSongRecoveryDraft(JSON.stringify({ title: 'Huge', lyrics: 'x\n'.repeat(5000) }))
+    ).toBeNull()
+    const occurrence = doc.structure.occurrences[0]
+    const arrangement = doc.structure.arrangements[0]
+    occurrence.id = 'x'.repeat(10000)
+    arrangement.orderedOccurrenceIds = [occurrence.id]
+    expect(parseSongRecoveryDraft(serializeSongRecoveryDraft(doc, null).payload!)).toBeNull()
+    doc.structure.occurrences = Array.from({ length: 2100 }, (_, i) => ({
+      ...occurrence,
+      id: String(i)
+    }))
+    arrangement.orderedOccurrenceIds = doc.structure.occurrences.map((o) => o.id)
+    expect(parseSongRecoveryDraft(serializeSongRecoveryDraft(doc, null).payload!)).toBeNull()
+    doc.structure.occurrences = doc.structure.occurrences.slice(0, 1)
+    arrangement.orderedOccurrenceIds = ['0']
     doc.structure.lines[0].definitionId = 'dangling'
     expect(parseSongRecoveryDraft(serializeSongRecoveryDraft(doc, null).payload!)).toBeNull()
     expect(parseSongRecoveryDraft('{"version":1,"title":"Bad","document":{}}')).toBeNull()

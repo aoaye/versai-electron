@@ -15,3 +15,11 @@ Independent security442a and ux442a on f66fe92a. Consistency passed, remaining s
 ## Iteration 2
 
 Removed live mutations from restore. Require explicit recovery decision, focus Restore and guard exit and plan opens. Validate envelopes before main persistence and IPC, limit total slot size to 64 MiB, cache bounded renderer capture, cap editor reads. Added tests for dismissal and discard/restart, previous live selection, oversized disk and IPC cases and repeated live changes. 96 focused checks passed.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+Independent security442b and ux442b on a82af8a2. Normal UX, cached capture and preview restoration verified. Plan metadata could lag flow replacement. Linked staging, unverified paths, malformed active selections and amplified song structures needed fixes and coverage. Typecheck and lint passed (four existing warnings), 3,749 unit passes with one skip, 96 focused tests and 11 X11 workflows plus build passed. Evidence /tmp/vr442b-*.
+
+## Iteration 3
+
+Use a synchronous current plan ref during flow replacement. Store drafts locally in the profile, key by plan identity and path, use exclusive staging, reject linked directories and detach legacy or mismatched paths. Guard active selection, warn if startup fails, bound expanded controls, reference lengths and legacy conversions. Added corresponding cases. 114 focused checks passed.

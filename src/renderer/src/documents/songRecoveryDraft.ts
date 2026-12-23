@@ -15,7 +15,8 @@ export interface SongRecoveryDraft {
   pendingLyrics: string | null
 }
 
-const id = z.string().min(1)
+const id = z.string().min(1).max(128)
+const maxControls = 4096
 const text = z.string().nullable()
 const index = z.int().nonnegative()
 const performance = z
@@ -150,7 +151,9 @@ function validStructure(s: PersistedSongStructure): boolean {
     if (new Set(rows.map((row) => row.id)).size !== rows.length) return false
   }
   const lines = new Map(s.lines.map((line) => [line.id, line]))
+  const chords = new Map<string, number>()
   for (const { lineId, anchor } of s.chords) {
+    chords.set(lineId, 1 + (chords.get(lineId) ?? 0))
     const line = lines.get(lineId)
     if (!line) return false
     if (
@@ -160,20 +163,23 @@ function validStructure(s: PersistedSongStructure): boolean {
       return false
   }
   const occurrences = new Map(s.occurrences.map((o) => [o.id, o]))
-  const sizes = new Map<string, number>()
+  const sizes = new Map<string, { size: number; controls: number }>()
   for (const def of s.definitions) {
     if (def.songVersionId !== s.version.id) return false
     let size = 0
+    let controls = 1
     for (const lineId of def.orderedLineIds) {
       const line = lines.get(lineId)
       if (line?.definitionId !== def.id) return false
       size += line.displayText.length + 1
+      controls += 1 + (chords.get(lineId) ?? 0)
       lines.delete(lineId)
     }
-    sizes.set(def.id, size)
+    sizes.set(def.id, { size, controls })
   }
   if (lines.size > 0) return false
   let expanded = 0
+  let controls = 0
   for (const arrangement of s.arrangements) {
     if (arrangement.songVersionId !== s.version.id) return false
     for (const occurrenceId of arrangement.orderedOccurrenceIds) {
@@ -181,7 +187,9 @@ function validStructure(s: PersistedSongStructure): boolean {
       if (occurrence?.arrangementId !== arrangement.id) return false
       const size = sizes.get(occurrence.definitionId)
       if (size === undefined) return false
-      expanded += size + 1
+      controls += size.controls
+      if (controls > maxControls) return false
+      expanded += size.size + 1
       if (expanded > DOCUMENT_RECOVERY_MAX_BYTES) return false
       occurrences.delete(occurrenceId)
     }
@@ -239,11 +247,17 @@ export function parseSongRecoveryDraft(payload: string): SongRecoveryDraft | nul
       return { document: { ...document, songId: null, structure }, pendingLyrics }
     }
     const song = legacy.parse(raw)
+    if (
+      (song.lyrics?.split(/\r?\n/, maxControls + 1).length ?? 0) > maxControls ||
+      (song.verseArrangement?.length ?? 0) > maxControls
+    )
+      return null
     const structure = buildPersistedStructureFromLyrics({
       songId: 'draft',
       lyrics: song.lyrics,
       verseArrangement: song.verseArrangement
     })
+    if (!validStructure(structure)) return null
     return {
       document: {
         songId: null,

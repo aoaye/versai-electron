@@ -47,9 +47,14 @@ function resolveSlideId(slides: ProjectSlide[], preferredId: string): string {
 export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRestorePlan {
   const slidesByItemId = { ...snapshot.slidesByItemId }
   const items = [...snapshot.items]
-  const activeId = snapshot.session.activeId || items[0]?.id || ''
+  const activeId = items.some((item) => item.id === snapshot.session.activeId)
+    ? snapshot.session.activeId
+    : items[0]?.id || ''
 
-  const previewSlides = activeId ? [...(slidesByItemId[activeId] || [])] : []
+  const previewSlides =
+    activeId && Object.hasOwn(slidesByItemId, activeId) && Array.isArray(slidesByItemId[activeId])
+      ? [...slidesByItemId[activeId]]
+      : []
 
   const activeSlideId = resolveSlideId(previewSlides, snapshot.session.activeSlideId)
 
