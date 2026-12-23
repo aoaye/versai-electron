@@ -67,3 +67,11 @@ Security passed at 73f4abb7. UX found that distinct punctuation and line-break v
 ## Implementation review 16 — CHANGES_REQUIRED
 
 Security passed at 6cff22ba. UX identified that deleting a repeat while changing punctuation on another could move cues or chords. The editor guide also described slide breaks as section markers. Typecheck, lint, build, 156 focused tests, 3 desktop workflows and 3,732 active unit tests passed (one skipped). After exact reservations, require matching residual counts for normalized variants and withhold ambiguous destinations from fallback matching. Added cue and chord regressions and corrected the guide.
+
+## Implementation review 17 — PASS
+
+Independent UX and security reviewers passed all seven dimensions at f246f2fd. Main-frame checks and credential-free bounded downloads reviewed. Typecheck and lint exited 0 with four existing warnings. Build, all 158 focused tests, all 3 Linux X11 workflows and 3,734 unit tests passed (one skipped). The independent probe confirmed 2/3/4-line slides and unchanged structure after removing a cue-bearing repeat and editing the survivor.
+
+## Completion summary
+
+Both paste paths share section recognition and slide preparation. Ambiguous changes to musician cues and chords require operator confirmation. Provider warnings reach the editor alongside usable results. Live Linux probes returned 12 LRCLIB matches each for Amazing Grace and Abide with Me and 1 and 2 Wikisource matches respectively. Local SRT, MP4 embedded captions and synthetic on-screen text with temporary English Tesseract worked. Missing tools and English data yielded setup guidance. Actual YouTube retrieval, packaged Windows and macOS remain unverified. Optional tools remain external.
