@@ -53,6 +53,39 @@ describe('voiceNavigationCues', () => {
     )
   })
 
+  it('waits for complete chapter commands and disambiguates partials before deduplication', () => {
+    for (const [text, intent] of [
+      ['chapter 5', { type: 'jump_to_chapter', chapter: 5 }],
+      ['turn to chapter twenty three', { type: 'jump_to_chapter', chapter: 23 }],
+      ['previous chapter', { type: 'prev_chapter' }],
+      ['next chapter', { type: 'next_chapter' }],
+      ['go back to the previous scripture', { type: 'prev_scripture' }],
+      ['let’s have this in the ASV', { type: 'switch_translation', targetTranslationQuery: 'asv' }],
+      ['go back to the previous version', { type: 'prev_translation' }]
+    ] as const) {
+      const guard = new VoiceNavigationCueGuard()
+      const ctx = { ...baseCtx, precedingSpeechGapMs: 900, utteranceId: 'command' }
+      const prefix = text.startsWith('go back') ? 'go back' : text.split(' ')[0]!
+      expect(guard.evaluate(prefix, { ...ctx, isEndpointOrFinal: false })).toBeNull()
+      expect(guard.evaluate(text, { ...ctx, isEndpointOrFinal: true })?.intent).toEqual(intent)
+      expect(guard.evaluate(text, { ...ctx, nowMs: 5000 })).toBeNull()
+    }
+    for (const text of [
+      'chapter 151',
+      'chapter 0',
+      'next chapter of your life',
+      'chapter five verse three',
+      'Ephesians chapter five',
+      'our previous scripture is important',
+      'next chapter in the book'
+    ]) {
+      expect(detectVoiceNavigationCue(text, baseCtx)).toBeNull()
+    }
+    expect(
+      detectVoiceNavigationCue('chapter twenty', { ...baseCtx, isEndpointOrFinal: false })
+    ).toBeNull()
+  })
+
   it('gates short cues on >= 600ms speech gap or recent live-verse reading', () => {
     expect(detectVoiceNavigationCue('next', { ...baseCtx, precedingSpeechGapMs: 300 })).toBeNull()
     expect(

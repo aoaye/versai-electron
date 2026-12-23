@@ -4,7 +4,7 @@ import {
 } from '../../../shared/liveSuggestions/passageHistory'
 import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
 import { buildScriptureSlidesFromCurrentSettings } from '../hooks/useAlignedScriptureSlides'
-import { applyDoubleClickSlideLive } from './goLiveSequences'
+import { replaceLiveScripture } from './goLiveSequences'
 import { useOutputStore } from '../stores/outputStore'
 import { usePresentationStore } from '../stores/presentationStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
@@ -120,29 +120,6 @@ export function isLiveNavigationStillValid(expectedSlideId: string): boolean {
   return true
 }
 
-/**
- * Build slides for a single fetched verse and present it live if the operator
- * has not navigated away, frozen, cleared, blacked out, or switched to a song.
- */
-export async function presentFetchedVerseIfValid(
-  fetched: FetchedScriptureVerse,
-  expectedSlideId: string
-): Promise<boolean> {
-  let nextSlides: ProjectSlide[]
-  try {
-    nextSlides = await buildScriptureSlidesFromCurrentSettings(
-      [fetched.verse],
-      fetched.referenceLabel
-    )
-  } catch {
-    return false
-  }
-  if (nextSlides.length === 0) return false
-  if (!isLiveNavigationStillValid(expectedSlideId)) return false
-  applyDoubleClickSlideLive(nextSlides, nextSlides[0]!.id, '')
-  return true
-}
-
 export async function fetchVersesRangeForTranslation(
   translationId: string,
   bookNumber: number,
@@ -156,6 +133,17 @@ export async function fetchVersesRangeForTranslation(
   try {
     const res = await api.getVersesByRange(translationId, bookNumber, chapter, verseStart, verseEnd)
     if (!res.success || !res.data || res.data.length === 0) return null
+    if (
+      res.data.length !== verseEnd - verseStart + 1 ||
+      res.data.some(
+        (v, i) =>
+          v.chapter !== chapter ||
+          v.bookNumber !== bookNumber ||
+          v.verse !== verseStart + i ||
+          v.translationId.toLowerCase() !== translationId.toLowerCase()
+      )
+    )
+      return null
     const first = res.data[0]!
     const last = res.data[res.data.length - 1]!
     const referenceLabel =
@@ -171,38 +159,19 @@ export async function fetchVersesRangeForTranslation(
   }
 }
 
-/**
- * Build slides for a fetched verse range using an explicit primary translation
- * override (VRS-361) and either take Live (`direct-live`) or stage to Preview
- * (`preview-live`) if the live navigation guard is still valid.
- */
 export async function presentFetchedVersesIfValid(
   fetched: FetchedScriptureRange,
-  expectedSlideId: string,
   primaryTranslationIdOverride: string,
-  mode: 'direct-live' | 'preview-live'
+  stillValid: () => boolean
 ): Promise<boolean> {
-  let nextSlides: ProjectSlide[]
   try {
-    nextSlides = await buildScriptureSlidesFromCurrentSettings(
+    const slides = await buildScriptureSlidesFromCurrentSettings(
       fetched.verses,
       fetched.referenceLabel,
       primaryTranslationIdOverride
     )
+    return slides.length > 0 && stillValid() && replaceLiveScripture(slides, slides[0]!.id)
   } catch {
     return false
   }
-  if (nextSlides.length === 0) return false
-  if (!isLiveNavigationStillValid(expectedSlideId)) return false
-  const currentMode =
-    useSettingsStore.getState().presentationMode === 'direct-live' ? 'direct-live' : 'preview-live'
-  if (mode === 'direct-live' && currentMode === 'direct-live') {
-    applyDoubleClickSlideLive(nextSlides, nextSlides[0]!.id, '')
-    return true
-  }
-  const presentation = usePresentationStore.getState()
-  presentation.setTransientPreviewSlides(nextSlides)
-  presentation.clearPreviewSource()
-  presentation.setActiveSlideId(nextSlides[0]!.id)
-  return true
 }

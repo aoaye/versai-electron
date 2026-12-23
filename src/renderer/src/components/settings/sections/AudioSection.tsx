@@ -601,6 +601,12 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           }}
           testId="voice-navigation-cues-toggle"
         />
+        {show('voice-navigation-cues') && (
+          <p className="text-xs text-text-secondary">
+            When enabled, spoken commands change live scripture even in Preview/Live mode. Try
+            “chapter five”, “previous scripture”, “show this in ASV” or “previous version”.
+          </p>
+        )}
       </SettingsGroup>
 
       <SettingsGroup

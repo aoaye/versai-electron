@@ -5,6 +5,10 @@ export type VoiceNavigationIntent =
   | { readonly type: 'next_verse' }
   | { readonly type: 'prev_verse' }
   | { readonly type: 'go_back' }
+  | { readonly type: 'prev_scripture' }
+  | { readonly type: 'prev_chapter' }
+  | { readonly type: 'next_chapter' }
+  | { readonly type: 'jump_to_chapter'; readonly chapter: number }
   | { readonly type: 'jump_to_verse'; readonly verse: number }
   | { readonly type: 'chapter_start' }
   | { readonly type: 'chapter_end' }
@@ -44,7 +48,7 @@ const TRAILING_PUNCT_RE = /[.,!?;:'"’”)\]]+$/g
 const CLAUSE_SPLIT_RE = /[.!?;]+/
 
 const NEGATIVE_TRAILING_RE =
-  /\b(?:next\s+verse|previous\s+verse|last\s+verse|first\s+verse|go\s+back|move\s+on|keep\s+going)\s+(?:of\s+the\s+(?:song|hymn|chorus)|week|sunday|month|year|time|to\s+(?:your|the\s+(?!(?:previous|prior|last)\s+(?:passage|version|translation)\b)|school|work|church|bed|home|egypt|israel|point)|in\s+|on\s+|with\s+|and\s+|that\s+|which\s+|we\s+|they\s+|he\s+|she\s+|i\s+)/i
+  /\b(?:next\s+verse|previous\s+verse|last\s+verse|first\s+verse|go\s+back|move\s+on|keep\s+going)\s+(?:of\s+the\s+(?:song|hymn|chorus)|week|sunday|month|year|time|to\s+(?:your|the\s+(?!(?:previous|prior|last)\s+(?:passage|scripture|chapter|version|translation)\b)|school|work|church|bed|home|egypt|israel|point)|in\s+|on\s+|with\s+|and\s+|that\s+|which\s+|we\s+|they\s+|he\s+|she\s+|i\s+)/i
 
 const EXPLICIT_BOOK_OR_CHAPTER_BEFORE_VERSE_RE =
   /\b(?:chapter\s+\d+|\d+\s*(?::|chapter)|(?:genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|solomon|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|matthew|mark|luke|john|acts|romans|corinthians|galatians|ephesians|philippians|colossians|thessalonians|timothy|titus|philemon|hebrews|james|peter|jude|revelations?)\s+\d+)\s*$/i
@@ -104,10 +108,48 @@ export function detectVoiceNavigationCue(
   const core = stripFillers(lastClause).toLowerCase()
   if (!core) return null
 
+  // Wait for disambiguation before the guard consumes the utterance.
+  if (
+    context.isEndpointOrFinal === false &&
+    /^(?:go back|next|.*(?:scripture|translation|version|chapter))$/.test(core)
+  )
+    return null
   const totalWords = wordCount(core)
 
   // --- Tier 1: Explicit multi-word cues ---
   if (totalWords <= MAX_EXPLICIT_WORDS) {
+    if (/^(?:(?:go back|back|return|go) to )?(?:the )?(?:previous|prior) scripture$/.test(core)) {
+      return {
+        intent: { type: 'prev_scripture' },
+        tier: 'explicit',
+        matchedPhrase: core,
+        label: 'Previous scripture'
+      }
+    }
+    const chapterCue =
+      /^(?:(?:go|turn|jump|skip|move|go back) to |read |show )?(?:the )?(?:(next|previous|prior) chapter|chapter (.+))$/.exec(
+        core
+      )
+    if (chapterCue) {
+      if (context.isEndpointOrFinal === false) return null
+      if (chapterCue[1]) {
+        const next = chapterCue[1] === 'next'
+        return {
+          intent: { type: next ? 'next_chapter' : 'prev_chapter' },
+          tier: 'explicit',
+          matchedPhrase: core,
+          label: next ? 'Next chapter' : 'Previous chapter'
+        }
+      }
+      const chapter = parseVerseNumberAfterKeyword(chapterCue[2]!, 0)
+      if (!chapter || chapter > 150) return null
+      return {
+        intent: { type: 'jump_to_chapter', chapter },
+        tier: 'explicit',
+        matchedPhrase: core,
+        label: `Chapter ${chapter}`
+      }
+    }
     // 1. Translation switching cues (check before go_back so "go back to the previous version" matches here).
     if (
       /^(?:(?:go\s+back|back|return|switch(?:\s+back)?)\s+to\s+)?(?:the\s+)?(?:previous|prior|last)\s+(?:version|translation)$/.test(
@@ -122,7 +164,7 @@ export function detectVoiceNavigationCue(
       }
     }
     const switchTranslationMatch =
-      /^(?:(?:see|show|read|open|view|put|display)\s+(?:that|this|it)\s+in|(?:switch|change|go)\s+(?:that\s+|this\s+|it\s+)?to|(?:read|show|open)\s+in)\s+(?:the\s+)?(.+)$/.exec(
+      /^(?:(?:have|see|show|read|open|view|put|display)\s+(?:that|this|it)\s+in|(?:switch|change|go)\s+(?:that\s+|this\s+|it\s+)?to|(?:read|show|open)\s+in)\s+(?:the\s+)?(.+)$/.exec(
         core
       )
     if (switchTranslationMatch) {

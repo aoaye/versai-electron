@@ -1,3 +1,5 @@
+import { createScripturePreviewSource } from '../../../shared/presentationSource'
+import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import { usePresentationStore } from '../stores/presentationStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
@@ -146,4 +148,34 @@ export function applyAgendaMediaLive(filePath: string, itemId: string): void {
     nextSlides: [],
     nextSlideId: ''
   })
+}
+
+// Voice navigation replaces only the live scripture. A queued background,
+// preview selection or source belongs to the operator's next take.
+export function replaceLiveScripture(slides: ProjectSlide[], slideId: string): boolean {
+  const slide = slides.find((s) => s.id === slideId)
+  if (!slide || !isScriptureSlide(slide)) return false
+  const source = createScripturePreviewSource(
+    slideId,
+    slide.scripture?.primary.reference || slideId,
+    slideId
+  )
+  usePresentationStore.setState({
+    liveSlides: slides,
+    liveSlideId: slideId,
+    lyricStep: 0,
+    previewLockedToLive: false,
+    liveTakenFrom: { takenFrom: source, takenAt: Date.now() }
+  })
+  usePresentationStore.getState().setupAutoAdvance()
+  useServiceFlowStore.getState().setLiveId('')
+  syncLiveOutputText(slide.text)
+  recordLiveTransition({
+    action: 'take',
+    source,
+    nextLiveId: '',
+    nextSlides: slides,
+    nextSlideId: slideId
+  })
+  return true
 }

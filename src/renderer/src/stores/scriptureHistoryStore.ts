@@ -9,7 +9,7 @@ import {
   type PassageHistoryEntry,
   type PassageHistoryState
 } from '../../../shared/liveSuggestions/passageHistory'
-import { applyDoubleClickSlideLive } from '../live/goLiveSequences'
+import { applyDoubleClickSlideLive, replaceLiveScripture } from '../live/goLiveSequences'
 import { useOutputStore } from './outputStore'
 import { usePresentationStore } from './presentationStore'
 import { useSettingsStore } from './settingsStore'
@@ -33,7 +33,7 @@ export interface ScriptureHistoryStoreState {
     liveSlideId: string | null
   ) => void
   /** Restore the previous scripture passage (direct-live when unfrozen, else Preview). */
-  goBackToPreviousPassage: () => PassageHistoryEntry | null
+  goBackToPreviousPassage: (source?: 'voice') => PassageHistoryEntry | null
   reset: () => void
 }
 
@@ -115,10 +115,10 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
     })
   },
 
-  goBackToPreviousPassage: () => {
+  goBackToPreviousPassage: (source) => {
     const { history, currentLiveChapterId } = get()
     const sendsLive =
-      useSettingsStore.getState().presentationMode === 'direct-live' &&
+      (source === 'voice' || useSettingsStore.getState().presentationMode === 'direct-live') &&
       !useOutputStore.getState().isFrozen
 
     if (sendsLive) {
@@ -134,7 +134,8 @@ export const useScriptureHistoryStore = create<ScriptureHistoryStoreState>((set,
       })
       suppressRecord = true
       try {
-        applyDoubleClickSlideLive([...target.slides], target.activeSlideId, '')
+        if (source === 'voice') replaceLiveScripture([...target.slides], target.activeSlideId)
+        else applyDoubleClickSlideLive([...target.slides], target.activeSlideId, '')
       } finally {
         suppressRecord = false
       }
