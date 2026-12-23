@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
 import { Recovery } from './components/workspace/Recovery'
+import { usePublicControls } from './components/workspace/publicControls'
 import { Production } from './components/workspace/Production'
 import { VolunteerGuide } from './components/workspace/VolunteerGuide'
 import { RunningOrder } from './components/workspace/RunningOrder'
@@ -268,7 +269,6 @@ function App(): React.JSX.Element {
       .then(setHeld)
       .catch(() => setHeld(true))
   }, [])
-  const [production, setProduction] = useState(false)
   const [guide, setGuide] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [focusSongAction, setFocusSongAction] = useState<SongAction | 'search' | null>(null)
@@ -2376,6 +2376,10 @@ function App(): React.JSX.Element {
 
   function navigateHelp(action: HelpAction): void {
     setHelpOpen(false)
+    if (action === 'camera' || action === 'notices') {
+      usePublicControls.getState().open(action)
+      return
+    }
     const page = helpSettings.find((id) => id === action)
     if (page) {
       setSettingsSection(page)
@@ -2427,7 +2431,7 @@ function App(): React.JSX.Element {
             }}
           />
         )}
-        {production && <Production close={() => setProduction(false)} />}
+        <Production />
         {guide && <VolunteerGuide close={() => setGuide(false)} />}
         {helpOpen && (
           <OperatorHelp
@@ -2445,7 +2449,7 @@ function App(): React.JSX.Element {
           onNewDeck={handleNewDeckAction}
           onSongAction={runSongAction}
           onRecovery={() => showRecovery(true)}
-          onProduction={() => setProduction(true)}
+          onProduction={usePublicControls.getState().open}
           onGuide={() => setGuide(true)}
           onOpenHelp={() => setHelpOpen(true)}
           projectName={projectName}

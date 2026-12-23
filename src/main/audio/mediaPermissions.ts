@@ -57,6 +57,11 @@ export function decideMediaPermissionCheck(input: {
  * windows, and any permission this policy does not explicitly allow are denied.
  */
 export function installMediaPermissionHandler(): void {
+  // Chromium hides camera names and IDs until this operator document has
+  // approved video preview. Every capture request still goes through the dialog.
+  let approved: Electron.WebFrameMain | null = null
+  const tracked = new WeakSet<WebContents>()
+  let navigation = 0
   session.defaultSession.setPermissionRequestHandler(
     (webContents, permission, callback, details) => {
       const types = mediaTypesOf(details)
@@ -68,6 +73,21 @@ export function installMediaPermissionHandler(): void {
         isOperatorWindow(webContents) &&
         details.requestingUrl === webContents.getURL()
       ) {
+        if (!tracked.has(webContents)) {
+          tracked.add(webContents)
+          const revoke = (): void => {
+            approved = null
+            navigation++
+          }
+          webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+            if (isMainFrame && !isSameDocument) revoke()
+          })
+          webContents.on('render-process-gone', revoke)
+          webContents.on('destroyed', revoke)
+        }
+        const generation = navigation
+        const frame = webContents.mainFrame
+        const url = webContents.getURL()
         void dialog
           .showMessageBox(getMainWindow()!, {
             type: 'question',
@@ -78,13 +98,17 @@ export function installMediaPermissionHandler(): void {
             cancelId: 0
           })
           .then(
-            ({ response }) =>
-              callback(
+            ({ response }) => {
+              const allow =
+                generation === navigation &&
                 response === 1 &&
-                  !webContents.isDestroyed() &&
-                  isOperatorWindow(webContents) &&
-                  details.requestingUrl === webContents.getURL()
-              ),
+                !webContents.isDestroyed() &&
+                isOperatorWindow(webContents) &&
+                webContents.mainFrame === frame &&
+                webContents.getURL() === url
+              if (allow) approved = frame
+              callback(allow)
+            },
             () => callback(false)
           )
         return
@@ -101,6 +125,18 @@ export function installMediaPermissionHandler(): void {
 
   session.defaultSession.setPermissionCheckHandler(
     (webContents, permission, _requestingOrigin, details) => {
+      if (
+        permission === 'media' &&
+        details.mediaType === 'video' &&
+        approved &&
+        webContents &&
+        isOperatorWindow(webContents) &&
+        !webContents.isDestroyed() &&
+        details.isMainFrame &&
+        details.requestingUrl === webContents.getURL() &&
+        webContents.mainFrame === approved
+      )
+        return true
       return decideMediaPermissionCheck({
         isOperator: Boolean(webContents && isOperatorWindow(webContents)),
         permission,

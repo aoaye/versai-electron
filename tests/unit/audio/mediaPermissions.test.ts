@@ -1,4 +1,5 @@
-import { session } from 'electron'
+import { EventEmitter } from 'node:events'
+import { session, dialog } from 'electron'
 import {
   decideMediaPermissionCheck,
   decideMediaPermissionRequest,
@@ -7,6 +8,7 @@ import {
 import { getMainWindow } from '../../../src/main/windowManager'
 
 jest.mock('electron', () => ({
+  dialog: { showMessageBox: jest.fn() },
   session: {
     defaultSession: {
       setPermissionRequestHandler: jest.fn(),
@@ -142,4 +144,43 @@ describe('media permission policy', () => {
     expect(checkHandler(operator, 'notifications', '', {})).toBe(false)
     expect(checkHandler(output, 'media', '', { mediaType: 'audio' })).toBe(false)
   })
+})
+
+it('only exposes camera labels to the approving main document and rejects grants across reload', async () => {
+  const url = 'file:///operator/index.html'
+  const operator = Object.assign(new EventEmitter(), {
+    id: 1,
+    isDestroyed: () => false,
+    mainFrame: {},
+    getURL: () => url
+  })
+  getMainWindowMock.mockReturnValue({ isDestroyed: () => false, webContents: operator })
+  installMediaPermissionHandler()
+  const request = (session.defaultSession.setPermissionRequestHandler as jest.Mock).mock.calls.at(
+    -1
+  )[0]
+  const check = (session.defaultSession.setPermissionCheckHandler as jest.Mock).mock.calls.at(-1)[0]
+  const details = {
+    mediaType: 'video',
+    mediaTypes: ['video'],
+    isMainFrame: true,
+    requestingUrl: url
+  }
+  const dialogMock = dialog.showMessageBox as jest.Mock
+  dialogMock.mockResolvedValue({ response: 1 })
+  const callback = jest.fn()
+  expect(check(operator, 'media', '', details)).toBe(false)
+  request(operator, 'media', callback, details)
+  await Promise.resolve()
+  expect(callback).toHaveBeenLastCalledWith(true)
+  expect(check(operator, 'media', '', details)).toBe(true)
+  expect(check(operator, 'media', '', { ...details, isMainFrame: false })).toBe(false)
+  expect(check(operator, 'media', '', { ...details, requestingUrl: 'file:///other' })).toBe(false)
+  expect(check({ id: 2 }, 'media', '', details)).toBe(false)
+  request(operator, 'media', callback, details)
+  operator.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+  await Promise.resolve()
+  expect(callback).toHaveBeenLastCalledWith(false)
+  expect(check(operator, 'media', '', details)).toBe(false)
+  expect(dialogMock).toHaveBeenCalledTimes(2)
 })

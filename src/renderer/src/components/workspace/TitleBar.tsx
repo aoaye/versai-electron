@@ -43,7 +43,7 @@ interface TitleBarProps {
   workspaceMenu?: React.ReactNode
   onSongAction: (action: SongAction) => void
   onRecovery?: () => void
-  onProduction?: () => void
+  onProduction?: (tool: import('./publicControls').PublicTool) => void
   onGuide?: () => void
   onOpenHelp: () => void
   onOpenSettings: () => void
@@ -208,10 +208,16 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       }
     },
     {
-      id: 'production',
-      label: 'Camera and notices',
+      id: 'camera',
+      label: 'Camera',
       disabled: !onProduction,
-      onClick: () => onProduction?.()
+      onClick: () => onProduction?.('camera')
+    },
+    {
+      id: 'notices',
+      label: 'Notices',
+      disabled: !onProduction,
+      onClick: () => onProduction?.('notices')
     },
     {
       id: 'themes',

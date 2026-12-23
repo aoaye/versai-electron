@@ -1,5 +1,5 @@
 {
-  "edition": "1.4",
+  "edition": "1.5",
   "topics": [
     {
       "id": "new-song",
@@ -373,6 +373,34 @@
       ],
       "action": "shortcuts",
       "actionLabel": "Open Shortcuts"
+    },
+    {
+      "id": "camera",
+      "title": "Preview and send a camera",
+      "contexts": ["output-preview"],
+      "keywords": ["camera", "webcam", "input", "video", "picture in picture"],
+      "path": "Output Preview › Outputs › Camera",
+      "steps": [
+        "Open Camera under Outputs. In a compact workspace or with the monitor hidden, choose Edit › Camera. Choose Audience or Stream and check that output is open.",
+        "Select Camera input and choose Preview camera. Approve video access. If only System default appears, preview first to reveal available inputs. Switching input stops preview. Preview the new picture before sending.",
+        "Choose Picture in picture or Full frame, then Send camera. Verify the destination window itself. Clear camera returns to private preview. Stop camera also releases the device. Neither action clears a notice.",
+        "Minimise keeps the camera running. After interruption or a destination change, check the preview and send again."
+      ],
+      "action": "camera",
+      "actionLabel": "Open Camera"
+    },
+    {
+      "id": "notices",
+      "title": "Show a timed public notice",
+      "contexts": ["output-preview"],
+      "keywords": ["notice", "announcement", "message", "public"],
+      "path": "Output Preview › Outputs › Notices",
+      "steps": [
+        "Choose Notices under Outputs or Edit › Notices. Select Audience or Stream. Camera and notice share the same destination.",
+        "Enter the message and duration. Choose Send notice and check the destination. Clear notice removes it early and leaves camera video running."
+      ],
+      "action": "notices",
+      "actionLabel": "Open Notices"
     },
     {
       "id": "outputs",

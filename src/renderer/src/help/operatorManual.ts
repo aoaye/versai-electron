@@ -17,6 +17,8 @@ export type HelpAction =
   | 'songs'
   | 'scriptures'
   | 'media-browser'
+  | 'camera'
+  | 'notices'
   | 'output-preview'
   | 'live-transcript'
 export const songActions = {
@@ -32,6 +34,8 @@ const actions: readonly HelpAction[] = [
   'songs',
   'scriptures',
   'media-browser',
+  'camera',
+  'notices',
   'output-preview',
   'live-transcript'
 ]
