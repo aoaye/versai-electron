@@ -31,3 +31,7 @@ Both reviewers reproduced a shifted chord after punctuation insertion at 926359f
 ## Implementation review 7 — CHANGES_REQUIRED
 
 Both reviewers found punctuation could move chords across otherwise distinct verses at 25cc9bfd. Build, typecheck, lint, 78 focused tests, 3 desktop workflows and 3,706 unit tests passed (one skipped). Replace global text matching with matched-section destinations. Guard ambiguous moves, test punctuation swaps in a single verse and across two verses and ignore blank multi-timestamp LRC rows.
+
+## Implementation review 8 — CHANGES_REQUIRED
+
+Both independent reviewers at cd08e5d8 reproduced cue swaps on changing an earlier chorus while appending a new one. Build, typecheck, lint, 80 focused tests, 3 desktop workflows and 3,708 unit tests passed (one skipped). Reserve exact aligned repeats within normalized groups independently of unrelated insertions. Use shared lines for unambiguous wording edits and test insertions before, between and after chorus repeats.

@@ -794,3 +794,55 @@ it.each(['Verse 2\n', ''])(
     expect(result.doc.structure.chords[0].lineId).toBe(result.doc.structure.lines[1].id)
   }
 )
+
+it.each(['Today!', 'Tomorrow'])(
+  'preserves parts when appending a chorus while editing a shared repeat to %s',
+  (word) => {
+    let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nLight\nToday\nChorus\nLight\nToday'
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: doc.structure.lines[0].id,
+      sourceToken: 'G',
+      chordId: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+    }).doc
+    doc.structure.occurrences.forEach((o, i) => {
+      o.performance = { cue: String(i) }
+    })
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nLight\n' + word + '\nChorus\nLight\nToday\nChorus\nNew'
+    })
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual([
+      '0',
+      '1',
+      undefined
+    ])
+    expect(result.doc.structure.chords.map((c) => c.lineId)).toEqual(
+      result.doc.structure.lines.filter((l) => l.displayText === 'Light').map((l) => l.id)
+    )
+  }
+)
+
+it.each([0, 1, 2])('keeps normalized repeats aligned across unrelated insertion at %i', (index) => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nChorus\nLight'
+  }).doc
+  doc.structure.occurrences.forEach((o, i) => {
+    o.performance = { cue: String(i) }
+  })
+  const words = ['Light!', 'Light']
+  words.splice(index, 0, 'New')
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: words.map((word) => 'Chorus\n' + word).join('\n')
+  })
+  const cues: (string | undefined)[] = ['0', '1']
+  cues.splice(index, 0, undefined)
+  expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
+})
