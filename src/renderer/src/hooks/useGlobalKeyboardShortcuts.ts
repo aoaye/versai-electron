@@ -17,6 +17,7 @@ import {
   type KeyboardScopeHandlers,
   type KeyboardScopeId
 } from '../keyboard/scope'
+import { useOutputStore } from '../stores/outputStore'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { isDocumentPanelVisible } from '../workspace/documentPanelDock'
 import { routeDocumentCommand } from '../documents/commandRouter'
@@ -295,7 +296,12 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 
   if (matchShortcut(e, activeShortcuts.clear)) return handleClear()
   function handleClear(fromPublicControls = false): void {
-    if (!fromPublicControls && (isSearchFocused || searchQuery)) {
+    // Sending disables its button, which can return focus to the body.
+    // A previous search must not consume the next emergency clear.
+    const retainQuery =
+      (isClear || useOutputStore.getState().publicLayersActive) &&
+      document.activeElement !== searchInputRef.current
+    if (!fromPublicControls && !retainQuery && (isSearchFocused || searchQuery)) {
       setSearchQuery('')
       if (searchInputRef.current) {
         searchInputRef.current.blur()
