@@ -111,10 +111,6 @@ export function matchOccurrences(
     pairBy(key)
     pairBy(normalized)
     // Anchor wording changes to shared lines before positional fallback.
-    const shared = (source: Occurrence, target: Occurrence): boolean => {
-      const original = lines.get(source.definitionId)
-      return [...(lines.get(target.definitionId) ?? [])].some((value) => original?.has(value))
-    }
     const unmatched = targets.filter((t) => !matched.has(t))
     // Identical repeats form a single candidate even when every occurrence
     // was edited. Resolve whole runs before falling back to individual slots.
@@ -135,7 +131,10 @@ export function matchOccurrences(
     for (const target of unmatched) {
       const ids = new Set<string>()
       for (const line of lines.get(target.definitionId) ?? []) {
-        for (const id of byLine.get(line) ?? []) ids.add(id)
+        const candidates = byLine.get(line)
+        // A refrain shared by several verses says nothing about which verse
+        // is being edited. Only use lines unique to one original definition.
+        if (candidates?.size === 1) for (const id of candidates) ids.add(id)
       }
       if (ids.size !== 1) continue
       const [id] = ids
@@ -147,11 +146,8 @@ export function matchOccurrences(
       const run = runs.get(id)!
       if (run.length === rows.length) rows.forEach((row, i) => assign(row, run[i]))
     }
-    targets.forEach((target, i) => {
-      const source = sources[i]
-      if (!source || matched.has(target) || !remaining.has(source)) return
-      if (sources.length === targets.length || shared(source, target)) assign(target, source)
-    })
+    // No positional fallback for unrelated replacements. An unmatched
+    // annotated occurrence must reach the operator's conflict prompt.
   }
   // The text of identical source occurrences cannot distinguish their cues.
   // Once destinations are known, keep each shared definition in performance order.

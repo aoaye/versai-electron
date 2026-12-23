@@ -552,3 +552,38 @@ it('keeps a headings-only draft editable on both Apply and Save', async () => {
     expect(onSave).not.toHaveBeenCalled()
   }
 })
+
+it('explains a cancelled performance conflict without asking to move a nonexistent chord', async () => {
+  const lyrics = '[verse]\nNorth'
+  const song: SongWithTags = {
+    id: 's',
+    title: 'Test',
+    artist: null,
+    composer: null,
+    lyrics,
+    verseArrangement: null,
+    isFavorite: false,
+    usageCount: 0,
+    lastUsedAt: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    tags: []
+  }
+  const data = buildPersistedStructureFromLyrics({ songId: song.id, lyrics })
+  data.occurrences[0].performance = { cue: 'Hold' }
+  installBaseMockApi({ getStructure: jest.fn().mockResolvedValue({ success: true, data }) })
+  const prompt = jest.spyOn(window, 'confirm').mockReturnValue(false)
+  try {
+    render(<SongEditor song={song} onSave={jest.fn()} onCancel={jest.fn()} />)
+    const field = await screen.findByLabelText('Bulk lyrics paste field')
+    await waitFor(() => expect(field).toHaveValue(lyrics))
+    fireEvent.change(field, { target: { value: '[chorus]\nAnother song' } })
+    fireEvent.click(screen.getByText('Apply lyrics'))
+    expect(prompt).toHaveBeenCalledWith(expect.stringContaining('section cues'))
+    expect(screen.getByText(/Review section cues/)).toBeTruthy()
+    expect(screen.queryByText(/relocate the chord/)).toBeNull()
+    expect(field).toHaveValue('[chorus]\nAnother song')
+  } finally {
+    prompt.mockRestore()
+  }
+})

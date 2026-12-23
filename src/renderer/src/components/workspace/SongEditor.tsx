@@ -755,8 +755,10 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
                     role="status"
                   >
-                    Edit conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}. Remove
-                    or relocate the chord before deleting that lyric span.
+                    Edit conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.{' '}
+                    {history.lastConflicts.some((c) => c.kind === 'performance_conflict')
+                      ? 'Review section cues and musical settings before applying.'
+                      : 'Remove or relocate the chord before deleting that lyric span.'}
                   </div>
                 ) : null}
 

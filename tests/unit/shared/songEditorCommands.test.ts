@@ -921,3 +921,27 @@ it.each([0, 1, 2])('aligns all edited repeats across unrelated insertion at %i',
     expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
   }
 })
+
+it('uses distinct lines to match edited verses with a common refrain after reordering', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nLight\nVerse 2\nSouth\nLight'
+  }).doc
+  doc.structure.occurrences[0].performance = { cue: 'North' }
+  doc.structure.occurrences[1].performance = { cue: 'South' }
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nSouth\nLight\nWind\nVerse 2\nNorth\nLight\nWind'
+  })
+  expect(result.conflicts).toEqual([])
+  expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual([
+    'South',
+    'North'
+  ])
+  const ambiguous = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nEast\nLight\nVerse 2\nWest\nLight'
+  })
+  expect(ambiguous.conflicts[0].kind).toBe('performance_conflict')
+  expect(ambiguous.doc.structure).toEqual(doc.structure)
+})

@@ -43,3 +43,7 @@ At 6b5cdb44 the two independent reviews identified cue ordering across simultane
 ## Implementation review 10 — CHANGES_REQUIRED
 
 Both independent reviewers at 6664762c reproduced missing or swapped performance cues after changing both repeated choruses and inserting another section. Typecheck, lint, build, 90 focused tests, 3 desktop workflows and 3,718 unit tests passed (one skipped). Match related runs of identical occurrences in performance order. Add an explicit operator decision when a bulk edit would drop performance settings and cover both simultaneous edits and intentional removal.
+
+## Implementation review 11 — CHANGES_REQUIRED
+
+Both independent reviewers at 5ae3cc5d identified incorrect cue assignments after edited verses with a common refrain were reordered. Typecheck, lint, build, 93 focused tests and 3,721 unit tests passed (one skipped). The X11 caption test timed out at 30 seconds, both paste routes passed. Remove positional guesses for unrelated sections. Match on distinguishing lines and request confirmation on ambiguous settings. Correct and test cue-only cancellation guidance. Repeat all desktop workflows without increasing the timeout.
