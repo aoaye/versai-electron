@@ -378,8 +378,7 @@ export function parseEmbeddedSpokenReferences(
   }
 
   const words = normalized.split(/\s+/).filter(Boolean)
-  const results: ParsedReference[] = []
-  const seen = new Set<string>()
+  const results = new Map<string, ParsedReference>()
 
   for (let startIdx = 0; startIdx < words.length; startIdx += 1) {
     const candidate = words.slice(startIdx).join(' ')
@@ -401,18 +400,15 @@ export function parseEmbeddedSpokenReferences(
     const ids = canonicalIdsFor(parsed, extracted.book.bookId, true)
     if (ids.length === 0) continue
 
-    const key = ids.join(',')
-    if (!seen.has(key)) {
-      seen.add(key)
-      results.push({
-        segments: parsed,
-        canonicalIds: ids,
-        bookId: extracted.book.bookId ?? null
-      })
-    }
+    const key = (parsed.some((segment) => segment.start == null) ? 'chapter:' : '') + ids.join(',')
+    // A matched numbered book owns its whole name. Do not scan "John" a
+    // second time inside "1 John". Repeated mentions retain their latest order.
+    startIdx += extracted.bookWordCount - 1
+    results.delete(key)
+    results.set(key, { segments: parsed, canonicalIds: ids, bookId: extracted.book.bookId ?? null })
   }
 
-  return results
+  return [...results.values()]
 }
 
 /** Try typed grammar first, then spoken English. Prefer spoken `malformed` over a false typed `unknown_book`. */

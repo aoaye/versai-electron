@@ -323,6 +323,28 @@ describe('UtteranceAssembler', () => {
     expect(trigger!.subQueries?.some((q) => q.includes('Romans 8:28'))).toBe(true)
   })
 
+  it.each([
+    ['John chapter 3 verse 16 then Romans 8', 'Romans 8'],
+    ['First Thessalonians five', 'First Thessalonians five'],
+    ['First Peter 3', 'First Peter 3'],
+    ['First John 3', 'First John 3'],
+    ['Psalm twenty three', 'Psalm twenty three'],
+    ['a very long sentence '.repeat(60) + 'Romans 8', 'Romans 8']
+  ])('binds a verse continuation to the last bounded chapter in %s', (first, expected) => {
+    let now = 1000
+    const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+    assembler.ingest({
+      ...snapshotWithCommitted(first, '', { previousCommitted: '', committedText: first }),
+      policyId: 'streaming-direct'
+    })
+    now += 1200
+    const trigger = assembler.ingest({
+      ...snapshotWithCommitted(first, 'verse 5'),
+      policyId: 'streaming-direct'
+    })
+    expect(trigger?.subQueries?.[0]).toBe(expected + ' verse 5')
+  })
+
   it('retains throttled streaming-direct finals and anchors orphan verse continuations (VRS-356)', () => {
     let now = 1000
     const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })

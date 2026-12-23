@@ -34,6 +34,21 @@ import { useSettingsStore } from './settingsStore'
 const assembler = new UtteranceAssembler()
 const tracker = new SuggestionTracker()
 
+export const CHAPTER_ONLY_DEBOUNCE_MS = 3000
+interface PendingChapter {
+  candidate: RetrievalCandidate
+  deadline: number
+  translationId: string
+  timer?: ReturnType<typeof setTimeout>
+}
+
+let chapter: PendingChapter | undefined
+function invalidateSearch(keepDeadline = false): number {
+  if (chapter?.timer != null) clearTimeout(chapter.timer)
+  if (!keepDeadline) chapter = undefined
+  return ++searchGeneration
+}
+
 let searchGeneration = 0
 let semanticStatusGeneration = 0
 let answeredPartial: { origin: number; query: string; atMs: number } | null = null
@@ -96,15 +111,17 @@ function mergeSubQueryCandidates(
   return incoming.score > existing.score ? incoming : existing
 }
 
-async function runLiveSearch(
-  trigger: SearchTrigger,
-  generation: number
-): Promise<{
+interface LiveSearchResult {
   hydratedCards: HydratedSuggestion[]
   error: string | null
   referenceResolvedIds: ReadonlySet<string>
   diagnosticsPatch: Partial<LiveSuggestionDiagnosticsSnapshot>
-}> {
+}
+async function runLiveSearch(
+  trigger: SearchTrigger,
+  generation: number,
+  publish: (result: LiveSearchResult) => void
+): Promise<LiveSearchResult | null> {
   const settings = useSettingsStore.getState()
   const translationId = settings.primaryTranslationId
   const referenceResolvedIds = new Set<string>()
@@ -123,6 +140,9 @@ async function runLiveSearch(
   const queries = trigger.subQueries?.length ? trigger.subQueries : [trigger.queryText]
   const mergedById = new Map<string, RetrievalCandidate>()
   const mergedOrder: string[] = []
+  const inferred = new Set<string>()
+  const explicit = new Set<string>()
+  let lastReference: string | undefined
   let succeededCount = 0
   let lastErrorMessage: string | null = null
   let lastFusion: RetrievalFusionDebug | null = null
@@ -154,6 +174,12 @@ async function runLiveSearch(
       continue
     }
 
+    const fallbacks = res.data.chapterFallbackIds ?? []
+    if (!Array.isArray(fallbacks) || !fallbacks.every((id) => typeof id === 'string')) {
+      lastErrorMessage = 'Invalid chapter information.'
+      continue
+    }
+    const fallbackIds = new Set(fallbacks)
     succeededCount += 1
     if (res.data.fusionDebug) lastFusion = res.data.fusionDebug
     if (res.data.partial.semantic) combinedPartialSemantic = true
@@ -183,7 +209,11 @@ async function runLiveSearch(
 
     for (const candidate of res.data.candidates) {
       if (subOutcome === 'reference_resolved' || candidate.sources.includes('reference')) {
-        referenceResolvedIds.add(candidate.canonicalVerseId)
+        const id = candidate.canonicalVerseId
+        referenceResolvedIds.add(id)
+        lastReference = id
+        if (fallbackIds.has(id)) inferred.add(id)
+        else explicit.add(id)
       }
       const prev = mergedById.get(candidate.canonicalVerseId)
       if (!prev) {
@@ -199,6 +229,7 @@ async function runLiveSearch(
   }
 
   if (succeededCount === 0) {
+    chapter = undefined
     return {
       hydratedCards: [],
       error: lastErrorMessage ?? 'Live search failed.',
@@ -207,89 +238,153 @@ async function runLiveSearch(
     }
   }
 
-  const mergedCandidates = mergedOrder.map((id) => mergedById.get(id)!).slice(0, 50)
-
-  const hydrate = await window.api.bible.hydrateCanonicalRefs(
-    translationId,
-    mergedCandidates.map((candidate) => ({
-      canonicalVerseId: candidate.canonicalVerseId,
-      spanEndVerseId: candidate.spanEndVerseId,
-      score: candidate.score,
-      sources: candidate.sources
-    }))
+  const pending =
+    lastReference && inferred.has(lastReference) && !explicit.has(lastReference)
+      ? lastReference
+      : undefined
+  const mergedCandidates = mergedOrder
+    .filter((id) => !inferred.has(id) || explicit.has(id))
+    .map((id) => mergedById.get(id)!)
+    .slice(0, 50)
+  // Pause publication during newer IPC. A non-reference update keeps the
+  // original deadline, while a new citation replaces the outstanding one.
+  if (
+    chapter?.translationId !== translationId ||
+    (lastReference && chapter?.candidate.canonicalVerseId !== pending)
   )
-  if (generation !== searchGeneration) {
-    return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
-  }
-  if (!hydrate.success || !hydrate.data) {
-    return {
-      hydratedCards: [],
-      error: 'Could not hydrate live suggestion verses.',
-      referenceResolvedIds,
-      diagnosticsPatch: {}
+    chapter = undefined
+  if (pending && !chapter) {
+    chapter = {
+      candidate: mergedById.get(pending)!,
+      deadline: trigger.atMs + CHAPTER_ONLY_DEBOUNCE_MS,
+      translationId
     }
   }
-
-  const labels: Record<string, string> = {}
-  const snippets: Record<string, string> = {}
-  for (const ref of hydrate.data) {
-    labels[ref.canonicalVerseId] = formatRefLabel(ref)
-    snippets[ref.canonicalVerseId] = ref.text.slice(0, 160)
+  if (chapter) {
+    const waiting = chapter
+    const id = waiting.candidate.canonicalVerseId
+    waiting.timer = setTimeout(
+      () => {
+        if (generation !== searchGeneration || chapter !== waiting) return
+        if (useSettingsStore.getState().primaryTranslationId !== translationId) {
+          chapter = undefined
+          return
+        }
+        void hydrateCandidates([waiting.candidate], new Set([id]), 'reference_resolved')
+          .then((result) => {
+            if (generation !== searchGeneration || chapter !== waiting) return
+            chapter = undefined
+            publish(result)
+          })
+          .catch(() => {
+            if (generation !== searchGeneration || chapter !== waiting) return
+            chapter = undefined
+            publish({
+              hydratedCards: [],
+              error: 'Could not hydrate live suggestion verses.',
+              referenceResolvedIds,
+              diagnosticsPatch: {}
+            })
+          })
+      },
+      Math.max(0, waiting.deadline - Date.now())
+    )
+    const idx = mergedCandidates.findIndex((candidate) => candidate.canonicalVerseId === id)
+    if (idx !== -1) mergedCandidates.splice(idx, 1)
+    if (!mergedCandidates.length) return null
   }
+  return hydrateCandidates(mergedCandidates, referenceResolvedIds, combinedOutcome)
 
-  const ranked = tracker.ingest({
-    candidates: mergedCandidates,
-    referenceLabels: labels,
-    snippets,
-    rrfK: lastFusion?.rrfK,
-    queryContext: {
-      wordCount: trigger.window.queryWordCount,
-      triggerReason: trigger.reason
+  async function hydrateCandidates(
+    mergedCandidates: RetrievalCandidate[],
+    referenceResolvedIds: ReadonlySet<string>,
+    combinedOutcome: SemanticOutcome | undefined
+  ): Promise<LiveSearchResult> {
+    if (!translationId) throw Error('Missing translation')
+    const hydrate = await window.api.bible.hydrateCanonicalRefs(
+      translationId,
+      mergedCandidates.map((candidate) => ({
+        canonicalVerseId: candidate.canonicalVerseId,
+        spanEndVerseId: candidate.spanEndVerseId,
+        score: candidate.score,
+        sources: candidate.sources
+      }))
+    )
+    if (generation !== searchGeneration) {
+      return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
     }
-  })
+    if (translationId !== useSettingsStore.getState().primaryTranslationId) {
+      return { hydratedCards: [], error: null, referenceResolvedIds, diagnosticsPatch: {} }
+    }
+    if (!hydrate.success || !hydrate.data) {
+      return {
+        hydratedCards: [],
+        error: 'Could not hydrate live suggestion verses.',
+        referenceResolvedIds,
+        diagnosticsPatch: {}
+      }
+    }
 
-  const currentCandidateIds = new Set(mergedCandidates.map((c) => c.canonicalVerseId))
-  const hydratedCards: HydratedSuggestion[] = ranked
-    .filter((card) => currentCandidateIds.has(card.canonicalVerseId))
-    .map((card) => {
-      const ref = hydrate.data!.find((r) => r.canonicalVerseId === card.canonicalVerseId)
-      if (!ref) return null
-      return { ...card, hydrated: ref }
+    const labels: Record<string, string> = {}
+    const snippets: Record<string, string> = {}
+    for (const ref of hydrate.data) {
+      labels[ref.canonicalVerseId] = formatRefLabel(ref)
+      snippets[ref.canonicalVerseId] = ref.text.slice(0, 160)
+    }
+
+    const ranked = tracker.ingest({
+      candidates: mergedCandidates,
+      referenceLabels: labels,
+      snippets,
+      rrfK: lastFusion?.rrfK,
+      queryContext: {
+        wordCount: trigger.window.queryWordCount,
+        triggerReason: trigger.reason
+      }
     })
-    .filter((card): card is HydratedSuggestion => card != null)
 
-  const selectedCards =
-    trigger.subQueries && trigger.subQueries.length > 1
-      ? hydratedCards
-      : selectSuggestionGroup(hydratedCards)
-  const groupedCards: HydratedSuggestion[] = selectedCards.map((card, index) => ({
-    ...card,
-    cardState: 'current',
-    origin: 'live-detection',
-    groupId: trigger.id,
-    groupRole: index === 0 ? 'leader' : 'alternative'
-  }))
+    const currentCandidateIds = new Set(mergedCandidates.map((c) => c.canonicalVerseId))
+    const hydratedCards: HydratedSuggestion[] = ranked
+      .filter((card) => currentCandidateIds.has(card.canonicalVerseId))
+      .map((card) => {
+        const ref = hydrate.data!.find((r) => r.canonicalVerseId === card.canonicalVerseId)
+        if (!ref) return null
+        return { ...card, hydrated: ref }
+      })
+      .filter((card): card is HydratedSuggestion => card != null)
 
-  const first = groupedCards[0]
-  precedingPassage =
-    first && groupedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
-  return {
-    hydratedCards: groupedCards,
-    error: null,
-    referenceResolvedIds,
-    diagnosticsPatch: {
-      atMs: Date.now(),
-      lastSearchMs: Date.now(),
-      lastCandidateCount: mergedCandidates.length,
-      retrievalPartialSemantic: combinedPartialSemantic,
-      semanticOutcome: combinedOutcome,
-      lastFusion,
-      lastCandidates: mergedCandidates,
-      tracker: tracker.snapshot()
+    const selectedCards =
+      trigger.subQueries && trigger.subQueries.length > 1
+        ? hydratedCards
+        : selectSuggestionGroup(hydratedCards)
+    const groupedCards: HydratedSuggestion[] = selectedCards.map((card, index) => ({
+      ...card,
+      cardState: 'current',
+      origin: 'live-detection',
+      groupId: trigger.id,
+      groupRole: index === 0 ? 'leader' : 'alternative'
+    }))
+
+    const first = groupedCards[0]
+    precedingPassage =
+      first && groupedCards.length === 1 ? { id: first.canonicalVerseId, atMs: trigger.atMs } : null
+    return {
+      hydratedCards: groupedCards,
+      error: null,
+      referenceResolvedIds,
+      diagnosticsPatch: {
+        atMs: Date.now(),
+        lastSearchMs: Date.now(),
+        lastCandidateCount: mergedCandidates.length,
+        retrievalPartialSemantic: combinedPartialSemantic,
+        semanticOutcome: combinedOutcome,
+        lastFusion,
+        lastCandidates: mergedCandidates,
+        tracker: tracker.snapshot()
+      }
     }
   }
 }
-
 export const MAX_VISIBLE_CARDS = 3
 const MAX_RECENT_CARDS = 12
 export const DEFAULT_SUGGESTION_HOLD_MS = 10_000
@@ -565,7 +660,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       answeredPartial = null
       assembler.reset()
       tracker.reset()
-      searchGeneration += 1
+      invalidateSearch()
       semanticStatusGeneration += 1
       clearHoldExpiryTimer()
       dismissedCooldownUntilByRef.clear()
@@ -589,7 +684,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     answeredPartial = null
     assembler.reset()
     tracker.reset()
-    searchGeneration += 1
+    invalidateSearch()
     semanticStatusGeneration += 1
     clearHoldExpiryTimer()
     dismissedCooldownUntilByRef.clear()
@@ -817,6 +912,13 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   ingestSnapshot: (snapshot) => {
     if (!get().enabled) return
+    if (!snapshot.retrieval.committedText.trim() && !snapshot.display.provisionalTail.trim()) {
+      invalidateSearch()
+      assembler.reset()
+      answeredPartial = null
+      precedingPassage = null
+      return
+    }
     const trigger = assembler.ingest(snapshot)
     if (!trigger) return
 
@@ -842,9 +944,8 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       }
     }))
 
-    void (async () => {
-      const generation = ++searchGeneration
-      const result = await runLiveSearch(trigger, generation)
+    const generation = invalidateSearch(trigger.window.truncationReason !== 'revision_reset')
+    const publish = (result: LiveSearchResult): void => {
       if (generation !== searchGeneration) return
       if (result.error) {
         set({ lastError: result.error })
@@ -909,7 +1010,17 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       })
       const { cards, frozenRefId, expireHeldCards } = get()
       scheduleHoldExpiry(cards, frozenRefId, () => expireHeldCards())
-    })()
+    }
+    void runLiveSearch(trigger, generation, publish)
+      .then((result) => {
+        if (result) publish(result)
+      })
+      .catch(() => {
+        if (generation === searchGeneration) {
+          invalidateSearch()
+          set({ lastError: 'Live search failed.' })
+        }
+      })
   },
 
   acceptCard: async (card, onPreview, onAddToAgenda) => {
@@ -934,7 +1045,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       onAddToAgenda(resolved.title, resolved.slides)
     }
 
-    searchGeneration += 1
+    invalidateSearch()
     get().reanchor()
     set((state) => {
       if (card.cardState === 'past') {

@@ -94,6 +94,12 @@ export class TranscriptionHost {
   private unpcm: (() => void) | null = null
   private unevents: (() => void) | null = null
   private capturePaused = false
+  private readonly pauseListeners = new Set<() => void>()
+  onCapturePaused(listener: () => void): () => void {
+    this.pauseListeners.add(listener)
+    return () => this.pauseListeners.delete(listener)
+  }
+
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
   private readonly statusListeners = new Set<(status: TranscriptionStatus) => void>()
   private readonly options: TranscriptionHostOptions
@@ -144,6 +150,7 @@ export class TranscriptionHost {
     if (paused) {
       this.resetSession()
       getTranscriptStabilizer().reset()
+      for (const listener of this.pauseListeners) listener()
     }
   }
 
@@ -255,6 +262,8 @@ export class TranscriptionHost {
   }
 
   private emitHypothesis(hypothesis: TranscriptionHypothesis): void {
+    // Utility results queued before reset can arrive while worship owns the input.
+    if (this.capturePaused) return
     for (const listener of this.listeners) {
       listener(hypothesis)
     }

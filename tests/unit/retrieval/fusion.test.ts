@@ -1,3 +1,4 @@
+import { getCanonicalVerse } from '../../../src/db/repositories/canonRepository'
 import {
   parseEmbeddedScriptureReferences,
   parseScriptureReferenceQuery
@@ -88,6 +89,58 @@ describe('fusion', () => {
     expect(result.candidates[0]?.sources).toEqual(
       expect.arrayContaining(['reference', 'lexical', 'semantic'])
     )
+  })
+
+  it('marks only inferred live chapter starts with the installed alias parser', async () => {
+    createTestDatabase({ seedCanonical: true })
+    try {
+      const engine = createRetrievalEngine({
+        profileFor: () => V1_LIVE_RETRIEVAL_PROFILE,
+        parse: parseScriptureReferenceQuery,
+        parseEmbedded: parseEmbeddedScriptureReferences,
+        lexicalSearch: () => [],
+        semanticSearch: async () => [],
+        getOrdinal: (id) => getCanonicalVerse(id)?.ordinal ?? null
+      })
+      const repeated = await engine.search({
+        surface: 'live',
+        query: 'Psalm 23 then Romans 8 then Psalm 23'
+      })
+      expect(repeated.candidates.map((c) => c.canonicalVerseId)).toEqual(['ROM.8.1', 'PSA.23.1'])
+      const across = await engine.search({ surface: 'live', query: 'John 2:25 then John 3' })
+      expect(across.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+        ['JHN.2.25', 'JHN.2.25'],
+        ['JHN.3.1', 'JHN.3.1']
+      ])
+      expect(across.chapterFallbackIds).toEqual(['JHN.3.1'])
+      const adjacent = await engine.search({ surface: 'live', query: 'John 3 then John 3 verse 2' })
+      expect(adjacent.candidates.map((c) => [c.canonicalVerseId, c.spanEndVerseId])).toEqual([
+        ['JHN.3.2', 'JHN.3.2']
+      ])
+      expect(adjacent.chapterFallbackIds).toBeUndefined()
+      const mixed = await engine.search({ surface: 'live', query: 'John 99 then Psalm 23' })
+      expect(mixed.chapterFallbackIds).toContain('PSA.23.1')
+      expect(mixed.candidates.some((c) => c.canonicalVerseId === 'PSA.23.1')).toBe(true)
+      for (const [query, id] of [
+        ['Psalm 23', 'PSA.23.1'],
+        ['John 3', 'JHN.3.1'],
+        ['John three', 'JHN.3.1'],
+        ['1 John 3', '1JN.3.1'],
+        ['Turn to John chapter three', 'JHN.3.1']
+      ]) {
+        expect((await engine.search({ surface: 'live', query })).chapterFallbackIds).toEqual([id])
+        expect(
+          (await engine.search({ surface: 'manual', query })).chapterFallbackIds
+        ).toBeUndefined()
+      }
+      for (const query of ['John 3:1', 'John chapter three verse one', 'Jude 1', 'John 3:1-3']) {
+        const result = await engine.search({ surface: 'live', query })
+        expect(result.candidates).not.toHaveLength(0)
+        expect(result.chapterFallbackIds).toBeUndefined()
+      }
+    } finally {
+      closeActiveTestDatabase()
+    }
   })
 
   it('keeps multiple named references in speech distinct with the installed alias parser', async () => {

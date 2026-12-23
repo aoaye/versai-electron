@@ -1,3 +1,5 @@
+import { parseEnglishNumberAt } from '../spokenNumbers'
+import { DEFAULT_BOOK_NAMES } from '../englishBookNames'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import { segmentSentences } from '../textSegmenter'
 import {
@@ -66,8 +68,16 @@ function countWords(text: string): number {
 const SPOKEN_NUMBER_WORDS =
   'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty'
 
+const ordinalPrefixes = ['', '(?:1|first|1st|i)', '(?:2|second|2nd|ii)', '(?:3|third|3rd|iii)']
+const BOOK_PATTERN = [...DEFAULT_BOOK_NAMES, 'Psalm']
+  .map((name) => name.replace(/^([123]) /, (_, n: string) => ordinalPrefixes[Number(n)] + ' '))
+  .join('|')
+  .replaceAll(' ', '\\s+')
+const CHAPTER_PATTERN = `\\b(?:${BOOK_PATTERN})\\s+(?:(?:chapter|ch\\.?)\\s+)?(?:\\d+|${SPOKEN_NUMBER_WORDS}|sixty|seventy|eighty|ninety)\\b`
 const PROVISIONAL_REFERENCE_CUE_RE = new RegExp(
-  `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
+  CHAPTER_PATTERN +
+    '|' +
+    `\\b(?:chapter|chapters|ch\\.?|verse|verses|vs?\\.?)\\s+(?:\\d+|${SPOKEN_NUMBER_WORDS})|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{2,}\\.?\\s+(?:\\d+\\s*:\\s*\\d+|\\d+\\s+\\d+|\\d{2,4}\\b)|` +
     `\\b(?:[1-3]\\s+|first\\s+|second\\s+|third\\s+)?[a-z]{3,}\\s+(?:${SPOKEN_NUMBER_WORDS})\\s+(?:${SPOKEN_NUMBER_WORDS})\\b`,
   'i'
@@ -86,19 +96,26 @@ function extractTrailingBookChapterPrefix(priorCommitted: string): string | null
       .map((s) => s.segment.trim())
       .filter(Boolean)
   )
-  const lastSentence = (sentences[sentences.length - 1] ?? trimmed)
-    .trim()
-    .replace(/[.!?;,]+$/, '')
-    .trim()
-  if (!PROVISIONAL_REFERENCE_CUE_RE.test(lastSentence)) return null
-  let stripped = lastSentence
-    .replace(/\s*(?:,?\s*(?:and\s+)?(?:verse|verses|vs?\.?)\s+.*)$/i, '')
-    .trim()
-  const lastColonIdx = stripped.search(/:\s*\d+(?!.*:\s*\d+)/)
-  if (lastColonIdx !== -1) {
-    stripped = stripped.slice(0, lastColonIdx).trim()
+  const lastSentence = (sentences.at(-1) ?? trimmed).replace(/[.!?;,]+$/, '').trim()
+  // Keep the most recent book, even when ASR supplied no punctuation between
+  // references. Never attach the entire preceding utterance to an orphan verse.
+  const matches = [...lastSentence.matchAll(new RegExp(CHAPTER_PATTERN, 'gi'))]
+  const last = matches.at(-1)
+  if (last) {
+    const numberStart = last.index! + last[0].search(/[a-z0-9]+$/i)
+    const words = lastSentence.slice(numberStart).split(/[\s:;,.!?]+/, 5)
+    const number = parseEnglishNumberAt(words, 0)
+    if (!number) return null
+    return last[0].slice(0, numberStart - last.index!) + words.slice(0, number.consumed).join(' ')
   }
-  return stripped || null
+  // Abbreviated or local book aliases are resolved by the main-process parser.
+  return (
+    lastSentence
+      .match(
+        /(?:^|\s)((?:[123]\s+)?[\p{L}]+\.?\s+(?:(?:chapter|ch\.?)\s+)?\d+)\b(?!.*\s[\p{L}]+\s+\d+\b)/iu
+      )?.[1]
+      ?.trim() ?? null
+  )
 }
 
 /**
@@ -275,7 +292,11 @@ export class UtteranceAssembler {
     this.queryOriginCommittedLength = nextQueryOriginCommittedLength
 
     let subQueries: string[] | undefined
+    const orphan =
+      snapshot.policyId === 'streaming-direct' &&
+      ORPHAN_VERSE_CONTINUATION_RE.test(bounded.queryText)
     const shouldExtractSubQueries =
+      orphan ||
       (hadRevision && committedChanged) ||
       bounded.truncationReason === 'max_words' ||
       bounded.truncationReason === 'max_chars'
@@ -308,14 +329,19 @@ export class UtteranceAssembler {
         })
         if (
           snapshot.policyId === 'streaming-direct' &&
-          committedChanged &&
           ORPHAN_VERSE_CONTINUATION_RE.test(unsearchedSpan) &&
           scanOrigin > 0 &&
           extracted.length > 0
         ) {
-          const prefix = extractTrailingBookChapterPrefix(committed.slice(0, scanOrigin))
+          const prefix = extractTrailingBookChapterPrefix(
+            committed.slice(Math.max(0, scanOrigin - this.config.maxQueryChars), scanOrigin)
+          )
           if (prefix) {
-            extracted[0] = `${prefix} ${extracted[0].replace(/^and\s+/i, '')}`
+            const anchored = `${prefix} ${extracted[0].replace(/^and\s+/i, '')}`
+            extracted[0] = anchored
+              .split(/\s+/, this.config.maxQueryWords)
+              .join(' ')
+              .slice(0, this.config.maxQueryChars)
           }
         }
         if (
