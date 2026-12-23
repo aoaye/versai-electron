@@ -134,7 +134,7 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
                 ? 'Waiting for camera…'
                 : !sending
                   ? 'Private camera preview · No audio'
-                  : 'Video only'}
+                  : (inset ? 'Picture in picture' : 'Full frame') + ' · Video only'}
           </p>
         )}
       </div>
@@ -178,6 +178,8 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
           </p>
           <SegmentedControl
             aria-label="Destination"
+            size="sm"
+            className="[&_button:disabled]:opacity-100 [&_button:disabled]:text-text-primary [&_button[data-state=on]]:ring-1 [&_button[data-state=on]]:ring-text-link"
             fullWidth
             value={target}
             onChange={(id) => choose(id === 'Audience' ? 'Audience' : 'Stream')}
@@ -194,7 +196,7 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
             >
               <SelectTrigger
                 aria-label="Camera input"
-                className="w-full min-w-0"
+                className="w-full min-w-0 disabled:opacity-100"
                 title={camera.sources.find((source) => source.id === camera.selected)?.label}
               >
                 <SelectValue />
@@ -221,6 +223,8 @@ function PublicControls({ tool }: { tool: PublicTool }): React.JSX.Element {
             <>
               <SegmentedControl
                 aria-label="Camera placement"
+                size="sm"
+                className="[&_button:disabled]:opacity-100 [&_button:disabled]:text-text-primary [&_button[data-state=on]]:ring-1 [&_button[data-state=on]]:ring-text-link"
                 fullWidth
                 value={inset ? 'inset' : 'full'}
                 onChange={(id) => pip(id === 'inset')}

@@ -19,11 +19,12 @@ test('private camera preview and independent public layers', async () => {
     await page.evaluate(() => window.api.audience.openWindow())
     const audience = await opened
     await page.bringToFront()
-    await page.locator('[aria-controls="output-routing-drawer"]').first().click()
+    await page.locator('[aria-controls="output-routing-drawer"]').first().press('Space')
     await page
       .locator('#output-routing-drawer')
       .getByRole('button', { name: 'Camera', exact: true })
-      .click()
+      .press('Space')
+    await expect(page.getByText('Went live with current preview slide!')).toHaveCount(0)
     const panel = page.getByLabel('Public output controls')
     const click = async (name: string): Promise<void> =>
       panel.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
@@ -53,7 +54,14 @@ test('private camera preview and independent public layers', async () => {
     for (const width of [1440, 1024]) {
       await setMainWindowSize(page, app, { width, height: width === 1024 ? 768 : 900 })
       await expect(panel.getByText('Camera sending to Audience')).toBeVisible()
-      await expect(panel.getByText('Picture in picture', { exact: true })).toBeVisible()
+      await expect(panel.getByText('Full frame · Video only')).toBeVisible()
+      const placement = panel.getByLabel('Camera placement')
+      for (const label of ['Picture in picture', 'Full frame']) {
+        const option = placement.getByLabel(label, { exact: true })
+        await expect(option).toBeVisible()
+        await expect(option).toHaveCSS('opacity', '1')
+        expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      }
       expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await panel.screenshot({ path: test.info().outputPath('camera-' + width + '.png') })
     }
