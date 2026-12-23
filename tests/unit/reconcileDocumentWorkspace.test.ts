@@ -101,6 +101,30 @@ describe('reconcileDocumentWorkspace', () => {
     expect(useDocumentWorkspaceStore.getState().sessions[recoveryOnlyId]).toBeDefined()
   })
 
+  it('reports corrupt drafts without substituting a clean library original or losing another draft', async () => {
+    const failed = dirtySongRecoveryEntry('broken')
+    failed.draft = { kind: 'song', title: 'Unfinished hymn', payload: '{' }
+    const descriptors = mixedDocumentDescriptors(['broken', 'other', 'third', 'fourth'])
+    const result = await reconcileDocumentWorkspace({
+      layoutSnapshot: {
+        schemaVersion: 1,
+        presetOrigin: 'custom',
+        updatedAt: 1,
+        dockview: { panels: {}, grid: {} },
+        documentSessions: { schemaVersion: 1, descriptors: [descriptors[0]] }
+      },
+      recoverySnapshot: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [failed, dirtySongRecoveryEntry('kept')]
+      }
+    })
+    expect(result.failedDrafts).toEqual(['Unfinished hymn'])
+    expect(result.restoredSessionIds).toEqual(['kept'])
+    expect(useDocumentWorkspaceStore.getState().sessions.broken).toBeUndefined()
+    expect(useDocumentWorkspaceStore.getState().sessions.kept.isDirty).toBe(true)
+  })
+
   it('blocks closeAllDirtyDocumentSessions when user cancels', async () => {
     const store = useDocumentWorkspaceStore.getState()
     const sessionId = await store.openDocument({

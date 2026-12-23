@@ -112,58 +112,81 @@ describe('useAppBoot', () => {
     expect(window.api.project.discardAutosave).not.toHaveBeenCalled()
   })
 
-  it('restores a crash snapshot and does not open last-project', async () => {
-    const snapshot = {
-      version: 1,
-      savedAt: 1,
-      project: project.metadata,
-      items: [],
-      slidesByItemId: {},
-      session: {
-        activeId: '',
-        liveId: '',
-        activeSlideId: '',
-        liveSlideId: ''
+  it.each([false, true])(
+    'restores without opening last-project and warns for corrupt draft %s',
+    async (corrupt) => {
+      const snapshot = {
+        version: 1,
+        documentRecovery: corrupt
+          ? {
+              schemaVersion: 1,
+              savedAt: 1,
+              sessions: [
+                {
+                  sessionId: 'broken',
+                  kind: 'song',
+                  title: 'My hymn',
+                  isDirty: true,
+                  draft: { kind: 'song', title: 'My hymn', payload: '{' }
+                }
+              ]
+            }
+          : undefined,
+        savedAt: 1,
+        project: project.metadata,
+        items: [],
+        slidesByItemId: {},
+        session: {
+          activeId: '',
+          liveId: '',
+          activeSlideId: '',
+          liveSlideId: ''
+        }
       }
+      ;(window.api.project.probeAutosave as jest.Mock).mockResolvedValue({
+        success: true,
+        data: {
+          needsRecovery: true,
+          snapshot,
+          summary: { projectName: 'Sunday', savedAt: 1, itemCount: 0 }
+        }
+      })
+      ;(window.api.settings.get as jest.Mock).mockResolvedValue({
+        success: true,
+        data: {
+          theme: 'dark',
+          language: 'en',
+          autoUpdate: false,
+          startupBehavior: 'last-project',
+          recentProjects: [project.metadata]
+        }
+      })
+
+      const opts = bootOpts()
+      renderHook(() => useAppBoot(opts))
+
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(opts.setCrashRecoveryDialog).toHaveBeenCalled()
+      expect(useUIStore.getState().isReady).toBe(false)
+      const dialog = (opts.setCrashRecoveryDialog as jest.Mock).mock.calls[0][0]
+      await act(async () => {
+        dialog.onRestore()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(window.api.project.discardAutosave).not.toHaveBeenCalled()
+      if (corrupt)
+        expect(opts.toast).toHaveBeenCalledWith(
+          expect.stringContaining('Could not open 1 draft (My hymn)'),
+          'danger'
+        )
+      expect(window.api.project.open).not.toHaveBeenCalled()
+      expect(opts.setIsLaunchModalOpen).not.toHaveBeenCalled()
     }
-    ;(window.api.project.probeAutosave as jest.Mock).mockResolvedValue({
-      success: true,
-      data: {
-        needsRecovery: true,
-        snapshot,
-        summary: { projectName: 'Sunday', savedAt: 1, itemCount: 0 }
-      }
-    })
-    ;(window.api.settings.get as jest.Mock).mockResolvedValue({
-      success: true,
-      data: {
-        theme: 'dark',
-        language: 'en',
-        autoUpdate: false,
-        startupBehavior: 'last-project',
-        recentProjects: [project.metadata]
-      }
-    })
-
-    const opts = bootOpts()
-    renderHook(() => useAppBoot(opts))
-
-    await act(async () => {
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
-    expect(opts.setCrashRecoveryDialog).toHaveBeenCalled()
-    expect(useUIStore.getState().isReady).toBe(false)
-    const dialog = (opts.setCrashRecoveryDialog as jest.Mock).mock.calls[0][0]
-    await act(async () => {
-      dialog.onRestore()
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
-    expect(window.api.project.discardAutosave).not.toHaveBeenCalled()
-    expect(window.api.project.open).not.toHaveBeenCalled()
-    expect(opts.setIsLaunchModalOpen).not.toHaveBeenCalled()
-  })
+  )
 })

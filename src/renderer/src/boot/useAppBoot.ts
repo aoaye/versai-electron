@@ -188,7 +188,9 @@ export function useAppBoot(opts: {
         )
         if (choice === 'restore') {
           setItems([], true)
+          const failed: string[] = []
           await applySessionRestore(snapshot, {
+            onFailedDrafts: (titles) => failed.push(...titles),
             setActiveProject,
             addRecentProject: (project) => {
               void useSettingsStore.getState().addRecentProject(project)
@@ -205,6 +207,17 @@ export function useAppBoot(opts: {
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
           })
+          if (failed.length) {
+            toast(
+              'Session partly restored. Could not open ' +
+                failed.length +
+                (failed.length === 1 ? ' draft (' : ' drafts (') +
+                failed.join(', ') +
+                '). Check the library for saved versions.',
+              'danger'
+            )
+            return
+          }
           // Keep the last good slot until another write or a clean shutdown.
           toast(
             `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,

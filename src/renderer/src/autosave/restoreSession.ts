@@ -121,6 +121,7 @@ export interface ApplySessionRestoreDeps {
     panelStates?: PanelStates
     workspaceLayout?: WorkspaceLayoutSnapshot
   }) => void | Promise<void>
+  onFailedDrafts?: (titles: string[]) => void
   setHasUnsavedChanges: (dirty: boolean) => void
 }
 
@@ -160,11 +161,12 @@ export async function applySessionRestore(
 
   if (plan.workspaceLayout || plan.documentRecovery) {
     const { reconcileDocumentWorkspace } = await import('../workspace/reconcileDocumentWorkspace')
-    await reconcileDocumentWorkspace({
+    const { failedDrafts } = await reconcileDocumentWorkspace({
       layoutSnapshot: plan.workspaceLayout,
       recoverySnapshot: plan.documentRecovery,
       activeDocumentSessionId: plan.activeDocumentSessionId
     })
+    if (failedDrafts.length) deps.onFailedDrafts?.(failedDrafts)
   }
 
   if (plan.previewSource && plan.previewSlides.length === 0) {

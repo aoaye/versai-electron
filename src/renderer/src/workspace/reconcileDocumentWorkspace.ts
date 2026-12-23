@@ -18,6 +18,7 @@ export interface ReconcileDocumentWorkspaceResult {
   restoredSessionIds: DocumentSessionId[]
   placeholderSessionIds: DocumentSessionId[]
   skippedBindings: number
+  failedDrafts: string[]
 }
 
 async function restoreCopy(entry: DocumentRecoveryEntry): Promise<boolean> {
@@ -37,6 +38,10 @@ async function restoreCopy(entry: DocumentRecoveryEntry): Promise<boolean> {
     unsavedToken: 'recovered-' + sessionId,
     titleHint: draft.title
   })
+  if (useDocumentWorkspaceStore.getState().sessions[sessionId]?.lifecycle !== 'ready') {
+    store.removeSession(sessionId)
+    return false
+  }
   store.setSessionDirty(sessionId, true)
   return true
 }
@@ -50,6 +55,22 @@ export async function reconcileDocumentWorkspace(input: {
   const restoredSessionIds: DocumentSessionId[] = []
   const placeholderSessionIds: DocumentSessionId[] = []
   let skippedBindings = 0
+  const failedDrafts: string[] = []
+  const visited = new Set<DocumentSessionId>()
+  async function recover(entry: DocumentRecoveryEntry, compatible = true): Promise<void> {
+    if (visited.has(entry.sessionId)) return
+    visited.add(entry.sessionId)
+    const title =
+      entry.draft?.title.trim() ||
+      entry.title.trim() ||
+      (entry.kind === 'song' ? 'Untitled song' : 'Untitled deck')
+    if (!compatible || !(await restoreCopy(entry))) {
+      failedDrafts.push(title.slice(0, 80))
+      return
+    }
+    restoredSessionIds.push(entry.sessionId)
+    revealDocumentPanel(entry.sessionId, entry.kind, title)
+  }
 
   const descriptors = input.layoutSnapshot?.documentSessions?.descriptors ?? []
   const recoveryBySession = new Map(
@@ -58,9 +79,9 @@ export async function reconcileDocumentWorkspace(input: {
 
   for (const descriptor of descriptors) {
     const recovery = recoveryBySession.get(descriptor.sessionId)
-    if (recovery?.isDirty && recovery.kind === descriptor.kind && (await restoreCopy(recovery))) {
-      restoredSessionIds.push(recovery.sessionId)
-      revealDocumentPanel(recovery.sessionId, recovery.kind, recovery.draft!.title)
+    if (recovery?.isDirty) {
+      // A library original is not the interrupted draft, even when it still exists.
+      await recover(recovery, recovery.kind === descriptor.kind)
       continue
     }
     const sessionId = await store.openDocument({
@@ -80,10 +101,7 @@ export async function reconcileDocumentWorkspace(input: {
   }
 
   for (const entry of input.recoverySnapshot?.sessions ?? []) {
-    if (restoredSessionIds.includes(entry.sessionId)) continue
-    if (!(await restoreCopy(entry))) continue
-    restoredSessionIds.push(entry.sessionId)
-    revealDocumentPanel(entry.sessionId, entry.kind, entry.draft!.title)
+    if (entry.isDirty) await recover(entry)
   }
 
   if (input.layoutSnapshot?.documentBindings) {
@@ -103,7 +121,7 @@ export async function reconcileDocumentWorkspace(input: {
     store.focusSession(activeId)
   }
 
-  return { restoredSessionIds, placeholderSessionIds, skippedBindings }
+  return { restoredSessionIds, placeholderSessionIds, skippedBindings, failedDrafts }
 }
 
 export async function closeAllDirtyDocumentSessions(): Promise<boolean> {

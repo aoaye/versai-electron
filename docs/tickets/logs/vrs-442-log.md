@@ -31,3 +31,11 @@ Independent security442c and ux442c on 40d29eb2. Architecture, performance and l
 ## Iteration 4
 
 Extra rounds explicitly authorized. Keep current until atomic promotion, record ownership only in a writing session, guard document identifiers, show draft count separately and test the recovered deck shortcut. 116 focused checks passed.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+Independent security442d passed all seven dimensions at 7d381613. ux442d passed correctness, performance, architecture and consistency but required explicit notification when one payload fails. Typecheck and lint passed (four existing warnings), 3,756 unit passes with one skip, 116 focused tests and 11 X11 workflows plus build passed. Evidence /tmp/vr442d-*.
+
+## Iteration 5
+
+Report failed draft names once on partial restoration and prevent fallback to a library original. Test mixed valid and malformed payloads and startup feedback. 118 focused checks passed.
