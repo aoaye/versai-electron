@@ -6,3 +6,11 @@ Independent design454 recommended proceeding. Synthetic KJV replay starting afte
 ## Implementation review 1 — CHANGES_REQUIRED
 
 review454 and safety454 reproduced a manual return / blackout regression with 120+ words. A revised partial displaced the rolling anchor and allowed a stale take. A 90-character suffix could also survive withdrawal of matching words during build. The test exceeded the expiry rather than isolating revision. Both reviewers passed architecture, consistency and performance. Typecheck and lint passed, two unrelated warnings, build, 95 focused tests and six X11 scenarios passed. Serial suite still running at review. Use a fixed transcript position before bounding, validate the entire evidence window and test positive and negative revisions after 100 ms.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+review454c reproduced duplicate provisional speech from a revised utterance in LocalAgreement2 after restoring Live. safety454c reproduced stale evidence from dwell and expired fetch becoming eligible when only commentary arrived. Both require UX, correctness, edge case and test changes. Performance, architecture and consistency passed. Typecheck and lint passed (two unrelated warnings), production build, 99 focused tests and six X11 scenarios passed. Stopped the queued full suite before launch after both verdicts. Rerun on the next revision.
+
+## Supplemental design
+
+design454extra recommends passing tracked utterance identity through TranscriptStabilizer into the internal LocalAgreement2 policy, keeping anonymous windows unchanged and avoiding duplicate queued heads. No IPC change. All stabilizer consumers (display, lyrics, phase and persistence) share this path. Keep a bounded previous speech window through dwell and load in the single follow-along hook, require new opening or continuation words in the tracker. Exercise real policy revisions through blackout, queue, expiry, commentary, failed retry and genuine rereading. Repeat all gates including two live reviewers. First serial run finished with 3844 passed, one skipped.

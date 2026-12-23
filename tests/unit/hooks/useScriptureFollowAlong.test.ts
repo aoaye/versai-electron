@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { TranscriptStabilizer } from '../../../src/main/transcription/transcriptStabilizer'
 import { ephesians, readingThrough } from '../../fixtures/ephesians'
 import * as navigation from '../../../src/renderer/src/live/scriptureNavigation'
 import * as aligned from '../../../src/renderer/src/hooks/useAlignedScriptureSlides'
@@ -429,4 +430,80 @@ describe('useScriptureFollowAlong hook', () => {
     expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
     expect(usePresentationStore.getState().activeSlideId).toBe('queued')
   })
+
+  it.each(['pre-stage', 'auto-advance'] as const)(
+    'rejects a revised blackout utterance from LocalAgreement2 in %s',
+    async (mode) => {
+      const speak = replay(mode, deck.slice(3))
+      const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+      async function send(
+        text: string,
+        revision: number,
+        kind: 'partial' | 'final'
+      ): Promise<StabilizedTranscriptSnapshot['display']> {
+        const { display } = stabilizer.ingest({
+          text,
+          kind,
+          utteranceId: 'reading',
+          revision,
+          backendId: 'test',
+          profileId: 'moonshine-base-unified-2000-v1',
+          hypothesisContract: 'cumulative-utterance',
+          audioTimeMs: 0,
+          wallTimeMs: 0,
+          windowStartMs: 0,
+          windowEndMs: 1000,
+          hopMs: 1000
+        })!
+        await speak(display.committedText, display.provisionalTail, 1100)
+        return display
+      }
+      const phrase = 'and having done all to stand stand therefore having your'
+      act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+      await send(phrase, 1, 'partial')
+      act(() => useOutputStore.setState({ outputMode: 'live' }))
+      const revised = await send('day ' + phrase, 2, 'partial')
+      expect(revised.committedText).toBe('')
+      const final = await send('day ' + phrase, 3, 'final')
+      expect(final.committedText.toLowerCase()).toBe('day ' + phrase)
+      expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+      expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+      await speak(final.committedText + ' ' + readingThrough(3))
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+    }
+  )
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it.each(['dwell', 'expired', 'failure'])(
+      'does not revive ' + mode + ' on commentary after %s',
+      async (reason) => {
+        let finish!: (value: typeof fetched) => void
+        const fetch = jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+        if (reason === 'expired')
+          fetch.mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finish = resolve
+              })
+          )
+        if (reason === 'failure')
+          jest
+            .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+            .mockRejectedValueOnce(Error('failed'))
+        const speak = replay(mode, reason === 'dwell' ? deck.slice(3) : [deck[3]!])
+        const phrase = 'and having done all to stand stand therefore'
+        await speak(phrase, '', reason === 'dwell' ? 500 : 3000)
+        if (reason === 'expired') {
+          await speak(phrase + ' listen', '', 4000)
+          await act(async () => finish(fetched))
+        }
+        await speak(phrase + ' listen church', '', 60000)
+        expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+        expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+        await speak(phrase + ' listen church ' + readingThrough(3))
+        const state = usePresentationStore.getState()
+        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      }
+    )
+  }
 })

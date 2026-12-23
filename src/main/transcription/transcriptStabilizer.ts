@@ -21,6 +21,7 @@ interface PendingUtterance {
   text: string
   readyFinal: boolean
   windowStartMs: number
+  provisional?: string
 }
 
 export class TranscriptStabilizer {
@@ -85,7 +86,7 @@ export class TranscriptStabilizer {
 
   private buildPendingTail(): string {
     return this.utteranceQueue
-      .map((entry) => entry.text.trim())
+      .map((entry) => (entry.provisional ?? entry.text).trim())
       .filter(Boolean)
       .join(' ')
   }
@@ -151,18 +152,16 @@ export class TranscriptStabilizer {
           existing.text = normalizedText
         }
 
-        if (this.utteranceQueue.length === 1 && this.utteranceQueue[0].id === id) {
-          const result = this.policy.ingest(normalizedText, 'partial')
+        const head = this.utteranceQueue[0]
+        if (head?.id === id) {
+          const result = this.policy.ingest(normalizedText, 'partial', id)
           if (result.skip) return null
+          head.provisional = result.provisionalTail
           return this.commitSnapshot(
             capitalizeEnglish(result.committedText),
-            result.provisionalTail,
+            this.buildPendingTail(),
             precedingSpeechGapMs
           )
-        }
-
-        if (this.policy.id === 'streaming-direct' && this.utteranceQueue[0]?.id === id) {
-          this.policy.ingest(normalizedText, 'partial')
         }
         return this.commitSnapshot(this.rawCommitted, this.buildPendingTail(), precedingSpeechGapMs)
       }
@@ -196,41 +195,20 @@ export class TranscriptStabilizer {
       }
 
       let rawCommitted = this.rawCommitted
-      let committedAny = false
-      let retiredEmpty = false
       while (this.utteranceQueue[0]?.readyFinal) {
         const head = this.utteranceQueue.shift()!
         this.utteranceById.delete(head.id)
         this.recordFinalizedUtterance(head.id)
-        if (head.text.trim()) {
-          const res = this.policy.ingest(head.text, 'final')
-          if (!res.skip) {
-            rawCommitted = capitalizeEnglish(res.committedText)
-            committedAny = true
-          }
-        } else {
-          retiredEmpty = true
-        }
+        const res = this.policy.ingest(head.text, 'final', head.id)
+        if (!res.skip) rawCommitted = capitalizeEnglish(res.committedText)
       }
 
-      if (retiredEmpty && !committedAny && this.utteranceQueue.length === 0) {
-        if (this.policy.id === 'streaming-direct') {
-          this.policy.ingest('', 'final')
-        }
-      }
-
-      if (this.utteranceQueue[0]) {
-        if (this.policy.id === 'streaming-direct') {
-          this.policy.ingest(this.utteranceQueue[0].text, 'partial')
-        } else if (this.utteranceQueue.length === 1) {
-          const headRes = this.policy.ingest(this.utteranceQueue[0].text, 'partial')
-          if (!headRes.skip) {
-            return this.commitSnapshot(
-              capitalizeEnglish(headRes.committedText),
-              headRes.provisionalTail,
-              precedingSpeechGapMs
-            )
-          }
+      const head = this.utteranceQueue[0]
+      if (head && head.provisional === undefined) {
+        const res = this.policy.ingest(head.text, 'partial', head.id)
+        if (!res.skip) {
+          rawCommitted = capitalizeEnglish(res.committedText)
+          head.provisional = res.provisionalTail
         }
       }
 

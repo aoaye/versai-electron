@@ -145,7 +145,7 @@ export class VerseFollowAlongTracker {
   private anchor: VerseFollowAlongAnchor | null = null
   private currentTokens: string[] = []
   private tailTokens: string[] = []
-  private nextOpeningTokens: string[] = []
+  private nextTokens: string[] = []
   private baselineCommitted = ''
   private lastAdvanceAtMs = -Infinity
   private tailMatchedAtMs: number | null = null
@@ -166,7 +166,7 @@ export class VerseFollowAlongTracker {
     if (!anchor) {
       this.currentTokens = []
       this.tailTokens = []
-      this.nextOpeningTokens = []
+      this.nextTokens = []
       this.baselineCommitted = ''
       return
     }
@@ -176,9 +176,7 @@ export class VerseFollowAlongTracker {
       effectiveTailLen > 0
         ? this.currentTokens.slice(this.currentTokens.length - effectiveTailLen)
         : []
-    this.nextOpeningTokens = anchor.nextVerseText
-      ? normalizeVerseTokens(anchor.nextVerseText).slice(0, this.config.nextOpeningWords)
-      : []
+    this.setNextVerseText(anchor.nextVerseText)
     this.baselineCommitted = anchor.baselineCommittedText ?? ''
   }
 
@@ -186,8 +184,8 @@ export class VerseFollowAlongTracker {
   setNextVerseText(nextVerseText: string | null): void {
     if (!this.anchor) return
     this.anchor = { ...this.anchor, nextVerseText }
-    this.nextOpeningTokens = nextVerseText
-      ? normalizeVerseTokens(nextVerseText).slice(0, this.config.nextOpeningWords)
+    this.nextTokens = nextVerseText
+      ? normalizeVerseTokens(nextVerseText).slice(0, this.config.recentSearchWords)
       : []
   }
 
@@ -200,6 +198,8 @@ export class VerseFollowAlongTracker {
     committedText: string
     provisionalTail: string
     nowMs: number
+    /** Number of new trailing tokens since the last stabilized update. */
+    freshWords?: number
   }): VerseFollowAlongDecision {
     if (!this.anchor || this.currentTokens.length === 0) {
       return { action: 'none', reason: 'no_anchor', tailCoverage: 0, nextOpeningMatches: 0 }
@@ -228,7 +228,8 @@ export class VerseFollowAlongTracker {
     const isShortVerse = this.currentTokens.length <= 3
     const tailThreshold = isShortVerse ? 1.0 : this.config.tailCoverageThreshold
     let nextOpeningMatches = 0
-    const opening = this.nextOpeningTokens
+    const opening = this.nextTokens.slice(0, this.config.nextOpeningWords)
+    const freshFrom = recentTokens.length - (input.freshWords ?? recentTokens.length)
     // Score each possible split separately. A later repeat can be the real
     // opening even when the same phrase occurred earlier in the reading.
     for (let split = recentTokens.length - 1; split > 0 && opening.length; split--) {
@@ -237,6 +238,11 @@ export class VerseFollowAlongTracker {
       while (count < opening.length && recentTokens[split + count] === opening[count]) count++
       nextOpeningMatches = Math.max(nextOpeningMatches, count)
       if (count < Math.min(2, opening.length)) continue
+      // Do not let commentary revive a match from dwell, cooldown or a
+      // previous failed lookup. Genuine continuation may extend past word four.
+      let end = split + count
+      while (end < recentTokens.length && recentTokens[end] === this.nextTokens[end - split]) end++
+      if (end <= freshFrom) continue
       const before = recentTokens.slice(0, split)
       const tailCoverage = tailScore(this.tailTokens, before)
       const completed = tailCoverage >= tailThreshold

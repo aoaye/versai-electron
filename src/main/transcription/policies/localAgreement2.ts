@@ -15,7 +15,7 @@ export interface PolicyResult {
 
 export interface StabilizationPolicy {
   readonly id: StabilizationPolicyId
-  ingest(text: string, kind: HypothesisKind): PolicyResult
+  ingest(text: string, kind: HypothesisKind, utteranceId?: string): PolicyResult
   reset(): void
 }
 
@@ -42,11 +42,18 @@ export function createLocalAgreement2Policy(
 ): StabilizationPolicy {
   let frozen = ''
   let previous = ''
+  let previousId: string | undefined
 
   return {
     id: 'local-agreement-2',
-    ingest(text, kind) {
+    ingest(text, kind, utteranceId) {
+      const revising = !!utteranceId && previousId === utteranceId
+      previousId = kind === 'final' ? undefined : utteranceId
       const latest = normalizeEnglish(text, options)
+      if (!latest && kind === 'final' && utteranceId) {
+        previous = ''
+        return { committedText: frozen, provisionalTail: '' }
+      }
       if (!latest) {
         return { committedText: frozen, provisionalTail: '', skip: true }
       }
@@ -64,7 +71,8 @@ export function createLocalAgreement2Policy(
 
       const agreed = longestCommonWordPrefix(previous, latest)
       if (!agreed) {
-        frozen = joinUtterances(frozen, previous)
+        // A correction to the same utterance supersedes its earlier partial.
+        if (!revising) frozen = joinUtterances(frozen, previous)
         previous = latest
         return { committedText: frozen, provisionalTail: latest }
       }
@@ -76,6 +84,7 @@ export function createLocalAgreement2Policy(
       }
     },
     reset() {
+      previousId = undefined
       frozen = ''
       previous = ''
     }

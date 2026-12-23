@@ -92,6 +92,25 @@ function speechAfter(committed: string, provisional: string, offset: number): st
   return normalizeVerseTokens(tail.slice(-1200)).slice(-120).join(' ')
 }
 
+// Compare from the end of the prior rolling window. Only words beyond
+// its overlap can confirm a new boundary after a delay.
+function freshSuffix(previous: string, next: string): number {
+  const tokens = next.split(' ')
+  if (!previous) return tokens.length
+  const old = previous.split(' ')
+  let common = 0
+  while (common < tokens.length && old[common] === tokens[common]) common++
+  // The head may have rolled off or been corrected. Locate the old
+  // ending in the new text before treating a shifted prefix as new.
+  if (common < old.length && old.length >= 3) {
+    const ending = old.slice(-3).join(' ')
+    const overlap = (' ' + next + ' ').indexOf(' ' + ending + ' ')
+    if (overlap >= 0)
+      common = Math.max(common, next.slice(0, overlap + ending.length).split(' ').length)
+  }
+  return tokens.length - common
+}
+
 const verseText = (slide: ProjectSlide): string => slide.scripture?.primary.text ?? slide.text ?? ''
 
 /** One subscription while enabled. Each Live take owns its pending fetch and build. */
@@ -149,7 +168,8 @@ export function useScriptureFollowAlong(): void {
       let loading = false
       let busy = false
       let fetched: FetchedScriptureVerse | null = null
-      let pending: { text: string; at: number } | undefined
+      let previous = ''
+      let pending: { text: string; at: number; freshWords: number } | undefined
       let retryAfter = 0
       function load(): void {
         if (loading || Date.now() < retryAfter) return
@@ -163,18 +183,23 @@ export function useScriptureFollowAlong(): void {
             fetched = result
             tracker.setNextVerseText(result.verse.text)
             if (pending && pending.text === lastSpeech && Date.now() - pending.at <= 2000)
-              processSpeech(pending.text, pending.at)
+              processSpeech(pending.text, pending.at, pending.freshWords)
             pending = undefined
           })
       }
-      function processSpeech(text: string, at: number): void {
+      function processSpeech(text: string, at: number, freshWords: number): void {
         if (!current() || busy) return
         if (!next && !fetched) {
-          pending = { text, at }
+          pending = { text, at, freshWords }
           load()
           return
         }
-        const decision = tracker.ingest({ committedText: text, provisionalTail: '', nowMs: at })
+        const decision = tracker.ingest({
+          committedText: text,
+          provisionalTail: '',
+          nowMs: at,
+          freshWords
+        })
         if (decision.tailCoverage >= 0.6)
           useScriptureHistoryStore.getState().recordVerseReadingActivity(at)
         if (decision.action !== 'advance') return
@@ -208,7 +233,11 @@ export function useScriptureFollowAlong(): void {
             if (generation === ticket) staging = false
           })
       }
-      receive = (text) => processSpeech(text, Date.now())
+      receive = (text) => {
+        const freshWords = freshSuffix(previous, text)
+        previous = text
+        processSpeech(text, Date.now(), freshWords)
+      }
       if (!next) load()
     }
 
@@ -245,10 +274,12 @@ export function useScriptureFollowAlong(): void {
         )
           anchor()
       }),
-      api.onStabilized(({ display }) => {
+      api.onStabilized(({ display, retrieval }) => {
         heard = true
-        const { committedText, provisionalTail } = display
-        const end = displayPosition(display)
+        // Display polishing can change offsets without any new speech.
+        const { provisionalTail } = display
+        const committedText = retrieval?.committedText || display.committedText
+        const end = displayPosition({ committedText, provisionalTail })
         const paused = suppression.isHeldOrSnoozed(Date.now())
         if (pause !== suppression.pauseVersion) anchor()
         position.current = end
@@ -271,7 +302,10 @@ export function useScriptureFollowAlong(): void {
         if (heard || !result.success || !result.data) return
         seeding = false
         const { display } = result.data
-        position.current = displayPosition(display)
+        position.current = displayPosition({
+          ...display,
+          committedText: result.data.retrieval?.committedText || display.committedText
+        })
         baseline = position.current
       })
       .catch(() => {})
