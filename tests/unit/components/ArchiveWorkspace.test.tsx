@@ -172,24 +172,31 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
         <ArchiveWorkspace />
       </ToastProvider>
     )
-    await user.click(screen.getByRole('radio', { name: 'Inspector' }))
-    await user.click(await screen.findByText('Markers (1)'))
-    const row = screen
-      .getAllByText('Saved moment')
-      .find((node) => !node.closest('[data-testid="marker-item"]'))!
+    await user.click(screen.getByRole('radio', { name: 'Transcript' }))
+    const search = await screen.findByPlaceholderText('Find in transcript…')
     const jump = jest.fn()
     const previous = HTMLElement.prototype.scrollIntoView
     HTMLElement.prototype.scrollIntoView = jump
     try {
-      await user.click(
-        within(screen.getByTestId('marker-item')).getByRole('button', { name: '00:01' })
-      )
-      expect(screen.getByRole('radio', { name: 'Transcript' })).toHaveAttribute(
-        'aria-checked',
-        'true'
-      )
-      expect(row.closest('.hidden')).toBeNull()
-      expect(jump).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+      for (const filter of ['missing', 'Saved', 'missing']) {
+        await user.clear(search)
+        await user.type(search, filter)
+        expect(search).toHaveValue(filter)
+        if (filter === 'missing') expect(screen.queryByTestId('transcript-segment-row')).toBeNull()
+        await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+        await user.click(await screen.findByText('Markers (1)'))
+        jump.mockClear()
+        await user.click(
+          within(screen.getByTestId('marker-item')).getByRole('button', { name: '00:01' })
+        )
+        expect(screen.getByRole('radio', { name: 'Transcript' })).toHaveAttribute(
+          'aria-checked',
+          'true'
+        )
+        expect(search).toHaveValue(filter === 'missing' ? '' : filter)
+        expect(screen.getByTestId('transcript-segment-row').closest('.hidden')).toBeNull()
+        expect(jump).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+      }
     } finally {
       HTMLElement.prototype.scrollIntoView = previous
     }

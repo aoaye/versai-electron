@@ -129,7 +129,15 @@ export function SyncedTranscriptPane({
     node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [activeSegmentId])
 
-  // Explicit jump from Live Log / Markers
+  // Reset a conflicting search before React commits the jump's target row.
+  const [lastJumpRequest, setLastJumpRequest] = useState(jumpRequestId)
+  if (lastJumpRequest !== jumpRequestId) {
+    setLastJumpRequest(jumpRequestId)
+    if (jumpSegmentId && query && !filtered.some((segment) => segment.id === jumpSegmentId)) {
+      setQuery('')
+    }
+  }
+
   useEffect(() => {
     if (!jumpSegmentId) return
     const node = rowRefs.current.get(jumpSegmentId)
