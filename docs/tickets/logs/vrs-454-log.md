@@ -56,3 +56,7 @@ review454l reproduced stale anchor counts after a partial corrected “onto” t
 ## Implementation review 12 — CHANGES_REQUIRED
 
 Both reviewers reproduced an unintended transition after “what does stand therefore mean”. Enforce adjacency for weak evidence and reject reuse of the final word as the opening. Architecture, performance and consistency passed. Types, lint, build and 180 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.
+
+## Implementation review 13 — CHANGES_REQUIRED
+
+safety454n found ordinary word-by-word growth could trip the correction limit after long sermons. review454n found silent hold/release reset dwell at the next speech event. Count only distinct revisions and preserve take time on pause invalidation. Architecture, performance and consistency passed. Types, lint, build and 186 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.

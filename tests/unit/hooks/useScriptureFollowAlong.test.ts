@@ -853,4 +853,62 @@ describe('useScriptureFollowAlong hook', () => {
       expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
     })
   }
+
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it('resumes ' + mode + ' on the first reading after a silent hold', async () => {
+      const speak = replay(mode, deck.slice(3))
+      const suppression = getScriptureAutomationSuppression()
+      suppression.press(Date.now())
+      suppression.release(Date.now() + 1000, 60)
+      await speak(readingThrough(3), '', 11000)
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+    })
+    it.each(['streaming-direct', 'local-agreement-2'] as const)(
+      'follows word-by-word ' + mode + ' speech after a long sermon with %s',
+      async (policyId) => {
+        const speak = replay(mode, deck.slice(3))
+        const stabilizer = new TranscriptStabilizer({ policyId })
+        const common = {
+          backendId: 'test',
+          profileId: 'moonshine-base-unified-2000-v1',
+          hypothesisContract: 'cumulative-utterance',
+          audioTimeMs: 0,
+          wallTimeMs: 0,
+          windowStartMs: 0,
+          windowEndMs: 1000,
+          hopMs: 1000
+        } as const
+        const prefix = Array.from({ length: 150 }, (_, i) => 'word' + i).join(' ')
+        await speak(
+          '',
+          '',
+          3000,
+          stabilizer.ingest({
+            ...common,
+            kind: 'final',
+            text: prefix,
+            utteranceId: 'a',
+            revision: 1
+          })!
+        )
+        const words = (
+          'let us read verse thirteen together now please ' +
+          ephesians.slice(3).join(' ').replace('and having done', 'and done')
+        ).split(' ')
+        for (let i = 1; i <= words.length; i++) {
+          const update = stabilizer.ingest({
+            ...common,
+            kind: i === words.length ? 'final' : 'partial',
+            text: words.slice(0, i).join(' '),
+            utteranceId: 'b',
+            revision: i
+          })
+          if (update) await speak('', '', 500, update)
+        }
+        const state = usePresentationStore.getState()
+        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      }
+    )
+  }
 })

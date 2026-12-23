@@ -169,6 +169,11 @@ function survivingWindow(prior: string, current: string): string {
   return offset ? old.slice(offset).join(' ') : prior
 }
 
+/** Append-only updates need one slot even when the rolling window shifts. */
+export function extendsVerseSpeech(prior: string, current: string): boolean {
+  return current.startsWith(survivingWindow(prior, current) + ' ')
+}
+
 function occurrences(text: string, phrase: string): number {
   const words = ' ' + text + ' '
   const needle = ' ' + phrase + ' '

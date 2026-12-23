@@ -5,6 +5,7 @@ import {
   DEFAULT_VERSE_FOLLOW_ALONG_CONFIG,
   type VerseSpeechEvidence,
   VerseFollowAlongTracker,
+  extendsVerseSpeech,
   normalizeVerseTokens
 } from '../../../shared/liveSuggestions/verseFollowAlong'
 import { createScripturePreviewSource } from '../../../shared/presentationSource'
@@ -267,7 +268,7 @@ export function useScriptureFollowAlong(): void {
         const committedText = retrieval?.committedText || display.committedText
         const end = displayPosition({ committedText, provisionalTail })
         const paused = suppression.isHeldOrSnoozed(Date.now())
-        if (pause !== suppression.pauseVersion) anchor()
+        if (pause !== suppression.pauseVersion) anchor(false)
         const previous = recent.current
         recent.current = speechAfter(committedText, provisionalTail, 0)
         position.current = end
@@ -281,7 +282,7 @@ export function useScriptureFollowAlong(): void {
           overflow.current = false
         } else if (recent.current && !history.includes(recent.current)) {
           // A shortened revision must not evict the longer evidence it withdrew.
-          const distinct = history.filter((prior) => !recent.current.startsWith(prior + ' '))
+          const distinct = history.filter((prior) => !extendsVerseSpeech(prior, recent.current))
           if (!distinct.some((prior) => prior.startsWith(recent.current + ' '))) {
             if (distinct.length >= 32) overflow.current = true
             else partials.current = [...distinct, recent.current]
