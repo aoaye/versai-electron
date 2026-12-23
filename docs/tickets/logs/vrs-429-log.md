@@ -27,3 +27,7 @@ Both reviewers found incorrect cue and chord assignment for mixed variants at 01
 ## Implementation review 6 — CHANGES_REQUIRED
 
 Both reviewers reproduced a shifted chord after punctuation insertion at 926359f0. Focused 76, desktop 3, build, typecheck and lint passed. The full test process terminated with signal 15 before completion. Share the review flow’s text position map, verify both point and range anchors against each edited repeat and block ambiguous changes. Repeat all gates on the corrected commit.
+
+## Implementation review 7 — CHANGES_REQUIRED
+
+Both reviewers found punctuation could move chords across otherwise distinct verses at 25cc9bfd. Build, typecheck, lint, 78 focused tests, 3 desktop workflows and 3,706 unit tests passed (one skipped). Replace global text matching with matched-section destinations. Guard ambiguous moves, test punctuation swaps in a single verse and across two verses and ignore blank multi-timestamp LRC rows.

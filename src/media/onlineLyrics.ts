@@ -47,7 +47,7 @@ async function lookup(
       if (typeof row?.plainLyrics === 'string' && row.plainLyrics.trim()) return row
       if (typeof row?.syncedLyrics !== 'string' || row.syncedLyrics.length > 100000) return null
       const lines = row.syncedLyrics.split(/\r?\n/).flatMap((line: string) => {
-        const text = /^(?:\[\d+:\d+(?:\.\d+)?\])+\s*(.+)$/.exec(line)?.[1]?.trim()
+        const text = /^(?:\[\d+:\d+(?:\.\d+)?\])+\s*(.*)$/.exec(line)?.[1]?.trim()
         return text ? [text] : []
       })
       return { ...row, plainLyrics: lines.join('\n') }

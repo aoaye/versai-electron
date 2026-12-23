@@ -58,7 +58,7 @@ describe('catalogue fallback', () => {
             id: 9,
             trackName: 'Light',
             artistName: 'Group',
-            syncedLyrics: '[00:02.03]First\n[00:06.75] Second'
+            syncedLyrics: '[00:00.01][00:00.02]\n[00:02.03]First\n[00:06.75] Second'
           }
         ])
       )

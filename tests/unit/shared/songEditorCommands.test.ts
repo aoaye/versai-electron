@@ -771,3 +771,26 @@ it.each([8, 13])(
     })
   }
 )
+
+it.each(['Verse 2\n', ''])(
+  'keeps chords on their original line when punctuation switches %s',
+  (header) => {
+    let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Verse 1\nNorth\nLight\n' + header + 'South\nLight!'
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: doc.structure.lines[1].id,
+      sourceToken: 'G',
+      chordId: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+    }).doc
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Verse 1\nNorth\nLight!\n' + header + 'South\nLight'
+    })
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.chords[0].lineId).toBe(result.doc.structure.lines[1].id)
+  }
+)
