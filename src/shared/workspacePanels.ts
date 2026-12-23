@@ -113,7 +113,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     title: 'Scripture suggestions',
     componentKey: 'workspace.scripture-suggestions',
     minWidthPx: 240,
-    minHeightPx: 160,
+    minHeightPx: 216,
     singleton: true,
     closePolicy: 'hide',
     floatable: true,

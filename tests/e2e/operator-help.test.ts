@@ -208,24 +208,62 @@ test('starts and stops the shared input from Transcript without opening Settings
     await expect(page.getByTestId('titlebar-mic-active-indicator')).toBeVisible({ timeout: 20000 })
     const live = page.getByTestId('live-monitor-box')
     const original = await live.innerText()
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find((w) => w.isVisible())!
-        .webContents.send('speakerMemory:suggestion', {
-          canonicalVerseId: 'JHN:3:16',
-          spanEndVerseId: 'JHN:3:16',
-          referenceLabel: 'John 3:16',
-          speakerLabel: 'Rehearsal speaker',
-          priorServiceCount: 3,
-          similarity: 0.92
-        })
-    })
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
+    const detached = page.getByTestId('scripture-suggestions-panel')
+    const bounds = await detached.boundingBox()
+    if (!bounds) throw new Error('Missing suggestions panel')
+    const sash = await page.locator('.dv-sash').evaluateAll(
+      (els, box) =>
+        els
+          .map((el) => el.getBoundingClientRect())
+          .filter(
+            (r) =>
+              r.width > r.height && r.x <= box.x + box.width / 2 && r.right >= box.x + box.width / 2
+          )
+          .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
+          .sort((a, b) => Math.abs(a.y - box.y + 30) - Math.abs(b.y - box.y + 30))[0],
+      bounds
+    )
+    if (!sash) throw new Error('Missing resize handle above suggestions')
+    await page.mouse.move(sash.x, sash.y)
+    await page.mouse.down()
+    await page.mouse.move(sash.x, sash.y + 200, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(() => detached.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(186)
+    const suggest = async (verse: number): Promise<void> => {
+      await app.evaluate(({ BrowserWindow }, n) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.isVisible())!
+          .webContents.send('speakerMemory:suggestion', {
+            canonicalVerseId: `JHN:3:${n}`,
+            spanEndVerseId: `JHN:3:${n}`,
+            referenceLabel: `John 3:${n}`,
+            speakerLabel: 'Rehearsal speaker',
+            priorServiceCount: 3,
+            similarity: 0.92
+          })
+      }, verse)
+    }
+    // Exercise real history actions without taking a passage live.
+    for (let n = 7; n < 16; n++) {
+      await suggest(n)
+      const row = page.getByTestId(`suggestion-card-JHN:3:${n}`)
+      await row
+        .getByRole('button', { name: `Pin John 3:${n}`, exact: true })
+        .click({ timeout: 5000 })
+      await row.getByRole('button', { name: `Unpin John 3:${n}`, exact: true }).click()
+      await row.getByTestId(`suggestion-dismiss-JHN:3:${n}`).click()
+    }
+    await suggest(16)
     const active = page.getByTestId('suggestion-card-JHN:3:16')
     await active.getByRole('button', { name: 'Pin John 3:16' }).click({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Recent (1)' }).click()
+    await page.getByRole('button', { name: 'Recent (10)' }).click()
     const recent = page.getByTestId('recent-passages')
     await expect(recent).toBeInViewport({ ratio: 1 })
-    await expect(active).toBeInViewport()
+    await expect(recent.getByRole('button', { name: /^John 3:/ })).toHaveCount(10)
+    expect(await recent.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expect(active.getByText('John 3:16', { exact: true })).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: test.info().outputPath('overflow.png') })
     expect(await recent.evaluate((el) => el.clientHeight)).toBeLessThan(42)
     await recent.getByRole('button', { name: 'Shown' }).press('Enter')
     await expect(recent).toContainText('No passages shown yet')
@@ -233,7 +271,7 @@ test('starts and stops the shared input from Transcript without opening Settings
     await page.screenshot({ path: test.info().outputPath('recent.png') })
     await page.getByRole('button', { name: 'Hide Scripture suggestions', exact: true }).click()
     await setMainWindowSize(page, app, { width: 1024, height: 768 })
-    await page.getByRole('button', { name: 'Recent (1)' }).click()
+    await page.getByRole('button', { name: 'Recent (10)' }).click()
     await expect(recent).toBeInViewport({ ratio: 1 })
     const label = active.getByText('John 3:16', { exact: true })
     await expect(label).toBeInViewport({ ratio: 1 })
