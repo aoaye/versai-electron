@@ -9,3 +9,9 @@ Independent review approved one close decision for TitleBar, File Exit, native c
 Two independent reviewers including IPC security reviewed 405d33ff. Both found that concurrent editor saves could create duplicate entries and mark newer edits saved. Session commands could also read dirty state before the saved revision committed. The UX review identified recovery of intentionally discarded work after macOS window close. Typecheck and lint passed with four existing warnings, 3,647 unit tests passed with one skip and 54 Linux X11 desktop workflows passed.
 
 Serialize editor saves, block duplicate shortcuts, save the specific song and deck revisions, and refresh session state after commit. Propagate failed song saves. Finish recovery writes in order on operator close, including when the app stays open. Cover a delayed real editor, recovery after reopen and document-only exit with persistence. Native macOS remains unverified.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+Two fresh reviewers found that making the whole editor inert during a save could send subsequent keystrokes to the live workspace. Changing the editor key on first save also dropped edits made during adoption of the song ID. Typecheck and lint passed with four existing warnings. The build, 69 focused tests, 3 Linux desktop tests and 3,649 unit tests passed with one skip.
+
+Keep the same editor through first save, skip the redundant reload of its own saved song, retain focus and use the persisted revision as the dirty baseline. A delayed write through the real document panel and a desktop Ctrl+S followed by Space and more typing exercise this transition.

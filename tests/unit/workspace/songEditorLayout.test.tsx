@@ -1,5 +1,11 @@
 /** @jest-environment jsdom */
 import { createRef } from 'react'
+import { SongDocumentPanel } from '../../../src/renderer/src/components/workspace/SongDocumentPanel'
+import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
+import { getSongEditorHandle } from '../../../src/renderer/src/documents/songDocumentController'
+import { useDocumentWorkspaceStore } from '../../../src/renderer/src/stores/documentWorkspaceStore'
+import { useSongStore } from '../../../src/renderer/src/stores/songStore'
+import { documentPanelIdForSession } from '../../../src/shared/documentSession'
 import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -285,6 +291,50 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     )
   })
 
+  it('keeps focus and newer edits when a delayed save adopts the library ID in the real document panel', async () => {
+    let release!: () => void
+    const saveContentVersion = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ success: true, data: { versionId: 'v1' } })
+        })
+    )
+    installBaseMockApi({ saveContentVersion })
+    const original = useSongStore.getState().fetchSongs
+    useSongStore.setState({ fetchSongs: jest.fn().mockResolvedValue(undefined) })
+    const id = await useDocumentWorkspaceStore
+      .getState()
+      .openDocument({ kind: 'song', unsavedToken: 'delayed-song' })
+    const view = render(
+      <ToastProvider>
+        <SongDocumentPanel panelId={documentPanelIdForSession(id)} />
+      </ToastProvider>
+    )
+    try {
+      const title = screen.getByLabelText('Title *')
+      fireEvent.change(title, { target: { value: 'Original' } })
+      title.focus()
+      let pending!: Promise<boolean>
+      act(() => {
+        pending = getSongEditorHandle(id)!.save()
+      })
+      fireEvent.change(title, { target: { value: 'Edited while saving' } })
+      await act(async () => {
+        release()
+        await pending
+      })
+      expect(await pending).toBe(false)
+      expect(useDocumentWorkspaceStore.getState().sessions[id].resourceRef.resourceId).toBeTruthy()
+      expect(useDocumentWorkspaceStore.getState().sessions[id].isDirty).toBe(true)
+      expect(title).toHaveFocus()
+      expect(screen.getByLabelText('Title *')).toHaveValue('Edited while saving')
+      expect(saveContentVersion).toHaveBeenCalledTimes(1)
+    } finally {
+      view.unmount()
+      useSongStore.setState({ fetchSongs: original })
+    }
+  })
+
   it('serializes a delayed new song save and leaves newer changes dirty', async () => {
     let release!: () => void
     const saveContentVersion = jest.fn(
@@ -305,8 +355,7 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     })
     expect(await editor.current!.save()).toBe(false)
     expect(saveContentVersion).toHaveBeenCalledTimes(1)
-    expect(field.closest('[inert]')).not.toBeNull()
-    // Simulate an already queued edit even though the form is inert.
+    expect(field.closest('[inert]')).toBeNull()
     fireEvent.change(field, { target: { value: 'Newer' } })
     await act(async () => {
       release()

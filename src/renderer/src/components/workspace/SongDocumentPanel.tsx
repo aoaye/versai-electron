@@ -130,7 +130,7 @@ export function SongDocumentPanel({ panelId }: SongDocumentPanelProps): React.JS
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-document-session={sessionId}>
       <SongEditor
         ref={editorRef}
-        key={isNew ? `new-${sessionId}` : (song?.id ?? sessionId)}
+        key={sessionId}
         song={isNew ? null : song}
         onSave={handleSave}
         onCancel={handleCancel}

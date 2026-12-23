@@ -128,3 +128,60 @@ test('Save and close on an existing song without a plan persists the edit and ex
     if (!reopened.isClosed()) await closeRehearsal(next)
   }
 })
+
+test('typing during a delayed first song save keeps focus, newer edits and Live unchanged', async () => {
+  test.setTimeout(60000)
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+    await page
+      .getByTestId('song-library-browser')
+      .getByText('Amazing Grace', { exact: true })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
+    const title = page.getByLabel('Title *', { exact: true })
+    await title.fill('First draft')
+    const live = page.getByTestId('live-monitor-box')
+    const original = await live.innerText()
+    await app.evaluate(({ ipcMain }) => {
+      const pause = (): Promise<void> =>
+        new Promise((resolve) => ipcMain.once('test-release-save', () => resolve()))
+      const held = pause()
+      // Delay the first content write in this disposable process.
+      const channel = 'songs:saveContentVersion'
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, async () => {
+        await held
+        return { success: true, data: { versionId: 'delayed' } }
+      })
+    })
+    await title.press('Control+s')
+    const busy = page.locator('.song-workspace[aria-busy="true"]')
+    await expect(busy).toBeVisible()
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        )
+    )
+    await expect(title).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Space')
+    await page.keyboard.type('revised')
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.emit('test-release-save')
+    })
+    await expect(busy).toHaveCount(0)
+    await expect(title).toBeFocused()
+    await expect(title).toHaveValue('First draft revised')
+    expect(await live.innerText()).toBe(original)
+    await app.evaluate(({ app }) => app.quit())
+    const prompt = page.getByRole('dialog', { name: 'Save before closing?' })
+    await expect(prompt.getByRole('listitem')).toHaveCount(1)
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+  } finally {
+    await closeRehearsal(app)
+  }
+})

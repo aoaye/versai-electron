@@ -1198,6 +1198,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             return false
           }
 
+          history.breakTypingCoalescing()
           const payload = serializeNativeDeckEnvelope(history.document, loop)
 
           try {
@@ -1267,7 +1268,6 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     return (
       <div
         {...deckEditorScope}
-        inert={isSaving}
         aria-busy={isSaving}
         className="@container/deck editor-frame bg-background select-none border border-border-subtle rounded-md"
       >

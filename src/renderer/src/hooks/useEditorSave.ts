@@ -37,9 +37,9 @@ export function useEditorSave(
       setSaving(true)
       try {
         const ok = await write()
-        // A new song adopts a saved identity and mounts a new, clean editor.
+        // A completed write only covers the revision it actually persisted.
         if (mounted.current && ok) onDirtyChange?.(latestDirty.current)
-        return ok && (!mounted.current || !latestDirty.current)
+        return ok && mounted.current && !latestDirty.current
       } finally {
         writes--
         writing.current = false

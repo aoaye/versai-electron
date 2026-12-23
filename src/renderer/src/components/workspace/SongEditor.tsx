@@ -166,6 +166,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       canStructureLyrics || canCoachProjection || canCheckAnomalies || canSuggestThemes
 
     const doc = history.document
+    const adoptedSong = useRef<string | null>(null)
     const structureProposal = useLyricStructureProposal(doc)
     const slideGroupingProposal = useSlideGroupingProposal(doc)
     const anomalyReview = useAnomalyReview(doc)
@@ -173,6 +174,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
     useEffect(() => {
       let cancelled = false
+      // A first save assigns a library ID to this same draft. Keep its focus,
+      // history and any edits made while the write was pending.
+      if (song && adoptedSong.current === song.id) {
+        adoptedSong.current = null
+        return
+      }
       const load = async (): Promise<void> => {
         if (!song) {
           const empty = emptySongEditorDocument({ title: 'Untitled Song' })
@@ -311,6 +318,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 setError(res.error?.message || 'Failed to save song structure.')
                 return false
               }
+              if (!song) adoptedSong.current = songId
               await onSave(
                 {
                   title: snapshot.title.trim(),
@@ -597,7 +605,6 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
         <div
           {...editorScope}
-          inert={isSaving}
           aria-busy={isSaving}
           className="editor-frame song-workspace bg-background"
         >
