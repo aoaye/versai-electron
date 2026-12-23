@@ -78,15 +78,22 @@ describe('media-grid keyboard scope', () => {
     render(
       <KeyboardScopeProvider>
         <MediaGridHarness />
+        <div data-kbd-scope="media-grid">
+          <button>Import File</button>
+        </div>
       </KeyboardScopeProvider>
     )
 
-    const grid = screen.getByTestId('media-grid')
-    grid.focus()
-    fireEvent.keyDown(window, { key: 'ArrowRight', bubbles: true })
-    fireEvent.keyDown(window, { key: 'ArrowLeft', bubbles: true })
-
-    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
-    expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
+    for (const control of [
+      screen.getByTestId('media-grid'),
+      screen.getByRole('button', { name: 'Import File' })
+    ]) {
+      act(() => control.focus())
+      for (const key of ['ArrowRight', 'ArrowLeft']) {
+        fireEvent.keyDown(control, { key, bubbles: true })
+        expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+        expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
+      }
+    }
   })
 })

@@ -80,6 +80,13 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         ).toBe(1)
         await page.screenshot({ path: test.info().outputPath('media-pane.png') })
         const folder = actions.getByRole('button', { name: 'New Folder' })
+        await expect(actions).toHaveAttribute('data-kbd-scope', 'media-grid')
+        await folder.focus()
+        await folder.press('Escape')
+        await expect(page.getByText(/Cleared live output display|Resumed live output/)).toHaveCount(
+          0
+        )
+        await expect(folder).toBeFocused()
         await folder.press('Control+b')
         await expect(page.getByText('Blackout Activated', { exact: true }).first()).toBeVisible()
         await folder.press('Control+b')

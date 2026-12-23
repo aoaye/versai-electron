@@ -156,6 +156,7 @@ function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.J
         key="media"
         ref={registerMedia}
         data-testid="media-actions"
+        data-kbd-scope="media-grid"
         className="flex items-center shrink-0"
       />
     )
