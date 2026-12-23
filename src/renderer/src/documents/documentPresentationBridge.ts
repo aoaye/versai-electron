@@ -58,7 +58,11 @@ export async function previewLibrarySong(
   if (!stillCurrent() || !parsedSlides.length) return []
   applyTransientPreview(
     parsedSlides,
-    createTransientPreviewSource(song.id, song.title, songRevision(song)),
+    {
+      ...createTransientPreviewSource(song.id, song.title, songRevision(song)),
+      documentKind: 'song',
+      songVersionId: song.latestVersionId ?? undefined
+    },
     parsedSlides[0]?.id
   )
   return parsedSlides
@@ -70,7 +74,10 @@ export function previewLibrarySlideDeck(deck: SlideInfo): ProjectSlide[] {
   })
   applyTransientPreview(
     parsed.slides,
-    createTransientPreviewSource(deck.id, deck.title, deckRevision(deck)),
+    {
+      ...createTransientPreviewSource(deck.id, deck.title, deckRevision(deck)),
+      documentKind: 'slide-deck'
+    },
     parsed.slides[0]?.id
   )
   usePresentationStore.getState().setLoop(parsed.loop)
@@ -110,13 +117,16 @@ export async function previewDocumentSession(sessionId: DocumentSessionId): Prom
     })
     applyTransientPreview(
       parsedSlides,
-      createDocumentPreviewSource({
-        sessionId,
-        title: song.title,
-        kind: 'song',
-        resourceId: song.id,
-        sourceRevision: songRevision(song)
-      }),
+      {
+        ...createDocumentPreviewSource({
+          sessionId,
+          title: song.title,
+          kind: 'song',
+          resourceId: song.id,
+          sourceRevision: songRevision(song)
+        }),
+        songVersionId: song.latestVersionId ?? undefined
+      },
       parsedSlides[0]?.id
     )
     return true

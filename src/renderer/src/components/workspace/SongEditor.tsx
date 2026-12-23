@@ -722,6 +722,22 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         <ArrowClockwise size={14} />
                       </Button>
                     </div>
+                    {song && editorActions?.previewSong && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="secondary"
+                        disabled={isDirty || isSaving || isDeleting}
+                        title={
+                          isDirty
+                            ? 'Save changes before sending to Preview'
+                            : 'Send the saved song to Preview'
+                        }
+                        onClick={() => editorActions.previewSong?.(song)}
+                      >
+                        Send to Preview
+                      </Button>
+                    )}
                     {song && onDelete ? (
                       <Button
                         type="button"

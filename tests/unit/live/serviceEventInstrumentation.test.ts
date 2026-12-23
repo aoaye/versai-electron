@@ -306,3 +306,206 @@ describe('service event instrumentation', () => {
     ])
   })
 })
+
+it('records ad hoc scripture identity and provenance on take and advance', async () => {
+  const { appendBatch } = mockServiceEventsApi()
+  const scriptureSlides = slides.map((slide, i) => ({
+    ...slide,
+    scripture: {
+      arrangement: 'stacked' as const,
+      primary: { label: 'WEB', reference: 'John 3:' + (16 + i), text: slide.text }
+    }
+  }))
+  await act(async () => {
+    applyDoubleClickSlideLive(scriptureSlides, 's1', '')
+  })
+  await act(async () => {
+    recordLiveSlideChange({ action: 'next', liveId: '', slide: scriptureSlides[1] })
+  })
+  for (const i of [0, 1]) {
+    const ref = 'John 3:' + (16 + i)
+    expect(appendBatch.mock.calls[i][1]).toEqual([
+      expect.objectContaining({ eventType: 'OPERATOR_ACTION' }),
+      {
+        eventType: 'AGENDA_ITEM_DISPLAYED',
+        source: 'OPERATOR',
+        payload: {
+          payloadVersion: 1,
+          itemId: 'scripture:' + ref,
+          title: ref,
+          itemType: 'scripture',
+          triggerSource: 'manual_search'
+        }
+      },
+      expect.objectContaining({
+        eventType: 'SLIDE_DISPLAYED',
+        payload: expect.objectContaining({ slideId: slides[i].id })
+      })
+    ])
+  }
+})
+
+describe('live songs outside the agenda', () => {
+  type Fact = { eventType: string; payload: { title?: string; itemId?: string; slideId?: string } }
+  function setup(): {
+    take: (id: string, kind?: 'document' | 'transient') => void
+    facts: () => Fact[]
+    bindLiveSong: jest.Mock
+    getById: jest.Mock<
+      Promise<{ success: boolean; data: { id: string; lyrics: string } }>,
+      [string]
+    >
+  } {
+    const { appendBatch } = mockServiceEventsApi()
+    const bindLiveSong = jest.fn().mockResolvedValue({ success: true })
+    const unbindLiveSong = jest.fn().mockResolvedValue({ success: true })
+    const getById = jest.fn(async (id: string) => ({
+      success: true,
+      data: { id, lyrics: 'Verse ' + id }
+    }))
+    Object.assign(window.api, {
+      lyricTracking: { bindLiveSong, unbindLiveSong },
+      songs: { getById }
+    })
+    const take = (id: string, kind: 'document' | 'transient' = 'transient'): void => {
+      const state = usePresentationStore.getState()
+      state.setPreviewSource({
+        sourceId: kind === 'document' ? 'session' : id,
+        resourceId: id,
+        title: 'Song ' + id,
+        kind,
+        documentKind: kind === 'document' ? 'song' : undefined,
+        songVersionId: 'pinned-' + id,
+        capturedAt: 1,
+        sourceRevision: '1'
+      })
+      state.setTransientPreviewSlides(slides.map((s) => ({ ...s, generatedContentType: 'song' })))
+      state.setActiveSlideId('s1')
+      state.goLive()
+    }
+    const facts = (): Fact[] => appendBatch.mock.calls.flatMap((call) => call[1])
+    return { take, bindLiveSong, getById, facts }
+  }
+  it('invalidates pending lookups on service end even if the same run is restored', async () => {
+    const { take, getById, bindLiveSong, facts } = setup()
+    let release!: () => void
+    getById.mockImplementationOnce(async (id) => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { success: true, data: { id, lyrics: 'Late' } }
+    })
+    await act(async () => take('a'))
+    const openRun = useServiceEventStore.getState().openRun
+    useServiceEventStore.setState({ openRun: null })
+    useServiceEventStore.setState({ openRun })
+    await act(async () => release())
+    expect(bindLiveSong).not.toHaveBeenCalled()
+    expect(facts()).toEqual([])
+    await act(async () => take('b'))
+    expect(facts().some((e) => e.eventType === 'SONG_ENDED')).toBe(false)
+  })
+  it('never inherits the last scripture and ends a song once when switching or leaving', async () => {
+    const { take, bindLiveSong, facts } = setup()
+    await act(async () => applyAgendaItemLive(slides, 'scripture-1', false))
+    await act(async () => take('a'))
+    await act(async () => take('a'))
+    await act(async () => take('b', 'document'))
+    expect(window.api.songs.getById).toHaveBeenLastCalledWith('b', { versionId: 'pinned-b' })
+    await act(async () => applyDoubleClickSlideLive(slides, 's1', ''))
+    expect(
+      facts()
+        .filter((e) => e.eventType.startsWith('SONG_'))
+        .map((e) => [e.eventType, e.payload.itemId])
+    ).toEqual([
+      ['SONG_STARTED', 'song:a'],
+      ['SONG_ENDED', 'song:a'],
+      ['SONG_STARTED', 'song:b'],
+      ['SONG_ENDED', 'song:b']
+    ])
+    expect(
+      facts()
+        .filter((e) => e.eventType === 'AGENDA_ITEM_DISPLAYED')
+        .map((e) => e.payload.itemId)
+    ).toEqual(['scripture-1', 'song:a', 'song:a', 'song:b'])
+    expect(bindLiveSong).toHaveBeenLastCalledWith(
+      expect.objectContaining({ songId: 'b', itemId: 'song:b', initialSlideId: 's1' })
+    )
+  })
+  it('binds an inline agenda song using the actual slide text', async () => {
+    const { bindLiveSong, getById } = setup()
+    await act(async () => applyAgendaItemLive(slides, 'song-a', false))
+    expect(bindLiveSong).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'song-a', lyrics: 'First\n\nSecond' })
+    )
+    expect(getById).not.toHaveBeenCalled()
+  })
+  it('ignores a stale library lookup and appends the current advance after binding', async () => {
+    const { take, getById, facts, bindLiveSong } = setup()
+    let release!: () => void
+    getById.mockImplementationOnce(async (id) => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { success: true, data: { id, lyrics: 'Late' } }
+    })
+    await act(async () => take('a'))
+    await act(async () => {
+      take('b')
+      usePresentationStore.getState().nextSlide()
+    })
+    await act(async () => release())
+    expect(bindLiveSong).toHaveBeenCalledTimes(1)
+    expect(
+      facts()
+        .filter((e) => e.eventType === 'SLIDE_DISPLAYED')
+        .map((e) => [e.payload.itemId, e.payload.slideId])
+    ).toEqual([
+      ['song:b', 's1'],
+      ['song:b', 's2']
+    ])
+    expect(facts().filter((e) => e.eventType === 'AGENDA_ITEM_DISPLAYED')).toHaveLength(1)
+  })
+  it.each([false, true])(
+    'backfills only the current live song once on confirmation with active run %s',
+    async (active) => {
+      const { take, facts, bindLiveSong } = setup()
+      useSettingsStore.setState({ promptBeforeAutoStartService: true })
+      await act(async () => {
+        take('a')
+        take('b')
+        usePresentationStore.getState().nextSlide()
+      })
+      expect(facts()).toEqual([])
+      if (active)
+        await useServiceEventStore
+          .getState()
+          .startRun({ startSource: 'EXPLICIT', title: 'Started' })
+      const prompt = useServiceStartPromptStore.getState()
+      prompt.setRecordAudio(false)
+      await act(async () => {
+        expect(await prompt.confirm()).toBe(true)
+      })
+      expect(bindLiveSong).toHaveBeenCalledTimes(1)
+      expect(facts().map((e) => e.eventType)).toEqual([
+        'SONG_STARTED',
+        'AGENDA_ITEM_DISPLAYED',
+        'SLIDE_DISPLAYED'
+      ])
+      expect(facts()[2].payload).toMatchObject({ itemId: 'song:b', slideId: 's2' })
+    }
+  )
+  it('drops the deferred take after cancel even on a later explicit start', async () => {
+    const { take, facts, bindLiveSong } = setup()
+    useSettingsStore.setState({ promptBeforeAutoStartService: true })
+    await act(async () => take('a'))
+    const prompt = useServiceStartPromptStore.getState()
+    prompt.close()
+    prompt.openPrompt({ trigger: 'explicit', defaultRecord: false })
+    await act(async () => {
+      await prompt.confirm()
+    })
+    expect(facts()).toEqual([])
+    expect(bindLiveSong).not.toHaveBeenCalled()
+  })
+})

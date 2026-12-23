@@ -81,3 +81,7 @@ Work on VRS-424 is **paused** at the user's request, pending dedicated attention
 ## Resumed after queue authorization
 
 Preserved the previous split from 8a432d88 as VRS-448 and VRS-449 because main already completed unrelated VRS-436 and VRS-437. Rechecking the original design against current main before implementation.
+
+## Current design review
+
+design424 confirmed the split on 6659c90c. Resolve identity from the captured Live source and actual slide, preserve version policy, handle inline lyrics, and guard async lookups and stage cache by current run and take. Keep slide advances behind their take and avoid duplicate song counts. Only replay a deferred Live fact after prompt confirmation, never a synthetic operator action. CSV uses title, count and first time from item display events, with no author or CCLI lookup. SongWithTags has no CCLI and artist/composer are not necessarily authors. Omit unused schema fields and keep the existing version 1 itemId linking to the library. Existing editor preview is local, so expose a saved-song action through the same safe App preview callback. Test scripture parity, agenda/transient identity, decks, races, confirmation/cancel, logging, editor and Live flows. Two fresh reviewers required.

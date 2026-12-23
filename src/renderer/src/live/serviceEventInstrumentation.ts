@@ -1,3 +1,5 @@
+import type { PresentationPreviewSource } from '../../../shared/presentationSource'
+import { resolveLiveSongIdentity } from './liveSongIdentity'
 import type { ProjectItem, ProjectSlide } from '../../../shared/types'
 import type {
   OperatorActionKind,
@@ -111,10 +113,11 @@ function textPreview(text: string | undefined): string | undefined {
 
 function agendaItemEvents(
   item: ProjectItem | undefined,
-  slide: ProjectSlide | undefined
+  slide: ProjectSlide | undefined,
+  advance = false
 ): ServiceEventInput[] {
   const events: ServiceEventInput[] = []
-  if (item) {
+  if (item && !advance) {
     events.push({
       eventType: 'AGENDA_ITEM_DISPLAYED',
       source: 'OPERATOR',
@@ -128,7 +131,7 @@ function agendaItemEvents(
           : {})
       }
     })
-  } else if (slide?.scripture) {
+  } else if (!item && slide?.scripture) {
     const ref = slide.scripture.primary.reference
     events.push({
       eventType: 'AGENDA_ITEM_DISPLAYED',
@@ -206,84 +209,169 @@ function findItem(itemId: string | undefined): ProjectItem | undefined {
   return useServiceFlowStore.getState().items.find((item) => item.id === itemId)
 }
 
-/**
- * Record a successful Live transition. Never throws into the UI path.
- * Creates a FIRST_LIVE fallback run when none is active.
- */
+interface LiveTake {
+  item?: ProjectItem
+  slide?: ProjectSlide
+  slides: ProjectSlide[]
+}
+// Service IDs may be restored after interruption. Never carry a song across that boundary.
+let watching = false
+function watchRun(): void {
+  if (watching) return
+  watching = true
+  useServiceEventStore.subscribe(({ openRun }, previous) => {
+    if (
+      previous.openRun?.status !== 'ACTIVE' ||
+      (openRun?.status === 'ACTIVE' && previous.openRun.id === openRun.id)
+    )
+      return
+    generation++
+    committed = undefined
+    inFlight = undefined
+    starting = undefined
+    useServiceStartPromptStore.setState({ backfill: null })
+  })
+}
+let generation = 0
+let committed: { runId: string; item?: ProjectItem } | undefined
+let inFlight: Promise<void> | undefined
+let starting: Promise<string | null> | undefined
+
+function activeRunId(): string | undefined {
+  const run = useServiceEventStore.getState().openRun
+  return run?.status === 'ACTIVE' ? run.id : undefined
+}
+
+// Share automatic startup when more than one take arrives during the same IPC.
+function runForTake(title?: string, planId?: string | null): Promise<string | null> {
+  watchRun()
+  const id = activeRunId()
+  if (id) return Promise.resolve(id)
+  if (useServiceStartPromptStore.getState().open) return Promise.resolve(null)
+  if (starting) return starting
+  const run = ensureServiceRunForLive({ title, planId })
+  if (!useServiceStartPromptStore.getState().open) {
+    starting = run
+    const clear = (): void => {
+      if (starting === run) starting = undefined
+    }
+    void run.then(clear, clear)
+  }
+  return run
+}
+
+function schedule(
+  take: LiveTake,
+  run: Promise<string | null>,
+  action?: OperatorActionKind,
+  previous?: ProjectItem
+): void {
+  const token = ++generation
+  const task = run
+    .then(async (runId) => {
+      const current = (): boolean => token === generation && activeRunId() === runId
+      if (!runId || !current()) return
+      const before = committed?.runId === runId ? committed.item : previous
+      await syncLyricTrackingForLiveItem({
+        runId,
+        nextItem: take.item,
+        initialSlideId: take.slide?.id,
+        slides: take.slides,
+        current
+      })
+      if (!current()) return
+      const events = [
+        ...(action ? [operatorAction(action)] : []),
+        ...songBoundaryEvents(before, take.item),
+        ...agendaItemEvents(take.item, take.slide)
+      ]
+      committed = { runId, item: take.item }
+      useServiceEventStore.getState().appendBatch(events, runId)
+    })
+    .catch(() => {
+      if (token === generation)
+        useServiceEventStore.getState().setLastError('Could not log the live item.')
+    })
+  inFlight = task
+  void task.then(() => {
+    if (inFlight === task) inFlight = undefined
+  })
+}
+
+function deferUntilConfirmation(take: LiveTake): boolean {
+  const prompt = useServiceStartPromptStore.getState()
+  if (!prompt.open || activeRunId()) return false
+  ++generation
+  useServiceStartPromptStore.setState({
+    backfill: (runId) => schedule(take, Promise.resolve(runId))
+  })
+  return true
+}
+
 export function recordLiveTransition(args: {
   action: OperatorActionKind
   previousLiveId: string
   nextLiveId: string
   nextSlides: ProjectSlide[]
   nextSlideId: string
+  source?: PresentationPreviewSource | null
   planTitle?: string
   planId?: string | null
 }): void {
-  const previous = findItem(args.previousLiveId)
-  const next = findItem(args.nextLiveId)
   const slide = args.nextSlides.find((s) => s.id === args.nextSlideId)
-
-  void (async () => {
-    const runId = await ensureServiceRunForLive({
-      title: args.planTitle,
-      planId: args.planId
-    })
-    if (!runId) return
-
-    // Bind before factual append so take/slide pairs are not dropped while unbound.
-    await syncLyricTrackingForLiveItem({
-      runId,
-      nextItem: next,
-      initialSlideId: slide?.id,
-      slides: args.nextSlides
-    })
-
-    const batch: ServiceEventInput[] = [
-      operatorAction(args.action),
-      ...songBoundaryEvents(previous, next),
-      ...agendaItemEvents(next, slide)
-    ]
-    useServiceEventStore.getState().appendBatch(batch, runId)
-  })()
+  const item = findItem(args.nextLiveId)
+  const take = {
+    slide,
+    slides: args.nextSlides,
+    item: resolveLiveSongIdentity(item, slide, args.nextLiveId ? null : args.source) ?? item
+  }
+  const active = activeRunId()
+  const run = runForTake(args.planTitle, args.planId)
+  if (deferUntilConfirmation(take)) return
+  useServiceStartPromptStore.setState({ backfill: null })
+  schedule(
+    take,
+    run,
+    args.action,
+    active && !inFlight && !committed ? findItem(args.previousLiveId) : undefined
+  )
 }
 
-/** Live slide advance/back within the same agenda item (no item change). */
 export function recordLiveSlideChange(args: {
   action: 'next' | 'previous'
   liveId: string
   slide: ProjectSlide
+  slides?: ProjectSlide[]
+  source?: PresentationPreviewSource | null
 }): void {
-  void (async () => {
-    const runId = await ensureServiceRunForLive()
-    if (!runId) return
-    const item = findItem(args.liveId)
-    const batch: ServiceEventInput[] = [operatorAction(args.action)]
-    if (!item && args.slide.scripture) {
-      const ref = args.slide.scripture.primary.reference
-      batch.push({
-        eventType: 'AGENDA_ITEM_DISPLAYED',
-        source: 'OPERATOR',
-        payload: {
-          payloadVersion: 1,
-          itemId: `scripture:${ref}`,
-          itemType: 'scripture',
-          title: ref,
-          triggerSource: args.slide.scripture.triggerSource ?? 'manual_search'
-        }
-      })
-    }
-    batch.push({
-      eventType: 'SLIDE_DISPLAYED',
-      source: 'OPERATOR',
-      payload: {
-        payloadVersion: 1,
-        slideId: args.slide.id,
-        itemId: item?.id,
-        textPreview: textPreview(args.slide.text)
-      }
+  const item = findItem(args.liveId)
+  const take = {
+    slide: args.slide,
+    slides: args.slides ?? [args.slide],
+    item: resolveLiveSongIdentity(item, args.slide, args.liveId ? null : args.source) ?? item
+  }
+  const run = runForTake()
+  if (deferUntilConfirmation(take)) return
+  if (useServiceStartPromptStore.getState().backfill && activeRunId()) {
+    useServiceStartPromptStore.setState({
+      backfill: (runId) => schedule(take, Promise.resolve(runId))
     })
-    useServiceEventStore.getState().appendBatch(batch, runId)
-  })()
+    return
+  }
+  const token = generation
+  const pending = inFlight
+  void run
+    .then(async (runId) => {
+      if (pending) await pending
+      if (!runId || token !== generation || runId !== activeRunId()) return
+      useServiceEventStore
+        .getState()
+        .appendBatch(
+          [operatorAction(args.action), ...agendaItemEvents(take.item, take.slide, true)],
+          runId
+        )
+    })
+    .catch(() => useServiceEventStore.getState().setLastError('Could not log the live slide.'))
 }
 
 export function recordOutputModeChange(args: {

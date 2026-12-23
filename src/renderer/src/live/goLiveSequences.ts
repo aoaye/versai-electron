@@ -32,6 +32,7 @@ export function applyDoubleClickSlideLive(
   recordLiveTransition({
     action: 'take',
     previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slideId
@@ -68,6 +69,7 @@ export function applyAgendaItemLive(
   recordLiveTransition({
     action: 'take',
     previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: itemId,
     nextSlides: itemSlides,
     nextSlideId: firstSlide?.id ?? ''
@@ -96,6 +98,7 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   recordLiveTransition({
     action: 'take',
     previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slides[0].id
@@ -118,6 +121,7 @@ export function applyMediaHotTake(filePath: string): void {
   recordLiveTransition({
     action: 'hot-take',
     previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: '',
     nextSlides: [],
     nextSlideId: ''
@@ -147,6 +151,7 @@ export function applyAgendaMediaLive(filePath: string, itemId: string): void {
   recordLiveTransition({
     action: 'hot-take',
     previousLiveId,
+    source: usePresentationStore.getState().liveTakenFrom?.takenFrom,
     nextLiveId: itemId,
     nextSlides: [],
     nextSlideId: ''

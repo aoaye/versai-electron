@@ -132,7 +132,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     recordLiveTransition({
       action: 'take',
       previousLiveId,
-      nextLiveId: activeServiceId || previousLiveId,
+      source: get().liveTakenFrom?.takenFrom,
+      nextLiveId: activeServiceId,
       nextSlides: previewSlides,
       nextSlideId: activeSlideId
     })
@@ -176,6 +177,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     recordLiveSlideChange({
       action: 'next',
       liveId: useServiceFlowStore.getState().liveId,
+      source: get().liveTakenFrom?.takenFrom,
+      slides: liveSlides,
       slide: nextSlide
     })
   },
@@ -211,6 +214,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     recordLiveSlideChange({
       action: 'previous',
       liveId: useServiceFlowStore.getState().liveId,
+      source: get().liveTakenFrom?.takenFrom,
+      slides: liveSlides,
       slide: prevSlide
     })
   },
