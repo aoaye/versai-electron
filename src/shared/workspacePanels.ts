@@ -97,7 +97,8 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     title: 'Live transcript',
     componentKey: 'workspace.live-transcript',
     minWidthPx: 220,
-    minHeightPx: 120,
+    // Header, ticker, status, scrollable Recent row and first active reference.
+    minHeightPx: 216,
     singleton: true,
     closePolicy: 'hide',
     floatable: true,

@@ -87,7 +87,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
         onClick={() => void toggleCapture()}
         aria-pressed={enabled}
         aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
-        title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
+        title={`${enabled ? 'Stop' : 'Start'} transcription. Changing this also affects live suggestions and audio timecode.${!enabled && recording ? ' Recording continues.' : ''}`}
         className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
       >
         {enabled ? <Microphone size={16} aria-hidden /> : <MicrophoneSlash size={16} aria-hidden />}
@@ -116,7 +116,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
           title="Open scripture suggestions in a separate panel"
         >
           <ArrowSquareOut size={14} />
-          Suggestions
+          <span className="transcript-action-label">Suggestions</span>
         </Button>
       )}
       <div ref={setRecentHost} />

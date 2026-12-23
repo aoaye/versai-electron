@@ -165,7 +165,7 @@ describe('workspace panel actions (VRS-192)', () => {
     constraints.length = 0
     applyLiveTranscriptVisibility(api, true)
     expect(sizes.some((s) => s.height === 40)).toBe(true)
-    expect(constraints.some((c) => c.minimumHeight === 120)).toBe(true)
+    expect(constraints.some((c) => c.minimumHeight === 216)).toBe(true)
   })
 
   it('preserves user-expanded live transcript height when restoring layout', () => {
@@ -197,8 +197,8 @@ describe('workspace panel actions (VRS-192)', () => {
 
     applyLiveTranscriptVisibility(api, true, { collapseToDefault: false })
     expect(sizes).toHaveLength(0)
-    expect(groupConstraints.some((c) => c.minimumHeight === 120)).toBe(true)
-    expect(panelConstraints.some((c) => c.minimumHeight === 120)).toBe(true)
+    expect(groupConstraints.some((c) => c.minimumHeight === 216)).toBe(true)
+    expect(panelConstraints.some((c) => c.minimumHeight === 216)).toBe(true)
     expect(groupElement.getAttribute('data-collapsed')).toBe('false')
   })
 
@@ -478,10 +478,37 @@ describe('slim transcript sizing', () => {
     })
     restore()
     expect(live.api.setSize).toHaveBeenLastCalledWith({ height: 270 })
-    expect(live.api.setConstraints).toHaveBeenLastCalledWith({
+    expect(live.group.api.setConstraints).toHaveBeenLastCalledWith({
       minimumHeight: 120,
       maximumHeight: 500
     })
+  })
+  it('releases the surviving Media Browser group without resizing the destination when Transcript moves', () => {
+    const live = panel(270)
+    const source = Object.assign(live.group, {
+      panels: [{ id: 'live-transcript' }, { id: 'media-browser' }]
+    })
+    const resize = jest.fn()
+    Object.assign(source.api, { setSize: resize })
+    let onMove: (() => void) | undefined
+    Object.assign(live.api, {
+      onDidGroupChange: (cb: () => void) => {
+        onMove = cb
+      }
+    })
+    const restore = applySlimTranscriptHeight(live as unknown as IDockviewPanel)
+    source.panels.shift()
+    live.group = panel(450).group
+    onMove?.()
+    expect(source.api.setConstraints).toHaveBeenLastCalledWith({
+      minimumHeight: 140,
+      maximumHeight: Number.MAX_SAFE_INTEGER
+    })
+    expect(resize).toHaveBeenCalledWith({ height: 270 })
+    restore()
+    expect(resize).toHaveBeenCalledTimes(1)
+    expect(live.group.api.setConstraints).not.toHaveBeenCalled()
+    expect(live.api.setSize).toHaveBeenCalledTimes(1)
   })
   it.each([0, 40])('keeps hidden or collapsed panels at %ipx', (height) => {
     const live = panel(height)

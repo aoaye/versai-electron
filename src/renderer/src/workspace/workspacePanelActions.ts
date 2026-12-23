@@ -38,10 +38,12 @@ type DockviewConstraints = {
 }
 
 type DockviewGroupLike = {
+  isDisposed?: boolean
   element?: HTMLElement | null
   panels?: ReadonlyArray<{ id: string }>
   api?: {
     height?: number
+    setSize?: (size: { height: number }) => void
     setConstraints?: (constraints: DockviewConstraints) => void
   }
 }
@@ -252,6 +254,14 @@ function isPanelPresentAndVisibleInStack(
   return true
 }
 
+function groupMinimumHeight(group: DockviewGroupLike | undefined, fallback: number): number {
+  return (group?.panels ?? []).reduce((max, p) => {
+    return isWorkspacePanelId(p.id)
+      ? Math.max(max, getWorkspacePanelDefinition(p.id).minHeightPx)
+      : max
+  }, fallback)
+}
+
 export function setWorkspacePanelCollapsed(
   panel: IDockviewPanel | DockviewPanelWithGroup,
   collapsed: boolean,
@@ -308,11 +318,7 @@ export function setWorkspacePanelCollapsed(
     return false
   }
   const def = getWorkspacePanelDefinition(typed.id)
-  const groupMinHeight = (group?.panels ?? []).reduce((max, p) => {
-    return isWorkspacePanelId(p.id)
-      ? Math.max(max, getWorkspacePanelDefinition(p.id).minHeightPx)
-      : max
-  }, def.minHeightPx)
+  const groupMinHeight = groupMinimumHeight(group, def.minHeightPx)
   const targetHeight = Math.max(
     groupMinHeight,
     restoreHeightPx ?? prevMeta.expandedHeight ?? DEFAULT_EXPANDED_PANEL_HEIGHT_PX
@@ -617,9 +623,12 @@ export function applySlimTranscriptHeight(panel: IDockviewPanel): () => void {
     height > SLIM_TRANSCRIPT_HEIGHT
       ? height
       : (readPanelCollapseMeta(panel).expandedHeight ?? DEFAULT_EXPANDED_PANEL_HEIGHT_PX)
+  let fitted = false
   const fit = (): void => {
     if (resolvePanelGroup(panel) !== group || isWorkspacePanelCollapsed(panel)) return
-    setPanelGroupConstraints(panel, {
+    fitted = true
+    // Keep the temporary constraint on the group only. It must not follow the tab.
+    group?.api?.setConstraints?.({
       minimumHeight: SLIM_TRANSCRIPT_HEIGHT,
       maximumHeight: SLIM_TRANSCRIPT_HEIGHT
     })
@@ -629,22 +638,38 @@ export function applySlimTranscriptHeight(panel: IDockviewPanel): () => void {
   const observer = new MutationObserver(fit)
   if (group?.element)
     observer.observe(group.element, { attributes: true, attributeFilter: ['data-collapsed'] })
-  return () => {
+  const restore = (): void => {
     observer.disconnect()
-    if (resolvePanelGroup(panel) !== group) return
-    if (isWorkspacePanelCollapsed(panel)) {
-      if (readPanelCollapseMeta(panel).expandedHeight === SLIM_TRANSCRIPT_HEIGHT)
-        writePanelCollapseMeta(panel, { expandedHeight })
+    if (!fitted || !group || group.isDisposed || group.panels?.length === 0) return
+    fitted = false
+    const moved = resolvePanelGroup(panel) !== group
+    if (
+      group.element?.dataset.collapsed === 'true' ||
+      (!moved && isWorkspacePanelCollapsed(panel))
+    ) {
+      if (!moved) writePanelCollapseMeta(panel, { expandedHeight })
       return
     }
-    setPanelGroupConstraints(panel, { minimumHeight, maximumHeight })
-    panel.api.setSize({ height: expandedHeight })
+    const min = groupMinimumHeight(group, moved ? 0 : minimumHeight)
+    group.api?.setConstraints?.({
+      minimumHeight: min,
+      maximumHeight: moved ? Number.MAX_SAFE_INTEGER : maximumHeight
+    })
+    const resize = (height: number): void => {
+      if (group.api?.setSize) group.api.setSize({ height })
+      else if (!moved) panel.api.setSize({ height })
+    }
+    const target = Math.max(expandedHeight, min)
+    resize(target)
     // The spaced theme deducts half a sash at a stack edge. Compensate for
     // the measured gutter once so repeated tab switches do not shrink the dock.
-    const actual = resolvePanelGroupHeight(panel)
-    if (actual && actual < expandedHeight && expandedHeight - actual <= 6) {
-      panel.api.setSize({ height: expandedHeight + (expandedHeight - actual) })
-    }
+    const actual = group.api?.height
+    if (actual && actual < target && target - actual <= 6) resize(target + (target - actual))
+  }
+  const move = panel.api.onDidGroupChange?.(restore)
+  return () => {
+    move?.dispose()
+    restore()
   }
 }
 

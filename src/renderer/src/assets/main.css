@@ -239,3 +239,10 @@ textarea {
     display: none;
   }
 }
+
+/* A narrow suggestion strip needs a full row for each reference and its controls. */
+@container (width < 640px) {
+  .suggestion-grid {
+    grid-template-columns: 1fr;
+  }
+}

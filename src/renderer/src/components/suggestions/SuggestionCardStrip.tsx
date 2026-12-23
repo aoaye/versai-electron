@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { Check, PushPin } from '@phosphor-icons/react'
+import { Check, ClockCounterClockwise, PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
@@ -262,11 +262,16 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       type="button"
       variant="ghost"
       size="xs"
+      aria-label={`Recent (${Math.min(RECENT_LIMIT, recentCards.length)})`}
+      title="Recent scripture suggestions"
       aria-expanded={recentOpen}
       onKeyDown={(event) => event.stopPropagation()}
       onClick={() => setRecentOpen((open) => !open)}
     >
-      Recent ({Math.min(RECENT_LIMIT, recentCards.length)})
+      <ClockCounterClockwise size={14} aria-hidden />
+      <span className="transcript-action-label">
+        Recent ({Math.min(RECENT_LIMIT, recentCards.length)})
+      </span>
     </Button>
   )
   return (
@@ -423,8 +428,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   }}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <div className="text-text-primary truncate text-sm font-semibold">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <div className="text-text-primary break-words text-sm font-semibold">
                         {card.referenceLabel}
                       </div>
                       {card.memoryHint ? (
