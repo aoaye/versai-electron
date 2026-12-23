@@ -129,7 +129,15 @@ export function SyncedTranscriptPane({
     node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [activeSegmentId])
 
-  // Explicit jump from Live Log / Markers
+  // Reset a conflicting search before React commits the jump's target row.
+  const [lastJumpRequest, setLastJumpRequest] = useState(jumpRequestId)
+  if (lastJumpRequest !== jumpRequestId) {
+    setLastJumpRequest(jumpRequestId)
+    if (jumpSegmentId && query && !filtered.some((segment) => segment.id === jumpSegmentId)) {
+      setQuery('')
+    }
+  }
+
   useEffect(() => {
     if (!jumpSegmentId) return
     const node = rowRefs.current.get(jumpSegmentId)
@@ -212,7 +220,7 @@ export function SyncedTranscriptPane({
   if (segments.length === 0) {
     return (
       <div
-        className="flex flex-1 flex-col items-center justify-center gap-3 p-xl text-center"
+        className="flex min-h-0 flex-1 flex-col items-center justify-[safe_center] gap-3 overflow-y-auto p-md text-center"
         data-testid="transcript-empty-state"
       >
         <p className="text-[13px] font-medium text-text-primary">

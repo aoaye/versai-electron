@@ -26,6 +26,7 @@ import { copyPlainText } from '../../studio'
 export type InspectorTabId = 'live_log' | 'summary' | 'markers'
 
 export interface ServiceInspectorPaneProps {
+  canSeekAudio: boolean
   liveLogItems: readonly LiveLogItem[]
   hasAgenda: boolean
   slmConnected: boolean
@@ -62,6 +63,7 @@ const TYPE_LABELS: Record<LiveLogContentType, string> = {
 }
 
 export function ServiceInspectorPane({
+  canSeekAudio,
   liveLogItems,
   hasAgenda,
   slmConnected,
@@ -335,7 +337,7 @@ export function ServiceInspectorPane({
                           onClick={() => {
                             if (entry.startMs != null) onJumpToMs(entry.startMs)
                           }}
-                          disabled={entry.startMs == null}
+                          disabled={!canSeekAudio || entry.startMs == null}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                         >
                           {ts && (
@@ -380,6 +382,7 @@ export function ServiceInspectorPane({
                                 onClick={() => {
                                   if (m.startMs != null) onJumpToMs(m.startMs)
                                 }}
+                                disabled={!canSeekAudio || m.startMs == null}
                                 className="flex w-full items-center gap-2 py-0.5 text-left text-[11px] text-text-secondary hover:text-text-primary"
                               >
                                 <span className="font-mono text-[10px] tabular-nums text-text-muted">

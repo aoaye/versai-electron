@@ -1,9 +1,10 @@
+import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Funnel } from '@phosphor-icons/react'
 import type { SettingsSectionId } from '../settings/settingsSearch'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { useSettingsStore } from '../../stores/settingsStore'
-import { Button, SearchInput, useToast } from '../ui'
+import { Button, SearchInput, SegmentedControl, useToast } from '../ui'
 import { ArchiveServiceList } from './ArchiveServiceList'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
 import { ServiceHeaderBar } from './ServiceHeaderBar'
@@ -98,6 +99,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const customHotwords = useSettingsStore((s) => s.customHotwords)
   const updateSettings = useSettingsStore((s) => s.updateSettings)
 
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const width = useElementWidth(workspaceRef)
+  // Reserve room for two rails and readable transcript lines in the dock.
+  const compact = width > 0 && width < 1080
+  const [pane, setPane] = useState<'services' | 'transcript' | 'inspector'>('services')
   const [leftCollapsed, setLeftCollapsed] = useState(false)
   const [rightCollapsed, setRightCollapsed] = useState(false)
   const [localQuery, setLocalQuery] = useState('')
@@ -352,6 +358,9 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [services, selectedServiceRunId]
   )
 
+  const visiblePane = activeSummary ? pane : 'services'
+  const showList = compact ? visiblePane === 'services' : !leftCollapsed || !activeSummary
+  const showInspector = compact ? visiblePane === 'inspector' : !rightCollapsed
   const segments: TranscriptSegment[] = useMemo(() => {
     const raw = detailData?.transcriptSegments ?? []
     const superseded = new Set(raw.map((s) => s.supersedesSegmentId).filter(Boolean))
@@ -451,13 +460,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   const handleJumpToMs = useCallback(
     (ms: number, segmentId?: string) => {
+      if (!segmentId && !playbackUri) return
+      setPane('transcript')
       seekToServiceUs(ms * 1000)
       if (segmentId) {
         setJumpSegmentId(segmentId)
         setJumpRequestId((n) => n + 1)
       }
     },
-    [seekToServiceUs]
+    [seekToServiceUs, playbackUri]
   )
 
   const handleUpdateMetadata = useCallback(
@@ -717,13 +728,32 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   return (
     <div
-      className="flex h-full min-h-0 w-full overflow-hidden bg-background-primary text-text-primary"
+      ref={workspaceRef}
+      className={`flex ${compact ? 'flex-col' : ''} h-full min-h-0 w-full overflow-hidden bg-background-primary text-text-primary`}
       data-testid="archive-workspace"
     >
+      {compact && (
+        <div className="flex shrink-0 justify-center border-b border-border-subtle p-xs">
+          <SegmentedControl
+            aria-label="Review pane"
+            className="max-w-full flex-wrap"
+            value={visiblePane}
+            items={[
+              { id: 'services', label: 'Past services' },
+              { id: 'transcript', label: 'Transcript', disabled: !activeSummary },
+              { id: 'inspector', label: 'Inspector', disabled: !activeSummary }
+            ]}
+            onChange={(next) => {
+              if (next === 'services' || next === 'transcript' || next === 'inspector')
+                setPane(next)
+            }}
+          />
+        </div>
+      )}
       {/* Zone 1: Collapsible Left Sidebar — Past Services */}
-      {!leftCollapsed && (
+      {showList && (
         <aside
-          className="flex h-full w-64 shrink-0 flex-col border-r border-border-subtle bg-background-elevated/30"
+          className={`flex min-h-0 ${compact ? 'w-full flex-1' : 'h-full w-64 shrink-0 border-r'} flex-col border-border-subtle bg-background-elevated/30`}
           data-testid="archive-sidebar"
         >
           <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle p-sm">
@@ -802,14 +832,17 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
             loading={servicesLoading}
             error={servicesError}
             selectedServiceRunId={selectedServiceRunId}
-            onSelect={(id) => void selectService(id)}
+            onSelect={(id) => {
+              void selectService(id)
+              setPane('transcript')
+            }}
             snippetsByRunId={snippetsByRunId}
           />
         </aside>
       )}
 
       {/* Zones 2 & 3: Selected Service */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className={compact && showList ? 'hidden' : 'flex min-h-0 min-w-0 flex-1 flex-col'}>
         {!activeSummary ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-xl text-center">
             <p className="text-[13px] font-medium text-text-primary">
@@ -822,6 +855,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         ) : (
           <>
             <ServiceHeaderBar
+              compact={compact}
               summary={activeSummary}
               leftCollapsed={leftCollapsed}
               rightCollapsed={rightCollapsed}
@@ -883,7 +917,13 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {/* Zone 2: Center Column — Transcript + Pinned Custom Audio Player */}
-              <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary">
+              <main
+                className={
+                  compact && showInspector
+                    ? 'hidden'
+                    : 'flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary'
+                }
+              >
                 <SyncedTranscriptPane
                   key={`transcript-${activeSummary.serviceRunId}`}
                   segments={segments}
@@ -912,6 +952,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                 />
                 <ServiceAudioPlayer
                   key={`audio-${activeSummary.serviceRunId}`}
+                  hidden={compact && visiblePane !== 'transcript'}
                   playbackUri={playbackUri}
                   seekSeconds={seekSeconds}
                   seekRequestId={seekRequestId}
@@ -921,26 +962,33 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
               </main>
 
               {/* Zone 3: Collapsible Right Inspector */}
-              {!rightCollapsed && (
-                <div className="h-full w-80 shrink-0 lg:w-96">
-                  <ServiceInspectorPane
-                    key={activeSummary.serviceRunId}
-                    liveLogItems={liveLogItems}
-                    hasAgenda={(detailData?.alignmentPairs?.length ?? 0) > 0}
-                    slmConnected={slmConnected}
-                    summaryText={summaryText}
-                    summaryBusy={summaryBusy}
-                    highlightedSegments={highlightedSegments}
-                    markerNotes={markerNotes}
-                    onJumpToMs={handleJumpToMs}
-                    onSaveSummaryText={handleSaveSummaryText}
-                    onRegenerateSummary={handleRegenerateSummary}
-                    onOpenAiSettings={() => onOpenSettings?.('ai')}
-                    onUpdateMarkerNote={handleUpdateMarkerNote}
-                    onRemoveMarker={handleToggleHighlight}
-                  />
-                </div>
-              )}
+              <div
+                className={
+                  !showInspector
+                    ? 'hidden'
+                    : compact
+                      ? 'h-full w-full min-w-0'
+                      : 'h-full w-80 shrink-0 lg:w-96'
+                }
+              >
+                <ServiceInspectorPane
+                  key={activeSummary.serviceRunId}
+                  canSeekAudio={Boolean(playbackUri)}
+                  liveLogItems={liveLogItems}
+                  hasAgenda={(detailData?.alignmentPairs?.length ?? 0) > 0}
+                  slmConnected={slmConnected}
+                  summaryText={summaryText}
+                  summaryBusy={summaryBusy}
+                  highlightedSegments={highlightedSegments}
+                  markerNotes={markerNotes}
+                  onJumpToMs={handleJumpToMs}
+                  onSaveSummaryText={handleSaveSummaryText}
+                  onRegenerateSummary={handleRegenerateSummary}
+                  onOpenAiSettings={() => onOpenSettings?.('ai')}
+                  onUpdateMarkerNote={handleUpdateMarkerNote}
+                  onRemoveMarker={handleToggleHighlight}
+                />
+              </div>
             </div>
           </>
         )}

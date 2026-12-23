@@ -1,10 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { useElementWidth } from '../../../src/renderer/src/hooks/useElementWidth'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../src/renderer/src/components/ui'
+import { ServiceAudioPlayer } from '../../../src/renderer/src/components/archive/ServiceAudioPlayer'
 import { ArchiveWorkspace } from '../../../src/renderer/src/components/archive/ArchiveWorkspace'
 import { useArchiveStore } from '../../../src/renderer/src/stores/archiveStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import type { ArchivedServiceSummary } from '../../../src/shared/serviceArchive'
+
+jest.mock('../../../src/renderer/src/hooks/useElementWidth', () => ({
+  useElementWidth: jest.fn(() => 1200)
+}))
 
 const SAMPLE_SERVICE: ArchivedServiceSummary = {
   serviceRunId: 'run-1',
@@ -29,6 +35,7 @@ const SAMPLE_SERVICE: ArchivedServiceSummary = {
 describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(useElementWidth).mockReturnValue(1200)
     useArchiveStore.setState({
       services: [SAMPLE_SERVICE],
       servicesLoading: false,
@@ -97,6 +104,140 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByText(/FACTUAL/i)).not.toBeInTheDocument()
   })
 
+  it('pauses hidden review audio without resetting its position', () => {
+    const player = (hidden: boolean): React.JSX.Element => (
+      <ServiceAudioPlayer
+        playbackUri="test.mp3"
+        hidden={hidden}
+        seekSeconds={null}
+        seekRequestId={0}
+      />
+    )
+    const { container, rerender } = render(player(false))
+    const audio = container.querySelector('audio')!
+    Object.defineProperty(audio, 'paused', { value: false })
+    audio.pause = jest.fn()
+    audio.currentTime = 12
+    rerender(player(true))
+    expect(audio.pause).toHaveBeenCalledTimes(1)
+    rerender(player(false))
+    expect(container.querySelector('audio')).toBe(audio)
+    expect(audio.currentTime).toBe(12)
+  })
+
+  it('switches compact panes and restores the independent wide layout without remounting playback or inspector', async () => {
+    const user = userEvent.setup()
+    const view = (): React.JSX.Element => (
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    const { rerender } = render(view())
+    const player = screen.getByTestId('service-audio-player-empty')
+    const inspector = screen.getByTestId('service-inspector-pane')
+    await user.click(screen.getByTestId('archive-toggle-left'))
+    await user.click(screen.getByTestId('archive-toggle-right'))
+    jest.mocked(useElementWidth).mockReturnValue(456)
+    rerender(view())
+    expect(screen.getByTestId('archive-sidebar')).toBeVisible()
+    expect(player.closest('.hidden')).not.toBeNull()
+    await user.click(screen.getByTestId('archive-service-row'))
+    expect(screen.getByRole('radio', { name: 'Transcript' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    expect(screen.getByTestId('service-audio-player-empty')).toBe(player)
+    await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+    expect(screen.getByTestId('service-inspector-pane')).toBe(inspector)
+    jest.mocked(useElementWidth).mockReturnValue(1200)
+    rerender(view())
+    expect(screen.queryByTestId('archive-sidebar')).toBeNull()
+    expect(screen.getByTestId('service-audio-player-empty')).toBe(player)
+    expect(screen.getByTestId('service-inspector-pane')).toBe(inspector)
+  })
+
+  it('opens the saved transcript marker even without a recording', async () => {
+    jest.mocked(useElementWidth).mockReturnValue(456)
+    useSettingsStore.setState({ reviewMarkers: { 'run-1': ['seg-1'] } })
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'seg-1', sequence: 1, text: 'Saved moment', startServiceUs: 1000000 }]
+      })
+    })
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('radio', { name: 'Transcript' }))
+    const search = await screen.findByPlaceholderText('Find in transcript…')
+    const jump = jest.fn()
+    const previous = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = jump
+    try {
+      for (const filter of ['missing', 'Saved', 'missing']) {
+        await user.clear(search)
+        await user.type(search, filter)
+        expect(search).toHaveValue(filter)
+        if (filter === 'missing') expect(screen.queryByTestId('transcript-segment-row')).toBeNull()
+        await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+        await user.click(await screen.findByText('Markers (1)'))
+        jump.mockClear()
+        await user.click(
+          within(screen.getByTestId('marker-item')).getByRole('button', { name: '00:01' })
+        )
+        expect(screen.getByRole('radio', { name: 'Transcript' })).toHaveAttribute(
+          'aria-checked',
+          'true'
+        )
+        expect(search).toHaveValue(filter === 'missing' ? '' : filter)
+        expect(screen.getByTestId('transcript-segment-row').closest('.hidden')).toBeNull()
+        expect(jump).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+      }
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previous
+    }
+  })
+
+  it('disables timestamp navigation when the service has no recording', async () => {
+    jest.mocked(useElementWidth).mockReturnValue(456)
+    const user = userEvent.setup()
+    jest.mocked(window.api.serviceEvents.list).mockResolvedValue({
+      success: true,
+      data: [
+        {
+          eventType: 'AGENDA_ITEM_DISPLAYED',
+          id: 'evt',
+          startMs: 1500,
+          payload: { itemType: 'song', title: 'Opening hymn', itemId: 'song' }
+        }
+      ]
+    } as Awaited<ReturnType<typeof window.api.serviceEvents.list>>)
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('radio', { name: 'Inspector' }))
+    expect(await screen.findByRole('button', { name: /Opening hymn/ })).toBeDisabled()
+  })
+
+  it('leaves the list reachable without a selection', () => {
+    jest.mocked(useElementWidth).mockReturnValue(659)
+    useArchiveStore.setState({ services: [], selectedServiceRunId: null })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    expect(screen.getByTestId('archive-sidebar')).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Transcript' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Inspector' })).toBeDisabled()
+  })
+
   it('collapses left and right panes independently and hides Find in transcript when empty', async () => {
     const user = userEvent.setup()
     render(
@@ -112,7 +253,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByTestId('archive-sidebar')).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId('archive-toggle-right'))
-    expect(screen.queryByTestId('service-inspector-pane')).not.toBeInTheDocument()
+    expect(screen.getByTestId('service-inspector-pane').closest('.hidden')).not.toBeNull()
   })
 
   it('shows strict SLM gate in Summary tab and routes to AI Settings when clicked', async () => {

@@ -2353,3 +2353,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 ## Engineering workflow
 
 - ### VRS-436 — Carry Electron project rules across agent handoffs (Complete)
+
+## Operator regression coverage
+
+- ### VRS-437 — Keep Service Review usable in narrow docks and restore operator coverage (Complete)

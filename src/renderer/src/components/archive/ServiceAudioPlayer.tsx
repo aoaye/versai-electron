@@ -17,6 +17,7 @@ export interface TimelineSpeakerSegment {
 }
 
 export interface ServiceAudioPlayerProps {
+  hidden?: boolean
   playbackUri: string | null
   seekSeconds: number | null
   seekRequestId: number
@@ -32,6 +33,7 @@ const SPEED_OPTIONS = [1, 1.25, 1.5, 2] as const
  * Replaces all 3 legacy native `<audio controls>` elements.
  */
 export function ServiceAudioPlayer({
+  hidden,
   playbackUri,
   seekSeconds,
   seekRequestId,
@@ -46,6 +48,13 @@ export function ServiceAudioPlayer({
   const [speedIndex, setSpeedIndex] = useState(0)
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
+
+  // Keep the playhead mounted across compact pane changes, but never leave
+  // a recording playing without visible transport controls.
+  useEffect(() => {
+    const audio = audioRef.current
+    if (hidden && audio && !audio.paused) audio.pause()
+  }, [hidden, playing])
 
   const [prevUri, setPrevUri] = useState(playbackUri)
   if (prevUri !== playbackUri) {
@@ -226,7 +235,7 @@ export function ServiceAudioPlayer({
       </div>
 
       {/* Transport controls */}
-      <div className="flex items-center justify-between gap-sm">
+      <div className="flex flex-wrap items-center justify-between gap-sm">
         <div className="flex items-center gap-1">
           <Button
             type="button"
