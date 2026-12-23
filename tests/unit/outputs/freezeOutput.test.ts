@@ -52,6 +52,16 @@ describe('freezeOutput (CLN-22)', () => {
     })
   })
 
+  it('freezes public layers alone without taking a selected preview live on resume', () => {
+    usePresentationStore.setState({ liveSlides: [], liveSlideId: '' })
+    useOutputStore.setState({ liveOutputText: '', publicLayersActive: true })
+    useMediaStore.setState({ liveBackgroundMedia: '' })
+    expect(toggleOutputFreeze()).toEqual({ ok: true, isFrozen: true })
+    useOutputStore.setState({ publicLayersActive: false })
+    expect(toggleOutputFreeze()).toEqual({ ok: true, isFrozen: false })
+    expect(usePresentationStore.getState().liveSlides).toEqual([])
+  })
+
   it('refuses to freeze when nothing is live or when Clear is active', () => {
     act(() => {
       usePresentationStore.setState({ liveSlides: [], liveSlideId: '' })

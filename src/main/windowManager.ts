@@ -1,3 +1,5 @@
+import { ProductionSessions } from './productionSessions'
+import { inStandby } from './standby'
 import { BrowserWindow, screen, Display } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
@@ -104,6 +106,11 @@ export function createMainWindow(): BrowserWindow {
   })
 
   protectWindow(mainWindow, true)
+  mainWindow.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) productionSessions.stop()
+  })
+  mainWindow.webContents.on('render-process-gone', () => productionSessions.stop())
+  mainWindow.webContents.on('destroyed', () => productionSessions.stop())
   setMainWindowRef(mainWindow)
 
   if (windowState.isMaximized) {
@@ -150,6 +157,12 @@ export function createMainWindow(): BrowserWindow {
 
   return mainWindow
 }
+
+export const productionSessions = new ProductionSessions(
+  (target) => (target === 'Audience' ? getAudienceWindow() : getStreamWindow()),
+  getMainWindow,
+  inStandby
+)
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
@@ -258,6 +271,16 @@ export function createAudienceWindow(
         fixedSize: { width: 1280, height: 720 }
       }
 
+  if (
+    audienceWindow &&
+    !audienceWindow.isDestroyed() &&
+    (displayId !== audienceDisplayId || wantFullscreen !== audienceFullscreen) &&
+    productionSessions.hasAuthorizedLayers(audienceWindow.webContents)
+  ) {
+    const old = audienceWindow
+    audienceWindow = null
+    old.destroy()
+  }
   if (audienceWindow && !audienceWindow.isDestroyed()) {
     if (displayId !== audienceDisplayId || wantFullscreen !== audienceFullscreen) {
       relocateWindow(audienceWindow, hostDisplayId, placeOptions)
@@ -290,6 +313,7 @@ export function createAudienceWindow(
     }
   })
   protectWindow(audienceWindow)
+  productionSessions.watch(audienceWindow.webContents)
 
   audienceDisplayId = displayId
   audienceFullscreen = wantFullscreen
@@ -304,7 +328,9 @@ export function createAudienceWindow(
     notifyOutputWindowReady('audience')
   })
 
+  const createdAudience = audienceWindow
   audienceWindow.on('closed', () => {
+    if (audienceWindow !== createdAudience) return
     audienceWindow = null
     audienceDisplayId = undefined
     audienceFullscreen = false
@@ -437,11 +463,14 @@ export function createStreamWindow(
 
   if (streamWindow && !streamWindow.isDestroyed()) {
     // Transparent flag requires recreate (Electron cannot toggle after create)
-    if (wantTransparent !== streamTransparent) {
+    if (
+      wantTransparent !== streamTransparent ||
+      (displayId !== streamDisplayId &&
+        productionSessions.hasAuthorizedLayers(streamWindow.webContents))
+    ) {
       const old = streamWindow
       streamWindow = null
       streamDisplayId = undefined
-      old.removeAllListeners('closed')
       old.destroy()
     } else {
       if (displayId !== streamDisplayId) {
@@ -485,6 +514,7 @@ export function createStreamWindow(
     }
   })
   protectWindow(streamWindow)
+  productionSessions.watch(streamWindow.webContents)
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     streamWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/stream.html`)
@@ -496,7 +526,9 @@ export function createStreamWindow(
     notifyOutputWindowReady('stream')
   })
 
+  const createdStream = streamWindow
   streamWindow.on('closed', () => {
+    if (streamWindow !== createdStream) return
     streamWindow = null
     streamDisplayId = undefined
     notifyOutputWindowsChanged()

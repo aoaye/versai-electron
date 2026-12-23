@@ -1478,10 +1478,9 @@ export interface VersaiAPI {
   diagnostics: VersaiDiagnosticsApi
   window: VersaiWindowApi
   production?: {
-    send: (
-      to: import('../production').Destination,
-      layers: import('../production').Layers
-    ) => Promise<boolean>
+    begin: (to: import('../production').Destination) => Promise<string | null>
+    send: (session: string, layers: import('../production').Layers) => Promise<boolean>
+    end: (session: string) => Promise<boolean>
     listen: (callback: (layers: import('../production').Layers) => void) => () => void
   }
   audience: VersaiAudienceApi

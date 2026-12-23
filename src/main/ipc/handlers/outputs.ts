@@ -1,9 +1,10 @@
 import { inStandby, setStandby } from '../../standby'
 import { getNdiOutputService } from '../../ndi/ndiOutputService'
 import { clearBrowserStage, rememberBrowserStage } from '../../localControl/browserStage'
-import { z } from 'zod'
+import { isOperatorFrame } from '../../productionSessions'
 import { ipcMain } from 'electron'
 import {
+  productionSessions,
   getOpenOutputWindows,
   getStageRouteWindow,
   listOpenStageRouteIds,
@@ -26,17 +27,11 @@ import {
 
 export function registerOutputHandlers(): void {
   ipcMain.handle('outputs:standby', async (event, hold?: boolean) => {
-    const main = getMainWindow()
-    if (
-      !main ||
-      main.isDestroyed() ||
-      event.sender !== main.webContents ||
-      event.senderFrame !== main.webContents.mainFrame
-    )
-      throw new Error('Operator only')
+    if (!isOperatorFrame(event, getMainWindow())) throw new Error('Operator only')
     if (typeof hold === 'boolean') {
       setStandby(hold)
       if (hold) {
+        productionSessions.stop()
         clearBrowserStage()
         await getNdiOutputService().stop('Display standby')
         for (const win of [
@@ -51,32 +46,9 @@ export function registerOutputHandlers(): void {
     }
     return inStandby()
   })
-  const schema = z
-    .object({
-      image: z
-        .string()
-        .max(250000)
-        .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/)
-        .optional(),
-      inset: z.boolean().optional(),
-      notice: z.string().max(120).optional()
-    })
-    .strict()
-  ipcMain.handle('production:send', (event, to, data) => {
-    const operator = getMainWindow()
-    if (
-      !operator ||
-      operator.isDestroyed() ||
-      event.sender !== operator.webContents ||
-      event.senderFrame !== operator.webContents.mainFrame
-    )
-      return false
-    const win = to === 'Audience' ? getAudienceWindow() : to === 'Stream' ? getStreamWindow() : null
-    const frame = schema.safeParse(data)
-    if (!win || win.isDestroyed() || !frame.success) return false
-    win.webContents.send('production:update', frame.data)
-    return true
-  })
+  ipcMain.handle('production:begin', (event, target) => productionSessions.begin(event, target))
+  ipcMain.handle('production:send', (event, id, frame) => productionSessions.send(event, id, frame))
+  ipcMain.handle('production:end', (event, id) => productionSessions.end(event, id))
   ipcMain.on('audience:sync-payload', (_event, payload) => {
     const audienceWindow = getAudienceWindow()
     if (audienceWindow && !audienceWindow.isDestroyed()) {
