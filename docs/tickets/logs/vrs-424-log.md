@@ -109,3 +109,7 @@ review424f and ux424f identified missing or shifted anchors after custom splitti
 ## Implementation review 6 — CHANGES_REQUIRED
 
 Both review424g and ux424g confirmed that a word budget could split one line across pages and displace the chorus. Trailing whitespace could also prevent alignment. On 75027b81 typecheck, lint (three existing warnings), build, 217 focused and 11 X11 cases passed with 3,790 Jest passes and one skip. Four new tests failed. Replaced the whole-line cursor with shared ordered text alignment for both generation and binding. A single line can span pages. Updated all four tests to exercise renderer templates for word, character, mixed line and trailing space cases against the real coordinator. Verified each mapped page and anchor.
+
+## Implementation review 7 — CHANGES_REQUIRED
+
+ux424h passed d80eedfd. review424h reproduced blank and marker-only pages shifting or dropping anchors in portable songs. Typecheck, lint (three existing warnings), build, 221 focused and 11 X11 cases passed with 3,794 Jest passes and one skip. Both new original and copied song tests failed before correcting the mapping. Exclude blank spacers from tracking only, strip parsed markers from inline pages and warn the operator to advance manually if no lyrics map. All 84 focused mapper and split tests passed.

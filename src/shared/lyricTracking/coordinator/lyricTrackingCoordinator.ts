@@ -1,3 +1,4 @@
+import { stripSectionMarkers } from '../../lyrics/parseLyricsIntoSections'
 import {
   attachTrackingToFinalSlides,
   buildLyricsSlidesAndTracking
@@ -228,10 +229,14 @@ export class LyricTrackingCoordinator {
           songUpdatedAt: context.songUpdatedAt
         })
         if (context.slides && context.slides.length > 0) {
+          // A portable song can contain raw section markers on the projected pages.
+          // Mirror parsing only for lyrics derived directly from these slides.
+          const inline =
+            context.slides.map((slide) => slide.text ?? '').join('\n\n') === context.lyrics
           const finalSlides = context.slides.map(
             (slide): ProjectSlide => ({
               id: slide.id,
-              text: slide.text ?? '',
+              text: inline ? stripSectionMarkers(slide.text ?? '') : (slide.text ?? ''),
               sourceSlideId: slide.sourceSlideId,
               pageIndex: slide.pageIndex,
               pageCount: slide.pageCount
@@ -250,6 +255,10 @@ export class LyricTrackingCoordinator {
       if (context.sourceRevision && context.sourceRevision !== this.document.sourceRevision) {
         this.health = 'DEGRADED'
         this.lastError = 'Lyric revision mismatch; using derived document revision'
+      }
+      if (!this.document.slides.some((slide) => slide.lineIds.length)) {
+        this.health = 'DEGRADED'
+        this.lastError = 'No lyrics could be matched to the live slides. Advance slides manually.'
       }
       this.lyricLines = new Set(
         Object.values(this.document.linesById).map(

@@ -288,6 +288,33 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(result.tracker?.slideId).toBe(slides[2].id)
   })
 
+  it.each(['orig', 'copy'])(
+    'keeps imported blank spacers out of lyric anchors for %s',
+    (itemId) => {
+      const slides = ['', 'One', '  ', 'Three', '', '[Instrumental]', '[Chorus]\nFour'].map(
+        (text, index) => ({ id: 'orig-' + (index + 1), text })
+      )
+      const lyrics = slides.map((s) => s.text).join('\n\n')
+      const result = createLyricTrackingCoordinator().bindLiveSong({
+        serviceRunId: 'run',
+        itemId,
+        songId: itemId,
+        lyrics,
+        slides,
+        initialSlideId: 'orig-4'
+      })
+      expect(result.tracker?.slideId).toBe('orig-4')
+      const doc = result.document!
+      expect(
+        doc.slides.map((s) => [s.slideId, s.lineIds.map((id) => doc.linesById[id].displayText)])
+      ).toEqual([
+        ['orig-2', ['One']],
+        ['orig-4', ['Three']],
+        ['orig-7', ['Four']]
+      ])
+    }
+  )
+
   it('anchors copied pages with foreign IDs only when the ordered lyrics still match', () => {
     const coordinator = createLyricTrackingCoordinator()
     const context = {
@@ -310,7 +337,10 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(slides[1].occurrenceId).not.toEqual(slides[3].occurrenceId)
     expect(result.tracker?.slideId).toBe('c2')
     context.slides[0].text = 'Different song'
-    expect(coordinator.bindLiveSong(context).document?.slides).toHaveLength(0)
+    const mismatch = coordinator.bindLiveSong(context)
+    expect(mismatch.document?.slides).toHaveLength(0)
+    expect(mismatch.health).toBe('DEGRADED')
+    expect(mismatch.lastError).toContain('Advance slides manually')
   })
 
   it('withholds a provisional cue when another occurrence supports the same transition', () => {

@@ -76,8 +76,10 @@ function matchOrderedDeck(
 function mapFinalSlides(
   structure: LyricStructureBuildResult,
   logicalSlideMaps: LyricLogicalSlideMap[],
-  finalSlides: ProjectSlide[]
+  deck: ProjectSlide[]
 ): LyricTrackingSlide[] {
+  // A blank spacer is a valid presentation cue, but has no lyric to anchor.
+  const finalSlides = deck.filter((slide) => slide.text?.trim())
   const logicalById = new Map(logicalSlideMaps.map((m) => [m.slideId, m]))
   const trackingSlides: LyricTrackingSlide[] = []
   const pageGroups = new Map<string, ProjectSlide[]>()
