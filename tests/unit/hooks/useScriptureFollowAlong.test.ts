@@ -279,8 +279,8 @@ describe('useScriptureFollowAlong hook', () => {
       activeSlideId: 'queued'
     })
     renderHook(() => useScriptureFollowAlong())
-    return async (committedText: string, provisionalTail = '') => {
-      time += 3000
+    return async (committedText: string, provisionalTail = '', delta = 3000) => {
+      time += delta
       await act(async () =>
         listener({ ...emptyStabilizedSnapshot(), display: { committedText, provisionalTail } })
       )
@@ -378,25 +378,55 @@ describe('useScriptureFollowAlong hook', () => {
   })
 
   it.each(['pre-stage', 'auto-advance'] as const)(
-    'withdraws a provisional match while %s builds',
+    'ignores shifted blackout speech then resumes in %s',
     async (mode) => {
-      jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
-      let finish!: (slides: ProjectSlide[]) => void
-      const build = jest
-        .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
-        .mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              finish = resolve
-            })
-        )
-      const speak = replay(mode, [deck[3]!])
-      await speak('', readingThrough(3))
-      expect(build).toHaveBeenCalledTimes(1)
-      await speak('', 'unrelated commentary')
-      await act(async () => finish([deck[4]!]))
+      const speak = replay(mode, deck.slice(3))
+      const prefix =
+        Array.from({ length: 150 }, (_, i) => 'word' + i).join(' ') + ' ' + readingThrough(3)
+      act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+      await speak(prefix, 'church')
+      act(() => useOutputStore.setState({ outputMode: 'live' }))
+      await speak(prefix, 'friends now')
+      await speak(prefix.replace('having your', 'having our'), 'listen church')
       expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
       expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+      await speak(prefix + ' friends now ' + readingThrough(3))
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
     }
   )
+  it.each([
+    ['pre-stage', false],
+    ['auto-advance', false],
+    ['pre-stage', true],
+    ['auto-advance', true]
+  ] as const)('checks %s evidence during build, retained %s', async (mode, retained) => {
+    jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+    let finish!: (slides: ProjectSlide[]) => void
+    const build = jest
+      .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          })
+      )
+    const speak = replay(mode, [deck[3]!])
+    const suffix = ' congregation'.repeat(12)
+    await speak('', readingThrough(3) + suffix)
+    expect(build).toHaveBeenCalledTimes(1)
+    await speak(
+      '',
+      (retained ? readingThrough(3) : 'unrelated commentary') + suffix + ' today',
+      100
+    )
+    await act(async () => finish([deck[4]!]))
+    if (retained) {
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      return
+    }
+    expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+    expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+  })
 })

@@ -2,11 +2,13 @@ import { useEffect, useRef } from 'react'
 import { extractScripturePassageKey } from '../../../shared/liveSuggestions/passageHistory'
 import { getScriptureAutomationSuppression } from '../../../shared/liveSuggestions/scriptureAutomationExecutor'
 import {
+  DEFAULT_VERSE_FOLLOW_ALONG_CONFIG,
   VerseFollowAlongTracker,
   normalizeVerseTokens
 } from '../../../shared/liveSuggestions/verseFollowAlong'
 import { createScripturePreviewSource } from '../../../shared/presentationSource'
 import { isScriptureSlide } from '../../../shared/scriptureSlide'
+import type { DisplayTranscript } from '../../../shared/transcriptStabilization'
 import type { ProjectSlide } from '../../../shared/types'
 import { stepLiveScripture } from '../live/goLiveSequences'
 import {
@@ -75,14 +77,19 @@ export async function executeFollowAlongAdvance(params: {
   return true
 }
 
-function speechKey(committed: string, provisional: string): string {
-  // Retain more than the matcher's 600-character evidence window without
-  // repeatedly normalizing the full service on every partial.
-  return normalizeVerseTokens(
-    (committed.slice(-1200) + ' ' + provisional.slice(-1200)).trim().slice(-1200)
-  )
-    .slice(-120)
-    .join(' ')
+function displayPosition({ committedText, provisionalTail }: DisplayTranscript): number {
+  return committedText.length + (committedText && provisionalTail ? 1 : 0) + provisionalTail.length
+}
+
+// Keep the anchor in the stabilizer's absolute display coordinates. A rolling
+// text suffix can move when a partial is revised and replay pre-take speech.
+function speechAfter(committed: string, provisional: string, offset: number): string {
+  const start = Math.max(offset, committed.length - 1200)
+  const tail =
+    committed.slice(start) +
+    ' ' +
+    provisional.slice(Math.max(0, offset - committed.length - (committed ? 1 : 0)))
+  return normalizeVerseTokens(tail.slice(-1200)).slice(-120).join(' ')
 }
 
 const verseText = (slide: ProjectSlide): string => slide.scripture?.primary.text ?? slide.text ?? ''
@@ -91,7 +98,7 @@ const verseText = (slide: ProjectSlide): string => slide.scripture?.primary.text
 export function useScriptureFollowAlong(): void {
   const mode = useSettingsStore((s) => s.scriptureFollowAlongMode)
   const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
-  const lastSpeech = useRef('')
+  const position = useRef(0)
 
   useEffect(() => {
     if (!enabled || mode === 'off') return
@@ -104,9 +111,13 @@ export function useScriptureFollowAlong(): void {
     let pause = suppression.pauseVersion
     let receive: (text: string) => void = () => {}
 
+    let baseline = position.current
+    let lastSpeech = ''
     let staging = false
     function anchor(): void {
       const ticket = ++generation
+      baseline = position.current
+      lastSpeech = ''
       staging = false
       pause = suppression.pauseVersion
       receive = () => {}
@@ -133,7 +144,7 @@ export function useScriptureFollowAlong(): void {
         currentVerseText: verseText(slide),
         nextVerseText: next ? verseText(next) : null,
         anchoredAtMs: Date.now(),
-        baselineCommittedText: lastSpeech.current
+        baselineCommittedText: ''
       })
       let loading = false
       let busy = false
@@ -151,7 +162,7 @@ export function useScriptureFollowAlong(): void {
             if (!current() || !result?.verse?.text?.trim()) return
             fetched = result
             tracker.setNextVerseText(result.verse.text)
-            if (pending && pending.text === lastSpeech.current && Date.now() - pending.at <= 2000)
+            if (pending && pending.text === lastSpeech && Date.now() - pending.at <= 2000)
               processSpeech(pending.text, pending.at)
             pending = undefined
           })
@@ -178,7 +189,15 @@ export function useScriptureFollowAlong(): void {
           stillCurrent: () =>
             current() &&
             Date.now() - at <= 2000 &&
-            (text === lastSpeech.current || lastSpeech.current.includes(text.slice(-90) + ' ')),
+            (text === lastSpeech ||
+              (' ' + lastSpeech + ' ').includes(
+                ' ' +
+                  text
+                    .split(' ')
+                    .slice(-DEFAULT_VERSE_FOLLOW_ALONG_CONFIG.recentSearchWords)
+                    .join(' ') +
+                  ' '
+              )),
           beforeStage: () => {
             staging = true
           }
@@ -195,6 +214,7 @@ export function useScriptureFollowAlong(): void {
 
     anchor()
     let heard = false
+    let seeding = !!api.getStabilized
     const subscriptions = [
       usePresentationStore.subscribe((s, prev) => {
         if (
@@ -227,22 +247,32 @@ export function useScriptureFollowAlong(): void {
       }),
       api.onStabilized(({ display }) => {
         heard = true
-        const text = speechKey(display.committedText, display.provisionalTail)
+        const { committedText, provisionalTail } = display
+        const end = displayPosition(display)
+        const paused = suppression.isHeldOrSnoozed(Date.now())
         if (pause !== suppression.pauseVersion) anchor()
-        if (lastSpeech.current === text) return
-        lastSpeech.current = text
-        if (!text) anchor()
-        else if (suppression.isHeldOrSnoozed(Date.now())) tracker.setBaselineCommittedText(text)
-        else receive(text)
+        position.current = end
+        if (!end || paused || seeding) {
+          seeding = false
+          baseline = end
+          lastSpeech = ''
+          if (!end) anchor()
+          return
+        }
+        const text = speechAfter(committedText, provisionalTail, baseline)
+        if (lastSpeech === text) return
+        lastSpeech = text
+        if (text) receive(text)
       })
     ]
     void api
       .getStabilized?.()
       .then((result) => {
         if (heard || !result.success || !result.data) return
+        seeding = false
         const { display } = result.data
-        lastSpeech.current = speechKey(display.committedText, display.provisionalTail)
-        tracker.setBaselineCommittedText(lastSpeech.current)
+        position.current = displayPosition(display)
+        baseline = position.current
       })
       .catch(() => {})
     return () => {
