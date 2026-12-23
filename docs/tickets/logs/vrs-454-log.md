@@ -44,3 +44,7 @@ review454i and safety454i reproduced a withdrawn repeated opening leaving only a
 ## Implementation review 9 — CHANGES_REQUIRED
 
 review454j reproduced a stale match when an earlier final inserted the opening before the tail. safety454j caught unsuccessful advances consuming cooldown and 32 distinct partials evicting earlier evidence. Validate the ordered occurrence, defer cooldown until successful execution, and suppress overflow through finalization. Architecture, performance and consistency passed. Types, lint, build and 172 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the queued serial run before launch on rejection.
+
+## Implementation review 10 — CHANGES_REQUIRED
+
+safety454k reproduced 10–13 then a stalled 14 when “stand therefore” in an earlier sermon rolled outside the bounded transcript. Align previous counts to the shared window. review454k verified recovery on post-rejection speech. An in-flight build still intentionally ignores new triggers until it succeeds or fails. Architecture, performance and consistency passed. Types, lint, build and 176 focused tests passed. X11 6/6 and 6/6 repeated. Full suite pending.

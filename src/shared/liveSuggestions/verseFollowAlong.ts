@@ -148,6 +148,19 @@ export type VerseSpeechEvidence = {
   history: readonly string[]
 }
 
+/** Compare counts over the same surviving transcript. Only remove a prefix
+ * on a long exact suffix-to-prefix overlap, never on a short ASR correction. */
+function survivingWindow(prior: string, current: string): string {
+  if (prior.length < 48 || current.startsWith(prior)) return prior
+  const head = current.split(' ', 12).join(' ')
+  if (!head || head.split(' ').length < 12) return prior
+  for (let i = prior.indexOf(' ' + head); i >= 0; i = prior.indexOf(' ' + head, i + 1)) {
+    const overlap = prior.slice(i + 1)
+    if (current.startsWith(overlap + ' ')) return overlap
+  }
+  return prior
+}
+
 function occurrences(text: string, phrase: string): number {
   const words = ' ' + text + ' '
   const needle = ' ' + phrase + ' '
@@ -279,7 +292,10 @@ export class VerseFollowAlongTracker {
         continue
       let required = Math.max(minimum, completed ? basic : strong)
       if (evidence) {
-        const { current, anchor, previous, history } = evidence
+        const { current } = evidence
+        const anchor = survivingWindow(evidence.anchor, current)
+        const previous = survivingWindow(evidence.previous, current)
+        const history = evidence.history.map((prior) => survivingWindow(prior, current))
         const first = opening.slice(0, basic).join(' ')
         if (occurrences(current, first) <= occurrences(anchor, first)) continue
         // Find the shortest fresh opening. An eligible retry may require

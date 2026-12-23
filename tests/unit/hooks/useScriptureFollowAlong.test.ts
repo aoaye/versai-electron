@@ -299,8 +299,10 @@ describe('useScriptureFollowAlong hook', () => {
     'reads 10–14 with one missing word in %s',
     async (mode) => {
       const speak = replay(mode, deck)
+      const prefix = 'stand therefore ' + 'word '.repeat(43)
+      await speak(prefix)
       for (let i = 0; i < 4; i++) {
-        const words = readingThrough(i)
+        const words = prefix + readingThrough(i)
         await speak(words.split(' ').slice(0, -2).join(' '), words.split(' ').slice(-2).join(' '))
         const state = usePresentationStore.getState()
         if (mode === 'pre-stage') {
