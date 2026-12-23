@@ -1,0 +1,13 @@
+# VRS-447
+
+## Design Review
+
+Independent design447 recommends one qualification workflow. Use electron-builder directory payload, launch with Playwright Electron in a disposable profile with restricted PATH, verify native architecture, real FFmpeg and FFprobe calls, SQLite, captions, missing tools, save and relaunch. Reuse existing E2E helpers. Avoid production bridge changes. CI matrix on ticket branch, PR and main with phase-only evidence, no personal data. Keep installer and device checks separate. Unit test reports and environment, native packaged workflows, typecheck, lint, Jest, build and fresh independent security and UX reviews required.
+
+## Initial package review
+
+The previous archive contained internal instructions, tests, coverage and local reports. Switched to an allowlist and checked the rebuilt app.asar root (node_modules, out, package.json, resources). Linux directory payload passed after correcting the test to load full song detail, since library list responses intentionally omit lyrics. First native trial on a49ea533 had Ubuntu passing, Windows cleanup masking a fallback phase error, and macOS queued when superseded. Expanded to actual NSIS and Debian installs plus copied native Mac bundles. Reuse shared subtitle fixture and check embedded MP4 captions and media-library duration. Additional work includes private profile cleanup and preserving the original failure.
+
+## Implementation review 1 — CHANGES_REQUIRED
+
+security447a and ux447a reviewed 2c607d34. Typecheck, lint (four existing warnings), build, 3762 tests (one skip), 13 focused tests, three lyric scenarios and Linux packaged smoke passed. Run 51324027867 failed on NSIS argument parsing and macOS ARM New Song discovery. Removed the redundant compression flag, opened Library from Workspace explicitly and separated navigation from tool availability. Added a smoke step timeout and phase diagnostics. Reports identify the attempted artifact and early phase, distinguish installation from manual upgrade and uninstall, and require successful cleanup. Added regression assertions. Local extracted Debian package passed on X11 with the revised navigation.

@@ -24,6 +24,7 @@ test('packaged desktop without developer tools', async () => {
   const evidence = resolve('dist/qualification.json')
   let app: ElectronApplication | undefined
   const mark = async (next: Phase | null): Promise<void> => {
+    console.log('Desktop qualification', next ?? 'complete')
     await writeFile(evidence, JSON.stringify(report(next, artifact), null, 2))
   }
   const launch = async (): Promise<ElectronApplication> => {
@@ -118,18 +119,38 @@ test('packaged desktop without developer tools', async () => {
       )?.cues.flatMap((c) => c.lines)
     )
     expect(lines).toContain('Across the hills')
-    await mark('fallback')
+    await mark('tools')
     await expect(page.evaluate(() => window.api.recordingTools!())).resolves.toMatchObject({
       youtube: false,
       ocr: false,
       ffmpeg: true,
       ocrStatus: 'missing'
     })
+    await mark('workspace')
     const host = await first.browserWindow(page)
     await host.evaluate((win) => win.setContentSize(1280, 900))
-    await page.getByRole('button', { name: 'New Song', exact: true }).first().click()
+    const menu = page.getByTestId('workspace-menu')
+    const library = page.getByTestId('song-library-browser')
+    try {
+      await menu.click()
+      await page.getByRole('menuitem', { name: /^Library/ }).click()
+      await library.getByRole('button', { name: 'New Song', exact: true }).click()
+    } catch (error) {
+      console.error(
+        'Workspace state',
+        await page.evaluate(() => ({
+          width: innerWidth,
+          height: innerHeight,
+          dialogs: document.querySelectorAll('[role=dialog]').length,
+          buttons: document.querySelectorAll('button').length,
+          alerts: document.querySelectorAll('[role=alert]').length
+        }))
+      )
+      throw error
+    }
     await page.getByRole('button', { name: 'Import lyrics', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Import lyrics' })
+    await mark('fallback')
     await dialog.getByLabel('Song name').fill('Package fixture')
     await dialog.getByRole('button', { name: 'Recording', exact: true }).click()
     const url = dialog.getByLabel('Recording link (optional)')
@@ -183,7 +204,7 @@ test('packaged desktop without developer tools', async () => {
     expect(persisted).toEqual({ song: true, item: 'Saved item', slide: 'Saved slide' })
     await mark('exit')
     await quit(next)
-    await mark(null)
+    await mark('cleanup')
   } finally {
     if (app) await closeRehearsal(app).catch(() => {})
 
@@ -192,4 +213,5 @@ test('packaged desktop without developer tools', async () => {
       console.warn('Could not remove temporary test profile after failure.')
     })
   }
+  await mark(null)
 })

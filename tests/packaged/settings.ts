@@ -35,13 +35,16 @@ export const phases = [
   'package',
   'launch',
   'media',
+  'tools',
+  'workspace',
   'fallback',
   'captions',
   'plan',
   'quit',
   'restart',
   'persistence',
-  'exit'
+  'exit',
+  'cleanup'
 ] as const
 export type Phase = (typeof phases)[number]
 export const artifacts = ['directory', 'deb-extracted', 'deb', 'nsis', 'app-bundle'] as const
@@ -66,6 +69,12 @@ export function report(phase: Phase | null, artifact: Artifact = 'directory'): o
     arch: process.arch,
     artifact,
     failedPhase: phase,
+    automatedInstall:
+      artifact === 'directory' || artifact === 'deb-extracted'
+        ? 'skipped'
+        : phase === 'package'
+          ? 'unverified'
+          : 'passed',
     action: phase
       ? 'Check the ' + phase + ' step in the packaged desktop workflow.'
       : 'Complete the separate hardware checklist.',
@@ -77,7 +86,7 @@ export function report(phase: Phase | null, artifact: Artifact = 'directory'): o
       ])
     ),
     manual: {
-      installer: artifact === 'deb' || artifact === 'nsis' ? 'passed' : 'skipped',
+      installer: 'skipped',
       devices: 'skipped',
       displays: 'skipped',
       ndi: 'skipped',

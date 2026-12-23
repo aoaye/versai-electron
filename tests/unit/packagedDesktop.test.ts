@@ -35,3 +35,20 @@ it('keeps failure reports free of paths and distinguishes untested steps', () =>
   })
   expect(JSON.stringify(report('launch'))).not.toContain(process.cwd())
 })
+
+it('separates automatic payload installation from manual verification and failed cleanup', () => {
+  expect(report('package', 'deb')).toMatchObject({
+    automatedInstall: 'unverified',
+    manual: { installer: 'skipped' }
+  })
+  expect(report('cleanup', 'nsis')).toMatchObject({
+    status: 'failed',
+    automatedInstall: 'passed',
+    checks: { exit: 'passed', cleanup: 'failed' },
+    manual: { installer: 'skipped' }
+  })
+  expect(report(null, 'app-bundle')).toMatchObject({
+    status: 'passed',
+    manual: { installer: 'skipped' }
+  })
+})
