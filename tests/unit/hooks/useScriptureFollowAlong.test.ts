@@ -633,6 +633,8 @@ describe('useScriptureFollowAlong hook', () => {
       'withdrawal',
       'correction',
       'leading correction',
+      'fetch repeat',
+      'build repeat',
       'tail correction',
       'short correction',
       'longer final',
@@ -641,7 +643,8 @@ describe('useScriptureFollowAlong hook', () => {
       'withdraw required'
     ])('tracks actual ' + mode + ' LocalAgreement2 %s across an empty tail', async (reason) => {
       let finish!: (value: typeof fetched) => void
-      const delaying = reason.includes('correction') || reason === 'withdraw required'
+      const delaying =
+        reason === 'fetch repeat' || reason.includes('correction') || reason === 'withdraw required'
       if (delaying)
         jest
           .spyOn(navigation, 'fetchNextVerseForSlide')
@@ -652,7 +655,17 @@ describe('useScriptureFollowAlong hook', () => {
               })
           )
           .mockResolvedValue(null)
-      const speak = replay(mode, delaying ? [deck[3]!] : deck.slice(3))
+      let built!: (slides: ProjectSlide[]) => void
+      if (reason === 'build repeat') {
+        jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+        jest.spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings').mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              built = resolve
+            })
+        )
+      }
+      const speak = replay(mode, delaying || reason === 'build repeat' ? [deck[3]!] : deck.slice(3))
       const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
       const phrase = 'and having done all to stand stand therefore'
       const send = async (
@@ -678,7 +691,15 @@ describe('useScriptureFollowAlong hook', () => {
         expect(update.hasPendingSpeech).toBe(kind === 'partial')
         await speak('', '', delta, update)
       }
-      if (reason === 'longer final') {
+      if (reason.endsWith('repeat')) {
+        await send(phrase, 1, 'partial', 500)
+        await send(phrase + ' stand therefore', 2, 'partial', 700)
+        await send(phrase + ' listen church', 3, 'final', 100)
+        await act(async () => (reason === 'fetch repeat' ? finish(fetched) : built([deck[4]!])))
+        expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+        expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+        await speak(phrase + ' listen church ' + readingThrough(3))
+      } else if (reason === 'longer final') {
         act(() => useOutputStore.setState({ outputMode: 'blackout' }))
         await send(phrase, 1, 'partial', 500)
         act(() => useOutputStore.setState({ outputMode: 'live' }))

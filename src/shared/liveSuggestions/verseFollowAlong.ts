@@ -212,11 +212,11 @@ export class VerseFollowAlongTracker {
 
   /** Re-evaluate the ordered reading independently of dwell and cooldown.
    * Keep the original minimum fresh opening through a correction. */
-  retainsBoundary(text: string, minimum: number): boolean {
+  retainsBoundary(text: string, minimum: number, evidence?: VerseSpeechEvidence): boolean {
     const tokens = normalizeVerseTokens(boundedSpokenTail(text)).slice(
       -this.config.recentSearchWords
     )
-    return this.matchBoundary(tokens, undefined, minimum).action === 'advance'
+    return this.matchBoundary(tokens, evidence, minimum).action === 'advance'
   }
 
   private matchBoundary(
@@ -285,7 +285,7 @@ export class VerseFollowAlongTracker {
     nowMs: number
     /** Full bounded snapshots include speech displaced across a take by late finals. */
     evidence?: VerseSpeechEvidence
-    requireRetainedIn?: string
+    retained?: { text: string; current: string }
   }): VerseFollowAlongDecision {
     if (!this.anchor || this.currentTokens.length === 0) {
       return { action: 'none', reason: 'no_anchor', tailCoverage: 0, nextOpeningMatches: 0 }
@@ -316,8 +316,12 @@ export class VerseFollowAlongTracker {
     const boundary = this.matchBoundary(recentTokens, input.evidence)
     if (boundary.action === 'advance') {
       if (
-        input.requireRetainedIn !== undefined &&
-        !this.retainsBoundary(input.requireRetainedIn, boundary.requiredOpeningWords!)
+        input.retained !== undefined &&
+        !this.retainsBoundary(
+          input.retained.text,
+          boundary.requiredOpeningWords ?? 1,
+          input.evidence && { ...input.evidence, current: input.retained.current }
+        )
       ) {
         return { ...boundary, action: 'none', reason: 'withdrawn' }
       }

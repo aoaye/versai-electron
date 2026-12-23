@@ -187,7 +187,7 @@ export function useScriptureFollowAlong(): void {
           committedText: text,
           provisionalTail: '',
           nowMs: at,
-          requireRetainedIn: lastSpeech,
+          retained: { text: lastSpeech, current: recent.current },
           evidence
         })
         if (decision.tailCoverage >= 0.6)
@@ -204,7 +204,10 @@ export function useScriptureFollowAlong(): void {
           stillCurrent: () =>
             current() &&
             Date.now() - at <= 2000 &&
-            tracker.retainsBoundary(lastSpeech, decision.requiredOpeningWords ?? 1),
+            tracker.retainsBoundary(lastSpeech, decision.requiredOpeningWords ?? 1, {
+              ...evidence,
+              current: recent.current
+            }),
           beforeStage: () => {
             staging = true
           }

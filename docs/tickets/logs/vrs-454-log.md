@@ -36,3 +36,7 @@ review454g found repeated partials or blackout restoration could erase revision 
 ## Implementation review 7 — CHANGES_REQUIRED
 
 review454h and safety454h reproduced stalls when corrected tail wording or optional opening words invalidated literal comparisons. A longer final withdrawing blackout speech also left stale anchor counts. Recheck ordered eligibility on current speech using the original event's time and prior evidence. Reconcile anchored counts at finalization. Architecture, performance and consistency passed. Types, lint, build and 162 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.
+
+## Implementation review 8 — CHANGES_REQUIRED
+
+review454i and safety454i reproduced a withdrawn repeated opening leaving only a stale match from dwell during fetch and build. Carry original counts into revalidation and require the latest bounded snapshot to still contain an eligible occurrence. Both passed architecture, performance and consistency. Types, lint, build and 168 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.
