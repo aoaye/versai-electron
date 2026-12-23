@@ -503,3 +503,87 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     expect(screen.getByText('4/4')).toBeTruthy()
   })
 })
+
+it('explains unavailable tools and rechecks without losing the recording URL', async () => {
+  installBaseMockApi()
+  window.api.recordingTools = jest
+    .fn()
+    .mockResolvedValueOnce({ youtube: false, ocr: false, ocrStatus: 'english', ffmpeg: true })
+    .mockResolvedValue({ youtube: true, ocr: true, ocrStatus: 'ready', ffmpeg: true })
+  render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Import lyrics' }))
+  fireEvent.click(screen.getByText('Recording'))
+  const field = screen.getByLabelText('Recording link (optional)')
+  fireEvent.change(field, { target: { value: 'https://youtu.be/abcdefghijk' } })
+  expect(await screen.findByText(/eng.traineddata/)).toBeTruthy()
+  expect(screen.getByText(/YouTube needs yt-dlp/)).toBeTruthy()
+  const read = screen.getByRole('button', { name: 'Read link' }) as HTMLButtonElement
+  expect(read.disabled).toBe(true)
+  fireEvent.change(field, { target: { value: 'https://example.com/song.srt' } })
+  expect(read.disabled).toBe(false)
+  fireEvent.change(field, { target: { value: 'https://youtu.be/abcdefghijk' } })
+  fireEvent.click(screen.getByText('Check tools again'))
+  await waitFor(() => expect(screen.queryByText(/Checking recording tools/)).toBeNull())
+  expect(read.disabled).toBe(false)
+  expect(screen.queryByText(/eng.traineddata/)).toBeNull()
+})
+
+it('leaves unrecognised bracket labels editable rather than silently deleting them', async () => {
+  installBaseMockApi()
+  render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+  const field = (await screen.findByLabelText('Bulk lyrics paste field')) as HTMLTextAreaElement
+  fireEvent.change(field, { target: { value: '[Instrumental]\nLight' } })
+  fireEvent.click(screen.getByText('Apply lyrics'))
+  expect(await screen.findByText(/Could not preserve every line/)).toBeTruthy()
+  expect(field.value).toBe('[Instrumental]\nLight')
+})
+
+it('keeps a headings-only draft editable on both Apply and Save', async () => {
+  installBaseMockApi()
+  const onSave = jest.fn()
+  render(<SongEditor song={null} onSave={onSave} onCancel={jest.fn()} />)
+  const field = (await screen.findByLabelText('Bulk lyrics paste field')) as HTMLTextAreaElement
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Test' } })
+  fireEvent.change(field, { target: { value: 'Verse 1\nChorus' } })
+  for (const name of ['Apply lyrics', 'Save Song']) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(await screen.findByText(/Add lyrics under/)).toBeTruthy()
+    expect(field.value).toBe('Verse 1\nChorus')
+    expect(onSave).not.toHaveBeenCalled()
+  }
+})
+
+it('explains a cancelled performance conflict without asking to move a nonexistent chord', async () => {
+  const lyrics = '[verse]\nNorth'
+  const song: SongWithTags = {
+    id: 's',
+    title: 'Test',
+    artist: null,
+    composer: null,
+    lyrics,
+    verseArrangement: null,
+    isFavorite: false,
+    usageCount: 0,
+    lastUsedAt: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    tags: []
+  }
+  const data = buildPersistedStructureFromLyrics({ songId: song.id, lyrics })
+  data.occurrences[0].performance = { cue: 'Hold' }
+  installBaseMockApi({ getStructure: jest.fn().mockResolvedValue({ success: true, data }) })
+  const prompt = jest.spyOn(window, 'confirm').mockReturnValue(false)
+  try {
+    render(<SongEditor song={song} onSave={jest.fn()} onCancel={jest.fn()} />)
+    const field = await screen.findByLabelText('Bulk lyrics paste field')
+    await waitFor(() => expect(field).toHaveValue(lyrics))
+    fireEvent.change(field, { target: { value: '[chorus]\nAnother song' } })
+    fireEvent.click(screen.getByText('Apply lyrics'))
+    expect(prompt).toHaveBeenCalledWith(expect.stringContaining('section cues'))
+    expect(screen.getByText(/Review section cues/)).toBeTruthy()
+    expect(screen.queryByText(/relocate the chord/)).toBeNull()
+    expect(field).toHaveValue('[chorus]\nAnother song')
+  } finally {
+    prompt.mockRestore()
+  }
+})

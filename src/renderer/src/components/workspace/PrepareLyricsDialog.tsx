@@ -1,3 +1,8 @@
+import {
+  classifyRecordingLink,
+  ocrSetup,
+  type RecordingTools
+} from '../../../../shared/recordingLink'
 import { compareCues } from '../../../../shared/songModel/lyricDiscovery'
 import { LyricReviewTools } from './LyricReviewTools'
 import { toLocalFileUrl } from '../../../../shared/utils'
@@ -106,16 +111,32 @@ export function PrepareLyricsDialog({
   const [tab, setTab] = useState<'Search' | 'Recording' | 'Paste lyrics' | 'Review'>(
     initialText ? 'Review' : 'Search'
   )
-  const [tools, setTools] = useState<{ ocr: boolean; youtube: boolean; ffmpeg: boolean }>()
+  const [tools, setTools] = useState<RecordingTools | null>()
+  const [probe, setProbe] = useState(0)
   useEffect(() => {
-    void window.api
-      .recordingTools?.()
-      .then(setTools)
-      .catch(() => {})
-  }, [])
-  const youtube = /^https:\/\/(?:youtu\.be|(?:www\.|m\.|music\.)?youtube\.com)\//i.test(
-    mediaUrl.trim()
-  )
+    if (tab !== 'Recording') return
+    let current = true
+    const request = window.api.recordingTools?.() ?? Promise.resolve(null)
+    void request.then(
+      (value) => {
+        if (current) setTools(value)
+      },
+      () => {
+        if (current) setTools(null)
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [probe, tab])
+  const link = mediaUrl.trim() ? classifyRecordingLink(mediaUrl.trim()) : null
+  const youtube = link === 'youtube'
+  const linkProblem =
+    link === 'invalid'
+      ? 'Enter an HTTPS YouTube video link or a direct link ending in a media or caption file extension.'
+      : youtube && tools?.youtube === false
+        ? 'YouTube needs yt-dlp. Install yt-dlp and make it available on PATH, then restart VersAI. Or clear the link and choose a local file.'
+        : ''
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (body.current?.parentElement) body.current.parentElement.scrollTop = 0
@@ -123,6 +144,7 @@ export function PrepareLyricsDialog({
   const [region, setRegion] = useState<'full' | 'center' | 'lower'>('full')
   const [brightText, setBrightText] = useState(true)
   const [artist, setArtist] = useState('')
+  const [warnings, setWarnings] = useState<string[]>([])
   const [matches, setMatches] = useState<LyricSearchMatch[]>([])
   const [onlineSource, setOnlineSource] = useState(structure.lyricReview?.attribution ?? '')
   const [captionTrack, setCaptionTrack] = useState('1')
@@ -149,6 +171,7 @@ export function PrepareLyricsDialog({
   async function search(): Promise<void> {
     setOperation('lookup')
     setError('')
+    setWarnings([])
     setMatches([])
     try {
       const results = await window.api.searchOnlineLyrics(
@@ -156,8 +179,10 @@ export function PrepareLyricsDialog({
         artist,
         (original || text).slice(0, 2000)
       )
-      setMatches(results)
-      if (!results.length) setError('No matching lyrics found. Try a different title or artist.')
+      setMatches(results.matches)
+      setWarnings(results.warnings)
+      if (!results.matches.length && !results.warnings.length)
+        setError('No matching lyrics found. Try a different title or artist.')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Online lookup failed.')
     } finally {
@@ -186,6 +211,7 @@ export function PrepareLyricsDialog({
     setOriginal(match.text)
     setReference(match.text)
     setNotes([])
+    setWarnings([])
     setMatches([])
     setOnlineSource(attribution(match))
     setTab('Review')
@@ -332,6 +358,7 @@ export function PrepareLyricsDialog({
               placeholder="Enter a title"
               value={songName}
               onChange={(e) => {
+                setWarnings([])
                 setMatches([])
                 setSongName(e.target.value)
               }}
@@ -344,6 +371,7 @@ export function PrepareLyricsDialog({
                 disabled={busy}
                 value={artist}
                 onChange={(e) => {
+                  setWarnings([])
                   setMatches([])
                   setArtist(e.target.value)
                 }}
@@ -370,6 +398,7 @@ export function PrepareLyricsDialog({
               shared online. Draft comparison runs locally. To pick text yourself, browse manually
               and right-click a selection.
             </p>
+            {warnings.length > 0 && <p role="status">{warnings.join(' ')}</p>}
             {matches.length > 0 && (
               <ul className="grid gap-3">
                 {matches.map((match) => (
@@ -423,13 +452,31 @@ export function PrepareLyricsDialog({
               reference.
             </p>
             <div className="flex gap-2 flex-wrap">
-              <Button
-                disabled={busy || (youtube && tools?.youtube === false)}
-                onClick={() => void load()}
-              >
+              <Button disabled={busy || !!linkProblem} onClick={() => void load()}>
                 {busy ? 'Reading recording…' : mediaUrl.trim() ? 'Read link' : 'Choose file'}
               </Button>
             </div>
+            {linkProblem && <p role="status">{linkProblem}</p>}
+            {tools === undefined ? (
+              <p role="status">Checking recording tools…</p>
+            ) : tools === null ? (
+              <p role="status">Could not check recording tools. You can still try importing.</p>
+            ) : (
+              !tools.ocr && <p role="status">{ocrSetup(tools.ocrStatus)}</p>
+            )}
+            {tools !== undefined &&
+              (!tools || !tools.ocr || !tools.ffmpeg || (youtube && !tools.youtube)) && (
+                <Button
+                  variant="secondary"
+                  className="justify-self-start"
+                  onClick={() => {
+                    setTools(undefined)
+                    setProbe((p) => p + 1)
+                  }}
+                >
+                  Check tools again
+                </Button>
+              )}
             {reference && <p role="status">Reference retained for comparison.</p>}
             <details>
               <summary>Extraction options · {method === 'auto' ? 'Automatic' : method}</summary>
@@ -497,14 +544,6 @@ export function PrepareLyricsDialog({
               Automatic tries captions, then visible lyrics, then English audio. Select a method to
               override.
             </p>
-            {tools && !tools.youtube && (
-              <p role="status">
-                YouTube needs yt-dlp on PATH. Use a local file or direct link instead.
-              </p>
-            )}
-            {tools && !tools.ocr && (
-              <p role="status">On-screen text needs Tesseract with English data on PATH.</p>
-            )}
             {tools && !tools.ffmpeg && (
               <p role="status">
                 Install FFmpeg to import audio or video. Caption files still work.

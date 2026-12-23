@@ -45,3 +45,24 @@ describe('linked recordings and lyric lookup', () => {
     expect(String(fetcher.mock.calls[0][0])).toContain('artist_name=Choir')
   })
 })
+
+describe('catalogue fallback', () => {
+  afterEach(() => jest.restoreAllMocks())
+  it('retries once with title only and uses synchronized lines without timestamps', async () => {
+    const fetcher = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            id: 9,
+            trackName: 'Light',
+            artistName: 'Group',
+            syncedLyrics: '[00:00.01][00:00.02]\n[00:02.03]First\n[00:06.75] Second'
+          }
+        ])
+      )
+    expect(await searchOnlineLyrics('Light', 'Wrong')).toMatchObject([{ text: 'First\nSecond' }])
+    expect(String(fetcher.mock.calls[1][0])).toBe('https://lrclib.net/api/search?q=Light')
+  })
+})

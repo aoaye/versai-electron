@@ -41,10 +41,16 @@ async function request(params: Record<string, string>, signal: AbortSignal): Pro
     redirect: 'error',
     headers: { 'User-Agent': 'VersAI/1.0 (https://github.com/aoaye/versai-electron)' }
   })
+  if (res.status === 429) throw Error('rate-limit')
   if (!res.ok) throw Error('Wikisource unavailable')
-  return res.json()
+  const data = await res.json()
+  if (data?.error) throw Error(data.error.code === 'ratelimited' ? 'rate-limit' : 'API error')
+  return data
 }
-export async function searchVersePages(title: string): Promise<LyricSearchMatch[]> {
+export async function searchVersePages(
+  title: string,
+  warnings: string[] = []
+): Promise<LyricSearchMatch[]> {
   const signal = AbortSignal.timeout(7000)
   const result = (await request(
     {
@@ -55,16 +61,18 @@ export async function searchVersePages(title: string): Promise<LyricSearchMatch[
     },
     signal
   )) as { query?: { search?: { title: string; pageid: number }[] } }
-  const pages = result.query?.search ?? []
-  const rows = await Promise.all(
+  const pages = result.query?.search
+  if (!Array.isArray(pages)) throw Error('Invalid response')
+  const rows = await Promise.allSettled(
     pages.slice(0, 3).map(async (page) => {
-      if (!Number.isSafeInteger(page.pageid) || typeof page.title !== 'string') return []
+      if (!Number.isSafeInteger(page.pageid) || typeof page.title !== 'string')
+        throw Error('Invalid page')
       const data = (await request(
         { action: 'parse', pageid: String(page.pageid), prop: 'text' },
         signal
       )) as { parse?: { text?: string } }
       const html = data.parse?.text
-      if (typeof html !== 'string' || html.length > 600000) return []
+      if (typeof html !== 'string' || html.length > 600000) throw Error('Invalid page')
       const text = extractVerse(html)
       if (!text.includes('\n') || text.length > 50000) return []
       return [
@@ -80,5 +88,14 @@ export async function searchVersePages(title: string): Promise<LyricSearchMatch[
       ]
     })
   )
-  return rows.flat()
+  const failed = rows.filter((r) => r.status === 'rejected')
+  if (failed.length) {
+    if (failed.length === rows.length) throw failed[0].reason
+    warnings.push(
+      failed.some((r) => r.reason?.message === 'rate-limit')
+        ? 'Wikisource limited requests. Try again later.'
+        : 'Some Wikisource pages could not be read.'
+    )
+  }
+  return rows.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
 }

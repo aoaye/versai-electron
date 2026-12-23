@@ -1,3 +1,4 @@
+import { matchOccurrences } from './preserveOccurrencePerformance'
 import { reflowReviewedLyrics } from './reflowReviewedLyrics'
 import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { buildSourceDocumentFromStructure } from './buildSourceDocumentFromEditor'
@@ -19,6 +20,7 @@ export type LyricSearchMatch = {
   album: string
   text: string
 }
+export type LyricSearchResult = { matches: LyricSearchMatch[]; warnings: string[] }
 export type RecordingLyrics = {
   source: string
   cues: CaptionCue[]
@@ -87,16 +89,28 @@ export function parseCaptionCues(text: string): CaptionCue[] {
 }
 
 function sectionHeader(row: string): string | undefined {
-  return /^\[?(verse|chorus|bridge|tag|outro)(?: +\d+)?\]?:?$/i.exec(row.trim())?.[1].toLowerCase()
+  const key = row
+    .trim()
+    .replace(/:$/, '')
+    .replace(/^\[(.*)\]$/, '$1')
+    .trim()
+  const name = /^(verse|chorus|hook|bridge|tag|outro)(?:\s+\d+)?$/i.exec(key)?.[1].toLowerCase()
+  return name === 'hook' ? 'chorus' : name
 }
 
-export function previewLyricPages(
+export function previewLyricPages(...args: Parameters<typeof prepareLyricDraft>): string[][] {
+  return prepareLyricDraft(...args).pages
+}
+
+export function prepareLyricDraft(
   text: string,
   marker: string,
   keepPages: boolean,
   preferredLines = 3,
-  recognizeSections = false
-): string[][] {
+  recognizeSections = false,
+  existingLines?: ReadonlySet<string>
+): { pages: string[][]; lyrics: string } {
+  const lyrics: string[] = []
   if (!Number.isSafeInteger(preferredLines) || preferredLines < 1)
     throw new RangeError('Enter a positive whole number of lines.')
   const pages: string[][] = []
@@ -112,16 +126,21 @@ export function previewLyricPages(
     block = []
   }
   for (const row of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (
-      (recognizeSections && sectionHeader(row)) ||
-      !row.trim() ||
-      (marker.trim() && row.trim() === marker.trim())
-    )
+    const section = recognizeSections && !existingLines?.has(row.trim()) && sectionHeader(row)
+    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) {
       flush()
-    else block.push(row)
+      // Keep manual page breaks editable on subsequent bulk applies.
+      if (existingLines && !row.trim() && lyrics.at(-1)) lyrics.push('')
+    } else if (section) {
+      flush()
+      lyrics.push('[' + section + ']')
+    } else {
+      block.push(row)
+      lyrics.push(row)
+    }
   }
   flush()
-  return pages
+  return { pages, lyrics: lyrics.join('\n') }
 }
 
 export function editorLyricPageText(structure: PersistedSongStructure): string {
@@ -166,15 +185,7 @@ export function structureWithReviewedPages(
       structure = reflowReviewedLyrics(current, words)
     } else {
       const lyrics = source
-        ? source.text
-            .split('\n')
-            .flatMap((row) => {
-              if (!row.trim() || (source.marker.trim() && row.trim() === source.marker.trim()))
-                return []
-              const section = sectionHeader(row)
-              return [section ? '[' + section + ']' : row]
-            })
-            .join('\n')
+        ? prepareLyricDraft(source.text, source.marker, true, 1, true).lyrics
         : words.join('\n')
       structure = applyBulkLyricsToStructure(current, lyrics).structure
     }
@@ -183,6 +194,70 @@ export function structureWithReviewedPages(
       throw new Error(
         'The editor could not preserve every line. Review section markers and leading or trailing spaces.'
       )
+  }
+  return attachLyricPages(structure, pages)
+}
+
+export function attachLyricPages(
+  structure: PersistedSongStructure,
+  pages: string[][],
+  previous?: PersistedSongStructure
+): PersistedSongStructure {
+  const atoms = buildSourceDocumentFromStructure(structure).atoms
+  if (!pages.length) return { ...structure, projectionSlideGroups: null }
+  const lines = pages.flat()
+  const visible = atoms.filter((atom) => atom.text.trim())
+  if (
+    visible.length !== lines.length ||
+    visible.some((atom, i) => atom.text.trim() !== lines[i].trim())
+  ) {
+    throw Error(
+      'Could not preserve every line. Check bracketed labels and use [verse], [chorus], [bridge], [tag] or [outro].'
+    )
+  }
+  // A wording-only edit must retain reviewed slide breaks, including breaks
+  // which are not represented in projectedLyrics. Structural edits repaginate.
+  if (previous?.projectionSlideGroups?.length) {
+    const arrangement = previous.arrangements.find((a) => a.isDefault) ?? previous.arrangements[0]
+    const matches = arrangement ? matchOccurrences(previous, structure, arrangement.id) : undefined
+    const order = arrangement?.orderedOccurrenceIds
+    // A rewritten section may have no text in common with its previous
+    // wording. That disqualifies cue transfer, but does not move its pages.
+    const types = new Map(
+      [...previous.definitions, ...structure.definitions].map((d) => [d.id, d.type])
+    )
+    const originalById = new Map(previous.occurrences.map((o) => [o.id, o]))
+    const sameOrder =
+      order &&
+      matches &&
+      structure.occurrences.length === order.length &&
+      structure.occurrences.every((occ, i) => {
+        const prior = originalById.get(order[i])
+        if (!prior || types.get(prior.definitionId) !== types.get(occ.definitionId)) return false
+        const matched = matches.get(occ)
+        return !matched || matched.id === prior.id
+      })
+    const original = buildSourceDocumentFromStructure(previous).atoms
+    const oldIds = previous.projectionSlideGroups.flatMap((group) => group.sourceSpanIds)
+    if (
+      sameOrder &&
+      original.length === atoms.length &&
+      oldIds.length === atoms.length &&
+      original.every(
+        (atom, i) =>
+          oldIds[i] === atom.id &&
+          atom.text.endsWith('\n') === atoms[i].text.endsWith('\n') &&
+          !!atom.text.trim() === !!atoms[i].text.trim()
+      )
+    ) {
+      let cursor = 0
+      return {
+        ...structure,
+        projectionSlideGroups: previous.projectionSlideGroups.map((group) => ({
+          sourceSpanIds: group.sourceSpanIds.map(() => atoms[cursor++].id)
+        }))
+      }
+    }
   }
   let index = 0
   const groups = pages.map((page) => {

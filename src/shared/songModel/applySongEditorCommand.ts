@@ -3,11 +3,13 @@ import { normalizeLyricMatchingText } from '../lyricTracking/normalizeLyricLine'
 import { hashStringFnv1a } from '../textMeasurement/generatedPageHash'
 import type { SongSectionType } from '../types'
 import { parseChordSymbol } from './chordParse'
+import { prepareLyricDraft, attachLyricPages } from './prepareLyrics'
 import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { newSongModelId } from './ids'
 import type {
   ApplySongEditorCommandResult,
   ChordAnchorConflict,
+  SongEditConflict,
   SongEditorCommand,
   SongEditorDocument
 } from './editorTypes'
@@ -179,7 +181,7 @@ export function applySongEditorCommand(
   command: SongEditorCommand
 ): ApplySongEditorCommandResult {
   const next = cloneDoc(doc)
-  const conflicts: ChordAnchorConflict[] = []
+  const conflicts: SongEditConflict[] = []
   const structure = next.structure
 
   switch (command.type) {
@@ -401,12 +403,35 @@ export function applySongEditorCommand(
       break
     }
     case 'apply_bulk_lyrics': {
+      const existingLines = new Set(structure.lines.map((line) => line.displayText.trim()))
+      const draft = prepareLyricDraft(
+        command.lyrics,
+        '',
+        false,
+        command.preferredLines,
+        true,
+        existingLines
+      )
+      if (
+        !draft.pages.length &&
+        command.lyrics.trim() &&
+        (structure.lines.some((line) => line.displayText.trim()) ||
+          command.lyrics
+            .split(/\r?\n/)
+            .some(
+              (row) => row.trim() && !/^\[(verse|chorus|bridge|tag|outro)\]$/i.test(row.trim())
+            ))
+      ) {
+        throw Error('Add lyrics under the section headings before applying.')
+      }
       const applied = applyBulkLyricsToStructure(
         structure,
-        command.lyrics,
+        draft.lyrics,
         command.resolveConflicts ?? 'block'
       )
-      next.structure = applied.structure
+      next.structure = applied.conflicts.length
+        ? applied.structure
+        : attachLyricPages(applied.structure, draft.pages, structure)
       conflicts.push(...applied.conflicts)
       break
     }

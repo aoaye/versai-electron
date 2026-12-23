@@ -2,39 +2,9 @@ import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const supported = new Set([
-  '.mp4',
-  '.m4v',
-  '.mov',
-  '.mkv',
-  '.webm',
-  '.mp3',
-  '.wav',
-  '.aiff',
-  '.ogg',
-  '.opus',
-  '.aac',
-  '.flac',
-  '.m4a',
-  '.srt',
-  '.vtt'
-])
+import { directRecordingUrl } from '../shared/recordingLink'
+export { directRecordingUrl }
 const maxBytes = 64 * 1024 * 1024
-
-export function directRecordingUrl(value: string): URL {
-  const url = new URL(value)
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    !supported.has(path.extname(url.pathname).toLowerCase())
-  )
-    throw new Error(
-      'Use a direct HTTPS audio, video, SRT or VTT link without embedded credentials.'
-    )
-  return url
-}
-
 export async function withLinkedRecording<T>(
   value: string,
   signal: AbortSignal,

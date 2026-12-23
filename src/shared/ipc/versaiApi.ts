@@ -1421,12 +1421,12 @@ export interface VersaiAPI {
     title: string,
     artist: string
   ) => Promise<{ text: string; page: string; title: string } | null>
-  recordingTools?: () => Promise<{ youtube: boolean; ocr: boolean; ffmpeg: boolean }>
+  recordingTools?: () => Promise<import('../recordingLink').RecordingTools>
   searchOnlineLyrics: (
     title: string,
     artist: string,
     evidence?: string
-  ) => Promise<import('../songModel/prepareLyrics').LyricSearchMatch[]>
+  ) => Promise<import('../songModel/prepareLyrics').LyricSearchResult>
   recordingLyrics: (
     request:
       | {

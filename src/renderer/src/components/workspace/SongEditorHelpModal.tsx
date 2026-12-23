@@ -25,8 +25,9 @@ export function SongEditorHelpModal({
         </section>
         <section>
           <h3 className="font-semibold text-text-primary">Type or paste lyrics</h3>
-          Separate sections with a blank line. Use + Verse or + Chorus with the cursor in the lyrics
-          field to insert a marker. You can also type [bridge], [tag] or [outro].
+          Use a blank line to start a new slide. Start a section with Verse 1, Chorus or Bridge on
+          its own line. Hook is treated as Chorus. Use + Verse or + Chorus with the cursor in the
+          lyrics field to insert a marker. You can also type [bridge], [tag] or [outro].
           <pre className="my-sm whitespace-pre-wrap rounded-md border border-border-subtle bg-background p-sm text-xs select-text">
             {'[verse]\nMorning light fills the room\n\n[chorus]\nWe sing together'}
           </pre>
