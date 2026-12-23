@@ -517,6 +517,14 @@ export function focusOrRevealWorkspacePanel(
   }
   const def = getWorkspacePanelDefinition(id)
   const position = revealPositionForPanel(api, id)
+  // Adding a sibling redistributes the stack before the transcript sees the new panel.
+  if (id === 'scripture-suggestions') {
+    const live = api.getPanel('live-transcript')
+    if (live && live.api.isVisible && !isWorkspacePanelCollapsed(live)) {
+      const height = resolvePanelGroupHeight(live)
+      if (height && height > SLIM_TRANSCRIPT_HEIGHT) beforeSuggestions.set(live, height)
+    }
+  }
   const added = api.addPanel({
     id: def.id,
     component: def.componentKey,
@@ -588,6 +596,55 @@ export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): 
     canFloat: def.floatable,
     canHide: def.closePolicy === 'hide',
     title: def.title
+  }
+}
+
+const SLIM_TRANSCRIPT_HEIGHT = 88
+const beforeSuggestions = new WeakMap<IDockviewPanel, number>()
+
+/** Temporarily fit the active transcript tab without changing its collapse preference. */
+export function applySlimTranscriptHeight(panel: IDockviewPanel): () => void {
+  const group = resolvePanelGroup(panel)
+  const height = beforeSuggestions.get(panel) ?? resolvePanelGroupHeight(panel)
+  beforeSuggestions.delete(panel)
+  if (panel.id !== 'live-transcript' || !height || !isWorkspacePanelCollapsibleNow(panel))
+    return () => undefined
+
+  const minimumHeight =
+    panel.minimumHeight ?? getWorkspacePanelDefinition('live-transcript').minHeightPx
+  const maximumHeight = panel.maximumHeight ?? Number.MAX_SAFE_INTEGER
+  const expandedHeight =
+    height > SLIM_TRANSCRIPT_HEIGHT
+      ? height
+      : (readPanelCollapseMeta(panel).expandedHeight ?? DEFAULT_EXPANDED_PANEL_HEIGHT_PX)
+  const fit = (): void => {
+    if (resolvePanelGroup(panel) !== group || isWorkspacePanelCollapsed(panel)) return
+    setPanelGroupConstraints(panel, {
+      minimumHeight: SLIM_TRANSCRIPT_HEIGHT,
+      maximumHeight: SLIM_TRANSCRIPT_HEIGHT
+    })
+    panel.api.setSize({ height: SLIM_TRANSCRIPT_HEIGHT })
+  }
+  fit()
+  const observer = new MutationObserver(fit)
+  if (group?.element)
+    observer.observe(group.element, { attributes: true, attributeFilter: ['data-collapsed'] })
+  return () => {
+    observer.disconnect()
+    if (resolvePanelGroup(panel) !== group) return
+    if (isWorkspacePanelCollapsed(panel)) {
+      if (readPanelCollapseMeta(panel).expandedHeight === SLIM_TRANSCRIPT_HEIGHT)
+        writePanelCollapseMeta(panel, { expandedHeight })
+      return
+    }
+    setPanelGroupConstraints(panel, { minimumHeight, maximumHeight })
+    panel.api.setSize({ height: expandedHeight })
+    // The spaced theme deducts half a sash at a stack edge. Compensate for
+    // the measured gutter once so repeated tab switches do not shrink the dock.
+    const actual = resolvePanelGroupHeight(panel)
+    if (actual && actual < expandedHeight && expandedHeight - actual <= 6) {
+      panel.api.setSize({ height: expandedHeight + (expandedHeight - actual) })
+    }
   }
 }
 

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
@@ -87,9 +87,31 @@ describe('SuggestionCardStrip', () => {
     render(<SuggestionCardStrip onAccept={jest.fn()} />)
     expect(screen.getByText('Passage 0')).toBeTruthy()
     fireEvent.click(screen.getByText(/Recent/))
+    expect(within(screen.getByTestId('recent-passages')).getAllByText(/^Passage /)).toHaveLength(10)
+    expect(screen.getByText('Passage 0')).toBeVisible()
     fireEvent.click(screen.getByText('Shown'))
     expect(screen.queryByText('Passage 0')).toBeNull()
-    expect(screen.getAllByText(/✓ Shown/)).toHaveLength(12)
+    expect(screen.getAllByRole('img', { name: 'Shown' })).toHaveLength(10)
+    expect(useLiveSuggestionStore.getState().recentCards).toHaveLength(15)
+  })
+
+  it('keeps focus on Recent controls without accepting the live card on Enter', async () => {
+    const user = userEvent.setup()
+    const accept = jest.fn()
+    const outer = jest.fn()
+    render(
+      <div onKeyDown={outer}>
+        <SuggestionCardStrip onAccept={accept} />
+      </div>
+    )
+    screen.getByRole('button', { name: 'Recent (1)' }).focus()
+    await user.keyboard('{Enter}')
+    screen.getByRole('button', { name: 'Shown' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('No passages shown yet')).toBeVisible()
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toBeVisible()
+    expect(outer).not.toHaveBeenCalled()
+    expect(accept).not.toHaveBeenCalled()
   })
 
   it('recalls a decayed card from recent suggestions', async () => {

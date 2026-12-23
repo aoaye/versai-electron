@@ -4,6 +4,7 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react'
 import {
   applyLiveTranscriptVisibility,
+  applySlimTranscriptHeight,
   canCollapseWorkspacePanel,
   canHideWorkspacePanel,
   COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX,
@@ -448,5 +449,50 @@ describe('workspace panel actions (VRS-192)', () => {
     requestEditorFocusOnProjectOpen({ focusOrReveal }, pendingRef, onActiveChange)
     expect(pendingRef.current).toBe(false)
     expect(focusOrReveal).toHaveBeenCalledWith('editor-viewer')
+  })
+})
+
+describe('slim transcript sizing', () => {
+  const panel = (
+    height: number
+  ): {
+    id: string
+    minimumHeight: number
+    maximumHeight: number
+    api: { height: number; setSize: jest.Mock; setConstraints: jest.Mock }
+    group: { element: HTMLElement; api: { height: number; setConstraints: jest.Mock } }
+  } => ({
+    id: 'live-transcript',
+    minimumHeight: 120,
+    maximumHeight: 500,
+    api: { height, setSize: jest.fn(), setConstraints: jest.fn() },
+    group: { element: document.createElement('div'), api: { height, setConstraints: jest.fn() } }
+  })
+  it('temporarily fits the ticker and restores the previous size and constraints', () => {
+    const live = panel(270)
+    const restore = applySlimTranscriptHeight(live as unknown as IDockviewPanel)
+    expect(live.api.setSize).toHaveBeenCalledWith({ height: 88 })
+    expect(live.group.api.setConstraints).toHaveBeenCalledWith({
+      minimumHeight: 88,
+      maximumHeight: 88
+    })
+    restore()
+    expect(live.api.setSize).toHaveBeenLastCalledWith({ height: 270 })
+    expect(live.api.setConstraints).toHaveBeenLastCalledWith({
+      minimumHeight: 120,
+      maximumHeight: 500
+    })
+  })
+  it.each([0, 40])('keeps hidden or collapsed panels at %ipx', (height) => {
+    const live = panel(height)
+    applySlimTranscriptHeight(live as unknown as IDockviewPanel)()
+    expect(live.api.setSize).not.toHaveBeenCalled()
+  })
+  it('respects manual collapse during detached viewing', () => {
+    const live = panel(240)
+    const restore = applySlimTranscriptHeight(live as unknown as IDockviewPanel)
+    live.group.element.dataset.collapsed = 'true'
+    restore()
+    expect(live.api.setSize).toHaveBeenCalledTimes(1)
   })
 })

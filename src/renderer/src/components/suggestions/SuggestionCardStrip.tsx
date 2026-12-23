@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { PushPin } from '@phosphor-icons/react'
+import { Check, PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
@@ -8,6 +8,8 @@ import { useBibleStore } from '../../stores/bibleStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
+
+const RECENT_LIMIT = 10
 
 export interface SuggestionCardStripProps {
   recentHost?: HTMLElement | null
@@ -261,9 +263,10 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       variant="ghost"
       size="xs"
       aria-expanded={recentOpen}
+      onKeyDown={(event) => event.stopPropagation()}
       onClick={() => setRecentOpen((open) => !open)}
     >
-      Recent ({recentCards.length})
+      Recent ({Math.min(RECENT_LIMIT, recentCards.length)})
     </Button>
   )
   return (
@@ -296,38 +299,46 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
           : null}
       </div>
 
-      {recentOpen && (
-        <div className="flex gap-2 text-xs">
-          {['All', 'Shown'].map((name, i) => (
-            <Button
-              variant="ghost"
-              size="xs"
-              type="button"
-              key={name}
-              aria-pressed={shownOnly === Boolean(i)}
-              className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
-              onClick={() => setShownOnly(Boolean(i))}
-            >
-              {name}
-            </Button>
-          ))}
-        </div>
-      )}
       {(recentOpen || pins.length > 0) && (
-        <div className="flex flex-wrap gap-1">
+        <div
+          data-testid="recent-passages"
+          className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs"
+        >
+          {recentOpen && (
+            <div className="flex shrink-0 gap-1">
+              {['All', 'Shown'].map((name, i) => (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  type="button"
+                  key={name}
+                  aria-pressed={shownOnly === Boolean(i)}
+                  className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
+                  onKeyDown={(event) => event.stopPropagation()}
+                  onClick={() => setShownOnly(Boolean(i))}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
+
           {(recentOpen
-            ? recentCards.filter((c) => !shownOnly || c.presentedAtMs != null)
+            ? recentCards
+                .filter((c) => !shownOnly || c.presentedAtMs != null)
+                .slice(0, RECENT_LIMIT)
             : pins
           ).map((card) => (
             <div
               key={card.canonicalVerseId}
-              className="flex items-center rounded border border-border-subtle text-xs"
+              className={`flex shrink-0 items-center rounded border ${card.presentedAtMs != null ? 'border-action-primary' : 'border-border-subtle'}`}
             >
               <Button
                 variant="ghost"
                 size="xs"
                 type="button"
                 className="px-2 py-1"
+                onKeyDown={(event) => event.stopPropagation()}
                 onClick={() => {
                   recallRecent(card)
                   setRecentOpen(false)
@@ -335,7 +346,13 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               >
                 {card.referenceLabel}
                 {card.presentedAtMs != null && (
-                  <span className="ml-1 text-action-primary">✓ Shown</span>
+                  <Check
+                    size={14}
+                    weight="bold"
+                    className="text-action-primary"
+                    role="img"
+                    aria-label="Shown"
+                  />
                 )}
               </Button>
               {pinButton(card)}

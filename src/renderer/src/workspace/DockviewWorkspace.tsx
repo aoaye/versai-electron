@@ -41,6 +41,7 @@ import {
 } from './applyWorkspaceLayout'
 import {
   applyLiveTranscriptVisibility,
+  applySlimTranscriptHeight,
   canHideWorkspacePanel,
   floatWorkspacePanel,
   focusOrRevealWorkspacePanel,
@@ -103,24 +104,19 @@ function WorkspaceActions({ activePanel }: IDockviewHeaderActionsProps): React.J
   useEffect(() => {
     const node = ref.current
     if (!node || !activePanel) return
-    const api = activePanel.api
-    let before = 0
-    const restore = (): void => {
-      if (before) {
-        api.setSize({ height: before })
-        before = 0
-      }
-    }
+    let restore: (() => void) | undefined
     const resize = (e: Event): void => {
       if ((e as CustomEvent<boolean>).detail) {
-        before = api.height
-        api.setSize({ height: 88 })
-      } else restore()
+        restore ??= applySlimTranscriptHeight(activePanel)
+      } else {
+        restore?.()
+        restore = undefined
+      }
     }
     node.addEventListener('transcript-height', resize)
     return () => {
       node.removeEventListener('transcript-height', resize)
-      restore()
+      restore?.()
     }
   }, [activePanel])
   if (
