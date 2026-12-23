@@ -3,9 +3,9 @@ import { Button, Dialog } from '../../ui'
 
 export interface CrashRecoveryDialogProps {
   isOpen: boolean
-  onClose: () => void
   projectName: string
   savedAtLabel: string
+  draftCount?: number
   itemCount?: number
   onDiscard?: () => void
   onRestore?: () => void
@@ -13,17 +13,23 @@ export interface CrashRecoveryDialogProps {
 
 export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
   isOpen,
-  onClose,
   projectName,
   savedAtLabel,
   itemCount,
+  draftCount,
   onDiscard,
   onRestore
 }) => {
+  const restore = React.useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       isOpen={isOpen}
-      onClose={onClose}
+      contentProps={{
+        onOpenAutoFocus: (event) => {
+          event.preventDefault()
+          restore.current?.focus()
+        }
+      }}
       title="Restore Previous Session?"
       footer={
         <>
@@ -36,6 +42,7 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
             Discard
           </Button>
           <Button
+            ref={restore}
             variant="primary"
             onClick={() => {
               onRestore?.()
@@ -48,8 +55,8 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
     >
       <div className="py-sm flex flex-col gap-sm">
         <p className="text-xs text-text-secondary leading-relaxed">
-          VersAI closed unexpectedly. You can restore your last autosaved session, or discard it and
-          continue normally.
+          Restore the last autosave in Preview. Recovered songs and decks open as unsaved copies.
+          Live stays unchanged. Discard removes the recovery drafts.
         </p>
         <div className="text-xs text-text-muted space-y-xs">
           <p>
@@ -59,9 +66,10 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
           <p>
             <span className="text-text-secondary font-medium">Last saved:</span> {savedAtLabel}
           </p>
+          {draftCount ? <p>Unsaved drafts: {draftCount}</p> : null}
           {itemCount != null && (
             <p>
-              <span className="text-text-secondary font-medium">Items:</span> {itemCount}
+              <span className="text-text-secondary font-medium">Plan items:</span> {itemCount}
             </p>
           )}
         </div>

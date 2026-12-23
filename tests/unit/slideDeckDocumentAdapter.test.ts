@@ -1,6 +1,10 @@
+import type { DocumentSessionRecord } from '../../src/shared/documentSession'
 import {
   getSlideDeckBaselineUpdatedAt,
   getSlideDeckConflictMessage,
+  getSlideDeckForSession,
+  isRecoveredSlideDeck,
+  slideDeckSessionResourceRef,
   hydrateSlideDeckRecoveryDraft,
   reloadSlideDeckDocumentSession,
   resetSlideDeckDocumentSessions,
@@ -15,15 +19,25 @@ import {
   isNativeEditableSlideDeck
 } from '../../src/renderer/src/documents/slideDeckDocumentUtils'
 import { useDocumentWorkspaceStore } from '../../src/renderer/src/stores/documentWorkspaceStore'
-import { persistDeck } from '../../src/renderer/src/documents/slideDeckDocumentSave'
+import { createStarterNativeDeckContent } from '../../src/shared/slideDocuments'
+import { useSlideStore } from '../../src/renderer/src/stores/slideStore'
+import {
+  persistDeck,
+  saveSlideDeckDocumentSession
+} from '../../src/renderer/src/documents/slideDeckDocumentSave'
 import type { SlideInfo } from '../../src/shared/types'
 
 describe('slideDeckDocumentAdapter (VRS-200)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
   beforeEach(() => {
     ;(global as unknown as { window: unknown }).window = {
       api: {
         slides: {
           getById: jest.fn(),
+          create: jest.fn(),
           update: jest.fn()
         }
       }
@@ -33,15 +47,83 @@ describe('slideDeckDocumentAdapter (VRS-200)', () => {
     useDocumentWorkspaceStore.getState().resetDocumentWorkspace()
   })
 
-  it('protects recovered edits until an operator confirms a valid library reload', async () => {
-    const session = 'recovered'
-    hydrateSlideDeckRecoveryDraft(session, '[]', 'My draft', 'deck')
-    expect(slideDeckDocumentAdapter.isDirty(session)).toBe(true)
-    expect(getSlideDeckConflictMessage(session)).toMatch(/Copy your edits/)
-    expect(
-      await persistDeck('deck', getSlideDeckBaselineUpdatedAt(session), '[]', jest.fn(), session)
-    ).toBeNull()
-    expect(window.api.slides.update).not.toHaveBeenCalled()
+  it.each([
+    '{',
+    '{}',
+    '[{}]',
+    '{"type":"powerpoint","slides":[]}',
+    '{"schemaVersion":999,"slides":[]}'
+  ])('rejects invalid recovery %s', (payload) => {
+    expect(hydrateSlideDeckRecoveryDraft('draft', payload, 'Draft')).toBe(false)
+    expect(getSlideDeckForSession('draft')).toBeNull()
+  })
+
+  it.each(['[]', '[{"id":"s","text":"verse"}]', createStarterNativeDeckContent({ loop: false })])(
+    'opens recovery detached and saves only into a new deck %#',
+    async (payload) => {
+      const sessionId = 'original'
+      const store = useDocumentWorkspaceStore.getState()
+      expect(hydrateSlideDeckRecoveryDraft(sessionId, payload, 'My draft')).toBe(true)
+      await store.openDocument({
+        kind: 'slide-deck',
+        sessionId,
+        unsavedToken: 'recovered-original'
+      })
+      const current = (): DocumentSessionRecord =>
+        useDocumentWorkspaceStore.getState().sessions[sessionId]
+      expect(current()).toMatchObject({ title: 'My draft', isDirty: true })
+      expect(slideDeckSessionResourceRef(sessionId)).toBeNull()
+      expect(await reloadSlideDeckDocumentSession(sessionId, () => true)).toBe(false)
+      expect(window.api.slides.getById).not.toHaveBeenCalled()
+      const draft = getSlideDeckForSession(sessionId)!
+      expect(draft.content).toBe(payload)
+      const save = (id: string): Promise<boolean> =>
+        saveSlideDeckDocumentSession(sessionId, id, 'My draft', payload, jest.fn())
+      expect(await save('original')).toBe(false)
+      expect(window.api.slides.create).not.toHaveBeenCalled()
+      jest.spyOn(useSlideStore.getState(), 'fetchSlides').mockResolvedValue()
+      const create = jest
+        .spyOn(window.api.slides, 'create')
+        .mockResolvedValueOnce({ success: false })
+        .mockResolvedValue({ success: true })
+      expect(await save(draft.id)).toBe(false)
+      expect(current().isDirty).toBe(true)
+      expect(isRecoveredSlideDeck(sessionId)).toBe(true)
+      const readCopy = jest
+        .spyOn(window.api.slides, 'getById')
+        .mockResolvedValueOnce({ success: true, data: draft })
+        .mockImplementation(async () => ({
+          success: true,
+          data: { ...create.mock.calls[2][0], updatedAt: new Date(5000) }
+        }))
+      expect(await save(draft.id)).toBe(false)
+      expect(current().isDirty).toBe(true)
+      expect(isRecoveredSlideDeck(sessionId)).toBe(true)
+      expect(await save(draft.id)).toBe(true)
+      expect(window.api.slides.update).not.toHaveBeenCalled()
+      const copy = create.mock.calls[2][0]
+      expect(readCopy).toHaveBeenLastCalledWith(copy.id)
+      expect(copy.id).not.toBe(sessionId)
+      expect(copy.id).not.toBe(draft.id)
+      expect(current()).toMatchObject({ resourceRef: { resourceId: copy.id }, isDirty: false })
+      expect(isRecoveredSlideDeck(sessionId)).toBe(false)
+      const baseline = getSlideDeckBaselineUpdatedAt(sessionId)!
+      expect(baseline).toBe(5000)
+      jest.spyOn(window.api.slides, 'update').mockResolvedValue({
+        success: true,
+        data: { ...copy, updatedAt: new Date(baseline + 1000) }
+      })
+      expect(await save(copy.id)).toBe(true)
+      expect(window.api.slides.update).toHaveBeenCalledWith(
+        copy.id,
+        expect.objectContaining({ expectedUpdatedAtMs: baseline })
+      )
+      expect(create).toHaveBeenCalledTimes(3)
+    }
+  )
+
+  it('protects unverified library revisions until an operator confirms a valid reload', async () => {
+    const session = 'unverified'
     const deck = {
       id: 'deck',
       title: 'Library',
@@ -50,6 +132,16 @@ describe('slideDeckDocumentAdapter (VRS-200)', () => {
       updatedAt: new Date(2000)
     }
     jest.spyOn(window.api.slides, 'getById').mockResolvedValue({ success: true, data: deck })
+    jest
+      .spyOn(window.api.slides, 'getById')
+      .mockResolvedValueOnce({ success: true, data: { ...deck, updatedAt: new Date(1001) } })
+    await slideDeckDocumentAdapter.load(session, { kind: 'slide-deck', resourceId: 'deck' })
+    expect(slideDeckDocumentAdapter.isDirty(session)).toBe(true)
+    expect(
+      await persistDeck('deck', getSlideDeckBaselineUpdatedAt(session), '[]', jest.fn(), session)
+    ).toBeNull()
+    expect(getSlideDeckConflictMessage(session)).toMatch(/Copy your edits/)
+    expect(window.api.slides.update).not.toHaveBeenCalled()
     expect(await reloadSlideDeckDocumentSession(session, () => false)).toBe(false)
     expect(getSlideDeckBaselineUpdatedAt(session)).toBeNull()
     expect(await reloadSlideDeckDocumentSession(session, () => true)).toBe(true)

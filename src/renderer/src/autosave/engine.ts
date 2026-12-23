@@ -9,7 +9,6 @@ import type {
 import type { PresentationPreviewSource } from '../../../shared/presentationSource'
 import type { DocumentSessionRecoverySnapshot } from '../../../shared/documentSessionRecovery'
 import { normalizePresentationPreviewSource } from '../../../shared/presentationSource'
-import { normalizeDocumentRecoverySnapshot } from '../../../shared/documentSessionRecovery'
 import { normalizePanelStates } from '../../../shared/panelStates'
 import {
   normalizeWorkspaceLayoutSnapshot,
@@ -48,9 +47,8 @@ export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): Autosa
   const previewSource = input.session.previewSource
     ? normalizePresentationPreviewSource(input.session.previewSource)
     : undefined
+  // Already bounded at capture. Main validates again on the IPC boundary.
   const documentRecovery = input.documentRecovery
-    ? (normalizeDocumentRecoverySnapshot(input.documentRecovery) ?? undefined)
-    : undefined
   return {
     version: 1,
     savedAt: input.savedAt ?? Date.now(),

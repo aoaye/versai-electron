@@ -1,3 +1,4 @@
+import { useUIStore } from '../stores/uiStore'
 import { useEffect, useRef } from 'react'
 import type {
   AutosaveProbeSummary,
@@ -61,6 +62,7 @@ export function resetDeferredEnabledOutputsForTests(): void {
 
 export interface CrashRecoveryDialogState {
   isOpen: boolean
+  draftCount?: number
   summary?: AutosaveProbeSummary
   onRestore?: () => void
   onDiscard?: () => void
@@ -117,11 +119,15 @@ export function useAppBoot(opts: {
     if (hasInitialized.current) return
     hasInitialized.current = true
 
-    const promptCrashRecovery = (summary?: AutosaveProbeSummary): Promise<'restore' | 'discard'> =>
+    const promptCrashRecovery = (
+      draftCount: number,
+      summary?: AutosaveProbeSummary
+    ): Promise<'restore' | 'discard'> =>
       new Promise((resolve) => {
         setCrashRecoveryDialog({
           isOpen: true,
           summary,
+          draftCount,
           onRestore: () => {
             setCrashRecoveryDialog({ isOpen: false })
             resolve('restore')
@@ -172,12 +178,19 @@ export function useAppBoot(opts: {
 
       const probeRes = await window.api.project.probeAutosave()
       if (generation !== planGeneration?.()) return
-      if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
+      if (!probeRes.success) throw new Error('Recovery probe failed')
+      if (probeRes.data?.needsRecovery && probeRes.data.snapshot) {
         const snapshot: AutosaveSnapshot = probeRes.data.snapshot
-        const choice = await promptCrashRecovery(probeRes.data.summary)
+        const choice = await promptCrashRecovery(
+          snapshot.documentRecovery?.sessions.filter((s) => s.isDirty && s.draft?.payload).length ??
+            0,
+          probeRes.data.summary
+        )
         if (choice === 'restore') {
           setItems([], true)
+          const failed: string[] = []
           await applySessionRestore(snapshot, {
+            onFailedDrafts: (titles) => failed.push(...titles),
             setActiveProject,
             addRecentProject: (project) => {
               void useSettingsStore.getState().addRecentProject(project)
@@ -187,24 +200,33 @@ export function useAppBoot(opts: {
             setItems: (nextItems, skipHistory) =>
               useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
             setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
-            setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
             clearTransientPreviewSlides: () =>
               usePresentationStore.getState().clearTransientPreviewSlides(),
             setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
-            setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
-            setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
             setPreviewSource: (source) => usePresentationStore.getState().setPreviewSource(source),
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
           })
-          await window.api.project.discardAutosave()
+          if (failed.length) {
+            toast(
+              'Session partly restored. Could not open ' +
+                failed.length +
+                (failed.length === 1 ? ' draft (' : ' drafts (') +
+                failed.join(', ') +
+                '). Check the library for saved versions.',
+              'danger'
+            )
+            return
+          }
+          // Keep the last good slot until another write or a clean shutdown.
           toast(
             `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,
             'success'
           )
           return
         }
-        await window.api.project.discardAutosave()
+        const discarded = await window.api.project.discardAutosave()
+        if (!discarded.success) throw new Error('Could not discard recovery')
       }
 
       if (generation !== planGeneration?.()) return
@@ -245,7 +267,18 @@ export function useAppBoot(opts: {
       }
     }
 
-    void initializeApp()
+    useUIStore.getState().setReady(false)
+    void initializeApp().then(
+      () => useUIStore.getState().setReady(true),
+      () => {
+        // Do not overwrite an unreadable slot with a partially initialized session.
+        toast(
+          'Startup could not finish. Recovery is paused. Save work manually and restart VersAI.',
+          'danger'
+        )
+        setIsLaunchModalOpen(true)
+      }
+    )
   }, [
     fetchInstalled,
     onProjectOpenSuccess,

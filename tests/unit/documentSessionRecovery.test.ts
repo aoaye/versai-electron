@@ -59,3 +59,18 @@ describe('documentSessionRecovery', () => {
     ).toBeNull()
   })
 })
+
+it('counts UTF-8 bytes and metadata on both paths and refuses ambiguous session identities', () => {
+  const snapshot = createEmptyDocumentRecoverySnapshot()
+  const entry = { kind: 'song' as const, sessionId: 'a', title: '歌'.repeat(180000), isDirty: true }
+  snapshot.sessions = [entry]
+  expect(boundDocumentRecoverySnapshot(snapshot).sessions).toEqual([])
+  expect(normalizeDocumentRecoverySnapshot(snapshot)).toBeNull()
+  entry.title = 'Hymn'
+  snapshot.sessions.push(entry)
+  expect(normalizeDocumentRecoverySnapshot(snapshot)).toBeNull()
+  snapshot.sessions = [{ ...entry, sessionId: '__proto__' }]
+  expect(normalizeDocumentRecoverySnapshot(snapshot)).toBeNull()
+  snapshot.sessions = Array.from({ length: 9 }, (_, i) => ({ ...entry, sessionId: String(i) }))
+  expect(normalizeDocumentRecoverySnapshot(snapshot)).toBeNull()
+})

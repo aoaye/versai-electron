@@ -2,6 +2,7 @@
  * Real slide-deck document adapter (VRS-200).
  */
 
+import { parseNativeDeckDocument, validateNativeDeckDocument } from '../../../shared/slideDocuments'
 import type { SlideInfo } from '../../../shared/types'
 import type {
   DocumentCommandState,
@@ -21,6 +22,7 @@ import {
 } from './slideDeckDocumentUtils'
 
 type SlideDeckSessionData = {
+  recovered?: boolean
   deck: SlideInfo | null
   mode: SlideDeckSessionMode
   activeSlideId: string
@@ -46,6 +48,10 @@ function emptySessionData(overrides?: Partial<SlideDeckSessionData>): SlideDeckS
 }
 
 const sessions = new Map<DocumentSessionId, SlideDeckSessionData>()
+
+export function isRecoveredSlideDeck(sessionId: DocumentSessionId): boolean {
+  return sessions.get(sessionId)?.recovered === true
+}
 
 export function getSlideDeckForSession(sessionId: DocumentSessionId): SlideInfo | null {
   return sessions.get(sessionId)?.deck ?? null
@@ -105,7 +111,7 @@ export async function reloadSlideDeckDocumentSession(
 ): Promise<boolean> {
   const data = sessions.get(sessionId)
   const deckId = data?.deck?.id
-  if (!deckId) return false
+  if (!deckId || data?.recovered) return false
   try {
     const res = await window.api.slides.getById(deckId)
     if (sessions.get(sessionId) !== data) return false
@@ -128,25 +134,21 @@ export const unknownDeckRevision =
 export function hydrateSlideDeckRecoveryDraft(
   sessionId: DocumentSessionId,
   payload: string,
-  title: string,
-  resourceId?: string
+  title: string
 ): boolean {
   try {
+    const parsed = parseNativeDeckDocument(JSON.parse(payload))
+    if (!parsed.ok || !validateNativeDeckDocument(parsed.value).ok) return false
     const now = new Date()
     const deck: SlideInfo = {
-      id: resourceId ?? `recovery-${sessionId}`,
+      id: `recovery-${sessionId}`,
       title,
       content: payload,
       createdAt: now,
       updatedAt: now
     }
-    sessions.set(sessionId, {
-      deck,
-      mode: slideDeckSessionMode(deck),
-      activeSlideId: '',
-      baselineUpdatedAt: null,
-      externalRevisionConflict: unknownDeckRevision
-    })
+    if (!isNativeEditableSlideDeck(deck)) return false
+    sessions.set(sessionId, emptySessionData({ deck, recovered: true }))
     return true
   } catch {
     return false
@@ -165,6 +167,8 @@ export const slideDeckDocumentAdapter: DocumentSessionAdapter = {
   },
 
   async load(sessionId, resourceRef) {
+    const draft = sessions.get(sessionId)
+    if (draft?.recovered && draft.deck) return { title: draft.deck.title }
     if (!resourceRef.resourceId) {
       sessions.set(sessionId, emptySessionData())
       return { title: 'Untitled Deck' }
@@ -256,7 +260,7 @@ export function slideDeckSessionResourceRef(
   sessionId: DocumentSessionId
 ): DocumentResourceRef | null {
   const data = sessions.get(sessionId)
-  if (!data?.deck) return null
+  if (!data?.deck || data.recovered) return null
   return { kind: 'slide-deck', resourceId: data.deck.id }
 }
 

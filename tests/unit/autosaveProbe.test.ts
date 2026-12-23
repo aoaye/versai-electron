@@ -13,6 +13,7 @@ import { app } from 'electron'
 import { writeCrashRecoveryIndexSync, setAppQuitting } from '../../src/main/crashRecovery'
 import {
   finishOperatorSession,
+  finishOperatorSessionSync,
   resolveAutosaveDir,
   probeAutosaveRecovery,
   writeAutosaveSnapshot
@@ -61,6 +62,45 @@ describe('probeAutosaveRecovery', () => {
     fs.rmSync(autosaveDir, { recursive: true, force: true })
   })
 
+  it('preserves a previous process marker on shutdown before a successful probe or write', async () => {
+    fs.writeFileSync(autosaveSlotPath(autosaveDir, 'current'), JSON.stringify(sampleSnapshot()))
+    writeCrashRecoveryIndexSync({ cleanExit: false, autosaveDir })
+    finishOperatorSession()
+    await probeAutosaveRecovery()
+    finishOperatorSessionSync()
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(true)
+  })
+  it('keeps the previous draft current when the atomic replacement fails', async () => {
+    const previous = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [
+          {
+            sessionId: 'old',
+            kind: 'song',
+            title: 'Keep',
+            isDirty: true,
+            draft: { kind: 'song', title: 'Keep', payload: '{}' }
+          }
+        ]
+      }
+    })
+    const { currentPath } = await writeAutosaveSnapshot(previous)
+    const rename = fs.promises.rename
+    const fault = jest.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+      if (to === currentPath) throw new Error('injected failure')
+      await rename(from, to)
+    })
+    try {
+      await expect(writeAutosaveSnapshot(sampleSnapshot())).rejects.toThrow('injected failure')
+      expect((await probeAutosaveRecovery()).snapshot?.documentRecovery).toEqual(
+        previous.documentRecovery
+      )
+    } finally {
+      fault.mockRestore()
+    }
+  })
   it('keeps discarded work out of recovery after window close and tracks the next session', async () => {
     const pending = writeAutosaveSnapshot(sampleSnapshot())
     finishOperatorSession()
@@ -192,7 +232,7 @@ describe('probeAutosaveRecovery', () => {
       path: path.join(userData, 'plan.json'),
       id: '../../elsewhere'
     })
-    expect(path.dirname(actual)).toBe(path.join(userData, '.versai-autosave'))
+    expect(path.dirname(actual)).toBe(path.join(userData, 'autosave'))
   })
   it('serializes competing writes and recovers older backups after two damaged slots', async () => {
     const results = await Promise.all(
@@ -202,5 +242,74 @@ describe('probeAutosaveRecovery', () => {
     for (const slot of ['current', 'previous'] as const)
       fs.writeFileSync(autosaveSlotPath(results[3].dir, slot), '{')
     expect((await probeAutosaveRecovery()).snapshot?.savedAt).toBe(2)
+  })
+
+  it('never restores discarded drafts from an older plan slot', async () => {
+    const snapshot = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [
+          {
+            sessionId: 'old',
+            kind: 'song',
+            title: 'Old',
+            isDirty: true,
+            draft: { kind: 'song', title: 'Old', payload: '{}' }
+          }
+        ]
+      }
+    })
+    await writeAutosaveSnapshot(snapshot)
+    const { dir } = await writeAutosaveSnapshot(sampleSnapshot())
+    fs.writeFileSync(autosaveSlotPath(dir, 'current'), '{')
+    const probe = await probeAutosaveRecovery()
+    expect(probe.needsRecovery).toBe(true)
+    expect(probe.snapshot?.documentRecovery).toBeUndefined()
+  })
+
+  it('filters oversized draft envelopes before disk and IPC, rejecting oversized slots before parsing', async () => {
+    const snapshot = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [{ sessionId: 'old', kind: 'song', title: '歌'.repeat(180000), isDirty: true }]
+      }
+    })
+    const { currentPath } = await writeAutosaveSnapshot(snapshot)
+    expect(JSON.parse(fs.readFileSync(currentPath, 'utf8')).documentRecovery).toBeUndefined()
+    fs.writeFileSync(currentPath, JSON.stringify(snapshot))
+    const result = await probeAutosaveRecovery()
+    expect(result.needsRecovery).toBe(true)
+    expect(result.snapshot?.documentRecovery).toBeUndefined()
+    fs.truncateSync(currentPath, 65 * 1024 * 1024)
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+  })
+
+  it('isolates same-ID plans and detaches tampered recovery locations', async () => {
+    const snapshot = sampleSnapshot()
+    snapshot.project!.path = path.join(autosaveDir, 'first.json')
+    const { dir, currentPath } = await writeAutosaveSnapshot(snapshot)
+    expect((await probeAutosaveRecovery()).snapshot?.project?.path).toBe(snapshot.project!.path)
+    snapshot.project!.path = path.join(autosaveDir, 'other.json')
+    expect(resolveAutosaveDir(snapshot.project)).not.toBe(dir)
+    fs.writeFileSync(currentPath, JSON.stringify(snapshot))
+    expect((await probeAutosaveRecovery()).snapshot?.project).toBeNull()
+    expect(fs.readdirSync(autosaveDir)).toEqual([])
+  })
+  it('refuses linked recovery folders and never stages through predictable links', async () => {
+    const snapshot = sampleSnapshot()
+    const dir = resolveAutosaveDir(snapshot.project)
+    const target = path.join(autosaveDir, 'file')
+    fs.writeFileSync(target, 'untouched')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.symlinkSync(target, path.join(dir, 'current.json.tmp'))
+    await writeAutosaveSnapshot(snapshot)
+    expect(fs.readFileSync(target, 'utf8')).toBe('untouched')
+    fs.renameSync(dir, dir + '-old')
+    fs.symlinkSync(autosaveDir, dir, 'dir')
+    await expect(writeAutosaveSnapshot(snapshot)).rejects.toThrow('Invalid recovery directory')
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+    expect(fs.readdirSync(autosaveDir)).toEqual(['file'])
   })
 })

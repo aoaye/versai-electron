@@ -45,7 +45,12 @@ export function normalizeRestorableDocumentDescriptor(
   if (!input || typeof input !== 'object') return null
   const raw = input as Partial<RestorableDocumentDescriptor>
   if (raw.schemaVersion !== DOCUMENT_SESSION_SNAPSHOT_SCHEMA_VERSION) return null
-  if (typeof raw.sessionId !== 'string' || !raw.sessionId) return null
+  if (
+    typeof raw.sessionId !== 'string' ||
+    !raw.sessionId ||
+    Object.hasOwn(Object.prototype, raw.sessionId)
+  )
+    return null
   if (!isDocumentKind(raw.kind)) return null
   if (typeof raw.title !== 'string' || !raw.title.trim()) return null
   if (typeof raw.updatedAt !== 'number' || !Number.isFinite(raw.updatedAt)) return null

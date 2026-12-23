@@ -1,4 +1,9 @@
 import { flushSync } from 'react-dom'
+import {
+  serializeSongRecoveryDraft,
+  type SongRecoveryDraft
+} from '../../documents/songRecoveryDraft'
+import { useRecoveryDraft } from '../../documents/useRecoveryDraft'
 import { useEditorSave } from '../../hooks/useEditorSave'
 import { useContext } from 'react'
 import { EditorActionsContext } from '../../workspace/EditorActionsContext'
@@ -43,6 +48,7 @@ import { useTaxonomySuggestion } from '../../hooks/useTaxonomySuggestion'
 import {
   documentFromStructure,
   emptySongEditorDocument,
+  newSongModelId,
   defaultProjectionState,
   projectChordsForDisplay,
   projectFlatFromStructure,
@@ -74,6 +80,8 @@ export interface SongEditorRef {
 }
 
 export interface SongEditorProps {
+  sessionId?: string
+  recovered?: SongRecoveryDraft
   song: SongWithTags | null
   onSave: (
     songData: {
@@ -108,9 +116,10 @@ function contentFingerprint(doc: { structure: PersistedSongStructure }): string 
 }
 
 export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
-  ({ song, onSave, onCancel, onDelete, onDirtyChange }, ref) => {
+  ({ sessionId, recovered, song, onSave, onCancel, onDelete, onDirtyChange }, ref) => {
     const history = useSongEditorHistory(
-      emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
+      recovered?.document ??
+        emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
     )
     const editorActions = useContext(EditorActionsContext)
     const [projection, setProjection] = useState<SongEditorProjectionState>(defaultProjectionState)
@@ -128,7 +137,9 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     } | null>(null)
     const [movingChordId, setMovingChordId] = useState<string | null>(null)
     const [savedContentFp, setSavedContentFp] = useState('')
-    const [pendingLyrics, setPendingLyrics] = useState<string | null>(null)
+    const [pendingLyrics, setPendingLyrics] = useState<string | null>(
+      recovered?.pendingLyrics ?? null
+    )
     const [tagInput, setTagInput] = useState<string | null>(null)
     const bulkTextareaRef = useRef<HTMLTextAreaElement | null>(null)
     const bulkToolbarTargetRef = useRef(false)
@@ -181,6 +192,14 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         return
       }
       const load = async (): Promise<void> => {
+        if (recovered) {
+          const meta = recovered.document.structure.version.meta
+          setProjection({
+            ...defaultProjectionState(),
+            displayKey: meta.defaultKey ?? meta.originalKey
+          })
+          return
+        }
         if (!song) {
           const empty = emptySongEditorDocument({ title: 'Untitled Song' })
           history.replaceDocument(empty)
@@ -239,7 +258,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     // The projected text is authoritative until someone edits the paste field.
     const bulkLyricsDraft = pendingLyrics ?? doc.projectedLyrics ?? ''
     const hasDraft = bulkLyricsDraft !== (doc.projectedLyrics ?? '')
-    const isDirty = history.isDirty || hasDraft
+    const isDirty = Boolean(recovered) || history.isDirty || hasDraft
+    const serialize = useCallback(
+      () => serializeSongRecoveryDraft(doc, pendingLyrics),
+      [doc, pendingLyrics]
+    )
+    useRecoveryDraft(sessionId, isDirty, serialize)
     const { isSaving, saveOnce } = useEditorSave(isDirty, onDirtyChange)
 
     const projectedChords = useMemo(
@@ -310,7 +334,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           try {
             const tags = snapshot.tags
             const flat = projectFlatFromStructure(snapshot.structure)
-            const songId = snapshot.songId ?? song?.id ?? `song-${Date.now()}`
+            const songId = song?.id ?? `song-${newSongModelId()}`
             const contentChanged = contentFingerprint(snapshot) !== savedContentFp
 
             if (contentChanged || !song) {
@@ -735,12 +759,17 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                         }}
                         leftIcon={<FloppyDisk size={12} weight="bold" />}
                       >
-                        {isSaving ? 'Saving…' : 'Save Song'}
+                        {isSaving ? 'Saving…' : recovered ? 'Save as copy' : 'Save Song'}
                       </Button>
                     </div>
                   </div>
                 </div>
 
+                {recovered && (
+                  <p role="status" className="text-xs text-muted-foreground">
+                    Recovered draft. Saving creates a new song and leaves the original unchanged.
+                  </p>
+                )}
                 {error ? (
                   <div
                     className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md"
@@ -908,7 +937,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   <div className="flex items-center justify-between gap-sm flex-wrap">
                     <p className="text-xs text-text-secondary flex-1 min-w-[160px]">
                       {hasDraft
-                        ? 'Save Song includes your edits. Apply lyrics to edit chords and sections.'
+                        ? 'Saving includes your edits. Apply lyrics to edit chords and sections.'
                         : 'Use blank lines for slide breaks and [verse] or [chorus] for sections.'}
                     </p>
                     {hasDraft && (

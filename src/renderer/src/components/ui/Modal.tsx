@@ -16,7 +16,7 @@ export type ModalContentProps = Omit<
 
 export interface ModalProps {
   isOpen: boolean
-  onClose: () => void
+  onClose?: () => void
   title: string
   children: React.ReactNode
   /** Custom footer. Pass `null` to hide the footer entirely. Omit for default Close. */
@@ -63,7 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
   } = contentProps ?? {}
 
   return (
-    <DialogRoot open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <DialogRoot open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
       <DialogPortal>
         <DialogOverlay className={overlayClassName ?? 'bg-black/60 backdrop-blur-xs'} />
         <DialogPrimitive.Content
@@ -82,14 +82,16 @@ export const Modal: React.FC<ModalProps> = ({
               {title}
             </DialogTitle>
             {headerExtra ? <div className="flex-1 min-w-0">{headerExtra}</div> : null}
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-text-muted hover:text-text-primary text-xl font-semibold focus:outline-none shrink-0 ml-auto"
-              aria-label="Close"
-            >
-              &times;
-            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-text-muted hover:text-text-primary text-xl font-semibold focus:outline-none shrink-0 ml-auto"
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            )}
           </div>
 
           <div

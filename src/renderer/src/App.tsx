@@ -77,7 +77,7 @@ import {
 } from '../../shared/types'
 import { logPanelError, logPerfMs } from './diagnostics/log'
 import { startPerfTimer } from './boot/perfMetrics'
-import { useAppBoot } from './boot/useAppBoot'
+import { useAppBoot, type CrashRecoveryDialogState } from './boot/useAppBoot'
 import { useOutputPayloadSync } from './outputs/useOutputPayloadSync'
 import { useDisplayHotplug } from './outputs/useDisplayHotplug'
 import { useStageRuntime, useStageTimerControls } from './hooks/useStageRuntime'
@@ -172,7 +172,7 @@ import {
   migrateScriptureProjectItems
 } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
-import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
+import type { AutosaveStatus } from '../../shared/types'
 import { useNdiStatus } from './hooks/useNdiStatus'
 import { useAudioRoutingHydrate } from './hooks/useAudioRoutingHydrate'
 
@@ -241,7 +241,13 @@ function App(): React.JSX.Element {
   const [packageFile, setPackageFile] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [historyMode, setHistoryMode] = useState<'duplicate' | 'history' | null>(null)
-  const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
+  const [activeProject, showProject] = useState<ProjectMetadata | null>(null)
+  // loadDraft synchronously notifies autosave before React commits the new title.
+  const currentPlan = useRef<ProjectMetadata | null>(null)
+  const setActiveProject = useCallback((project: ProjectMetadata | null): void => {
+    currentPlan.current = project
+    showProject(project)
+  }, [])
 
   // Template Modal States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
@@ -287,12 +293,9 @@ function App(): React.JSX.Element {
     onConfirm?: () => void
     onSaveAndConfirm?: () => Promise<void>
   }>({ isOpen: false })
-  const [crashRecoveryDialog, setCrashRecoveryDialog] = useState<{
-    isOpen: boolean
-    summary?: AutosaveProbeSummary
-    onRestore?: () => void
-    onDiscard?: () => void
-  }>({ isOpen: false })
+  const [crashRecoveryDialog, setCrashRecoveryDialog] = useState<CrashRecoveryDialogState>({
+    isOpen: false
+  })
   const [exportDegradationDialog, setExportDegradationDialog] = useState<{
     isOpen: boolean
     report: ExportDegradationReport | null
@@ -898,7 +901,7 @@ function App(): React.JSX.Element {
   }, [previewSong, previewSlideDeck, previewBackgroundMedia, activeServiceId, items])
 
   useAutosaveSession({
-    activeProject,
+    activeProjectRef: currentPlan,
     onStatus: setAutosaveStatus
   })
   useOutputPayloadSync()
@@ -1598,7 +1601,14 @@ function App(): React.JSX.Element {
         setWorkspaceActivePanelId
       )
     },
-    [addRecentProject, loadDraft, setActiveServiceId, clearTransientPreviewSlides, setActiveSlideId]
+    [
+      addRecentProject,
+      setActiveProject,
+      loadDraft,
+      setActiveServiceId,
+      clearTransientPreviewSlides,
+      setActiveSlideId
+    ]
   )
 
   const openPlanFile = useCallback(
@@ -1755,10 +1765,6 @@ function App(): React.JSX.Element {
   )
 
   const savingPlan = useRef(false)
-  const currentPlan = useRef(activeProject)
-  useEffect(() => {
-    currentPlan.current = activeProject
-  }, [activeProject])
   const saveCurrentPlan = useCallback(async (): Promise<boolean> => {
     if (savingPlan.current) {
       toast('Saving the current plan…', 'info', { replacementKey: 'plan-status' })
@@ -1800,7 +1806,7 @@ function App(): React.JSX.Element {
     } finally {
       savingPlan.current = false
     }
-  }, [activeProject, addRecentProject, toast])
+  }, [activeProject, addRecentProject, setActiveProject, toast])
   const handleSavePlan = useCallback((): void => {
     void saveCurrentPlan()
   }, [saveCurrentPlan])
@@ -1808,16 +1814,21 @@ function App(): React.JSX.Element {
     planDirty,
     savePlan: saveCurrentPlan,
     blocked: () =>
-      Boolean(documentCloseResolverRef.current || savingPlan.current || editorSavePending())
+      Boolean(
+        crashRecoveryDialog.isOpen ||
+        documentCloseResolverRef.current ||
+        savingPlan.current ||
+        editorSavePending()
+      )
   })
 
   const closeDecisionOpen = exit.dialog.isOpen || unsavedChangesDialog.isOpen
   useLayoutEffect(() => {
-    decidingClose.current = closeDecisionOpen
+    decidingClose.current = closeDecisionOpen || crashRecoveryDialog.isOpen
     if (closeDecisionOpen) {
       planOpenGeneration.current++
     }
-  }, [closeDecisionOpen])
+  }, [closeDecisionOpen, crashRecoveryDialog.isOpen])
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -3183,13 +3194,6 @@ function App(): React.JSX.Element {
 
       <CrashRecoveryDialog
         isOpen={crashRecoveryDialog.isOpen}
-        onClose={() => {
-          if (crashRecoveryDialog.onDiscard) {
-            crashRecoveryDialog.onDiscard()
-          } else {
-            setCrashRecoveryDialog({ isOpen: false })
-          }
-        }}
         projectName={crashRecoveryDialog.summary?.projectName || 'Untitled session'}
         savedAtLabel={formatAutosaveSavedAt(crashRecoveryDialog.summary?.savedAt)}
         itemCount={
@@ -3197,6 +3201,7 @@ function App(): React.JSX.Element {
             ? crashRecoveryDialog.summary.itemCount
             : undefined
         }
+        draftCount={crashRecoveryDialog.draftCount}
         onDiscard={crashRecoveryDialog.onDiscard}
         onRestore={crashRecoveryDialog.onRestore}
       />

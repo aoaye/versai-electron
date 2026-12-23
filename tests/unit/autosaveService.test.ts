@@ -55,24 +55,24 @@ describe('resolveAutosaveDir', () => {
     ;(app.getPath as jest.Mock).mockReturnValue('C:/UserData')
   })
 
-  it('uses project.path/.versai-autosave when path is set', () => {
+  it('keeps recovery private for plans on shared drives', () => {
     const dir = resolveAutosaveDir({
       id: 'p1',
       name: 'Sunday',
       path: 'C:/plans/Sunday',
       lastModified: 1
     })
-    expect(dir.replace(/\\/g, '/')).toBe('C:/plans/Sunday/.versai-autosave')
+    expect(dir.replace(/\\/g, '/')).toMatch(/^C:\/UserData\/autosave\/plan-[a-f0-9]{64}$/)
   })
 
-  it('falls back to userData/autosave/{id} without project path', () => {
+  it('keeps named plans separate from untitled sessions', () => {
     const dir = resolveAutosaveDir({
       id: 'p1',
       name: 'Untitled',
       path: '',
       lastModified: 1
     })
-    expect(dir.replace(/\\/g, '/')).toBe('C:/UserData/autosave/p1')
+    expect(dir.replace(/\\/g, '/')).toMatch(/^C:\/UserData\/autosave\/plan-[a-f0-9]{64}$/)
   })
 
   it('uses untitled key when project is null', () => {

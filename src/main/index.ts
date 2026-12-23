@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
-import { finishOperatorSession } from './autosaveService'
+import { finishOperatorSession, finishOperatorSessionSync } from './autosaveService'
 import { guardOperatorExit } from './operatorExit'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -24,7 +24,7 @@ import { disposeEmbeddingHost } from './retrieval/embeddingHost'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { ensureRendererOrigin, stopRendererOrigin } from './rendererOrigin'
 import { closeAllWorkspacePopouts } from './workspacePopoutWindows'
-import { markCleanExitSync, setAppQuitting } from './crashRecovery'
+import { setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
 import { getRecordingStatus, stopRecording } from './recording/recordingService'
 import { getNdiOutputService } from './ndi/ndiOutputService'
@@ -282,7 +282,7 @@ app.on('will-quit', () => {
   } catch {
     // Best-effort finalize so WAV headers are valid after quit mid-recording.
   }
-  markCleanExitSync()
+  finishOperatorSessionSync()
   void stopRendererOrigin()
 })
 

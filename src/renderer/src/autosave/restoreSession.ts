@@ -11,7 +11,6 @@ import {
   normalizeWorkspaceLayoutSnapshot,
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
-import { syncLiveOutputText } from '../live/liveOutputSync'
 import { normalizePresentationPreviewSource } from '../../../shared/presentationSource'
 import type { PresentationPreviewSource } from '../../../shared/presentationSource'
 import type { DocumentSessionRecoverySnapshot } from '../../../shared/documentSessionRecovery'
@@ -24,12 +23,8 @@ export interface SessionRestorePlan {
   items: ProjectItem[]
   slidesByItemId: Record<string, ProjectSlide[]>
   activeId: string
-  liveId: string
   previewSlides: ProjectSlide[]
   activeSlideId: string
-  liveSlides: ProjectSlide[]
-  liveSlideId: string
-  liveOutputText: string
   selectedTab?: string
   panelStates?: PanelStates
   workspaceLayout?: WorkspaceLayoutSnapshot
@@ -47,20 +42,21 @@ function resolveSlideId(slides: ProjectSlide[], preferredId: string): string {
 
 /**
  * Build a restore plan from an autosave snapshot (no store side effects).
- * Preview/live slide lists come from session activeId / liveId in slidesByItemId.
+ * Restore the preview only. Public outputs require a new operator cue.
  */
 export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRestorePlan {
   const slidesByItemId = { ...snapshot.slidesByItemId }
   const items = [...snapshot.items]
-  const activeId = snapshot.session.activeId || items[0]?.id || ''
-  const liveId = snapshot.session.liveId || ''
+  const activeId = items.some((item) => item.id === snapshot.session.activeId)
+    ? snapshot.session.activeId
+    : items[0]?.id || ''
 
-  const previewSlides = activeId ? [...(slidesByItemId[activeId] || [])] : []
-  const liveSlides = liveId ? [...(slidesByItemId[liveId] || [])] : []
+  const previewSlides =
+    activeId && Object.hasOwn(slidesByItemId, activeId) && Array.isArray(slidesByItemId[activeId])
+      ? [...slidesByItemId[activeId]]
+      : []
 
   const activeSlideId = resolveSlideId(previewSlides, snapshot.session.activeSlideId)
-  const liveSlideId = resolveSlideId(liveSlides, snapshot.session.liveSlideId)
-  const liveOutputText = liveSlides.find((s) => s.id === liveSlideId)?.text || ''
 
   const panelStates = snapshot.session.panelStates
     ? normalizePanelStates(snapshot.session.panelStates)
@@ -82,17 +78,17 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
     items,
     slidesByItemId,
     activeId,
-    liveId,
     previewSlides,
     activeSlideId,
-    liveSlides,
-    liveSlideId,
-    liveOutputText,
     selectedTab: snapshot.session.selectedTab,
     panelStates,
     workspaceLayout,
     previewSource,
-    activeDocumentSessionId: snapshot.session.activeDocumentSessionId ?? null,
+    activeDocumentSessionId:
+      typeof snapshot.session.activeDocumentSessionId === 'string' &&
+      !Object.hasOwn(Object.prototype, snapshot.session.activeDocumentSessionId)
+        ? snapshot.session.activeDocumentSessionId
+        : null,
     documentRecovery,
     hasUnsavedChanges: true
   }
@@ -117,17 +113,15 @@ export interface ApplySessionRestoreDeps {
   replaceAllSlides: (record: Record<string, ProjectSlide[]>) => void
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
-  setLiveId: (id: string) => void
   clearTransientPreviewSlides: () => void
   setActiveSlideId: (id: string) => void
-  setLiveSlides: (slides: ProjectSlide[]) => void
-  setLiveSlideId: (id: string) => void
   setPreviewSource: (source: PresentationPreviewSource | null) => void
   updateSettings: (partial: {
     selectedTab?: string
     panelStates?: PanelStates
     workspaceLayout?: WorkspaceLayoutSnapshot
   }) => void | Promise<void>
+  onFailedDrafts?: (titles: string[]) => void
   setHasUnsavedChanges: (dirty: boolean) => void
 }
 
@@ -142,13 +136,9 @@ export async function applySessionRestore(
   deps.replaceAllSlides(plan.slidesByItemId)
   deps.setItems(migrateScriptureProjectItems(plan.items), true)
   deps.setActiveId(plan.activeId)
-  deps.setLiveId(plan.liveId)
   deps.clearTransientPreviewSlides()
   deps.setActiveSlideId(plan.activeSlideId)
-  deps.setLiveSlides(plan.liveSlides)
-  deps.setLiveSlideId(plan.liveSlideId)
   deps.setPreviewSource(plan.previewSource ?? null)
-  syncLiveOutputText(plan.liveOutputText)
 
   deps.setActiveProject(plan.project)
   if (plan.project?.path) {
@@ -171,11 +161,12 @@ export async function applySessionRestore(
 
   if (plan.workspaceLayout || plan.documentRecovery) {
     const { reconcileDocumentWorkspace } = await import('../workspace/reconcileDocumentWorkspace')
-    await reconcileDocumentWorkspace({
+    const { failedDrafts } = await reconcileDocumentWorkspace({
       layoutSnapshot: plan.workspaceLayout,
       recoverySnapshot: plan.documentRecovery,
       activeDocumentSessionId: plan.activeDocumentSessionId
     })
+    if (failedDrafts.length) deps.onFailedDrafts?.(failedDrafts)
   }
 
   if (plan.previewSource && plan.previewSlides.length === 0) {

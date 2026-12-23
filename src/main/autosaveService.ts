@@ -1,12 +1,18 @@
+import { normalizeDocumentRecoverySnapshot } from '../shared/documentSessionRecovery'
 import { isValidSnapshot } from './planValidation'
 import fs from 'fs/promises'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { writeTextFile } from './writeTextFile'
 import path from 'path'
 import { app } from 'electron'
 import type { AutosaveProbeResult, AutosaveSnapshot, AutosaveWriteResult } from '../shared/types'
-import { autosaveSlotPath, autosaveTempPath, planAutosaveRotation } from './autosaveRotation'
-import { markCleanExit, markDirtyExit, readCrashRecoveryIndex } from './crashRecovery'
+import { autosaveSlotPath, planAutosaveRotation } from './autosaveRotation'
+import {
+  markCleanExitSync,
+  markCleanExit,
+  markDirtyExit,
+  readCrashRecoveryIndex
+} from './crashRecovery'
 
 export {
   AUTOSAVE_SLOT_FILES,
@@ -18,37 +24,54 @@ export {
 
 export type { AutosaveProbeResult } from '../shared/types'
 
-function safeProjectKey(key: string): string {
-  // Project metadata is supplied by the file. It must remain a single path segment.
-  if (/^[a-zA-Z0-9_-]{1,128}$/.test(key)) return key
-  return 'plan-' + createHash('sha256').update(key).digest('hex')
+// Drafts may include other library material. Never place them in a shared plan folder.
+export function resolveAutosaveDir(project: AutosaveSnapshot['project']): string {
+  const key = project
+    ? 'plan-' +
+      createHash('sha256')
+        .update(JSON.stringify([project.id, project.path || '']))
+        .digest('hex')
+    : 'untitled'
+  return path.join(app.getPath('userData'), 'autosave', key)
 }
 
-/**
- * Resolve autosave directory.
- * Prefer `{projectPath}/.versai-autosave` when the project has a folder;
- * otherwise fall back to `userData/autosave/{projectId|untitled}`.
- */
-export function resolveAutosaveDir(project: AutosaveSnapshot['project']): string {
-  if (project?.path) {
-    if (project.path.toLowerCase().endsWith('.json')) {
-      const baseDir = path.dirname(project.path)
-      const slug = project.id || path.basename(project.path, '.json') || 'default'
-      return path.join(baseDir, '.versai-autosave', safeProjectKey(slug))
+async function ensurePrivateDirectory(dir: string): Promise<void> {
+  for (const folder of [path.dirname(dir), dir]) {
+    try {
+      await fs.mkdir(folder, { mode: 0o700 })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
-    return path.join(project.path, '.versai-autosave')
+    if (!(await fs.lstat(folder)).isDirectory()) throw new Error('Invalid recovery directory')
   }
-  const key = project?.id || 'untitled'
-  return path.join(app.getPath('userData'), 'autosave', safeProjectKey(key))
+}
+
+async function readableDirectory(dir: string): Promise<boolean> {
+  try {
+    return (await fs.lstat(path.dirname(dir))).isDirectory() && (await fs.lstat(dir)).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 const slots = ['current', 'previous', 'backup1', 'backup2'] as const
 let writes: Promise<void> = Promise.resolve()
 
+// A new process must not clear the previous session's marker simply by quitting
+// before startup has succeeded. A completed write transfers ownership.
+let ownsRecovery = false
+export function finishOperatorSessionSync(): void {
+  if (ownsRecovery) markCleanExitSync()
+  ownsRecovery = false
+}
+
 /** Serialize the end of an operator session with any beforeunload autosave. */
 export function finishOperatorSession(): void {
   writes = writes
-    .then(() => markCleanExit())
+    .then(async () => {
+      if (ownsRecovery) await markCleanExit()
+      ownsRecovery = false
+    })
     .catch((error) => console.warn('Could not finish autosave session', error))
 }
 
@@ -60,12 +83,24 @@ async function safeRename(from: string, to: string): Promise<void> {
   }
 }
 
+// Guard the entire plan before parsing, separately from the 512 KiB draft budget.
+const maxSlotBytes = 64 * 1024 * 1024
+
+function sanitizeDrafts(snapshot: AutosaveSnapshot): AutosaveSnapshot {
+  if (snapshot.documentRecovery === undefined) return snapshot
+  const { documentRecovery, ...plan } = snapshot
+  const bounded = normalizeDocumentRecoverySnapshot(documentRecovery)
+  return bounded ? { ...plan, documentRecovery: bounded } : plan
+}
+
 async function tryReadSnapshot(filePath: string): Promise<AutosaveSnapshot | null> {
   try {
+    const info = await fs.lstat(filePath)
+    if (!info.isFile() || info.size > maxSlotBytes) return null
     const raw = await fs.readFile(filePath, 'utf-8')
     const parsed: unknown = JSON.parse(raw)
     if (!isValidSnapshot(parsed)) return null
-    return parsed
+    return sanitizeDrafts(parsed)
   } catch {
     return null
   }
@@ -95,28 +130,53 @@ export function writeAutosaveSnapshot(snapshot: AutosaveSnapshot): Promise<Autos
 async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWriteResult> {
   if (!isValidSnapshot(snapshot)) throw new Error('Invalid autosave snapshot')
   const dir = resolveAutosaveDir(snapshot.project)
-  await fs.mkdir(dir, { recursive: true })
+  await ensurePrivateDirectory(dir)
 
-  const tempPath = autosaveTempPath(dir)
-  const payload = JSON.stringify(snapshot, null, 2)
-  await writeTextFile(tempPath, payload)
-
-  // Verify the serialized plan before rotating any good recovery slots.
-  const raw = await fs.readFile(tempPath, 'utf-8')
-  const parsed: unknown = JSON.parse(raw)
-  if (!isValidSnapshot(parsed)) {
-    await fs.unlink(tempPath).catch(() => undefined)
-    throw new Error('Autosave verification failed: invalid snapshot')
-  }
-
-  const rotation = planAutosaveRotation(dir)
-  for (const { from, to } of rotation) {
-    await safeRename(from, to)
-  }
-
+  const tempPath = path.join(dir, randomUUID() + '.tmp')
+  const payload = JSON.stringify(sanitizeDrafts(snapshot))
+  if (Buffer.byteLength(payload) > maxSlotBytes)
+    throw new Error('Plan exceeds the 64 MiB autosave limit.')
   const currentPath = autosaveSlotPath(dir, 'current')
-  await fs.rename(tempPath, currentPath)
+  const staging = await fs.open(tempPath, 'wx', 0o600)
+  try {
+    try {
+      await staging.writeFile(payload)
+      await staging.sync()
+    } finally {
+      await staging.close()
+    }
 
+    // Verify the serialized plan before rotating any good recovery slots.
+    const raw = await fs.readFile(tempPath, 'utf-8')
+    const parsed: unknown = JSON.parse(raw)
+    if (!isValidSnapshot(parsed)) {
+      await fs.unlink(tempPath).catch(() => undefined)
+      throw new Error('Autosave verification failed: invalid snapshot')
+    }
+
+    const rotation = planAutosaveRotation(dir)
+    for (const { from, to } of rotation) {
+      if (from !== currentPath) {
+        await safeRename(from, to)
+        continue
+      }
+      // Never move the only recoverable draft before the atomic replacement.
+      // Rotation vacated previous. Copy exclusively so a linked target cannot be followed.
+      try {
+        const previous = await fs.lstat(from)
+        if (previous.isFile() && previous.size <= maxSlotBytes)
+          await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+
+    await fs.rename(tempPath, currentPath)
+  } finally {
+    await fs.unlink(tempPath).catch(() => {})
+  }
+
+  ownsRecovery = true
   await markDirtyExit({
     autosaveDir: dir,
     projectName: snapshot.project?.name,
@@ -139,14 +199,22 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
   const index = await readCrashRecoveryIndex()
   const autosaveDir = index.autosaveDir
 
-  if (index.cleanExit || !autosaveDir) {
+  if (index.cleanExit || !autosaveDir || !(await readableDirectory(autosaveDir))) {
     return { needsRecovery: false, autosaveDir }
   }
 
   let snapshot: AutosaveSnapshot | null = null
   for (const slot of slots) {
     snapshot = await tryReadSnapshot(autosaveSlotPath(autosaveDir, slot))
-    if (snapshot) break
+    if (snapshot) {
+      // A legacy or relocated slot cannot establish the destination of a future Save.
+      if (snapshot.project?.path && resolveAutosaveDir(snapshot.project) !== autosaveDir) {
+        snapshot.project = null
+      }
+      // Older plans can still be useful, but may predate an explicit draft discard.
+      if (slot !== 'current') delete snapshot.documentRecovery
+      break
+    }
   }
 
   if (!snapshot) {
@@ -164,14 +232,18 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
 /** Mark clean exit and clear discarded documentRecovery drafts from active slots. */
 export async function discardAutosaveRecovery(): Promise<void> {
   const index = await readCrashRecoveryIndex()
-  if (index.autosaveDir) {
+  if (
+    index.autosaveDir &&
+    path.dirname(index.autosaveDir) === path.join(app.getPath('userData'), 'autosave') &&
+    (await readableDirectory(index.autosaveDir))
+  ) {
     for (const slot of slots) {
       const slotPath = autosaveSlotPath(index.autosaveDir, slot)
       const snapshot = await tryReadSnapshot(slotPath)
       if (snapshot && snapshot.documentRecovery) {
         const rest = { ...snapshot }
         delete rest.documentRecovery
-        await writeTextFile(slotPath, JSON.stringify(rest, null, 2)).catch(() => {})
+        await writeTextFile(slotPath, JSON.stringify(rest)).catch(() => {})
       }
     }
   }

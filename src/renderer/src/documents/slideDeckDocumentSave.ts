@@ -9,6 +9,7 @@ import { useSlideStore } from '../stores/slideStore'
 import {
   getSlideDeckBaselineUpdatedAt,
   getSlideDeckForSession,
+  isRecoveredSlideDeck,
   deckUpdatedAtMs,
   unknownDeckRevision,
   markSlideDeckSessionConflict,
@@ -77,8 +78,37 @@ export async function saveSlideDeckDocumentSession(
 ): Promise<boolean> {
   const store = useDocumentWorkspaceStore.getState()
   const session = store.sessions[sessionId]
-  if (!session || getSlideDeckForSession(sessionId)?.id !== deckId) return false
+  const deck = getSlideDeckForSession(sessionId)
+  if (!session || deck?.id !== deckId) return false
   try {
+    if (isRecoveredSlideDeck(sessionId)) {
+      // createSlideDeck generates its own ID and inserts without updating existing rows.
+      const copy = await useSlideStore.getState().createSlideDeck(deckTitle, deckContent)
+      if (!copy) {
+        toast('Could not save a copy. Your recovered edits are still open.', 'danger')
+        return false
+      }
+      const result = await window.api.slides.getById(copy.id)
+      const saved = result.data
+      if (
+        !result.success ||
+        !saved ||
+        saved.id !== copy.id ||
+        saved.title !== deckTitle ||
+        saved.content !== deckContent ||
+        deckUpdatedAtMs(saved) === null
+      ) {
+        toast('Could not verify the new copy. Check the library before retrying.', 'danger')
+        return false
+      }
+      if (getSlideDeckForSession(sessionId) !== deck) return false
+      refreshSlideDeckSession(sessionId, saved)
+      store.adoptSessionResource(sessionId, { kind: 'slide-deck', resourceId: copy.id }, copy.title)
+      updateDocumentPanelTitle(sessionId, copy.title)
+      store.setSessionDirty(sessionId, false)
+      toast(`Saved a copy of "${copy.title}"`, 'success')
+      return true
+    }
     const saved = await persistDeck(
       deckId,
       getSlideDeckBaselineUpdatedAt(sessionId),

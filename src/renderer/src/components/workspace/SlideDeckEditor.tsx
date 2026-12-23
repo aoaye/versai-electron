@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom'
+import { useRecoveryDraft } from '../../documents/useRecoveryDraft'
 import { useEditorSave } from '../../hooks/useEditorSave'
 import { useContext } from 'react'
 import { EditorActionsContext } from '../../workspace/EditorActionsContext'
@@ -133,6 +134,8 @@ export interface SlideDeckEditorRef {
 }
 
 export interface SlideDeckEditorProps {
+  sessionId?: string
+  recovered?: boolean
   deck: SlideInfo
   onSave: (deckId: string, title: string, content: string) => Promise<void>
   onClose: () => void
@@ -284,7 +287,7 @@ const SortableSlideCard: React.FC<SortableSlideCardProps> = ({
 }
 
 export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorProps>(
-  ({ deck, onSave, onClose, onDirtyChange }, ref) => {
+  ({ deck, sessionId, recovered = false, onSave, onClose, onDirtyChange }, ref) => {
     const { toast } = useToast()
 
     const [sidebar, setSidebar] = useState('slides')
@@ -388,7 +391,17 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     const [savedLoop, setSavedLoop] = useState(initialDeck.loop)
     const [activeDragId, setActiveDragId] = useState<string | null>(null)
     const [overDragId, setOverDragId] = useState<string | null>(null)
-    const isDirty = history.isDirty || title !== savedTitle || loop !== savedLoop
+    const isDirty = recovered || history.isDirty || title !== savedTitle || loop !== savedLoop
+    const draftDocument = history.document
+    const serializeDraft = useCallback(
+      () => ({
+        kind: 'slide-deck' as const,
+        title,
+        payload: serializeNativeDeckEnvelope(draftDocument, loop)
+      }),
+      [title, draftDocument, loop]
+    )
+    useRecoveryDraft(sessionId, isDirty, serializeDraft)
 
     const { isSaving, saveOnce } = useEditorSave(isDirty, onDirtyChange)
 
@@ -1199,7 +1212,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           }
 
           history.breakTypingCoalescing()
-          const payload = serializeNativeDeckEnvelope(history.document, loop)
+          const { payload } = serializeDraft()
 
           try {
             await onSave(deck.id, title.trim(), payload)
@@ -1215,7 +1228,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             return false
           }
         }),
-      [saveOnce, title, loop, history, deck.id, onSave, toast]
+      [saveOnce, title, loop, history, deck.id, onSave, toast, serializeDraft]
     )
 
     useImperativeHandle(
@@ -1358,7 +1371,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
             aria-disabled={!isDirty || isSaving}
             aria-busy={isSaving}
           >
-            <FloppyDisk size={14} /> Save
+            <FloppyDisk size={14} /> {recovered ? 'Save as copy' : 'Save'}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
             <X size={14} /> Close

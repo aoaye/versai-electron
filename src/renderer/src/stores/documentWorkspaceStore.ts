@@ -2,6 +2,7 @@
  * Multi-document workspace store (VRS-198).
  */
 
+import { forgetDraft } from '../documents/useRecoveryDraft'
 import { create } from 'zustand'
 import type { DocumentKind } from '../../../shared/documentKinds'
 import { getDocumentPanelDefinition } from '../../../shared/documentPanels'
@@ -334,6 +335,7 @@ export const useDocumentWorkspaceStore = create<DocumentWorkspaceState>((set, ge
     if (!session) return
     const adapter = getDocumentAdapter(session.kind)
     try {
+      forgetDraft(sessionId)
       adapter.dispose(sessionId)
     } catch {
       // Placeholder/error sessions may never have loaded adapter state.
@@ -443,6 +445,7 @@ export const useDocumentWorkspaceStore = create<DocumentWorkspaceState>((set, ge
 
   resetDocumentWorkspace: () => {
     for (const session of Object.values(get().sessions)) {
+      forgetDraft(session.id)
       getDocumentAdapter(session.kind).dispose(session.id)
     }
     set({

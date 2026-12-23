@@ -12,15 +12,15 @@ import {
   useSettingsStore
 } from '../stores'
 import { AutosaveEngine, buildAutosaveSnapshot, classifyItemsChange } from './engine'
+import { subscribeToDraftEdits } from '../documents/useRecoveryDraft'
 import { buildDocumentRecoverySnapshot } from '../documents/documentRecoveryCapture'
 import { enrichWorkspaceLayoutSnapshot } from '../workspace/buildDocumentLayoutSnapshot'
 
 export function useAutosaveSession(opts: {
-  activeProject: ProjectMetadata | null
+  activeProjectRef: { current: ProjectMetadata | null }
   onStatus: (status: AutosaveStatus) => void
 }): void {
-  const { activeProject, onStatus } = opts
-  const activeProjectRef = useRef<ProjectMetadata | null>(activeProject)
+  const { activeProjectRef, onStatus } = opts
   const autosaveEngineRef = useRef<AutosaveEngine | null>(null)
   const onStatusRef = useRef(onStatus)
 
@@ -29,10 +29,7 @@ export function useAutosaveSession(opts: {
   }, [onStatus])
 
   useEffect(() => {
-    activeProjectRef.current = activeProject
-  }, [activeProject])
-
-  useEffect(() => {
+    let recovery: ReturnType<typeof buildDocumentRecoverySnapshot> | undefined
     const engine = new AutosaveEngine({
       getSnapshot: () => {
         const flow = useServiceFlowStore.getState()
@@ -58,7 +55,9 @@ export function useAutosaveSession(opts: {
             previewSource: presentation.previewSource,
             activeDocumentSessionId: documentStore.activeSessionId
           },
-          documentRecovery: hasDirtyDocuments ? buildDocumentRecoverySnapshot() : null
+          documentRecovery: hasDirtyDocuments
+            ? (recovery ??= buildDocumentRecoverySnapshot())
+            : null
         })
       },
       write: (snapshot) => window.api.project.autosave(snapshot),
@@ -103,8 +102,13 @@ export function useAutosaveSession(opts: {
       prevSettings = state
     })
 
+    const unsubDraft = subscribeToDraftEdits(() => {
+      recovery = undefined
+      engine.schedule('debounced')
+    })
     let prevDocument = useDocumentWorkspaceStore.getState()
     const unsubDocument = useDocumentWorkspaceStore.subscribe((state) => {
+      if (state.sessions !== prevDocument.sessions) recovery = undefined
       const prevDirty = Object.values(prevDocument.sessions).some((s) => s.isDirty)
       const nextDirty = Object.values(state.sessions).some((s) => s.isDirty)
       if (
@@ -112,11 +116,20 @@ export function useAutosaveSession(opts: {
         state.activeSessionId !== prevDocument.activeSessionId ||
         state.sessionSnapshot !== prevDocument.sessionSnapshot
       ) {
-        engine.schedule(nextDirty ? 'immediate' : 'debounced')
+        engine.schedule(prevDirty || nextDirty ? 'immediate' : 'debounced')
       }
       prevDocument = state
     })
 
+    const unsubReady = useUIStore.subscribe((state, previous) => {
+      if (
+        state.isReady &&
+        !previous.isReady &&
+        Object.values(useDocumentWorkspaceStore.getState().sessions).some((s) => s.isDirty)
+      ) {
+        engine.schedule('debounced')
+      }
+    })
     const flushOnHide = (): void => {
       void autosaveEngineRef.current?.flush()
     }
@@ -124,12 +137,14 @@ export function useAutosaveSession(opts: {
 
     return () => {
       window.removeEventListener('beforeunload', flushOnHide)
+      unsubReady()
       unsubFlow()
       unsubPresentation()
       unsubSettings()
+      unsubDraft()
       unsubDocument()
       engine.dispose()
       autosaveEngineRef.current = null
     }
-  }, [])
+  }, [activeProjectRef])
 }
