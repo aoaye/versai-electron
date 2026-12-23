@@ -18,6 +18,7 @@ const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Nigh
 
 export interface ServiceHeaderBarProps {
   summary: ArchivedServiceSummary
+  compact?: boolean
   leftCollapsed: boolean
   rightCollapsed: boolean
   slmConnected: boolean
@@ -55,6 +56,7 @@ function formatTimeRange(startedAt: string | null, endedAt: string | null): stri
 
 export function ServiceHeaderBar({
   summary,
+  compact,
   leftCollapsed,
   rightCollapsed,
   slmConnected,
@@ -159,19 +161,21 @@ export function ServiceHeaderBar({
       className="flex shrink-0 flex-wrap items-start justify-between gap-sm border-b border-border-subtle bg-background-primary px-md py-sm"
       data-testid="service-header-bar"
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          aria-label={leftCollapsed ? 'Show past services' : 'Hide past services'}
-          title={leftCollapsed ? 'Show past services' : 'Hide past services'}
-          data-testid="archive-toggle-left"
-          onClick={onToggleLeft}
-          className="mt-1 shrink-0"
-        >
-          <SidebarSimple size={15} />
-        </Button>
+      <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-2">
+        {!compact && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label={leftCollapsed ? 'Show past services' : 'Hide past services'}
+            title={leftCollapsed ? 'Show past services' : 'Hide past services'}
+            data-testid="archive-toggle-left"
+            onClick={onToggleLeft}
+            className="mt-1 shrink-0"
+          >
+            <SidebarSimple size={15} />
+          </Button>
+        )}
 
         <div className="min-w-0 flex-1">
           {editingTitle ? (
@@ -297,7 +301,7 @@ export function ServiceHeaderBar({
       </div>
 
       {/* Right actions: Copy Recap, Export ▾, ••• overflow, Right pane toggle */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex max-w-full flex-wrap items-center gap-1.5">
         <Button
           type="button"
           variant="primary"
@@ -496,17 +500,19 @@ export function ServiceHeaderBar({
           )}
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          aria-label={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
-          title={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
-          data-testid="archive-toggle-right"
-          onClick={onToggleRight}
-        >
-          <SidebarSimple size={15} className="scale-x-[-1]" />
-        </Button>
+        {!compact && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
+            title={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
+            data-testid="archive-toggle-right"
+            onClick={onToggleRight}
+          >
+            <SidebarSimple size={15} className="scale-x-[-1]" />
+          </Button>
+        )}
       </div>
     </header>
   )

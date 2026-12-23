@@ -245,41 +245,51 @@ for (const width of [1440, 1024]) {
               page.getByRole('menuitem', { name: 'Open Service Review', exact: true })
             )
             const archive = page.getByTestId('workspace-panel-service-review')
-            const query = archive.getByRole('searchbox', { name: 'Archive search query' })
-            await query.fill('rehearsal phrase absent from empty archive')
-            await audit.click(
-              'Run archive search',
-              archive.getByRole('button', { name: 'Run archive search' })
-            )
-            await audit.click(
-              'Clear archive search',
-              archive.getByRole('button', { name: 'Clear archive search' })
-            )
-            await expect(query).toHaveValue('')
+            const query = archive.getByRole('textbox', { name: 'Search past services' })
             const run = archive
               .getByTestId('archive-service-row')
               .filter({ hasText: 'Operator rehearsal' })
-              .first()
+            await expect(run).toBeVisible()
+            await query.fill('zzmissingrehearsal')
+            await expect(run).toHaveCount(0)
+            await expect(archive.getByTestId('archive-service-list-empty')).toBeVisible()
+            await audit.click(
+              'Clear archive search',
+              archive.getByRole('button', { name: 'Clear search', exact: true })
+            )
+            await expect(query).toHaveValue('')
+            await expect(run).toBeVisible()
             await audit.click('Rehearsal archive entry', run)
-            await expect(archive.getByTestId('archive-detail-reload')).toBeVisible()
-            const timeline = archive.getByTestId('service-review-timeline')
-            const candidates = archive.getByTestId('service-review-candidates')
-            await expect(timeline.getByRole('heading')).toBeVisible()
-            expect(
-              await timeline.evaluate((section) =>
-                Math.max(
-                  ...Array.from(
-                    section.querySelectorAll('h3, p'),
-                    (node) => node.getBoundingClientRect().bottom
-                  )
-                )
-              )
-            ).toBeLessThanOrEqual((await candidates.getByRole('heading').boundingBox())!.y)
-            const detail = archive.getByTestId('archive-detail')
-            await expect(detail.locator('footer')).toHaveCount(0)
-            await detail.evaluate((node) => {
-              node.scrollTop = 0
-            })
+            const switcher = archive.getByRole('radiogroup', { name: 'Review pane' })
+            const tab = (name: string): Locator =>
+              switcher.getByRole('radio', { name, exact: true })
+            await expect(tab('Transcript')).toHaveAttribute('aria-checked', 'true')
+            await expect(archive.getByTestId('service-title-heading')).toContainText(
+              'Operator rehearsal'
+            )
+            const text = archive.getByTestId('transcript-empty-state')
+            const player = archive.getByTestId('service-audio-player-empty')
+            const inspector = archive.getByTestId('service-inspector-pane')
+            await expect(text).toBeInViewport({ ratio: 0.99 })
+            await expect(player).toBeInViewport({ ratio: 0.99 })
+            await expect(inspector).toBeHidden()
+            await expect
+              .poll(async () => {
+                const [t, p] = await Promise.all([text.boundingBox(), player.boundingBox()])
+                return Boolean(t && p && t.y + t.height <= p.y + 1)
+              })
+              .toBe(true)
+            await expect(
+              archive.getByRole('button', { name: 'More actions', exact: true })
+            ).toBeInViewport({ ratio: 0.99 })
+            await audit.capture('review-transcript')
+            await audit.click('Inspector', tab('Inspector'))
+            await expect(inspector).toBeInViewport({ ratio: 0.99 })
+            await expect(text).toBeHidden()
+            await audit.capture('review-inspector')
+            await audit.click('Past services', tab('Past services'))
+            await expect(run).toHaveAttribute('aria-selected', 'true')
+            await expect(run).toBeInViewport()
           })
           await audit.task('Find scripture help and restore the lookup', async () => {
             await audit.click('Help', button('Help'))
