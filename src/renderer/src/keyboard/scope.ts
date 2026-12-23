@@ -56,3 +56,12 @@ export function resolveKeyboardScope(target: EventTarget | null): KeyboardScopeI
   if (isKeyboardScopeId(attr)) return attr
   return null
 }
+
+// Media navigation must never move the live slide, including vertical aliases.
+export const MEDIA_GRID_SCOPE_HANDLERS = {
+  ArrowLeft: () => true,
+  ArrowRight: () => true,
+  ArrowUp: () => true,
+  ArrowDown: () => true,
+  Escape: () => true
+} as const

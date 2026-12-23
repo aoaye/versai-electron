@@ -9,3 +9,7 @@ Prior ticket VRS-447 passed final review by security447c and ux447c at a3dd8488.
 ## Implementation review 1 — CHANGES_REQUIRED
 
 ux438a and review438a identified arrow and Escape leakage through the header outside the media grid DOM hierarchy. Restore the same keyboard scope on the header. Check each arrow independently on both grid and header, and exercise Escape, blackout and Space in the desktop app. The earlier desktop test also caught Space activating Go Live, now handled by the media button event boundary. Previous gates passed 3763 unit tests with one skip, 41 focused and 17 desktop tests, typecheck, lint and build.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+ux438b passed and review438b requested coverage of the newer vertical live shortcuts. All local gates passed with 42 focused, 3763 unit tests (one skip) and 17 desktop passes. Restored VRS-102 intent for the grid and header by claiming Up and Down in addition to Left and Right. Import the production mapping into the test and begin on slide two of three.

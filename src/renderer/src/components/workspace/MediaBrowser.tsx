@@ -1,3 +1,4 @@
+import { MEDIA_GRID_SCOPE_HANDLERS } from '../../keyboard/scope'
 import { MediaHeaderHost } from '../../workspace/MediaHeader'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -81,12 +82,6 @@ const systemLoops = [
     }
   })
 ]
-
-const MEDIA_GRID_SCOPE_HANDLERS = {
-  ArrowLeft: () => true,
-  ArrowRight: () => true,
-  Escape: () => true
-} as const
 
 const MEDIA_CARD_W = 168
 const MEDIA_CARD_H = 130
