@@ -1206,6 +1206,19 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   return (
     <div
       {...mediaGridScope}
+      onKeyDown={(event) => {
+        // React also bubbles header portal events here. Keep native button
+        // activation local without suppressing emergency shortcuts.
+        if (
+          (event.key === ' ' || event.key === 'Enter') &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          (event.target as Element).closest('button')
+        )
+          event.stopPropagation()
+      }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
