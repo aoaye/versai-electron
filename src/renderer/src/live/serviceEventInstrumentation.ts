@@ -260,18 +260,13 @@ function runForTake(title?: string, planId?: string | null): Promise<string | nu
   return run
 }
 
-function schedule(
-  take: LiveTake,
-  run: Promise<string | null>,
-  action?: OperatorActionKind,
-  previous?: ProjectItem
-): void {
+function schedule(take: LiveTake, run: Promise<string | null>, action?: OperatorActionKind): void {
   const token = ++generation
   const task = run
     .then(async (runId) => {
       const current = (): boolean => token === generation && activeRunId() === runId
       if (!runId || !current()) return
-      const before = committed?.runId === runId ? committed.item : previous
+      const before = committed?.runId === runId ? committed.item : undefined
       await syncLyricTrackingForLiveItem({
         runId,
         nextItem: take.item,
@@ -310,7 +305,6 @@ function deferUntilConfirmation(take: LiveTake): boolean {
 
 export function recordLiveTransition(args: {
   action: OperatorActionKind
-  previousLiveId: string
   nextLiveId: string
   nextSlides: ProjectSlide[]
   nextSlideId: string
@@ -325,16 +319,10 @@ export function recordLiveTransition(args: {
     slides: args.nextSlides,
     item: resolveLiveSongIdentity(item, slide, args.nextLiveId ? null : args.source) ?? item
   }
-  const active = activeRunId()
   const run = runForTake(args.planTitle, args.planId)
   if (deferUntilConfirmation(take)) return
   useServiceStartPromptStore.setState({ backfill: null })
-  schedule(
-    take,
-    run,
-    args.action,
-    active && !inFlight && !committed ? findItem(args.previousLiveId) : undefined
-  )
+  schedule(take, run, args.action)
 }
 
 export function recordLiveSlideChange(args: {

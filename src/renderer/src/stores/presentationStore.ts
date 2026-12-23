@@ -109,7 +109,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const previewSlides = resolvePreviewSlides(get())
     const { activeSlideId } = get()
     const activePreviewText = previewSlides.find((slide) => slide.id === activeSlideId)?.text || ''
-    const previousLiveId = useServiceFlowStore.getState().liveId
     const activeServiceId = useServiceFlowStore.getState().activeId
     set({
       lyricStep: 0,
@@ -131,7 +130,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     logPerfMs('slide_transition_ms', timer.end(), { action: 'goLive', slideId: activeSlideId })
     recordLiveTransition({
       action: 'take',
-      previousLiveId,
       source: get().liveTakenFrom?.takenFrom,
       nextLiveId: activeServiceId,
       nextSlides: previewSlides,

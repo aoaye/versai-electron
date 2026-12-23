@@ -1,11 +1,14 @@
 /**
  * @jest-environment jsdom
  */
+import { TextEncoder } from 'node:util'
 import { act } from 'react'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import { useServiceEventStore } from '../../../src/renderer/src/stores/serviceEventStore'
+import { useServiceRecordingStore } from '../../../src/renderer/src/stores/serviceRecordingStore'
+import { previewLibrarySlideDeck } from '../../../src/renderer/src/documents/documentPresentationBridge'
 import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { useServiceStartPromptStore } from '../../../src/renderer/src/stores/serviceStartPromptStore'
@@ -19,6 +22,7 @@ import {
   recordLiveSlideChange
 } from '../../../src/renderer/src/live/serviceEventInstrumentation'
 
+Object.assign(globalThis, { TextEncoder })
 const slides = [
   { id: 's1', text: 'First' },
   { id: 's2', text: 'Second' }
@@ -142,30 +146,9 @@ describe('service event instrumentation', () => {
 
   it('emits SONG_ENDED then SONG_STARTED when live song changes', async () => {
     const { appendBatch } = mockServiceEventsApi()
-    act(() => {
-      useServiceEventStore.setState({
-        openRun: {
-          id: 'run-1',
-          planId: null,
-          title: 'Active',
-          startedAt: new Date(),
-          endedAt: null,
-          startSource: 'EXPLICIT',
-          status: 'ACTIVE',
-          createdAt: new Date()
-        }
-      })
-      useServiceFlowStore.setState({ liveId: 'song-a' })
-    })
-
-    act(() => {
-      applyAgendaItemLive(slides, 'song-b', false)
-    })
-    await act(async () => {
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
+    await act(async () => applyAgendaItemLive(slides, 'song-a', false))
+    appendBatch.mockClear()
+    await act(async () => applyAgendaItemLive(slides, 'song-b', false))
     const [, events] = appendBatch.mock.calls[0]
     const types = events.map((e: { eventType: string }) => e.eventType)
     expect(types).toContain('SONG_ENDED')
@@ -386,6 +369,96 @@ describe('live songs outside the agenda', () => {
     const facts = (): Fact[] => appendBatch.mock.calls.flatMap((call) => call[1])
     return { take, bindLiveSong, getById, facts }
   }
+  it('takes a library slide deck with copied song markup without starting a song', async () => {
+    const { facts, bindLiveSong } = setup()
+    await act(async () => {
+      previewLibrarySlideDeck({
+        id: 'deck-1',
+        title: 'Welcome',
+        content: JSON.stringify({
+          slides: [{ id: 'd1', text: 'Hi', generatedContentType: 'song' }]
+        }),
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      usePresentationStore.getState().goLive()
+    })
+    expect(facts().map((e) => e.eventType)).toEqual(['OPERATOR_ACTION', 'SLIDE_DISPLAYED'])
+    expect(bindLiveSong).not.toHaveBeenCalled()
+  })
+
+  it('logs a song and releases stale tracking if lyrics are empty or unavailable', async () => {
+    const { take, facts, bindLiveSong, getById } = setup()
+    await act(async () => applyAgendaItemLive([{ id: 'empty', text: ' ' }], 'song-a', false))
+    getById.mockRejectedValueOnce(new Error('Deleted'))
+    await act(async () => take('removed'))
+    expect(
+      facts()
+        .filter((e) => e.eventType === 'SONG_STARTED')
+        .map((e) => e.payload.itemId)
+    ).toEqual(['song-a', 'song:removed'])
+    expect(bindLiveSong).not.toHaveBeenCalled()
+    expect(window.api.lyricTracking.unbindLiveSong).toHaveBeenCalledTimes(2)
+    expect(window.api.lyricTracking.unbindLiveSong).toHaveBeenCalledWith('lyrics_unavailable')
+  })
+
+  it.each(['song-a', 'song-b'])(
+    'starts %s independently when the prior service leaves an Agenda song on screen',
+    async (id) => {
+      const { facts } = setup()
+      await act(async () => applyAgendaItemLive(slides, 'song-a', false))
+      expect(useServiceFlowStore.getState().liveId).toBe('song-a')
+      const offset = facts().length
+      useServiceEventStore.setState({ openRun: null })
+      await useServiceEventStore
+        .getState()
+        .startRun({ startSource: 'EXPLICIT', title: 'New service' })
+      await act(async () => applyAgendaItemLive(slides, id, false))
+      expect(
+        facts()
+          .slice(offset)
+          .filter((e) => e.eventType.startsWith('SONG_'))
+          .map((e) => [e.eventType, e.payload.itemId])
+      ).toEqual([['SONG_STARTED', id]])
+    }
+  )
+
+  it('backfills once after retrying recording on a newly active service', async () => {
+    const { take, facts, bindLiveSong } = setup()
+    useSettingsStore.setState({ promptBeforeAutoStartService: true })
+    const original = useServiceRecordingStore.getState()
+    let attempts = 0
+    useServiceRecordingStore.setState({
+      startRecording: async () => {
+        attempts++
+        useServiceRecordingStore.setState({ lastError: attempts === 1 ? 'No microphone' : null })
+        return attempts > 1
+      }
+    })
+    try {
+      await act(async () => take('a'))
+      const prompt = useServiceStartPromptStore.getState()
+      prompt.setRecordAudio(true)
+      await act(async () => {
+        expect(await prompt.confirm()).toBe(false)
+      })
+      expect(facts()).toEqual([])
+      expect(bindLiveSong).not.toHaveBeenCalled()
+      await act(async () => {
+        expect(await prompt.confirm()).toBe(true)
+      })
+      expect(attempts).toBe(2)
+      expect(bindLiveSong).toHaveBeenCalledTimes(1)
+      expect(facts().map((e) => e.eventType)).toEqual([
+        'SONG_STARTED',
+        'AGENDA_ITEM_DISPLAYED',
+        'SLIDE_DISPLAYED'
+      ])
+    } finally {
+      useServiceRecordingStore.setState(original)
+    }
+  })
+
   it('invalidates pending lookups on service end even if the same run is restored', async () => {
     const { take, getById, bindLiveSong, facts } = setup()
     let release!: () => void
