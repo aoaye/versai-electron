@@ -3,6 +3,7 @@
  */
 import { TextEncoder } from 'node:util'
 import { act } from 'react'
+import { createLyricTrackingCoordinator } from '../../../src/shared/lyricTracking/coordinator'
 import {
   expandServiceTemplate,
   PRESET_TEMPLATES
@@ -437,6 +438,21 @@ describe('live songs outside the agenda', () => {
       expect(bindLiveSong).toHaveBeenCalledWith(
         expect.objectContaining({ songId: hymn.id, lyrics: deck.map((s) => s.text).join('\n\n') })
       )
+      for (const itemId of [hymn.id, 'copied']) {
+        const session = createLyricTrackingCoordinator().bindLiveSong({
+          ...bindLiveSong.mock.calls[0][0],
+          itemId,
+          initialSlideId: deck[1].id
+        })
+        const doc = session.document!
+        expect(
+          doc.slides.map((slide) => slide.lineIds.map((id) => doc.linesById[id].displayText))
+        ).toEqual([
+          ['Opening Hymn', 'Verse 1 text...'],
+          ['Chorus', 'Chorus text...']
+        ])
+        expect(session.tracker?.slideId).toBe(deck[1].id)
+      }
       useServiceFlowStore.setState({ items: [{ ...hymn, librarySongId: '42' }] })
       await act(async () => applyAgendaItemLive(deck, hymn.id, false))
       expect(getById).toHaveBeenCalledWith('42', undefined)

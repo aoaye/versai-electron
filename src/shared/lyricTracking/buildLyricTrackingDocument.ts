@@ -41,6 +41,38 @@ function lineIdsForPageText(
   return logicalLineIds
 }
 
+// Preview may repaginate sections, combine short stanzas or retain copied IDs.
+// A complete ordered match takes precedence over coincidentally matching IDs.
+// Never infer position from partial text, especially with repeated choruses.
+function matchOrderedDeck(
+  structure: LyricStructureBuildResult,
+  logical: LyricLogicalSlideMap[],
+  slides: ProjectSlide[]
+): LyricTrackingSlide[] | null {
+  const lines = structure.linesById
+  const ids = logical.flatMap((map) => map.lineIds).filter((id) => lines[id]?.displayText.trim())
+  const mapped: LyricTrackingSlide[] = []
+  let index = 0
+  for (const slide of slides) {
+    const start = index
+    for (const text of (slide.text ?? '').split(/\r?\n/)) {
+      if (!text.trim()) continue
+      if (lines[ids[index]]?.displayText !== text) return null
+      index++
+    }
+    if (index === start) return null
+    mapped.push({
+      slideId: slide.id,
+      sourceSlideId: slide.sourceSlideId,
+      occurrenceId: lines[ids[start]].occurrenceId,
+      lineIds: ids.slice(start, index),
+      pageIndex: slide.pageIndex,
+      pageCount: slide.pageCount
+    })
+  }
+  return index === ids.length ? mapped : null
+}
+
 function mapFinalSlides(
   structure: LyricStructureBuildResult,
   logicalSlideMaps: LyricLogicalSlideMap[],
@@ -56,24 +88,14 @@ function mapFinalSlides(
     else pageGroups.set(sourceId, [slide])
   }
 
-  // Copied plans can retain the original slide IDs under a new Agenda item.
-  // Only reconcile a completely foreign deck when every page group agrees
-  // with the corresponding lyrics. Position disambiguates repeated choruses.
-  if (
-    pageGroups.size === logicalSlideMaps.length &&
-    ![...pageGroups.keys()].some((id) => logicalById.has(id))
-  ) {
-    const groups = [...pageGroups.entries()]
-    if (
-      groups.every(([, pages], index) => {
-        const expected = logicalSlideMaps[index].lineIds
-          .map((id) => structure.linesById[id]?.displayText)
-          .join('\n')
-        return expected.trim() && pages.map((page) => page.text).join('\n') === expected
-      })
-    ) {
-      groups.forEach(([id], index) => logicalById.set(id, logicalSlideMaps[index]))
-    }
+  for (const pages of pageGroups.values()) {
+    if (pages.length > 1 && pages.every((page) => page.pageIndex != null))
+      pages.sort((a, b) => a.pageIndex! - b.pageIndex!)
+  }
+  const orderedDeck = matchOrderedDeck(structure, logicalSlideMaps, [...pageGroups.values()].flat())
+  if (orderedDeck) {
+    const byId = new Map(orderedDeck.map((slide) => [slide.slideId, slide]))
+    return finalSlides.map((slide) => byId.get(slide.id)!)
   }
 
   // A complete pagination gives the exact occurrence of repeated lines. Text
@@ -82,10 +104,7 @@ function mapFinalSlides(
   for (const [sourceId, group] of pageGroups) {
     const logical = logicalById.get(sourceId)
     if (!logical || group.length < 2) continue
-    const ordered = group.every((page) => page.pageIndex != null)
-      ? [...group].sort((a, b) => a.pageIndex! - b.pageIndex!)
-      : group
-    const pages = ordered.map((page) => (page.text ?? '').split('\n'))
+    const pages = group.map((page) => (page.text ?? '').split('\n'))
     const text = pages.flat()
     if (
       text.length !== logical.lineIds.length ||
@@ -93,7 +112,7 @@ function mapFinalSlides(
     )
       continue
     let offset = 0
-    for (const [i, page] of ordered.entries()) {
+    for (const [i, page] of group.entries()) {
       const end = offset + pages[i]!.length
       partition.set(page.id, logical.lineIds.slice(offset, end))
       offset = end

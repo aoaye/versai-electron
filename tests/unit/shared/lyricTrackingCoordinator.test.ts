@@ -220,6 +220,33 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
   })
 
+  it('anchors the final custom split after a repeated lyric without shifting the chorus', () => {
+    const lyrics = '[verse]\nOne\nTwo\nOne\nTwo\n[chorus]\nFive\nSix'
+    const { slides } = buildLyricsSlidesAndTracking({
+      lyrics,
+      songId: 'a',
+      idPrefix: 'song:a',
+      splitRules: { linesPerSlide: 2 }
+    })
+    expect(slides).toHaveLength(3)
+    const result = createLyricTrackingCoordinator().bindLiveSong({
+      serviceRunId: 'run',
+      itemId: 'song:a',
+      songId: 'a',
+      lyrics,
+      slides,
+      initialSlideId: slides[2].id
+    })
+    const doc = result.document!
+    expect(doc.slides.map((s) => s.lineIds.map((id) => doc.linesById[id].displayText))).toEqual([
+      ['One', 'Two'],
+      ['One', 'Two'],
+      ['Five', 'Six']
+    ])
+    expect(doc.slides[1].lineIds).not.toEqual(doc.slides[0].lineIds)
+    expect(result.tracker?.slideId).toBe(slides[2].id)
+  })
+
   it('anchors copied pages with foreign IDs only when the ordered lyrics still match', () => {
     const coordinator = createLyricTrackingCoordinator()
     const context = {
