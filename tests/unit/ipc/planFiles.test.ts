@@ -95,6 +95,18 @@ it('saves and reopens the pre-template Agenda after undo', async () => {
   expect(reopened.slidesData).toEqual(draft.slidesByItemId)
 })
 
+it('duplicates template songs without inventing a library link and keeps legacy song links', async () => {
+  const { data } = await create()
+  const ids = ['song-1735000000000-1', 'song-old-1735000000000']
+  const plan: ProjectData = {
+    metadata: data!.metadata,
+    items: ids.map((id) => ({ id, title: 'Hymn', type: 'song' })),
+    slidesData: Object.fromEntries(ids.map((id) => [id, [{ id: id + '-1', text: 'Verse' }]]))
+  }
+  const { data: copy } = await handlers.get('project:duplicate')!({}, plan, 'Copied', '2026-12-27')
+  expect(copy!.items.map((i) => i.librarySongId)).toEqual([undefined, 'old'])
+})
+
 it('duplicates repeated songs with independent recovery, identity and slide mappings', async () => {
   const { data } = await create()
   const original: ProjectData = {

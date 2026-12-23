@@ -1,6 +1,7 @@
 /**
  * Document ↔ Preview/Live bridge (VRS-201).
  */
+import { transientSongItemId } from '../../../shared/songIdentity'
 
 import type { ProjectSlide, SlideInfo, SongWithTags } from '../../../shared/types'
 import type { DocumentSessionId } from '../../../shared/documentSession'
@@ -41,12 +42,9 @@ function applyTransientPreview(
   useServiceFlowStore.getState().setActiveId('')
 }
 
-export async function previewLibrarySong(
-  song: SongWithTags,
-  stillCurrent: () => boolean = () => true
-): Promise<ProjectSlide[]> {
+function songPreviewSlides(song: SongWithTags): Promise<ProjectSlide[]> {
   const settings = useSettingsStore.getState()
-  const parsedSlides = await lyricsToSlidesWithDisplayFit(song.lyrics, `${song.id}-preview`, {
+  return lyricsToSlidesWithDisplayFit(song.lyrics, transientSongItemId(song.id), {
     templates: settings.displayTemplates,
     assignments: settings.displayTemplateAssignments,
     defaultPresentationFont: settings.defaultPresentationFont,
@@ -55,6 +53,13 @@ export async function previewLibrarySong(
     versionId: song.latestVersionId,
     songUpdatedAt: song.updatedAt
   })
+}
+
+export async function previewLibrarySong(
+  song: SongWithTags,
+  stillCurrent: () => boolean = () => true
+): Promise<ProjectSlide[]> {
+  const parsedSlides = await songPreviewSlides(song)
   if (!stillCurrent() || !parsedSlides.length) return []
   applyTransientPreview(
     parsedSlides,
@@ -105,16 +110,7 @@ export async function previewDocumentSession(sessionId: DocumentSessionId): Prom
   if (session.kind === 'song') {
     const song = getSongForSession(sessionId)
     if (!song) return false
-    const settings = useSettingsStore.getState()
-    const parsedSlides = await lyricsToSlidesWithDisplayFit(song.lyrics, `${song.id}-preview`, {
-      templates: settings.displayTemplates,
-      assignments: settings.displayTemplateAssignments,
-      defaultPresentationFont: settings.defaultPresentationFont,
-      roleContent: { title: song.title },
-      songId: song.id,
-      versionId: song.latestVersionId,
-      songUpdatedAt: song.updatedAt
-    })
+    const parsedSlides = await songPreviewSlides(song)
     applyTransientPreview(
       parsedSlides,
       {

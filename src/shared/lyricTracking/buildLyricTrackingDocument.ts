@@ -56,6 +56,26 @@ function mapFinalSlides(
     else pageGroups.set(sourceId, [slide])
   }
 
+  // Copied plans can retain the original slide IDs under a new Agenda item.
+  // Only reconcile a completely foreign deck when every page group agrees
+  // with the corresponding lyrics. Position disambiguates repeated choruses.
+  if (
+    pageGroups.size === logicalSlideMaps.length &&
+    ![...pageGroups.keys()].some((id) => logicalById.has(id))
+  ) {
+    const groups = [...pageGroups.entries()]
+    if (
+      groups.every(([, pages], index) => {
+        const expected = logicalSlideMaps[index].lineIds
+          .map((id) => structure.linesById[id]?.displayText)
+          .join('\n')
+        return expected.trim() && pages.map((page) => page.text).join('\n') === expected
+      })
+    ) {
+      groups.forEach(([id], index) => logicalById.set(id, logicalSlideMaps[index]))
+    }
+  }
+
   // A complete pagination gives the exact occurrence of repeated lines. Text
   // search alone assigns identical pages to the first occurrence in a section.
   const partition = new Map<string, string[]>()

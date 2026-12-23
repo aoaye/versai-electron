@@ -2,7 +2,7 @@ import type { ProjectItem, ProjectSlide, SongWithTags } from '../../../shared/ty
 import type { LyricTrackingSessionSnapshot } from '../../../shared/lyricTracking/coordinator'
 import { setStageChordSongStructure } from '../outputs/stageChordContextCache'
 
-import { parseLibrarySongIdFromAgendaItemId } from './liveSongIdentity'
+import { parseLibrarySongIdFromAgendaItemId } from '../../../shared/songIdentity'
 export { parseLibrarySongIdFromAgendaItemId }
 
 /**

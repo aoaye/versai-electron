@@ -164,7 +164,10 @@ test('unplanned songs from Library, Search and saved editor reach tracking and t
                   'title' in e.payload &&
                   e.payload.title === title &&
                   e.payload.itemId === tracking?.itemId &&
-                  tracking?.serviceRunId === runId
+                  tracking?.serviceRunId === runId &&
+                  tracking.document?.slides[0]?.slideId === tracking.itemId + '-1' &&
+                  tracking.tracker?.slideId === tracking.document.slides[0].slideId &&
+                  tracking.document.slides[0].lineIds.length > 0
               ).length
             },
             { runId, title }

@@ -1,14 +1,11 @@
+import {
+  parseLibrarySongIdFromAgendaItemId,
+  transientSongItemId
+} from '../../../shared/songIdentity'
 import type { ProjectItem, ProjectSlide } from '../../../shared/types'
 import type { PresentationPreviewSource } from '../../../shared/presentationSource'
 
 export type LiveSongIdentity = ProjectItem & { type: 'song' }
-
-export function parseLibrarySongIdFromAgendaItemId(itemId: string): string | null {
-  // Template songs use song-<epoch ms>-<index>, without a library link.
-  // Legacy library copies use song-<library id>-<epoch ms>.
-  if (/^song-\d+-\d{1,12}$/.test(itemId)) return null
-  return /^song-(.+)-(\d+)$/.exec(itemId)?.[1] ?? null
-}
 
 // A resource id alone also describes a slide deck. Only accept an actual song slide.
 export function resolveLiveSongIdentity(
@@ -35,7 +32,7 @@ export function resolveLiveSongIdentity(
   if (!id) return
   return {
     type: 'song',
-    id: `song:${id}`,
+    id: transientSongItemId(id),
     title: source.title,
     librarySongId: id,
     songVersionId: source.songVersionId

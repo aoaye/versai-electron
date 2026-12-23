@@ -1,3 +1,4 @@
+import { parseLibrarySongIdFromAgendaItemId } from '../../../shared/songIdentity'
 import { checkFiles } from '../../servicePackage/checkFiles'
 import { registerServiceExport } from '../../servicePackage/handlers'
 import { randomUUID } from 'node:crypto'
@@ -125,7 +126,7 @@ export function registerProjectHandlers(): void {
         slidesData[id] = plan.slidesData[item.id] ?? []
         const legacy =
           item.type === 'song' && !item.librarySongId
-            ? /^song-(.+)-(\d+)$/.exec(item.id)?.[1]
+            ? parseLibrarySongIdFromAgendaItemId(item.id)
             : undefined
         return { ...item, id, ...(legacy ? { librarySongId: legacy } : {}) }
       })

@@ -220,6 +220,31 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
   })
 
+  it('anchors copied pages with foreign IDs only when the ordered lyrics still match', () => {
+    const coordinator = createLyricTrackingCoordinator()
+    const context = {
+      serviceRunId: 'run',
+      itemId: 'new-id',
+      songId: 's',
+      lyrics:
+        '[verse]\nRadiant morning breaks\nGolden rivers carry us\n[chorus]\nRadiant morning breaks\nGolden rivers carry us',
+      initialSlideId: 'c2',
+      slides: [
+        { id: 'v1', sourceSlideId: 'old-1', text: 'Radiant morning breaks' },
+        { id: 'v2', sourceSlideId: 'old-1', text: 'Golden rivers carry us' },
+        { id: 'c1', sourceSlideId: 'old-2', text: 'Radiant morning breaks' },
+        { id: 'c2', sourceSlideId: 'old-2', text: 'Golden rivers carry us' }
+      ]
+    }
+    const result = coordinator.bindLiveSong(context)
+    const slides = result.document!.slides
+    expect(slides.map((s) => s.slideId)).toEqual(['v1', 'v2', 'c1', 'c2'])
+    expect(slides[1].occurrenceId).not.toEqual(slides[3].occurrenceId)
+    expect(result.tracker?.slideId).toBe('c2')
+    context.slides[0].text = 'Different song'
+    expect(coordinator.bindLiveSong(context).document?.slides).toHaveLength(0)
+  })
+
   it('withholds a provisional cue when another occurrence supports the same transition', () => {
     const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
     const lyrics =
