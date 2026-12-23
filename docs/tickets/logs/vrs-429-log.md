@@ -39,3 +39,7 @@ Both independent reviewers at cd08e5d8 reproduced cue swaps on changing an earli
 ## Implementation review 9 — CHANGES_REQUIRED
 
 At 6b5cdb44 the two independent reviews identified cue ordering across simultaneous wording edits and insertion, plus chord placement on inserting a blank page break. Typecheck failed TS18048. Lint, build, 85 focused tests, 3 desktop workflows and 3,713 active unit tests passed (one skipped). Guard missing source arrays, map identical source repeats in performance order after matching wording changes and count matching lyric lines independently of blank records. Test both edited repeat slots at all insertion positions, plus unique and duplicate chord lines after a break.
+
+## Implementation review 10 — CHANGES_REQUIRED
+
+Both independent reviewers at 6664762c reproduced missing or swapped performance cues after changing both repeated choruses and inserting another section. Typecheck, lint, build, 90 focused tests, 3 desktop workflows and 3,718 unit tests passed (one skipped). Match related runs of identical occurrences in performance order. Add an explicit operator decision when a bulk edit would drop performance settings and cover both simultaneous edits and intentional removal.

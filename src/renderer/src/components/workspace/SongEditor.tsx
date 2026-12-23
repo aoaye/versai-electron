@@ -274,7 +274,9 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         })
         if (result.conflicts.length > 0) {
           const remove = window.confirm(
-            'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
+            result.conflicts.some((c) => c.kind === 'performance_conflict')
+              ? 'Some section cues or musical settings cannot be kept. Remove unmatched settings and any conflicting chords and continue?'
+              : 'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
           )
           if (!remove) return null
           result = history.dispatch({
@@ -753,8 +755,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
                     role="status"
                   >
-                    Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
-                    Remove or relocate the chord before deleting that lyric span.
+                    Edit conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}. Remove
+                    or relocate the chord before deleting that lyric span.
                   </div>
                 ) : null}
 

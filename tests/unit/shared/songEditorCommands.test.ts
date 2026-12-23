@@ -636,8 +636,15 @@ it('keeps the surviving exact verse cue after deleting a similar verse', () => {
   }).doc
   doc.structure.occurrences[0].performance = { cue: 'first' }
   doc.structure.occurrences[1].performance = { cue: 'second' }
+  const blocked = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 2\nMórning!'
+  })
+  expect(blocked.conflicts[0].kind).toBe('performance_conflict')
+  expect(blocked.doc.structure).toEqual(doc.structure)
   const result = applySongEditorCommand(doc, {
     type: 'apply_bulk_lyrics',
+    resolveConflicts: 'remove',
     lyrics: 'Verse 2\nMórning!'
   })
   expect(result.doc.structure.occurrences[0].performance?.cue).toBe('second')
@@ -890,3 +897,27 @@ it.each(['South', 'South\nSouth'])(
     expect(result.doc.structure.chords[0].lineId).toBe(result.doc.structure.lines.at(-1)!.id)
   }
 )
+
+it.each([0, 1, 2])('aligns all edited repeats across unrelated insertion at %i', (index) => {
+  for (const [original, updated] of [
+    ['Light', ['Light!', 'Light?']],
+    ['Light\nToday', ['Light\nTomorrow', 'Light\nTomorrow']]
+  ] as const) {
+    const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\n' + original + '\nChorus\n' + original
+    }).doc
+    doc.structure.occurrences.forEach((o, i) => {
+      o.performance = { cue: String(i) }
+    })
+    const words: string[] = [...updated]
+    words.splice(index, 0, 'New')
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: words.map((word) => 'Chorus\n' + word).join('\n')
+    })
+    const cues: (string | undefined)[] = ['0', '1']
+    cues.splice(index, 0, undefined)
+    expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
+  }
+})

@@ -6,7 +6,7 @@ import {
   matchOccurrences
 } from './preserveOccurrencePerformance'
 import { buildPersistedStructureFromLyrics } from './buildFromLyrics'
-import type { ChordAnchorConflict } from './editorTypes'
+import type { SongEditConflict } from './editorTypes'
 import type { ChordEventRecord, LyricLineRecord, PersistedSongStructure } from './types'
 
 function remountChord(
@@ -121,7 +121,7 @@ export function applyBulkLyricsToStructure(
   current: PersistedSongStructure,
   lyrics: string,
   resolveConflicts: 'remove' | 'block' = 'block'
-): { structure: PersistedSongStructure; conflicts: ChordAnchorConflict[] } {
+): { structure: PersistedSongStructure; conflicts: SongEditConflict[] } {
   const arrangement =
     current.arrangements.find((a) => a.isDefault) ?? current.arrangements[0] ?? null
 
@@ -145,7 +145,18 @@ export function applyBulkLyricsToStructure(
     current.chords.length && arrangement
       ? chordDestinations(current, scaffold, arrangement.id)
       : () => []
-  const conflicts: ChordAnchorConflict[] = []
+  const conflicts: SongEditConflict[] = []
+  if (arrangement && current.occurrences.some((o) => o.performance)) {
+    const before = current.occurrences.filter(
+      (o) => o.arrangementId === arrangement.id && o.performance
+    )
+    const retained = scaffold.occurrences.filter((o) => o.performance)
+    if (retained.length < before.length)
+      conflicts.push({
+        kind: 'performance_conflict',
+        reason: 'This edit removes a section with performance cues or musical settings'
+      })
+  }
   const remounted: ChordEventRecord[] = []
   const oldLinesById = new Map(current.lines.map((line) => [line.id, line]))
 

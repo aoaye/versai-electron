@@ -9,6 +9,7 @@ import { newSongModelId } from './ids'
 import type {
   ApplySongEditorCommandResult,
   ChordAnchorConflict,
+  SongEditConflict,
   SongEditorCommand,
   SongEditorDocument
 } from './editorTypes'
@@ -180,7 +181,7 @@ export function applySongEditorCommand(
   command: SongEditorCommand
 ): ApplySongEditorCommandResult {
   const next = cloneDoc(doc)
-  const conflicts: ChordAnchorConflict[] = []
+  const conflicts: SongEditConflict[] = []
   const structure = next.structure
 
   switch (command.type) {

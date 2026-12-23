@@ -116,12 +116,36 @@ export function matchOccurrences(
       return [...(lines.get(target.definitionId) ?? [])].some((value) => original?.has(value))
     }
     const unmatched = targets.filter((t) => !matched.has(t))
+    // Identical repeats form a single candidate even when every occurrence
+    // was edited. Resolve whole runs before falling back to individual slots.
+    const runs = new Map<string, Occurrence[]>()
+    for (const source of remaining) {
+      const run = runs.get(source.definitionId) ?? []
+      run.push(source)
+      runs.set(source.definitionId, run)
+    }
+    const byLine = new Map<string, Set<string>>()
+    for (const id of runs.keys()) {
+      for (const line of lines.get(id) ?? []) {
+        const ids = byLine.get(line) ?? new Set<string>()
+        byLine.set(line, ids.add(id))
+      }
+    }
+    const related = new Map<string, Occurrence[]>()
     for (const target of unmatched) {
-      const candidates = [...remaining].filter((source) => shared(source, target))
-      if (candidates.length !== 1) continue
-      const [source] = candidates
-      if (unmatched.some((other) => other !== target && shared(source, other))) continue
-      assign(target, source)
+      const ids = new Set<string>()
+      for (const line of lines.get(target.definitionId) ?? []) {
+        for (const id of byLine.get(line) ?? []) ids.add(id)
+      }
+      if (ids.size !== 1) continue
+      const [id] = ids
+      const rows = related.get(id) ?? []
+      rows.push(target)
+      related.set(id, rows)
+    }
+    for (const [id, rows] of related) {
+      const run = runs.get(id)!
+      if (run.length === rows.length) rows.forEach((row, i) => assign(row, run[i]))
     }
     targets.forEach((target, i) => {
       const source = sources[i]
@@ -133,9 +157,18 @@ export function matchOccurrences(
   // Once destinations are known, keep each shared definition in performance order.
   const ordered = [...matched].sort(([a], [b]) => a.position - b.position)
   const split = new Set<string>()
+  const distinct = new Map<string, Set<string>>()
+  for (const source of current.occurrences) {
+    const hash = hashes.get(source.definitionId)!
+    const ids = distinct.get(hash) ?? new Set<string>()
+    distinct.set(hash, ids.add(source.definitionId))
+  }
   const repeats = new Map<string, Occurrence[]>()
   for (const [target, source] of ordered) {
-    if (hashes.get(target.definitionId) !== hashes.get(source.definitionId))
+    if (
+      distinct.get(hashes.get(source.definitionId)!)?.size === 1 ||
+      hashes.get(target.definitionId) !== hashes.get(source.definitionId)
+    )
       split.add(source.definitionId)
     const group = repeats.get(source.definitionId) ?? []
     group.push(source)

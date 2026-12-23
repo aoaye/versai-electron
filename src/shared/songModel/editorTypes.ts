@@ -35,6 +35,10 @@ export type ChordAnchorConflict = {
   reason: string
 }
 
+export type SongEditConflict =
+  | ChordAnchorConflict
+  | { kind: 'performance_conflict'; reason: string }
+
 export type SongEditorCommand =
   | {
       type: 'insert_chord'
@@ -101,7 +105,7 @@ export type SongEditorCommand =
 
 export interface ApplySongEditorCommandResult {
   doc: SongEditorDocument
-  conflicts: ChordAnchorConflict[]
+  conflicts: SongEditConflict[]
 }
 
 export function emptySongEditorDocument(input?: {
