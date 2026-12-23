@@ -227,4 +227,22 @@ describe('probeAutosaveRecovery', () => {
     expect(probe.needsRecovery).toBe(true)
     expect(probe.snapshot?.documentRecovery).toBeUndefined()
   })
+
+  it('filters oversized draft envelopes before disk and IPC, rejecting oversized slots before parsing', async () => {
+    const snapshot = sampleSnapshot({
+      documentRecovery: {
+        schemaVersion: 1,
+        savedAt: 1,
+        sessions: [{ sessionId: 'old', kind: 'song', title: '歌'.repeat(180000), isDirty: true }]
+      }
+    })
+    const { currentPath } = await writeAutosaveSnapshot(snapshot)
+    expect(JSON.parse(fs.readFileSync(currentPath, 'utf8')).documentRecovery).toBeUndefined()
+    fs.writeFileSync(currentPath, JSON.stringify(snapshot))
+    const result = await probeAutosaveRecovery()
+    expect(result.needsRecovery).toBe(true)
+    expect(result.snapshot?.documentRecovery).toBeUndefined()
+    fs.truncateSync(currentPath, 65 * 1024 * 1024)
+    expect((await probeAutosaveRecovery()).needsRecovery).toBe(false)
+  })
 })

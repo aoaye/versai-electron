@@ -1808,16 +1808,21 @@ function App(): React.JSX.Element {
     planDirty,
     savePlan: saveCurrentPlan,
     blocked: () =>
-      Boolean(documentCloseResolverRef.current || savingPlan.current || editorSavePending())
+      Boolean(
+        crashRecoveryDialog.isOpen ||
+        documentCloseResolverRef.current ||
+        savingPlan.current ||
+        editorSavePending()
+      )
   })
 
   const closeDecisionOpen = exit.dialog.isOpen || unsavedChangesDialog.isOpen
   useLayoutEffect(() => {
-    decidingClose.current = closeDecisionOpen
+    decidingClose.current = closeDecisionOpen || crashRecoveryDialog.isOpen
     if (closeDecisionOpen) {
       planOpenGeneration.current++
     }
-  }, [closeDecisionOpen])
+  }, [closeDecisionOpen, crashRecoveryDialog.isOpen])
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
@@ -3183,13 +3188,6 @@ function App(): React.JSX.Element {
 
       <CrashRecoveryDialog
         isOpen={crashRecoveryDialog.isOpen}
-        onClose={() => {
-          if (crashRecoveryDialog.onDiscard) {
-            crashRecoveryDialog.onDiscard()
-          } else {
-            setCrashRecoveryDialog({ isOpen: false })
-          }
-        }}
         projectName={crashRecoveryDialog.summary?.projectName || 'Untitled session'}
         savedAtLabel={formatAutosaveSavedAt(crashRecoveryDialog.summary?.savedAt)}
         itemCount={

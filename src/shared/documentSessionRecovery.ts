@@ -63,12 +63,24 @@ export function normalizeDocumentRecoverySnapshot(
       return null
     ids.add(e.sessionId)
     if (e.resourceId != null && e.unsavedToken != null) return null
+    if (
+      [e.title, e.sessionId, e.resourceId, e.unsavedToken].some(
+        (v) => v != null && (typeof v !== 'string' || v.length > DOCUMENT_RECOVERY_MAX_BYTES)
+      )
+    )
+      return null
     if (typeof e.isDirty !== 'boolean') return null
     let draft: DocumentRecoveryDraft | undefined
     if (e.draft != null) {
       if (typeof e.draft !== 'object') return null
       const d = e.draft as Record<string, unknown>
       if (d.kind !== kind || typeof d.title !== 'string') return null
+      if (
+        d.title.length > DOCUMENT_RECOVERY_MAX_BYTES ||
+        (d.payload != null &&
+          (typeof d.payload !== 'string' || d.payload.length > DOCUMENT_RECOVERY_MAX_BYTES))
+      )
+        return null
       draft = {
         kind,
         title: d.title,

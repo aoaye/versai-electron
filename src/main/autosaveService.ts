@@ -1,3 +1,4 @@
+import { normalizeDocumentRecoverySnapshot } from '../shared/documentSessionRecovery'
 import { isValidSnapshot } from './planValidation'
 import fs from 'fs/promises'
 import { createHash } from 'node:crypto'
@@ -60,12 +61,24 @@ async function safeRename(from: string, to: string): Promise<void> {
   }
 }
 
+// Guard the entire plan before parsing, separately from the 512 KiB draft budget.
+const maxSlotBytes = 64 * 1024 * 1024
+
+function sanitizeDrafts(snapshot: AutosaveSnapshot): AutosaveSnapshot {
+  if (snapshot.documentRecovery === undefined) return snapshot
+  const { documentRecovery, ...plan } = snapshot
+  const bounded = normalizeDocumentRecoverySnapshot(documentRecovery)
+  return bounded ? { ...plan, documentRecovery: bounded } : plan
+}
+
 async function tryReadSnapshot(filePath: string): Promise<AutosaveSnapshot | null> {
   try {
+    const info = await fs.lstat(filePath)
+    if (!info.isFile() || info.size > maxSlotBytes) return null
     const raw = await fs.readFile(filePath, 'utf-8')
     const parsed: unknown = JSON.parse(raw)
     if (!isValidSnapshot(parsed)) return null
-    return parsed
+    return sanitizeDrafts(parsed)
   } catch {
     return null
   }
@@ -98,7 +111,9 @@ async function persistSnapshot(snapshot: AutosaveSnapshot): Promise<AutosaveWrit
   await fs.mkdir(dir, { recursive: true })
 
   const tempPath = autosaveTempPath(dir)
-  const payload = JSON.stringify(snapshot, null, 2)
+  const payload = JSON.stringify(sanitizeDrafts(snapshot))
+  if (Buffer.byteLength(payload) > maxSlotBytes)
+    throw new Error('Plan exceeds the 64 MiB autosave limit.')
   await writeTextFile(tempPath, payload)
 
   // Verify the serialized plan before rotating any good recovery slots.

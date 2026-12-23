@@ -3,7 +3,6 @@ import { Button, Dialog } from '../../ui'
 
 export interface CrashRecoveryDialogProps {
   isOpen: boolean
-  onClose: () => void
   projectName: string
   savedAtLabel: string
   itemCount?: number
@@ -13,17 +12,22 @@ export interface CrashRecoveryDialogProps {
 
 export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
   isOpen,
-  onClose,
   projectName,
   savedAtLabel,
   itemCount,
   onDiscard,
   onRestore
 }) => {
+  const restore = React.useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       isOpen={isOpen}
-      onClose={onClose}
+      contentProps={{
+        onOpenAutoFocus: (event) => {
+          event.preventDefault()
+          restore.current?.focus()
+        }
+      }}
       title="Restore Previous Session?"
       footer={
         <>
@@ -36,6 +40,7 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
             Discard
           </Button>
           <Button
+            ref={restore}
             variant="primary"
             onClick={() => {
               onRestore?.()
@@ -48,8 +53,8 @@ export const CrashRecoveryDialog: React.FC<CrashRecoveryDialogProps> = ({
     >
       <div className="py-sm flex flex-col gap-sm">
         <p className="text-xs text-text-secondary leading-relaxed">
-          VersAI closed unexpectedly. You can restore your last autosaved session, or discard it and
-          continue normally.
+          Restore the last autosave in Preview. Recovered songs and decks open as unsaved copies.
+          Live stays unchanged. Discard removes the recovery drafts.
         </p>
         <div className="text-xs text-text-muted space-y-xs">
           <p>

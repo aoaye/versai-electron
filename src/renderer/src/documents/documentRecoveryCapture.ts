@@ -4,6 +4,7 @@
 
 import {
   boundDocumentRecoverySnapshot,
+  DOCUMENT_RECOVERY_MAX_SESSIONS,
   createEmptyDocumentRecoverySnapshot,
   type DocumentRecoveryEntry,
   type DocumentSessionRecoverySnapshot
@@ -15,7 +16,11 @@ export function buildDocumentRecoverySnapshot(): DocumentSessionRecoverySnapshot
   const store = useDocumentWorkspaceStore.getState()
   const entries: DocumentRecoveryEntry[] = []
 
-  for (const session of Object.values(store.sessions)) {
+  const ordered = Object.values(store.sessions).sort(
+    (a, b) => Number(b.isDirty) - Number(a.isDirty)
+  )
+  for (const session of ordered) {
+    if (entries.length >= DOCUMENT_RECOVERY_MAX_SESSIONS) break
     if (session.lifecycle === 'error') continue
     const resourceId = session.resourceRef.resourceId
     const unsavedToken = session.resourceRef.unsavedToken

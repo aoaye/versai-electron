@@ -58,7 +58,7 @@ describe('useAutosaveSession', () => {
       const id = await store.openDocument({ kind: 'song', unsavedToken: 'first' })
       await store.openDocument({ kind: 'song', unsavedToken: 'second' })
       const draft = (title: string): jest.Mock<DocumentRecoveryDraft, []> =>
-        jest.fn(() => ({ kind: 'song' as const, title, payload: title }))
+        jest.fn(() => ({ kind: 'song' as const, title, payload: title.repeat(40000) }))
       const first = draft('First')
       const latest = draft('Second')
       const { rerender, unmount } = renderHook(
@@ -74,8 +74,13 @@ describe('useAutosaveSession', () => {
       expect(latest).not.toHaveBeenCalled()
       await act(async () => jest.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS))
       expect(autosave.mock.calls.at(-1)?.[0].documentRecovery.sessions[0].draft.payload).toBe(
-        'Second'
+        'Second'.repeat(40000)
       )
+      const captured = autosave.mock.calls.at(-1)?.[0].documentRecovery
+      for (const liveId of ['verse', 'chorus', '']) {
+        await act(async () => useServiceFlowStore.getState().setLiveId(liveId))
+        expect(autosave.mock.calls.at(-1)?.[0].documentRecovery).toBe(captured)
+      }
       expect(readDraft(id)?.title).toBe('Second')
       expect(latest).toHaveBeenCalledTimes(1)
       await act(async () => store.removeSession(id))

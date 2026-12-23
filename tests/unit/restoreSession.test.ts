@@ -1,5 +1,6 @@
 import type { AutosaveSnapshot } from '../../src/shared/types'
 import {
+  applySessionRestore,
   buildSessionRestorePlan,
   formatAutosaveSavedAt
 } from '../../src/renderer/src/autosave/restoreSession'
@@ -48,12 +49,10 @@ describe('buildSessionRestorePlan', () => {
     expect(plan.project?.name).toBe('Sunday')
     expect(plan.items.map((i) => i.id)).toEqual(['opening', 'song1'])
     expect(plan.activeId).toBe('song1')
-    expect(plan.liveId).toBe('opening')
+    expect(plan).not.toHaveProperty('liveId')
+    expect(plan).not.toHaveProperty('liveOutputText')
     expect(plan.previewSlides.map((s) => s.id)).toEqual(['s1', 's2'])
     expect(plan.activeSlideId).toBe('s2')
-    expect(plan.liveSlides.map((s) => s.id)).toEqual(['o1'])
-    expect(plan.liveSlideId).toBe('o1')
-    expect(plan.liveOutputText).toBe('Welcome')
     expect(plan.selectedTab).toBe('library')
     expect(plan.panelStates).toEqual({
       left: { collapsed: true, sizePct: 22 },
@@ -132,8 +131,6 @@ describe('buildSessionRestorePlan', () => {
       })
     )
     expect(plan.activeSlideId).toBe('s1')
-    expect(plan.liveSlideId).toBe('s1')
-    expect(plan.liveOutputText).toBe('Verse 1')
   })
 
   it('restores previewSource and documentRecovery metadata', () => {
@@ -189,8 +186,6 @@ describe('buildSessionRestorePlan', () => {
     )
     expect(plan.activeId).toBe('')
     expect(plan.previewSlides).toEqual([])
-    expect(plan.liveSlides).toEqual([])
-    expect(plan.liveOutputText).toBe('')
   })
 })
 
@@ -204,4 +199,35 @@ describe('formatAutosaveSavedAt', () => {
     expect(text).not.toBe('Unknown time')
     expect(text.length).toBeGreaterThan(4)
   })
+})
+
+it('restores only Preview even when prior Live is populated and recovery is corrupt', async () => {
+  const snapshot = sampleSnapshot({
+    documentRecovery: {
+      schemaVersion: 1,
+      savedAt: 1,
+      sessions: [{ kind: 'song', sessionId: '__proto__', isDirty: true, title: 'bad' }]
+    }
+  })
+  const calls = {
+    setActiveProject: jest.fn(),
+    addRecentProject: jest.fn(),
+    clearHistory: jest.fn(),
+    replaceAllSlides: jest.fn(),
+    setItems: jest.fn(),
+    setActiveId: jest.fn(),
+    clearTransientPreviewSlides: jest.fn(),
+    setActiveSlideId: jest.fn(),
+    setPreviewSource: jest.fn(),
+    updateSettings: jest.fn(),
+    setHasUnsavedChanges: jest.fn(),
+    setLiveId: jest.fn(),
+    setLiveSlides: jest.fn(),
+    setLiveSlideId: jest.fn()
+  }
+  await applySessionRestore(snapshot, calls)
+  expect(calls.setActiveSlideId).toHaveBeenCalledWith('s2')
+  expect(calls.setLiveId).not.toHaveBeenCalled()
+  expect(calls.setLiveSlides).not.toHaveBeenCalled()
+  expect(calls.setLiveSlideId).not.toHaveBeenCalled()
 })

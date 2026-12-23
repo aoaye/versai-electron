@@ -34,6 +34,7 @@ export function useAutosaveSession(opts: {
   }, [activeProject])
 
   useEffect(() => {
+    let recovery: ReturnType<typeof buildDocumentRecoverySnapshot> | undefined
     const engine = new AutosaveEngine({
       getSnapshot: () => {
         const flow = useServiceFlowStore.getState()
@@ -59,7 +60,9 @@ export function useAutosaveSession(opts: {
             previewSource: presentation.previewSource,
             activeDocumentSessionId: documentStore.activeSessionId
           },
-          documentRecovery: hasDirtyDocuments ? buildDocumentRecoverySnapshot() : null
+          documentRecovery: hasDirtyDocuments
+            ? (recovery ??= buildDocumentRecoverySnapshot())
+            : null
         })
       },
       write: (snapshot) => window.api.project.autosave(snapshot),
@@ -104,9 +107,13 @@ export function useAutosaveSession(opts: {
       prevSettings = state
     })
 
-    const unsubDraft = subscribeToDraftEdits(() => engine.schedule('debounced'))
+    const unsubDraft = subscribeToDraftEdits(() => {
+      recovery = undefined
+      engine.schedule('debounced')
+    })
     let prevDocument = useDocumentWorkspaceStore.getState()
     const unsubDocument = useDocumentWorkspaceStore.subscribe((state) => {
+      if (state.sessions !== prevDocument.sessions) recovery = undefined
       const prevDirty = Object.values(prevDocument.sessions).some((s) => s.isDirty)
       const nextDirty = Object.values(state.sessions).some((s) => s.isDirty)
       if (

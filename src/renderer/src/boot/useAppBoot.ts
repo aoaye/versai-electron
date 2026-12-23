@@ -188,12 +188,9 @@ export function useAppBoot(opts: {
             setItems: (nextItems, skipHistory) =>
               useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
             setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
-            setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
             clearTransientPreviewSlides: () =>
               usePresentationStore.getState().clearTransientPreviewSlides(),
             setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
-            setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
-            setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
             setPreviewSource: (source) => usePresentationStore.getState().setPreviewSource(source),
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
