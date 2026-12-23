@@ -15,3 +15,7 @@ Both independent reviewers at 63f107d2 requested changes after 3,695 unit tests 
 ## Implementation review 3 — CHANGES_REQUIRED
 
 Security passed at 0142d03d. UX found that display templates with section regions lost the label for authored slides. Typecheck, lint, build, 71 focused tests, 3 X11 workflows and 3,699 unit tests passed (one skipped). The operator authorized continuing until each ticket passes. Use performed section labels from tracking on single-section pages, omit the label for mixed pages and test the production display-fit path.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+Security passed at bad2fd1a. UX identified that changing punctuation on one repeated chorus could lose the shared chord or assign the wrong performance cue. All 3,700 active unit tests, 72 focused tests, three X11 workflows, typecheck, lint and build had passed. Match aligned repeat splits by occurrence, copy chords with distinct IDs to separate matching definitions and flag merges of ambiguous chord placements. Test both first and second repeat edits.

@@ -642,3 +642,34 @@ it('keeps the surviving exact verse cue after deleting a similar verse', () => {
   })
   expect(result.doc.structure.occurrences[0].performance?.cue).toBe('second')
 })
+
+it.each([0, 1])('preserves both cues and shared chords when repeat %i is edited', (index) => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Chorus\nLight\nChorus\nLight'
+  }).doc
+  doc = applySongEditorCommand(doc, {
+    type: 'insert_chord',
+    lineId: doc.structure.lines[0].id,
+    sourceToken: 'G',
+    chordId: 'G',
+    anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+  }).doc
+  doc.structure.occurrences[0].performance = { cue: 'First' }
+  doc.structure.occurrences[1].performance = { cue: 'Lift' }
+  const lyrics = ['Light', 'Light']
+    .map((word, i) => 'Chorus\n' + word + (i === index ? '!' : ''))
+    .join('\n')
+  const result = applySongEditorCommand(doc, { type: 'apply_bulk_lyrics', lyrics })
+  expect(result.conflicts).toEqual([])
+  const s = result.doc.structure
+  expect(s.occurrences.map((o) => o.performance?.cue)).toEqual(['First', 'Lift'])
+  expect(s.chords.map((c) => c.lineId)).toEqual(s.lines.map((l) => l.id))
+  expect(new Set(s.chords.map((c) => c.id)).size).toBe(2)
+  expect(
+    applySongEditorCommand(result.doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nLight\nChorus\nLight'
+    }).conflicts.length
+  ).toBeGreaterThan(0)
+})

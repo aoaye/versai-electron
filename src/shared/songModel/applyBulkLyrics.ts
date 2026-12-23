@@ -1,4 +1,9 @@
-import { preserveOccurrencePerformance, exactSectionKeys } from './preserveOccurrencePerformance'
+import { newSongModelId } from './ids'
+import {
+  preserveOccurrencePerformance,
+  exactSectionKeys,
+  matchOccurrences
+} from './preserveOccurrencePerformance'
 import { buildPersistedStructureFromLyrics } from './buildFromLyrics'
 import type { ChordAnchorConflict } from './editorTypes'
 import type { ChordEventRecord, LyricLineRecord, PersistedSongStructure } from './types'
@@ -114,6 +119,16 @@ export function applyBulkLyricsToStructure(
   const mappedLines = current.chords.length
     ? matchLyricLines(current, scaffold)
     : new Map<string, LyricLineRecord>()
+  const targets = new Map<string, Set<string>>()
+  const origins = new Map<string, Set<string>>()
+  if (current.chords.length && arrangement) {
+    for (const [to, from] of matchOccurrences(current, scaffold, arrangement.id)) {
+      const defs = targets.get(from.definitionId) ?? new Set<string>()
+      targets.set(from.definitionId, defs.add(to.definitionId))
+      const source = origins.get(to.definitionId) ?? new Set<string>()
+      origins.set(to.definitionId, source.add(from.definitionId))
+    }
+  }
   const conflicts: ChordAnchorConflict[] = []
   const remounted: ChordEventRecord[] = []
   const oldLinesById = new Map(current.lines.map((line) => [line.id, line]))
@@ -129,7 +144,22 @@ export function applyBulkLyricsToStructure(
       continue
     }
     const nextLine = mappedLines.get(oldLine.id)
-    if (!nextLine) {
+    const definitions = targets.get(oldLine.definitionId)
+    const destinations =
+      definitions && definitions.size > 1
+        ? Array.from(definitions, (id) =>
+            scaffold.lines.find(
+              (l) =>
+                l.definitionId === id &&
+                l.ordinal === oldLine.ordinal &&
+                l.matchingText === oldLine.matchingText
+            )
+          )
+        : [nextLine]
+    const valid = destinations.filter(
+      (line): line is LyricLineRecord => !!line && (origins.get(line.definitionId)?.size ?? 1) === 1
+    )
+    if (valid.length !== destinations.length) {
       conflicts.push({
         kind: 'chord_anchor_conflict',
         chordId: chord.id,
@@ -137,13 +167,16 @@ export function applyBulkLyricsToStructure(
       })
       continue
     }
-    remounted.push(
-      clampLyricRangeAnchor(
-        {
-          ...chord,
-          lineId: nextLine.id
-        },
-        nextLine.displayText.length
+    valid.forEach((nextLine, index) =>
+      remounted.push(
+        clampLyricRangeAnchor(
+          {
+            ...chord,
+            id: index === 0 ? chord.id : newSongModelId(),
+            lineId: nextLine.id
+          },
+          nextLine.displayText.length
+        )
       )
     )
   }

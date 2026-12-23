@@ -19,43 +19,60 @@ export function exactSectionKeys(...structures: PersistedSongStructure[]): Map<s
   return keys
 }
 
-/** Keep section annotations on the same lyric and repeat occurrence after a rebuild. */
+/** Match a repeated section by performance order when a punctuation edit
+ * splits or joins a shared definition. Otherwise prefer the exact variant. */
+export function matchOccurrences(
+  current: PersistedSongStructure,
+  next: PersistedSongStructure,
+  arrangementId: string
+): Map<
+  PersistedSongStructure['occurrences'][number],
+  PersistedSongStructure['occurrences'][number]
+> {
+  const keys = exactSectionKeys(current, next)
+  type Occurrence = PersistedSongStructure['occurrences'][number]
+  function groups(structure: PersistedSongStructure): Map<string, Occurrence[]> {
+    const hashes = new Map(structure.definitions.map((d) => [d.id, d.contentHash]))
+    const grouped = new Map<string, Occurrence[]>()
+    for (const occ of [...structure.occurrences].sort((a, b) => a.position - b.position)) {
+      if (occ.arrangementId !== arrangementId) continue
+      const hash = hashes.get(occ.definitionId)
+      if (!hash) continue
+      const entries = grouped.get(hash) ?? []
+      entries.push(occ)
+      grouped.set(hash, entries)
+    }
+    return grouped
+  }
+  const previous = groups(current)
+  const matched = new Map<Occurrence, Occurrence>()
+  for (const [hash, targets] of groups(next)) {
+    const sources = previous.get(hash)
+    if (!sources) continue
+    const variants = (rows: Occurrence[]): number =>
+      new Set(rows.map((o) => keys.get(o.definitionId))).size
+    const aligned =
+      sources.length === targets.length && (variants(sources) === 1 || variants(targets) === 1)
+    const available = [...sources]
+    targets.forEach((target, i) => {
+      const index = aligned
+        ? i
+        : available.findIndex((o) => keys.get(o.definitionId) === keys.get(target.definitionId))
+      if (index < 0) return
+      const source = aligned ? sources[i] : available.splice(index, 1)[0]
+      matched.set(target, source)
+    })
+  }
+  return matched
+}
+
 export function preserveOccurrencePerformance(
   current: PersistedSongStructure,
   next: PersistedSongStructure,
   arrangementId: string | undefined
 ): void {
   if (!arrangementId || !current.occurrences.some((item) => item.performance)) return
-  const keys = exactSectionKeys(current, next)
-  // Permit punctuation corrections only when each side has a unique definition.
-  const ambiguous = new Set<string>()
-  const definitions = new Map<string, string>()
-  for (const structure of [current, next]) {
-    const seen = new Set<string>()
-    for (const def of structure.definitions) {
-      if (seen.has(def.contentHash)) ambiguous.add(def.contentHash)
-      seen.add(def.contentHash)
-      definitions.set(def.id, def.contentHash)
-    }
-  }
-  function identity(id: string): string | number | undefined {
-    const hash = definitions.get(id)
-    return hash && ambiguous.has(hash) ? keys.get(id) : hash
-  }
-  const previous = new Map<string | number, typeof current.occurrences>()
-  for (const occurrence of current.occurrences.filter(
-    (item) => item.arrangementId === arrangementId
-  )) {
-    const hash = identity(occurrence.definitionId)
-    if (hash === undefined) continue
-    const matching = previous.get(hash) ?? []
-    matching.push(occurrence)
-    previous.set(hash, matching)
-  }
-  for (const matching of previous.values()) matching.sort((a, b) => a.position - b.position)
-  for (const occurrence of next.occurrences) {
-    const hash = identity(occurrence.definitionId)
-    const prior = hash !== undefined ? previous.get(hash)?.shift() : undefined
-    if (prior?.performance) occurrence.performance = { ...prior.performance }
+  for (const [target, source] of matchOccurrences(current, next, arrangementId)) {
+    if (source.performance) target.performance = { ...source.performance }
   }
 }
