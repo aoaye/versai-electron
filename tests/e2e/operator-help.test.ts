@@ -206,6 +206,95 @@ test('starts and stops the shared input from Transcript without opening Settings
     await expect(page.getByTestId('scripture-suggestions-panel')).toBeVisible()
     await start.click()
     await expect(page.getByTestId('titlebar-mic-active-indicator')).toBeVisible({ timeout: 20000 })
+    const live = page.getByTestId('live-monitor-box')
+    const original = await live.innerText()
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
+    const detached = page.getByTestId('scripture-suggestions-panel')
+    const bounds = await detached.boundingBox()
+    if (!bounds) throw new Error('Missing suggestions panel')
+    const sash = await page.locator('.dv-sash').evaluateAll(
+      (els, box) =>
+        els
+          .map((el) => el.getBoundingClientRect())
+          .filter(
+            (r) =>
+              r.width > r.height && r.x <= box.x + box.width / 2 && r.right >= box.x + box.width / 2
+          )
+          .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
+          .sort((a, b) => Math.abs(a.y - box.y + 30) - Math.abs(b.y - box.y + 30))[0],
+      bounds
+    )
+    if (!sash) throw new Error('Missing resize handle above suggestions')
+    await page.mouse.move(sash.x, sash.y)
+    await page.mouse.down()
+    await page.mouse.move(sash.x, sash.y + 200, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(() => detached.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(186)
+    const suggest = async (verse: number): Promise<void> => {
+      await app.evaluate(({ BrowserWindow }, n) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.isVisible())!
+          .webContents.send('speakerMemory:suggestion', {
+            canonicalVerseId: `JHN:3:${n}`,
+            spanEndVerseId: `JHN:3:${n}`,
+            referenceLabel: `John 3:${n}`,
+            speakerLabel: 'Rehearsal speaker',
+            priorServiceCount: 3,
+            similarity: 0.92
+          })
+      }, verse)
+    }
+    // Exercise real history actions without taking a passage live.
+    for (let n = 7; n < 16; n++) {
+      await suggest(n)
+      const row = page.getByTestId(`suggestion-card-JHN:3:${n}`)
+      await row
+        .getByRole('button', { name: `Pin John 3:${n}`, exact: true })
+        .click({ timeout: 5000 })
+      await row.getByRole('button', { name: `Unpin John 3:${n}`, exact: true }).click()
+      await row.getByTestId(`suggestion-dismiss-JHN:3:${n}`).click()
+    }
+    await suggest(16)
+    const active = page.getByTestId('suggestion-card-JHN:3:16')
+    await active.getByRole('button', { name: 'Pin John 3:16' }).click({ timeout: 8000 })
+    await page.getByRole('button', { name: 'Recent (10)' }).click()
+    const recent = page.getByTestId('recent-passages')
+    await expect(recent).toBeInViewport({ ratio: 1 })
+    await expect(recent.getByRole('button', { name: /^John 3:/ })).toHaveCount(10)
+    expect(await recent.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expect(active.getByText('John 3:16', { exact: true })).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: test.info().outputPath('overflow.png') })
+    expect(await recent.evaluate((el) => el.clientHeight)).toBeLessThan(42)
+    await recent.getByRole('button', { name: 'Shown' }).press('Enter')
+    await expect(recent).toContainText('No passages shown yet')
+    await expect(live).toHaveText(original)
+    await page.screenshot({ path: test.info().outputPath('recent.png') })
+    await page.getByRole('button', { name: 'Hide Scripture suggestions', exact: true }).click()
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
+    await page.getByRole('button', { name: 'Recent (10)' }).click()
+    await expect(recent).toBeInViewport({ ratio: 1 })
+    const label = active.getByText('John 3:16', { exact: true })
+    await expect(label).toBeInViewport({ ratio: 1 })
+    expect(
+      await label.evaluate((node) => node.clientWidth >= node.scrollWidth && node.clientWidth > 40)
+    ).toBe(true)
+    await expect(
+      page.locator('[data-panel-id="live-transcript"] .dv-default-tab-content')
+    ).toBeInViewport()
+    await page.screenshot({ path: test.info().outputPath('inline.png') })
+    await suggest(17)
+    const first = page.getByTestId('suggestion-card-JHN:3:17')
+    await expect(first).toBeVisible()
+    const strip = panel.locator('[data-kbd-scope="suggestion-strip"]')
+    await strip.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(active).toBeFocused()
+    await expect(label).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: test.info().outputPath('keyboard.png') })
+    await page.keyboard.press('ArrowUp')
+    await expect(first).toBeFocused()
+    await expect(first.getByText('John 3:17', { exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(live).toHaveText(original)
     const mic = page.getByTestId('titlebar-mic-active-indicator')
     await mic.click()
     await expect(panel).not.toBeInViewport()
@@ -220,3 +309,74 @@ test('starts and stops the shared input from Transcript without opening Settings
     await closeRehearsal(app)
   }
 })
+
+for (const width of [1024, 1440]) {
+  test(`keeps two full transcript lines when detaching suggestions at ${width}px`, async () => {
+    const app = await launchVersai()
+    try {
+      const page = await waitForMainWindow(app)
+      await dismissLaunchOverlay(page)
+      await setMainWindowSize(page, app, { width, height: 800 })
+      await page.getByRole('button', { name: 'Show Live', exact: true }).click()
+      const panel = page.getByTestId('live-transcript-panel')
+      const ticker = panel.getByTestId('live-transcript-body')
+      await expect(ticker).toBeInViewport()
+      const before = await panel.evaluate((node) => node.clientHeight)
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.isVisible())!
+          .webContents.send('transcription:stabilized', {
+            display: {
+              committedText: 'Blessed are the poor in spirit.',
+              provisionalTail: 'for theirs is the kingdom'
+            },
+            retrieval: { committedText: 'Blessed are the poor in spirit.' },
+            revision: null,
+            policyId: 'local-agreement-2'
+          })
+      })
+      await expect(ticker.getByTestId('live-transcript-provisional')).toBeVisible()
+      const checkLines = async (): Promise<void> => {
+        const boxes = await ticker.evaluate((node) => {
+          const rect = node.getBoundingClientRect()
+          return [...node.querySelectorAll('p')].map((p) => {
+            const r = p.getBoundingClientRect()
+            return [
+              r.height,
+              r.top >= rect.top && r.bottom <= rect.bottom,
+              getComputedStyle(node).overflowY
+            ]
+          })
+        })
+        expect(boxes).toEqual([
+          [20, true, 'hidden'],
+          [20, true, 'hidden']
+        ])
+      }
+      await checkLines()
+      await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
+      await expect(page.getByTestId('scripture-suggestions-panel')).toBeVisible()
+      await page.screenshot({ path: test.info().outputPath('detached.png') })
+      await expect.poll(() => panel.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(60)
+      await expect(ticker).toBeInViewport({ ratio: 1 })
+      await checkLines()
+      await page.locator('[data-panel-id="media-browser"] .dv-default-tab').first().click()
+      await expect(ticker).toBeHidden()
+      await page.locator('[data-panel-id="live-transcript"] .dv-default-tab').first().click()
+      await expect(ticker).toBeInViewport({ ratio: 1 })
+      await expect.poll(() => panel.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(60)
+      const collapse = page.getByTestId('dockview-tab-collapse-live-transcript')
+      await collapse.click()
+      await expect(ticker).toBeHidden()
+      await collapse.click()
+      await expect(ticker).toBeInViewport({ ratio: 1 })
+      await expect.poll(() => panel.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(60)
+      await page.getByRole('button', { name: 'Hide Scripture suggestions', exact: true }).click()
+      await expect
+        .poll(() => panel.evaluate((node) => node.clientHeight))
+        .toBeGreaterThanOrEqual(before - 2)
+    } finally {
+      await closeRehearsal(app)
+    }
+  })
+}

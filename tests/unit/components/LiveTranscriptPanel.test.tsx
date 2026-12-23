@@ -80,6 +80,27 @@ describe('LiveTranscriptPanel', () => {
     expect(provisional).toHaveTextContent('for theirs is')
   })
 
+  it('requests a slim dock only while suggestions are separate', async () => {
+    const host = document.createElement('div')
+    host.id = 'transcript-actions'
+    const sizes: boolean[] = []
+    host.addEventListener('transcript-height', (event) =>
+      sizes.push((event as CustomEvent<boolean>).detail)
+    )
+    document.body.append(host)
+    try {
+      const { rerender, unmount } = render(<LiveTranscriptPanel />)
+      await screen.findByTestId('live-transcript-committed')
+      rerender(<LiveTranscriptPanel separateSuggestions />)
+      expect(sizes).toEqual([true])
+      rerender(<LiveTranscriptPanel />)
+      expect(sizes).toEqual([true, false])
+      unmount()
+    } finally {
+      host.remove()
+    }
+  })
+
   it('hides the body when collapsed', async () => {
     render(<LiveTranscriptPanel collapsed />)
     expect(screen.getByTestId('live-transcript-panel')).toBeInTheDocument()

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
@@ -87,9 +87,73 @@ describe('SuggestionCardStrip', () => {
     render(<SuggestionCardStrip onAccept={jest.fn()} />)
     expect(screen.getByText('Passage 0')).toBeTruthy()
     fireEvent.click(screen.getByText(/Recent/))
+    expect(within(screen.getByTestId('recent-passages')).getAllByText(/^Passage /)).toHaveLength(10)
+    expect(screen.getByText('Passage 0')).toBeVisible()
     fireEvent.click(screen.getByText('Shown'))
     expect(screen.queryByText('Passage 0')).toBeNull()
-    expect(screen.getAllByText(/✓ Shown/)).toHaveLength(12)
+    expect(screen.getAllByRole('img', { name: 'Shown' })).toHaveLength(10)
+    expect(useLiveSuggestionStore.getState().recentCards).toHaveLength(15)
+  })
+
+  it('keeps focus on Recent controls without accepting the live card on Enter', async () => {
+    const user = userEvent.setup()
+    const accept = jest.fn()
+    const outer = jest.fn()
+    render(
+      <div onKeyDown={outer}>
+        <SuggestionCardStrip onAccept={accept} />
+      </div>
+    )
+    screen.getByRole('button', { name: 'Recent (1)' }).focus()
+    await user.keyboard('{Enter}')
+    screen.getByRole('button', { name: 'Shown' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('No passages shown yet')).toBeVisible()
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toBeVisible()
+    expect(outer).not.toHaveBeenCalled()
+    expect(accept).not.toHaveBeenCalled()
+  })
+
+  it('passes blackout, freeze and save through history controls while keeping activation local', () => {
+    const outer = jest.fn()
+    const accept = jest.fn()
+    render(
+      <div onKeyDown={outer}>
+        <SuggestionCardStrip onAccept={accept} />
+      </div>
+    )
+    const trigger = screen.getByRole('button', { name: 'Recent (1)' })
+    fireEvent.click(trigger)
+    for (const control of [
+      trigger,
+      ...['All', 'Shown', 'John 3:15', 'Pin John 3:15'].map((name) =>
+        screen.getByRole('button', { name })
+      )
+    ]) {
+      outer.mockClear()
+      fireEvent.keyDown(control, { key: 'Enter' })
+      fireEvent.keyDown(control, { key: ' ' })
+      expect(outer).not.toHaveBeenCalled()
+      for (const key of ['b', 'e', 's'])
+        fireEvent.keyDown(control, { key, ctrlKey: true, shiftKey: key === 'e' })
+      expect(outer).toHaveBeenCalledTimes(3)
+    }
+    expect(accept).not.toHaveBeenCalled()
+  })
+
+  it('accepts the focused verse exactly once after reranking and ignores held Enter', async () => {
+    const accept = jest.fn()
+    const other = { ...card, canonicalVerseId: 'JHN.3.17', referenceLabel: 'John 3:17' }
+    useLiveSuggestionStore.setState({ cards: [card, other] })
+    render(<SuggestionCardStrip onAccept={accept} />)
+    const target = screen.getByTestId('suggestion-card-JHN.3.17')
+    act(() => target.focus())
+    act(() => useLiveSuggestionStore.setState({ cards: [other, card] }))
+    expect(target).toHaveFocus()
+    fireEvent.keyDown(target, { key: 'Enter' })
+    fireEvent.keyDown(target, { key: 'Enter', repeat: true })
+    expect(accept).toHaveBeenCalledTimes(1)
+    expect(accept.mock.calls[0][0].canonicalVerseId).toBe('JHN.3.17')
   })
 
   it('recalls a decayed card from recent suggestions', async () => {

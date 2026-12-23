@@ -7,7 +7,7 @@ import { Button } from '../ui/Button'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Microphone, MicrophoneSlash, Waveform } from '@phosphor-icons/react'
 import { detectMentionedTranslation } from '../../../../shared/liveSuggestions/translationMentions'
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useMemo } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
@@ -24,13 +24,6 @@ export interface LiveTranscriptPanelProps {
   onShowSuggestions?: () => void
   onAcceptSuggestion?: (card: HydratedSuggestion) => void
   onAddSuggestionToAgenda?: (card: HydratedSuggestion) => void
-}
-
-function lineFadeClass(index: number, total: number): string {
-  if (total < 6) return ''
-  if (index === 0) return 'opacity-45 transition-opacity'
-  if (index === 1) return 'opacity-70 transition-opacity'
-  return 'transition-opacity'
 }
 
 export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
@@ -67,6 +60,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   const level = useSettingsStore((s) => s.automationLevel)
   const slim =
     useLyricTrackingSession().health === 'ACTIVE' ||
+    separateSuggestions ||
     isAutomationEnabled(level, 'auto_display_scripture')
   React.useLayoutEffect(() => {
     const find = (): void => setHost(document.getElementById('transcript-actions'))
@@ -93,7 +87,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
         onClick={() => void toggleCapture()}
         aria-pressed={enabled}
         aria-label={enabled ? 'Stop transcription' : 'Start transcription'}
-        title="Uses the same microphone input as Live Audio & AI. Changing this also affects live suggestions and audio timecode."
+        title={`${enabled ? 'Stop' : 'Start'} transcription. Changing this also affects live suggestions and audio timecode.${!enabled && recording ? ' Recording continues.' : ''}`}
         className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-text-primary hover:bg-action-primary/10 focus-visible:outline"
       >
         {enabled ? <Microphone size={16} aria-hidden /> : <MicrophoneSlash size={16} aria-hidden />}
@@ -122,22 +116,23 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
           title="Open scripture suggestions in a separate panel"
         >
           <ArrowSquareOut size={14} />
-          Suggestions
+          <span className="transcript-action-label">Suggestions</span>
         </Button>
       )}
       <div ref={setRecentHost} />
     </div>
   )
+  const tickerError = toggleError
+    ? 'Could not save microphone settings. Check Live Audio & AI.'
+    : transcriptionError
   const provisional = snapshot.display.provisionalTail.trim()
-  const maxCommittedLines = provisional.length > 0 ? 1 : 2
+  const maxCommittedLines = provisional.length > 0 || tickerError ? 1 : 2
   const committedText = snapshot.display.committedText
   const lines = useMemo(
     () => recentCommittedLines(committedText, maxCommittedLines),
     [committedText, maxCommittedLines]
   )
   const idle = lines.length === 0 && provisional.length === 0
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const stickToBottomRef = useRef(true)
 
   const handleAccept = useCallback(
     (card: HydratedSuggestion) => {
@@ -150,19 +145,6 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
     [onAcceptSuggestion]
   )
 
-  useEffect(() => {
-    const body = bodyRef.current
-    if (!body || !stickToBottomRef.current) return
-    body.scrollTop = body.scrollHeight
-  }, [lines, provisional, transcriptionError, idle])
-
-  const handleBodyScroll = (): void => {
-    const body = bodyRef.current
-    if (!body) return
-    const distanceFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight
-    stickToBottomRef.current = distanceFromBottom < 32
-  }
-
   return (
     <section
       data-testid="live-transcript-panel"
@@ -172,29 +154,23 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       {collapsed ? null : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {host ? createPortal(controls, host) : controls}
-          {toggleError && (
-            <p role="alert" className="px-3 text-xs text-status-danger">
-              Could not save microphone settings. Check Live Audio &amp; AI.
-            </p>
-          )}
           <div
-            ref={bodyRef}
-            onScroll={handleBodyScroll}
-            className="min-h-0 min-w-0 h-12 shrink-0 overflow-x-hidden overflow-y-auto break-words px-3 py-2"
+            className="flex h-[48px] min-w-0 shrink-0 flex-col justify-end overflow-x-hidden overflow-y-hidden break-words border-y-4 border-transparent px-3 text-[13px] leading-[20px] [&>*]:shrink-0"
             data-testid="live-transcript-body"
           >
-            {transcriptionError ? (
+            {tickerError ? (
               <p
-                className="text-[11px] text-status-danger"
+                className="truncate text-xs leading-[20px] text-status-danger"
+                title={tickerError}
                 data-testid="live-transcript-error"
                 role="alert"
               >
-                {transcriptionError}
+                {tickerError}
               </p>
             ) : null}
-            {!transcriptionError && idle ? (
+            {!tickerError && idle ? (
               <p
-                className="flex items-center gap-2 text-xs text-text-secondary"
+                className="flex my-auto items-center gap-2 text-xs text-text-secondary"
                 data-testid={
                   enabled && transcriptionPhase === 'loading'
                     ? 'live-transcript-loading'
@@ -218,25 +194,24 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     data-kind="committed"
                     data-testid="live-transcript-committed"
                     aria-label="Committed transcript"
-                    className="text-[13px] leading-relaxed text-text-primary"
+                    className={
+                      tickerError
+                        ? 'truncate text-text-primary [&>p]:truncate'
+                        : 'text-text-primary'
+                    }
                   >
                     {lines.map((line, index) => (
-                      <p
-                        key={`${index}:${line.slice(0, 24)}`}
-                        className={`mb-2xs last:mb-0 ${lineFadeClass(index, lines.length)}`}
-                      >
-                        {line}
-                      </p>
+                      <p key={`${index}:${line.slice(0, 24)}`}>{line}</p>
                     ))}
                   </div>
                 ) : null}
-                {!transcriptionError && provisional.length > 0 ? (
+                {!tickerError && provisional.length > 0 ? (
                   <p
                     data-kind="provisional"
                     data-testid="live-transcript-provisional"
                     aria-label="Provisional transcript"
                     aria-live="polite"
-                    className="mt-2xs text-[13px] italic leading-relaxed text-text-secondary"
+                    className="italic text-text-secondary"
                   >
                     {provisional}
                   </p>
@@ -244,7 +219,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             ) : null}
           </div>
-          {!slim && !separateSuggestions && (
+          {!slim && (
             <TranscriptSuggestions
               recentHost={recentHost}
               onAccept={handleAccept}

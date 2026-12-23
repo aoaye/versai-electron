@@ -304,3 +304,20 @@
 [data-layout-locked='true'] [class*='dv-resize-handle-'] {
   pointer-events: none;
 }
+
+/* Leave room for tab names next to the live controls. */
+.dockview-theme-versai .dv-tabs-and-actions-container:has(#transcript-actions) {
+  container: transcript-header / inline-size;
+}
+@container transcript-header (width < 560px) {
+  #transcript-actions .transcript-action-label {
+    display: none;
+  }
+  #transcript-actions [role='status'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

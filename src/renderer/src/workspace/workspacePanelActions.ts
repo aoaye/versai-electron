@@ -38,10 +38,12 @@ type DockviewConstraints = {
 }
 
 type DockviewGroupLike = {
+  isDisposed?: boolean
   element?: HTMLElement | null
   panels?: ReadonlyArray<{ id: string }>
   api?: {
     height?: number
+    setSize?: (size: { height: number }) => void
     setConstraints?: (constraints: DockviewConstraints) => void
   }
 }
@@ -252,6 +254,14 @@ function isPanelPresentAndVisibleInStack(
   return true
 }
 
+function groupMinimumHeight(group: DockviewGroupLike | undefined, fallback: number): number {
+  return (group?.panels ?? []).reduce((max, p) => {
+    return isWorkspacePanelId(p.id)
+      ? Math.max(max, getWorkspacePanelDefinition(p.id).minHeightPx)
+      : max
+  }, fallback)
+}
+
 export function setWorkspacePanelCollapsed(
   panel: IDockviewPanel | DockviewPanelWithGroup,
   collapsed: boolean,
@@ -308,11 +318,7 @@ export function setWorkspacePanelCollapsed(
     return false
   }
   const def = getWorkspacePanelDefinition(typed.id)
-  const groupMinHeight = (group?.panels ?? []).reduce((max, p) => {
-    return isWorkspacePanelId(p.id)
-      ? Math.max(max, getWorkspacePanelDefinition(p.id).minHeightPx)
-      : max
-  }, def.minHeightPx)
+  const groupMinHeight = groupMinimumHeight(group, def.minHeightPx)
   const targetHeight = Math.max(
     groupMinHeight,
     restoreHeightPx ?? prevMeta.expandedHeight ?? DEFAULT_EXPANDED_PANEL_HEIGHT_PX
@@ -517,6 +523,14 @@ export function focusOrRevealWorkspacePanel(
   }
   const def = getWorkspacePanelDefinition(id)
   const position = revealPositionForPanel(api, id)
+  // Adding a sibling redistributes the stack before the transcript sees the new panel.
+  if (id === 'scripture-suggestions') {
+    const live = api.getPanel('live-transcript')
+    if (live && live.api.isVisible && !isWorkspacePanelCollapsed(live)) {
+      const height = resolvePanelGroupHeight(live)
+      if (height && height > SLIM_TRANSCRIPT_HEIGHT) beforeSuggestions.set(live, height)
+    }
+  }
   const added = api.addPanel({
     id: def.id,
     component: def.componentKey,
@@ -588,6 +602,74 @@ export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): 
     canFloat: def.floatable,
     canHide: def.closePolicy === 'hide',
     title: def.title
+  }
+}
+
+const SLIM_TRANSCRIPT_HEIGHT = 88
+const beforeSuggestions = new WeakMap<IDockviewPanel, number>()
+
+/** Temporarily fit the active transcript tab without changing its collapse preference. */
+export function applySlimTranscriptHeight(panel: IDockviewPanel): () => void {
+  const group = resolvePanelGroup(panel)
+  const height = beforeSuggestions.get(panel) ?? resolvePanelGroupHeight(panel)
+  beforeSuggestions.delete(panel)
+  if (panel.id !== 'live-transcript' || !height || !isWorkspacePanelCollapsibleNow(panel))
+    return () => undefined
+
+  const minimumHeight =
+    panel.minimumHeight ?? getWorkspacePanelDefinition('live-transcript').minHeightPx
+  const maximumHeight = panel.maximumHeight ?? Number.MAX_SAFE_INTEGER
+  const expandedHeight =
+    height > SLIM_TRANSCRIPT_HEIGHT
+      ? height
+      : (readPanelCollapseMeta(panel).expandedHeight ?? DEFAULT_EXPANDED_PANEL_HEIGHT_PX)
+  let fitted = false
+  const fit = (): void => {
+    if (resolvePanelGroup(panel) !== group || isWorkspacePanelCollapsed(panel)) return
+    fitted = true
+    // Keep the temporary constraint on the group only. It must not follow the tab.
+    group?.api?.setConstraints?.({
+      minimumHeight: SLIM_TRANSCRIPT_HEIGHT,
+      maximumHeight: SLIM_TRANSCRIPT_HEIGHT
+    })
+    panel.api.setSize({ height: SLIM_TRANSCRIPT_HEIGHT })
+  }
+  fit()
+  const observer = new MutationObserver(fit)
+  if (group?.element)
+    observer.observe(group.element, { attributes: true, attributeFilter: ['data-collapsed'] })
+  const restore = (): void => {
+    observer.disconnect()
+    if (!fitted || !group || group.isDisposed || group.panels?.length === 0) return
+    fitted = false
+    const moved = resolvePanelGroup(panel) !== group
+    if (
+      group.element?.dataset.collapsed === 'true' ||
+      (!moved && isWorkspacePanelCollapsed(panel))
+    ) {
+      if (!moved) writePanelCollapseMeta(panel, { expandedHeight })
+      return
+    }
+    const min = groupMinimumHeight(group, moved ? 0 : minimumHeight)
+    group.api?.setConstraints?.({
+      minimumHeight: min,
+      maximumHeight: moved ? Number.MAX_SAFE_INTEGER : maximumHeight
+    })
+    const resize = (height: number): void => {
+      if (group.api?.setSize) group.api.setSize({ height })
+      else if (!moved) panel.api.setSize({ height })
+    }
+    const target = Math.max(expandedHeight, min)
+    resize(target)
+    // The spaced theme deducts half a sash at a stack edge. Compensate for
+    // the measured gutter once so repeated tab switches do not shrink the dock.
+    const actual = group.api?.height
+    if (actual && actual < target && target - actual <= 6) resize(target + (target - actual))
+  }
+  const move = panel.api.onDidGroupChange?.(restore)
+  return () => {
+    move?.dispose()
+    restore()
   }
 }
 

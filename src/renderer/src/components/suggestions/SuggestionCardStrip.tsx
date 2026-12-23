@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { PushPin } from '@phosphor-icons/react'
+import { Check, ClockCounterClockwise, PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
@@ -8,6 +8,13 @@ import { useBibleStore } from '../../stores/bibleStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
+
+const RECENT_LIMIT = 10
+
+// Leave blackout, freeze and other workspace shortcuts available on every control.
+function keepButtonActivationLocal(event: React.KeyboardEvent<HTMLButtonElement>): void {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+}
 
 export interface SuggestionCardStripProps {
   recentHost?: HTMLElement | null
@@ -45,7 +52,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const primaryTranslationId = useSettingsStore((s) => s.primaryTranslationId)
   const secondaryTranslationId = useSettingsStore((s) => s.secondaryTranslationId)
   const diagnosticsEnabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled === true)
-  const [focusedIndex, setFocusedIndex] = useState(0)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
   const togglePin = useLiveSuggestionStore((s) => s.togglePin)
   const [shownOnly, setShownOnly] = useState(false)
   const pins = recentCards.filter((c) => c.pinned)
@@ -63,7 +71,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
         aria-pressed={pinned}
         title={full ? 'Unpin a passage first' : label}
         disabled={full}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepButtonActivationLocal}
         onClick={(e) => {
           e.stopPropagation()
           togglePin(card)
@@ -77,7 +85,10 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
   const requestSeqRef = useRef<Record<string, number>>({})
 
-  const clampedIndex = cards.length === 0 ? 0 : Math.min(focusedIndex, cards.length - 1)
+  const clampedIndex = Math.max(
+    0,
+    cards.findIndex((card) => card.canonicalVerseId === focusedId)
+  )
 
   const translationPills = useMemo(() => {
     const pills: Array<{ id: string; label: string; isMentioned: boolean }> = []
@@ -153,26 +164,20 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       })
   }, [])
 
-  const handlers = useMemo(
-    () => ({
-      ArrowDown: () => {
-        if (cards.length === 0) return true
-        setFocusedIndex((i) => Math.min(cards.length - 1, i + 1))
-        return true
-      },
-      ArrowUp: () => {
-        if (cards.length === 0) return true
-        setFocusedIndex((i) => Math.max(0, i - 1))
-        return true
-      },
-      Enter: () => {
-        const card = cards[clampedIndex]
-        if (card) onAccept(resolveEffectiveCard(card))
-        return true
-      }
-    }),
-    [cards, clampedIndex, onAccept, resolveEffectiveCard]
-  )
+  const handlers = useMemo(() => {
+    const focusCard = (index: number): boolean => {
+      const row = grid.current?.querySelectorAll<HTMLElement>('[data-card-state]')[index]
+      row?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+      return true
+    }
+    return {
+      ArrowDown: () => focusCard(Math.min(cards.length - 1, clampedIndex + 1)),
+      ArrowUp: () => focusCard(Math.max(0, clampedIndex - 1)),
+      // Only a focused card can accept. Enter on the strip reveals the selection.
+      Enter: () => focusCard(clampedIndex)
+    }
+  }, [cards.length, clampedIndex])
 
   const scopeProps = useKeyboardScope('suggestion-strip', handlers)
 
@@ -260,10 +265,16 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       type="button"
       variant="ghost"
       size="xs"
+      aria-label={`Recent (${Math.min(RECENT_LIMIT, recentCards.length)})`}
+      title="Recent scripture suggestions"
       aria-expanded={recentOpen}
+      onKeyDown={keepButtonActivationLocal}
       onClick={() => setRecentOpen((open) => !open)}
     >
-      Recent ({recentCards.length})
+      <ClockCounterClockwise size={14} aria-hidden />
+      <span className="transcript-action-label">
+        Recent ({Math.min(RECENT_LIMIT, recentCards.length)})
+      </span>
     </Button>
   )
   return (
@@ -296,38 +307,46 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
           : null}
       </div>
 
-      {recentOpen && (
-        <div className="flex gap-2 text-xs">
-          {['All', 'Shown'].map((name, i) => (
-            <Button
-              variant="ghost"
-              size="xs"
-              type="button"
-              key={name}
-              aria-pressed={shownOnly === Boolean(i)}
-              className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
-              onClick={() => setShownOnly(Boolean(i))}
-            >
-              {name}
-            </Button>
-          ))}
-        </div>
-      )}
       {(recentOpen || pins.length > 0) && (
-        <div className="flex flex-wrap gap-1">
+        <div
+          data-testid="recent-passages"
+          className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs"
+        >
+          {recentOpen && (
+            <div className="flex shrink-0 gap-1">
+              {['All', 'Shown'].map((name, i) => (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  type="button"
+                  key={name}
+                  aria-pressed={shownOnly === Boolean(i)}
+                  className="rounded px-2 py-1 aria-pressed:bg-action-primary/20"
+                  onKeyDown={keepButtonActivationLocal}
+                  onClick={() => setShownOnly(Boolean(i))}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
+
           {(recentOpen
-            ? recentCards.filter((c) => !shownOnly || c.presentedAtMs != null)
+            ? recentCards
+                .filter((c) => !shownOnly || c.presentedAtMs != null)
+                .slice(0, RECENT_LIMIT)
             : pins
           ).map((card) => (
             <div
               key={card.canonicalVerseId}
-              className="flex items-center rounded border border-border-subtle text-xs"
+              className={`flex shrink-0 items-center rounded border ${card.presentedAtMs != null ? 'border-action-primary' : 'border-border-subtle'}`}
             >
               <Button
                 variant="ghost"
                 size="xs"
                 type="button"
                 className="px-2 py-1"
+                onKeyDown={keepButtonActivationLocal}
                 onClick={() => {
                   recallRecent(card)
                   setRecentOpen(false)
@@ -335,7 +354,13 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               >
                 {card.referenceLabel}
                 {card.presentedAtMs != null && (
-                  <span className="ml-1 text-action-primary">✓ Shown</span>
+                  <Check
+                    size={14}
+                    weight="bold"
+                    className="text-action-primary"
+                    role="img"
+                    aria-label="Shown"
+                  />
                 )}
               </Button>
               {pinButton(card)}
@@ -348,7 +373,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       )}
 
       {cards.length > 0 ? (
-        <div className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
+        <div ref={grid} className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
@@ -379,7 +404,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   role="button"
                   aria-label={`${sendsLive ? 'Go live with' : 'Preview'} ${card.referenceLabel}`}
                   title={sendsLive ? 'Send this passage directly to Live' : 'Preview this passage'}
-                  onFocus={() => setFocusedIndex(index)}
+                  onFocus={() => setFocusedId(card.canonicalVerseId)}
                   tabIndex={0}
                   data-testid={`suggestion-card-${card.canonicalVerseId}`}
                   data-held={card.heldUntilMs != null ? 'true' : undefined}
@@ -401,13 +426,32 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                     if (e.target !== e.currentTarget) return
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
+                      e.stopPropagation()
+                      if (e.repeat) return
+                      const strip = e.currentTarget
+                        .closest('.suggestion-strip')
+                        ?.getBoundingClientRect()
+                      const label = e.currentTarget
+                        .querySelector('[data-reference]')
+                        ?.getBoundingClientRect()
+                      if (
+                        strip &&
+                        label &&
+                        (label.top < strip.top || label.bottom > strip.bottom)
+                      ) {
+                        e.currentTarget.scrollIntoView({ block: 'start', behavior: 'instant' })
+                        return
+                      }
                       onAccept(effectiveCard)
                     }
                   }}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <div className="text-text-primary truncate text-sm font-semibold">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <div
+                        data-reference=""
+                        className="text-text-primary break-words text-sm font-semibold"
+                      >
                         {card.referenceLabel}
                       </div>
                       {card.memoryHint ? (
@@ -428,11 +472,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                           size="sm"
                           data-testid={`suggestion-add-agenda-${card.canonicalVerseId}`}
                           className="h-5 px-1.5 text-[10px] font-medium"
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.stopPropagation()
-                            }
-                          }}
+                          onKeyDown={keepButtonActivationLocal}
                           onClick={(e) => {
                             e.stopPropagation()
                             onAddToAgenda(effectiveCard)
@@ -448,11 +488,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                         aria-label={`Dismiss ${card.referenceLabel}`}
                         data-testid={`suggestion-dismiss-${card.canonicalVerseId}`}
                         className="text-text-muted hover:text-text-primary h-5 px-1 text-xs leading-none"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.stopPropagation()
-                          }
-                        }}
+                        onKeyDown={keepButtonActivationLocal}
                         onClick={(e) => {
                           e.stopPropagation()
                           dismissCard(card.canonicalVerseId)
@@ -492,11 +528,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                             className={`h-5 px-1.5 text-[10px] font-medium ${
                               pill.isMentioned && !isActive ? 'border-primary/50 border' : ''
                             }`}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.stopPropagation()
-                              }
-                            }}
+                            onKeyDown={keepButtonActivationLocal}
                             onClick={(e) => {
                               e.stopPropagation()
                               handleSelectTranslation(card, pill.id)
