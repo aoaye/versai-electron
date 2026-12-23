@@ -89,3 +89,7 @@ design424 confirmed the split on 6659c90c. Resolve identity from the captured Li
 ## Implementation review 1 — CHANGES_REQUIRED
 
 review424b and ux424b independently identified stale Agenda identity across explicit services on 58256ea3 despite 3,772 Jest passes (one skipped), 119 focused passes, successful typecheck, lint (three existing warnings), build and 11 X11 passes. Both new cross-service tests failed before the fix. Removed the unscoped previousLiveId input entirely. Boundaries now use only facts committed in this run. Exercise two real Agenda takes instead of directly seeding the previous id. Added real deck take, missing lyrics, deleted library entry and recording retry coverage.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+review424c requested success-aware boundary writes. ux424c passed with advisories on write failure and imported titles in spreadsheets. On aafde8aa typecheck, lint (three existing warnings), build, 124 focused and 11 X11 cases passed with 3,777 Jest passes and one skip. Added delayed success, delayed refusal and rejected IPC regression tests and five spreadsheet title cases, all failing before the changes. Await only issued boundary writes in background instrumentation. Keep the tracker responsive, invalidate stale writes on run change, and commit history after acknowledgement. Escape formula prefixes on CSV export without modifying stored names. Both changed test suites passed all 34 tests.

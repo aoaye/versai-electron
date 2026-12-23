@@ -226,6 +226,7 @@ function watchRun(): void {
     )
       return
     generation++
+    pendingWrite = undefined
     committed = undefined
     inFlight = undefined
     starting = undefined
@@ -234,6 +235,7 @@ function watchRun(): void {
 }
 let generation = 0
 let committed: { runId: string; item?: ProjectItem } | undefined
+let pendingWrite: Promise<boolean> | undefined
 let inFlight: Promise<void> | undefined
 let starting: Promise<string | null> | undefined
 
@@ -266,7 +268,6 @@ function schedule(take: LiveTake, run: Promise<string | null>, action?: Operator
     .then(async (runId) => {
       const current = (): boolean => token === generation && activeRunId() === runId
       if (!runId || !current()) return
-      const before = committed?.runId === runId ? committed.item : undefined
       await syncLyricTrackingForLiveItem({
         runId,
         nextItem: take.item,
@@ -275,13 +276,22 @@ function schedule(take: LiveTake, run: Promise<string | null>, action?: Operator
         current
       })
       if (!current()) return
+      // Supersede slow lookups, but an issued database write may still succeed.
+      // Establish the next boundary from its acknowledgement, even on a rapid take.
+      if (pendingWrite) await pendingWrite
+      if (!current()) return
+      const before = committed?.runId === runId ? committed.item : undefined
       const events = [
         ...(action ? [operatorAction(action)] : []),
         ...songBoundaryEvents(before, take.item),
         ...agendaItemEvents(take.item, take.slide)
       ]
-      committed = { runId, item: take.item }
-      useServiceEventStore.getState().appendBatch(events, runId)
+      const write = useServiceEventStore.getState().appendBatch(events, runId)
+      pendingWrite = write
+      const saved = await write
+      if (pendingWrite !== write) return // service ended or changed
+      pendingWrite = undefined
+      if (saved) committed = { runId, item: take.item }
     })
     .catch(() => {
       if (token === generation)

@@ -369,6 +369,54 @@ describe('live songs outside the agenda', () => {
     const facts = (): Fact[] => appendBatch.mock.calls.flatMap((call) => call[1])
     return { take, bindLiveSong, getById, facts }
   }
+  it.each([true, false])(
+    'orders song boundaries behind the pending write (saved %s)',
+    async (saved) => {
+      const { take, facts, bindLiveSong } = setup()
+      let release!: () => void
+      const append = window.api.serviceEvents.appendBatch as jest.Mock
+      append.mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return { success: saved, error: { message: 'Database busy' } }
+      })
+      await act(async () => take('a'))
+      await act(async () => take('a'))
+      expect(bindLiveSong).toHaveBeenCalledTimes(2)
+      expect(append).toHaveBeenCalledTimes(1)
+      await act(async () => release())
+      if (!saved) expect(useServiceEventStore.getState().lastError).toBe('Database busy')
+      await act(async () => take('b'))
+      const persisted = saved
+        ? facts()
+        : (append.mock.calls.slice(1).flatMap((call) => call[1]) as Fact[])
+      expect(
+        persisted
+          .filter((e) => e.eventType.startsWith('SONG_'))
+          .map((e) => [e.eventType, e.payload.itemId])
+      ).toEqual([
+        ['SONG_STARTED', 'song:a'],
+        ['SONG_ENDED', 'song:a'],
+        ['SONG_STARTED', 'song:b']
+      ])
+    }
+  )
+  it('does not end an unrecorded song after a rejected write', async () => {
+    const { take, facts } = setup()
+    const append = window.api.serviceEvents.appendBatch as jest.Mock
+    append.mockRejectedValueOnce(new Error('Offline'))
+    await act(async () => take('a'))
+    expect(useServiceEventStore.getState().lastError).toMatch(/append/)
+    append.mockClear()
+    await act(async () => take('b'))
+    expect(
+      facts()
+        .filter((e) => e.eventType.startsWith('SONG_'))
+        .map((e) => e.eventType)
+    ).toEqual(['SONG_STARTED'])
+  })
+
   it('takes a library slide deck with copied song markup without starting a song', async () => {
     const { facts, bindLiveSong } = setup()
     await act(async () => {
