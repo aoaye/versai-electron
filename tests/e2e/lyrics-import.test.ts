@@ -56,3 +56,47 @@ test('caption import preserves a reference and the reviewed slide boundaries', a
     await closeRehearsal(app)
   }
 })
+
+for (const route of ['editor', 'import']) {
+  test('creates the same section slides via ' + route, async () => {
+    const app = await launchVersai()
+    try {
+      const page = await waitForMainWindow(app)
+      await dismissLaunchOverlay(page)
+      const button = (name: string): Locator =>
+        page.getByRole('button', { name, exact: true }).first()
+      await button('New Song').click()
+      await setMainWindowSize(page, app, { width: 1024, height: 768 })
+      const lyrics = 'Verse 1\nNorth\nSouth\nWest\nEast\nHook\nMorning light'
+      const field = page.getByLabel('Bulk lyrics paste field')
+      if (route === 'editor') {
+        await field.fill(lyrics)
+        await field.press('ControlOrMeta+Enter')
+      } else {
+        await button('Import lyrics').click()
+        const dialog = page.getByRole('dialog', { name: 'Import lyrics' })
+        await dialog.getByLabel('Song name').fill('Rehearsal')
+        await button('Recording').click()
+        await dialog.getByLabel('Recording link (optional)').fill('https://youtu.be/abcdefghijk')
+        await expect(dialog.getByText('Checking recording tools…')).toHaveCount(0, {
+          timeout: 10000
+        })
+        await page.screenshot({ path: test.info().outputPath('recording.png') })
+        await button('Paste lyrics').click()
+        await dialog.getByLabel('Lyric draft').fill(lyrics)
+        await button('Review slides').click()
+        await button('Apply reviewed slides').click()
+      }
+      await expect(field).toHaveValue(
+        '[verse]\nNorth\nSouth\nWest\nEast\n\n[chorus]\nMorning light'
+      )
+      await button('Preview slides').click()
+      const slides = page.getByLabel('Song slide preview').locator('figure')
+      await expect(slides).toHaveCount(3)
+      await expect(slides.nth(1)).toContainText('East')
+      await expect(slides.nth(2)).toContainText('Morning light')
+    } finally {
+      await closeRehearsal(app)
+    }
+  })
+}

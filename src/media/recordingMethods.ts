@@ -3,11 +3,26 @@ import { promisify } from 'node:util'
 import { resolveFfmpegPath } from './ffmpegService'
 import type { RecordingLyrics } from '../shared/songModel/prepareLyrics'
 
-export async function recordingTools(): Promise<{
-  youtube: boolean
-  ocr: boolean
-  ffmpeg: boolean
-}> {
+import { ocrSetup, type RecordingTools } from '../shared/recordingLink'
+
+export async function probeOcr(signal?: AbortSignal): Promise<RecordingTools['ocrStatus']> {
+  try {
+    const { stdout } = await promisify(execFile)('tesseract', ['--list-langs'], {
+      signal,
+      timeout: 4000,
+      windowsHide: true
+    })
+    return /^eng\s*$/m.test(stdout) ? 'ready' : 'english'
+  } catch (err) {
+    signal?.throwIfAborted()
+    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'failed'
+  }
+}
+export async function requireEnglishOcr(signal?: AbortSignal): Promise<void> {
+  const message = ocrSetup(await probeOcr(signal))
+  if (message) throw Error(message)
+}
+export async function recordingTools(): Promise<RecordingTools> {
   const run = promisify(execFile)
   const options = { timeout: 4000, windowsHide: true }
   const [youtube, ocr, ffmpeg] = await Promise.all([
@@ -15,13 +30,10 @@ export async function recordingTools(): Promise<{
       () => true,
       () => false
     ),
-    run('tesseract', ['--list-langs'], options).then(
-      ({ stdout }) => /^eng\s*$/m.test(stdout),
-      () => false
-    ),
+    probeOcr(),
     resolveFfmpegPath().then(Boolean, () => false)
   ])
-  return { youtube, ocr, ffmpeg }
+  return { youtube, ocr: ocr === 'ready', ocrStatus: ocr, ffmpeg }
 }
 export type Reader = 'captions' | 'ocr' | 'audio'
 export async function extractFirst(

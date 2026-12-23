@@ -263,9 +263,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const applyBulkLyrics = useCallback(() => {
       bulkToolbarTargetRef.current = false
       if (!hasDraft) return doc
+      const lines = Number(localStorage.getItem('songEditor.preferredLines'))
+      const preferredLines = Number.isSafeInteger(lines) && lines > 0 ? lines : 3
       let result = history.dispatch({
         type: 'apply_bulk_lyrics',
         lyrics: bulkLyricsDraft,
+        preferredLines,
         resolveConflicts: 'block'
       })
       if (result.conflicts.length > 0) {
@@ -276,6 +279,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         result = history.dispatch({
           type: 'apply_bulk_lyrics',
           lyrics: bulkLyricsDraft,
+          preferredLines,
           resolveConflicts: 'remove'
         })
       }

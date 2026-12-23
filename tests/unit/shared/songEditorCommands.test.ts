@@ -490,3 +490,47 @@ My chains are gone`,
     expect(removed.doc.structure.lines[0]!.displayText).toBe('Completely different')
   })
 })
+
+it.each([2, 3, 4])('preserves repeated sections and uses %i lines per page', (preferredLines) => {
+  const lyrics =
+    'Verse 1:\r\nOne\r\nTwo\r\nThree\r\nFour\r\n[Hook 2]\r\nChorus of praise\r\nHook\r\nChorus of praise'
+  const result = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    preferredLines,
+    lyrics
+  })
+  expect(result.doc.projectedLyrics).toBe(
+    '[verse]\nOne\nTwo\nThree\nFour\n\n[chorus]\nChorus of praise\n\n[chorus]\nChorus of praise'
+  )
+  const groups = result.doc.structure.projectionSlideGroups!
+  expect(groups).toHaveLength(Math.ceil(4 / preferredLines) + 2)
+  expect(groups[0].sourceSpanIds).toHaveLength(preferredLines)
+  expect(new Set(groups.flatMap((g) => g.sourceSpanIds)).size).toBe(6)
+})
+
+it('keeps multiple chords anchored to one line after converting plain headings', () => {
+  let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: '[verse]\nMorning light'
+  }).doc
+  for (const [offset, chord] of [
+    [0, 'G'],
+    [8, 'D']
+  ] as const) {
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: doc.structure.lines[0].id,
+      sourceToken: chord,
+      chordId: chord,
+      anchor: { kind: 'lyric_range', startOffset: offset, endOffset: offset }
+    }).doc
+  }
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nMorning light\nAnother line'
+  })
+  expect(result.conflicts).toEqual([])
+  expect(result.doc.structure.chords.map((c) => c.lineId)).toEqual(
+    Array(2).fill(result.doc.structure.lines[0].id)
+  )
+})

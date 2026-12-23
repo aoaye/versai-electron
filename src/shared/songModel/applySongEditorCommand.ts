@@ -3,6 +3,7 @@ import { normalizeLyricMatchingText } from '../lyricTracking/normalizeLyricLine'
 import { hashStringFnv1a } from '../textMeasurement/generatedPageHash'
 import type { SongSectionType } from '../types'
 import { parseChordSymbol } from './chordParse'
+import { prepareLyricDraft, attachLyricPages } from './prepareLyrics'
 import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { newSongModelId } from './ids'
 import type {
@@ -401,12 +402,15 @@ export function applySongEditorCommand(
       break
     }
     case 'apply_bulk_lyrics': {
+      const draft = prepareLyricDraft(command.lyrics, '', false, command.preferredLines, true)
       const applied = applyBulkLyricsToStructure(
         structure,
-        command.lyrics,
+        draft.lyrics,
         command.resolveConflicts ?? 'block'
       )
-      next.structure = applied.structure
+      next.structure = applied.conflicts.length
+        ? applied.structure
+        : attachLyricPages(applied.structure, draft.pages)
       conflicts.push(...applied.conflicts)
       break
     }

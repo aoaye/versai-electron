@@ -19,6 +19,7 @@ export type LyricSearchMatch = {
   album: string
   text: string
 }
+export type LyricSearchResult = { matches: LyricSearchMatch[]; warnings: string[] }
 export type RecordingLyrics = {
   source: string
   cues: CaptionCue[]
@@ -87,16 +88,27 @@ export function parseCaptionCues(text: string): CaptionCue[] {
 }
 
 function sectionHeader(row: string): string | undefined {
-  return /^\[?(verse|chorus|bridge|tag|outro)(?: +\d+)?\]?:?$/i.exec(row.trim())?.[1].toLowerCase()
+  const key = row
+    .trim()
+    .replace(/:$/, '')
+    .replace(/^\[(.*)\]$/, '$1')
+    .trim()
+  const name = /^(verse|chorus|hook|bridge|tag|outro)(?:\s+\d+)?$/i.exec(key)?.[1].toLowerCase()
+  return name === 'hook' ? 'chorus' : name
 }
 
-export function previewLyricPages(
+export function previewLyricPages(...args: Parameters<typeof prepareLyricDraft>): string[][] {
+  return prepareLyricDraft(...args).pages
+}
+
+export function prepareLyricDraft(
   text: string,
   marker: string,
   keepPages: boolean,
   preferredLines = 3,
   recognizeSections = false
-): string[][] {
+): { pages: string[][]; lyrics: string } {
+  const lyrics: string[] = []
   if (!Number.isSafeInteger(preferredLines) || preferredLines < 1)
     throw new RangeError('Enter a positive whole number of lines.')
   const pages: string[][] = []
@@ -112,16 +124,18 @@ export function previewLyricPages(
     block = []
   }
   for (const row of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (
-      (recognizeSections && sectionHeader(row)) ||
-      !row.trim() ||
-      (marker.trim() && row.trim() === marker.trim())
-    )
+    const section = recognizeSections && sectionHeader(row)
+    if (!row.trim() || (marker.trim() && row.trim() === marker.trim())) flush()
+    else if (section) {
       flush()
-    else block.push(row)
+      lyrics.push('[' + section + ']')
+    } else {
+      block.push(row)
+      lyrics.push(row)
+    }
   }
   flush()
-  return pages
+  return { pages, lyrics: lyrics.join('\n') }
 }
 
 export function editorLyricPageText(structure: PersistedSongStructure): string {
@@ -166,15 +180,7 @@ export function structureWithReviewedPages(
       structure = reflowReviewedLyrics(current, words)
     } else {
       const lyrics = source
-        ? source.text
-            .split('\n')
-            .flatMap((row) => {
-              if (!row.trim() || (source.marker.trim() && row.trim() === source.marker.trim()))
-                return []
-              const section = sectionHeader(row)
-              return [section ? '[' + section + ']' : row]
-            })
-            .join('\n')
+        ? prepareLyricDraft(source.text, source.marker, true, 1, true).lyrics
         : words.join('\n')
       structure = applyBulkLyricsToStructure(current, lyrics).structure
     }
@@ -184,6 +190,16 @@ export function structureWithReviewedPages(
         'The editor could not preserve every line. Review section markers and leading or trailing spaces.'
       )
   }
+  return attachLyricPages(structure, pages)
+}
+
+export function attachLyricPages(
+  structure: PersistedSongStructure,
+  pages: string[][]
+): PersistedSongStructure {
+  const atoms = buildSourceDocumentFromStructure(structure).atoms
+  if (!pages.length || atoms.filter((a) => a.text.trim()).length !== pages.flat().length)
+    return { ...structure, projectionSlideGroups: null }
   let index = 0
   const groups = pages.map((page) => {
     const ids: string[] = []

@@ -5,26 +5,12 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { parseCaptionCues, type RecordingLyrics } from '../shared/songModel/prepareLyrics'
 import { resolveFfmpegPath } from './ffmpegService'
+import { youtubeVideoUrl } from '../shared/recordingLink'
+import { requireEnglishOcr } from './recordingMethods'
 
 const run = promisify(execFile)
 const maxBytes = 2 * 1024 * 1024
-
-export function youtubeVideoUrl(value: string): string {
-  const url = new URL(value)
-  const host = url.hostname.toLowerCase()
-  const id =
-    host === 'youtu.be'
-      ? url.pathname.slice(1)
-      : ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)
-        ? url.pathname === '/watch'
-          ? url.searchParams.get('v')
-          : /^\/(?:shorts|live|embed)\/([\w-]+)$/.exec(url.pathname)?.[1]
-        : null
-  if (url.protocol !== 'https:' || !id || !/^[\w-]{11}$/.test(id))
-    throw new Error('Enter an HTTPS YouTube video link.')
-  return 'https://www.youtube.com/watch?v=' + id
-}
-
+export { youtubeVideoUrl }
 async function captionText(file: string): Promise<string> {
   if ((await fs.stat(file)).size > maxBytes) throw new Error('The caption file exceeds 2 MiB.')
   return fs.readFile(file, 'utf8')
@@ -225,11 +211,7 @@ export async function localRecordingLyrics(
     }
     return fromCaptions(`Embedded captions (track ${captionTrack})`, output)
   }
-  try {
-    await run('tesseract', ['--version'], { signal, timeout: 5000 })
-  } catch {
-    throw new Error('On-screen text requires Tesseract with English language data on PATH.')
-  }
+  await requireEnglishOcr(signal)
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'versai-frame-text-'))
   try {
     // Limit both disk space and runtime. An extra frame detects an overlong input.

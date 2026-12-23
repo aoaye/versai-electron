@@ -89,6 +89,7 @@ export type SongEditorCommand =
   | { type: 'apply_lyric_structure'; structure: PersistedSongStructure; title?: string }
   | {
       type: 'apply_bulk_lyrics'
+      preferredLines?: number
       lyrics: string
       /** When bulk rewrite would orphan chords — force remove or block commit. */
       resolveConflicts?: 'remove' | 'block'

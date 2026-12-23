@@ -2,7 +2,7 @@ import { getSongById, searchSongs } from '../../../db/repositories/songRepositor
 import { searchOnlineLyrics } from '../../../media/onlineLyrics'
 import { searchVersePages } from '../../../media/lyricWebCatalogue'
 import { rankLyrics } from '../../../shared/songModel/lyricDiscovery'
-import type { LyricSearchMatch } from '../../../shared/songModel/prepareLyrics'
+import type { LyricSearchMatch, LyricSearchResult } from '../../../shared/songModel/prepareLyrics'
 import { getModelManager } from '../../modelManagerDriver'
 import { cosineSimilarity } from '../../speakerDiarization/clusterCentroidStore'
 
@@ -42,7 +42,7 @@ export async function discoverLyrics(
   title: string,
   artist: string,
   evidence = ''
-): Promise<LyricSearchMatch[]> {
+): Promise<LyricSearchResult> {
   if (
     typeof title !== 'string' ||
     !title.trim() ||
@@ -53,16 +53,28 @@ export async function discoverLyrics(
     evidence.length > 2000
   )
     throw Error('Enter a song title and optional artist.')
+  title = title.trim().replace(/\s+/g, ' ')
+  artist = artist.trim().replace(/\s+/g, ' ')
+  const warnings: string[] = []
   const sources = await Promise.allSettled([
     local(title),
     searchOnlineLyrics(title, artist),
-    searchVersePages(title.trim())
+    searchVersePages(title, warnings)
   ])
   const rows = sources.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-  if (!rows.length && sources.slice(1).some((r) => r.status === 'rejected'))
-    throw Error('Online search incomplete. Check your connection or paste lyrics.')
+  sources.forEach((result, index) => {
+    if (result.status === 'fulfilled') return
+    const name = ['Library', 'LRCLIB', 'Wikisource'][index]
+    warnings.push(
+      index === 0
+        ? 'Could not search your library.'
+        : result.reason?.message === 'rate-limit'
+          ? name + ' limited requests. Try again later.'
+          : name + ' unavailable. Check your connection or try again later.'
+    )
+  })
   const scores = await similarities([title, artist, evidence.slice(0, 420)].join(' '), rows).catch(
     () => []
   )
-  return rankLyrics(rows, title, artist, evidence, scores)
+  return { matches: rankLyrics(rows, title, artist, evidence, scores), warnings }
 }

@@ -75,6 +75,7 @@ export function applyBulkLyricsToStructure(
   const remounted: ChordEventRecord[] = []
   const oldLinesById = new Map(current.lines.map((line) => [line.id, line]))
 
+  const mappedLines = new Map<string, LyricLineRecord>()
   for (const chord of current.chords) {
     const oldLine = oldLinesById.get(chord.lineId)
     if (!oldLine) {
@@ -86,7 +87,7 @@ export function applyBulkLyricsToStructure(
       continue
     }
     const bucket = pool.get(oldLine.matchingText)
-    const nextLine = bucket?.shift()
+    const nextLine = mappedLines.get(oldLine.id) ?? bucket?.shift()
     if (!nextLine) {
       conflicts.push({
         kind: 'chord_anchor_conflict',
@@ -95,6 +96,7 @@ export function applyBulkLyricsToStructure(
       })
       continue
     }
+    mappedLines.set(oldLine.id, nextLine)
     remounted.push(
       clampLyricRangeAnchor(
         {

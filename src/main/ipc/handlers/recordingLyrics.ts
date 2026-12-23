@@ -2,7 +2,8 @@ import { registerLyricWebSearch } from './lyricWebSearch'
 import { withLinkedRecording } from '../../../media/linkedRecording'
 import { recordingAudioLyrics } from '../../transcription/recordingLyricsHost'
 import { discoverLyrics } from './discoverLyrics'
-import { extractFirst, recordingTools } from '../../../media/recordingMethods'
+import { classifyRecordingLink } from '../../../shared/recordingLink'
+import { extractFirst, recordingTools, requireEnglishOcr } from '../../../media/recordingMethods'
 import { dialog, ipcMain } from 'electron'
 import { getMainWindow } from '../../windowManager'
 import {
@@ -13,7 +14,12 @@ import {
 import type { RecordingLyrics } from '../../../shared/songModel/prepareLyrics'
 
 export function registerRecordingLyricsHandler(): void {
-  ipcMain.handle('songs:recordingTools', recordingTools)
+  ipcMain.handle('songs:recordingTools', (event) => {
+    const main = getMainWindow()?.webContents
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
+      throw Error('Open the song editor in the main window.')
+    return recordingTools()
+  })
   ipcMain.handle('songs:searchOnlineLyrics', (event, title, artist, evidence) => {
     const main = getMainWindow()?.webContents
     if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
@@ -55,18 +61,16 @@ export function registerRecordingLyricsHandler(): void {
         const video = (file: string): Promise<RecordingLyrics> =>
           localRecordingLyrics(file, 'ocr', signal, request.brightText === true, request.region)
         const audio = (file: string): Promise<RecordingLyrics> => recordingAudioLyrics(file, signal)
-        if (
-          link &&
-          /^(?:youtu\.be|(?:www\.|m\.|music\.)?youtube\.com)$/i.test(new URL(link).hostname)
-        ) {
+        const source = link ? classifyRecordingLink(link) : null
+        if (source === 'invalid') throw Error('Enter a YouTube video or direct HTTPS media link.')
+        if (source === 'youtube') {
           return await extractFirst(
             method === 'auto' ? ['captions', 'ocr', 'audio'] : [method],
             signal,
             async (kind) => {
               if (kind === 'captions')
                 return youtubeCaptionLyrics(link, request.language || 'en', signal)
-              if (kind === 'ocr' && !(await recordingTools()).ocr)
-                throw Error('English OCR unavailable.')
+              if (kind === 'ocr') await requireEnglishOcr(signal)
               return withYoutubeRecording(
                 link,
                 signal,

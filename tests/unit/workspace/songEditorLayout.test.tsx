@@ -503,3 +503,27 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     expect(screen.getByText('4/4')).toBeTruthy()
   })
 })
+
+it('explains unavailable tools and rechecks without losing the recording URL', async () => {
+  installBaseMockApi()
+  window.api.recordingTools = jest
+    .fn()
+    .mockResolvedValueOnce({ youtube: false, ocr: false, ocrStatus: 'english', ffmpeg: true })
+    .mockResolvedValue({ youtube: true, ocr: true, ocrStatus: 'ready', ffmpeg: true })
+  render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Import lyrics' }))
+  fireEvent.click(screen.getByText('Recording'))
+  const field = screen.getByLabelText('Recording link (optional)')
+  fireEvent.change(field, { target: { value: 'https://youtu.be/abcdefghijk' } })
+  expect(await screen.findByText(/eng.traineddata/)).toBeTruthy()
+  expect(screen.getByText(/YouTube needs yt-dlp/)).toBeTruthy()
+  const read = screen.getByRole('button', { name: 'Read link' }) as HTMLButtonElement
+  expect(read.disabled).toBe(true)
+  fireEvent.change(field, { target: { value: 'https://example.com/song.srt' } })
+  expect(read.disabled).toBe(false)
+  fireEvent.change(field, { target: { value: 'https://youtu.be/abcdefghijk' } })
+  fireEvent.click(screen.getByText('Check tools again'))
+  await waitFor(() => expect(screen.queryByText(/Checking recording tools/)).toBeNull())
+  expect(read.disabled).toBe(false)
+  expect(screen.queryByText(/eng.traineddata/)).toBeNull()
+})
