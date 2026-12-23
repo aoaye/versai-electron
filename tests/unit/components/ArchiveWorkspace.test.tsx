@@ -127,10 +127,16 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(button).toBeDisabled()
     getReviewBundle.mockResolvedValue({
       success: true,
-      data: { ...bundle, diarizationRun: run, turns: [{ stale: false, transcriptSegmentIds: [] }] }
+      data: {
+        ...bundle,
+        diarizationRun: run,
+        clusters: [{ id: 'one', label: 'speaker_1' }],
+        turns: [{ speakerClusterId: 'one', stale: false, transcriptSegmentIds: [] }]
+      }
     })
     await act(async () => finish())
     expect(getReviewBundle).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('1 speaker detected')).toBeInTheDocument()
     expect(screen.queryByTestId('speaker-panel-empty-state')).toBeNull()
   })
 
@@ -181,6 +187,8 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await act(async () => jest.advanceTimersByTimeAsync(2000))
       expect(getCurrent).toHaveBeenCalledWith('run-1')
       expect(getReviewBundle).toHaveBeenCalledTimes(1)
+      const audio = document.querySelector('audio')!
+      audio.currentTime = 14
       const done = { ...run, status: 'COMPLETE' }
       getCurrent.mockResolvedValue({ success: true, data: done })
       getReviewBundle.mockResolvedValue({
@@ -193,6 +201,10 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       })
       await act(async () => jest.advanceTimersByTimeAsync(2000))
       await act(async () => jest.advanceTimersByTimeAsync(5000))
+      expect(screen.getByText('No speakers identified.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Detect speakers' })).toBeEnabled()
+      expect(document.querySelector('audio')).toBe(audio)
+      expect(audio.currentTime).toBe(14)
       expect(getCurrent).toHaveBeenCalledTimes(2)
       expect(getReviewBundle).toHaveBeenCalledTimes(2)
       expect(screen.getByTestId('transcribe-recording-button')).toBeEnabled()

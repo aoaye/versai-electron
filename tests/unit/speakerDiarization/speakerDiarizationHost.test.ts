@@ -1,3 +1,4 @@
+import { listTurnsForRun } from '../../../src/db/repositories/diarizationRepository'
 /**
  * VRS-276 — speakerDiarizationHost: retention gate, missing recording, live
  * yield, cancel, reviewer preserve/stale, provenance analysis run pins.
@@ -192,12 +193,20 @@ describe('speakerDiarizationHost (VRS-276)', () => {
       adapter: {
         profileId: 'manual_baseline',
         run: async (input) => {
-          if (input.transcriptSegments.length) throw new Error('unexpected transcript')
+          expect(input.transcriptSegments).toEqual([
+            expect.objectContaining({
+              id: expect.any(String),
+              startServiceUs: 0,
+              endServiceUs: 1000000,
+              text: ''
+            })
+          ])
           return manualBaselineAdapter.run(input)
         }
       }
     })
     expect(result.status).toBe('ok')
+    expect((await listTurnsForRun(result.run!.id))[0].transcriptSegmentIds).toHaveLength(1)
   })
 
   it('runs with manual_baseline, pins provenance, and produces a CURRENT diarization run', async () => {

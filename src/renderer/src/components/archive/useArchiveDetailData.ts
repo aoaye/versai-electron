@@ -39,7 +39,7 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'start':
       return {
-        data: null,
+        data: state.loadedRunId === action.runId ? state.data : null,
         loading: true,
         error: null,
         loadedRunId: action.runId,

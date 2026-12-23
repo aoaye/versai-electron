@@ -32,10 +32,11 @@ jest.mock('../../src/main/store', () => ({
   updateAppSettings: jest.fn()
 }))
 
+const mockSender = { id: 1, mainFrame: {} }
 jest.mock('../../src/main/windowManager', () => ({
   getMainWindow: () => ({
     isDestroyed: () => false,
-    webContents: { id: 1 }
+    webContents: mockSender
   })
 }))
 
@@ -71,6 +72,29 @@ jest.mock('../../src/main/entitlements/entitlementService', () => {
 describe('IPC Handlers Registration', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+  })
+
+  it('restricts speaker consent to a boolean from the operator frame', async () => {
+    registerIpcHandlers()
+    const handle = (ipcMain.handle as jest.Mock).mock.calls.find(
+      ([key]) => key === 'settings:update'
+    )![1]
+    const event = { sender: mockSender, senderFrame: mockSender.mainFrame }
+    const { updateAppSettings } = await import('../../src/main/store')
+    expect(
+      await handle({ ...event, senderFrame: {} }, { speakerDetectionEnabled: true })
+    ).toMatchObject({ success: false })
+    expect(await handle(event, { speakerDetectionEnabled: 'yes' })).toMatchObject({
+      success: false
+    })
+    expect(await handle(event, { clearKeys: ['speakerDetectionEnabled'] })).toMatchObject({
+      success: false
+    })
+    expect(updateAppSettings).not.toHaveBeenCalled()
+    for (const speakerDetectionEnabled of [true, false]) {
+      expect(await handle(event, { speakerDetectionEnabled })).toMatchObject({ success: true })
+      expect(updateAppSettings).toHaveBeenLastCalledWith({ speakerDetectionEnabled })
+    }
   })
 
   it('should register all expected handlers', () => {

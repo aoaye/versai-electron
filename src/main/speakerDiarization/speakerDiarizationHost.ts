@@ -71,7 +71,7 @@ import {
   createSherpaSpeakerDiarizationAdapter
 } from './sherpaSpeakerDiarizationAdapter'
 import { extractActiveSongSpans, type WorshipTimeSpan } from './worshipSpanGuard'
-import type { TranscriptSegment } from '../../shared/serviceTranscript'
+import type { SegmentTiming } from '../../db/repositories/transcriptRepository'
 export { closeOpenDiarizationRunsForInterruptedRuns } from '../../db/repositories/diarizationRepository'
 
 const YIELD_MAX_WAIT_MS = 30_000
@@ -154,7 +154,7 @@ async function waitUntilQuiet(controller: RunController): Promise<void> {
   controller.paused = false
 }
 
-function tipTranscriptSegments(segments: readonly TranscriptSegment[]): TranscriptSegment[] {
+function tipTranscriptSegments(segments: readonly SegmentTiming[]): SegmentTiming[] {
   const superseded = new Set<string>()
   for (const segment of segments) {
     if (segment.supersedesSegmentId) superseded.add(segment.supersedesSegmentId)
@@ -163,12 +163,12 @@ function tipTranscriptSegments(segments: readonly TranscriptSegment[]): Transcri
 }
 
 function toAdapterSegments(
-  segments: readonly TranscriptSegment[]
+  segments: readonly SegmentTiming[]
 ): DiarizationTranscriptSegmentInput[] {
   return segments.map((s) => ({
     id: s.id,
     sequence: s.sequence,
-    text: s.text,
+    text: '',
     contentHash: s.contentHash,
     startServiceUs: s.startServiceUs,
     endServiceUs: s.endServiceUs
@@ -177,7 +177,7 @@ function toAdapterSegments(
 
 function computeSourceHashes(
   recording: ServiceRecordingMetadata,
-  segments: readonly TranscriptSegment[]
+  segments: readonly SegmentTiming[]
 ): Record<string, string> {
   const segmentIds = segments
     .map((s) => `${s.sequence}:${s.contentHash}`)
@@ -200,7 +200,7 @@ function computeSourceHashes(
  */
 function partitionReviewerTurns(
   reviewerTurns: readonly SpeakerTurn[],
-  segments: readonly TranscriptSegment[]
+  segments: readonly SegmentTiming[]
 ): { preserve: SpeakerTurn[]; stale: SpeakerTurn[] } {
   const hashById = new Map<string, string>()
   for (const seg of segments) hashById.set(seg.id, seg.contentHash)
@@ -233,10 +233,10 @@ export interface DiarizationRunOutcome {
   summary?: DiarizationRunSummary
 }
 
-async function loadTipTranscriptSegments(serviceRunId: string): Promise<TranscriptSegment[]> {
+async function loadTipTranscriptSegments(serviceRunId: string): Promise<SegmentTiming[]> {
   const session = await transcriptRepository.getSessionForRun(serviceRunId)
   if (session?.retentionMode !== 'SAVE_LOCAL') return []
-  const segments = await transcriptRepository.listSegments(session.id)
+  const segments = transcriptRepository.listSavedSegmentTimings(session.id)
   return tipTranscriptSegments(segments)
 }
 
@@ -317,7 +317,9 @@ async function runDiarizationOnce(
 
   try {
     const segments =
-      getEffectiveTranscriptRetentionMode(serviceRunId) === 'SAVE_LOCAL'
+      // A manual Review request may follow explicit offline transcription.
+      // Use only saved timestamps and IDs, even if live retention is now off.
+      options.regenerate || getEffectiveTranscriptRetentionMode(serviceRunId) === 'SAVE_LOCAL'
         ? await loadTipTranscriptSegments(serviceRunId)
         : []
     const sourceHashes = computeSourceHashes(recording, segments)

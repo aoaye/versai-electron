@@ -200,7 +200,7 @@ function evaluateRealModel(
   if (adapterFabricatedPass) {
     decision = 'BLOCKED'
     evidence.push(
-      'real_model_shipped must not PASS — no real diarization model is present in the app'
+      'real_model_shipped must not PASS — synthetic fixtures cannot qualify the optional production pack'
     )
   } else if (status !== 'UNAVAILABLE' && status !== 'BLOCKED') {
     decision = 'BLOCKED'
@@ -333,7 +333,9 @@ export function evaluateDiarizationGates(options: {
         (r) => r.profileId === row.capability && (r.status === 'ok' || r.status === 'PASS')
       )
       if (fabricated) {
-        exitReasons.push('real_model_shipped adapter must remain UNAVAILABLE — no model shipped')
+        exitReasons.push(
+          'real_model_shipped adapter must remain UNAVAILABLE — no field qualification in this harness'
+        )
       }
     }
   }

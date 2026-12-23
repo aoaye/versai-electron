@@ -27,7 +27,7 @@ it('rejects same-size corruption, repairs only with verified data and shares con
       }
     ]
     const download = jest.fn(async (_url: string, dest: string) => writeFile(dest, 'abc'))
-    const install = () => installModelFiles(dir, files, download, true)
+    const install = (): Promise<void> => installModelFiles(dir, files, download, true)
     const first = install()
     expect(packProgress(dir)).toBe(0)
     await Promise.all([first, install()])

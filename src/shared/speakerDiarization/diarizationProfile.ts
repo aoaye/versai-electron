@@ -170,8 +170,8 @@ export const SELECTED_DIARIZATION_PROFILE: DiarizationSelectedProfile = {
       rationale:
         'Optional local Reverb and CAMPPlus models are available. Representative service accuracy has yet to be qualified.',
       runtimePins: {
-        engine: 'no model shipped',
-        licence: 'n/a',
+        engine: 'Optional Reverb v1 and CAMPPlus via sherpa-onnx',
+        licence: 'Separate upstream model terms. Distribution review pending.',
         packagingRisk: 'downloaded_model'
       }
     }
