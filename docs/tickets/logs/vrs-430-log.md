@@ -15,3 +15,15 @@ Extended the production parser and pre-fusion cleanup, reused the existing stabi
 Two fresh reviewers including security at bca76cbc. UX, correctness, performance, edge cases, testing and architecture required changes. Consistency passed. Typecheck and lint passed (four existing warnings), 3,620 tests passed and one skipped. Production probes found that a previous verse marker could eclipse the latest chapter, spoken ordinals were missed and unpunctuated preceding speech could exceed the IPC limit. Adjacent chapter starts could fuse into the preceding explicit verse. Queued utility hypotheses could arrive during worship pause.
 
 Bound the prefix before segmentation, retain the last book and chapter including spoken ordinals, isolate inferred candidates during expansion and guard paused hypothesis delivery. Added regressions to assembler, retrieval and IPC tests.
+
+## Implementation Review 3 — PASS
+
+Both fresh reviewers including security passed all dimensions at dd7e1e81. UX and correctness PASS (liveSuggestionStore.ts 241–296, 980–1012 and retrievalEngine.ts 414–441, 503–518, 602–620). Edge cases PASS (useLiveSuggestions.ts 21–52, transcriptionHost.ts 147–154 and 264–267). Performance PASS (one timer, bounded prefix at utteranceAssembler.ts 336–344). Architecture and consistency PASS (retrievalProfile.ts 64, unchanged preload privileges, shared book names, existing promotion). Testing PASS. Typecheck and lint exited zero with four unrelated warnings. Jest passed 3,626 tests in 556 suites, one skipped.
+
+Regression evidence includes “holds Psalm 23 until the original deadline across partial and final, then uses normal Recent expiry”, “anchors split %s and cancels before a slow verse response”, “supersedes Romans 8 with Ephesians 6:10 after a second”, “drops the pending chapter on %s and does not replay the stopped snapshot” and “marks only inferred live chapter starts with the installed alias parser”.
+
+## Completion summary
+
+A single pending deadline defers inferred verse one for three seconds before normal hydration and promotion. Explicit verses stay immediate. Recent receives promoted cards on displacement or hold expiry. The test inputs use simulated transcript events. No physical microphone test was run.
+
+Follow up on spoken continuations above fifty (Psalm 119 followed by “verse sixty”), and assess retaining pinned history on transient ASR reconnects.
