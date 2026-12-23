@@ -13,28 +13,40 @@ function sectionLines(content: string): string[] {
   return content.split('\n')
 }
 
-function lineRangeForText(
-  content: string,
-  text: string,
-  searchFrom = 0
-): { lineStart: number; lineEnd: number } | null {
-  const lines = sectionLines(content)
-  const chunkLines = text.split('\n')
-  if (chunkLines.length === 0) return null
-
-  for (let start = searchFrom; start <= lines.length - chunkLines.length; start += 1) {
-    let matched = true
-    for (let i = 0; i < chunkLines.length; i += 1) {
-      if ((lines[start + i] ?? '').trim() !== (chunkLines[i] ?? '').trim()) {
-        matched = false
-        break
-      }
-    }
-    if (matched) {
-      return { lineStart: start, lineEnd: start + chunkLines.length - 1 }
+/**
+ * Match a complete sequence of pages to source line spans. A page may end
+ * mid-word or mid-line. Whitespace runs may vary. Only page edges can divide a word.
+ */
+export function alignLyricPages(lines: string[], pages: string[]): SectionSlideChunk[] | null {
+  const source = lines.join('\n')
+  let cursor = 0
+  let line = 0
+  const result: SectionSlideChunk[] = []
+  function skipWhitespace(): void {
+    while (cursor < source.length && /\s/u.test(source[cursor])) {
+      if (source[cursor] === '\n') line++
+      cursor++
     }
   }
-  return null
+  for (const page of pages) {
+    const text = page.trim()
+    if (!text) return null
+    skipWhitespace()
+    const lineStart = line
+    const words = text.split(/\s+/u)
+    for (const [index, word] of words.entries()) {
+      if (index > 0) {
+        const start = cursor
+        skipWhitespace()
+        if (start === cursor) return null
+      }
+      if (!source.startsWith(word, cursor)) return null
+      cursor += word.length
+    }
+    result.push({ text: page, lineStart, lineEnd: line })
+  }
+  skipWhitespace()
+  return cursor === source.length ? result : null
 }
 
 function stanzaChunks(content: string): SectionSlideChunk[] {
@@ -85,19 +97,7 @@ export function splitSectionIntoSlideChunks(
       .map((doc) => documentPlainText(doc).trim())
       .filter(Boolean)
 
-    let cursor = 0
-    return texts.map((text) => {
-      const range = lineRangeForText(content, text, cursor)
-      if (range) {
-        cursor = range.lineEnd + 1
-        return { text, ...range }
-      }
-      const chunkLineCount = text.split('\n').length
-      const lineStart = cursor
-      const lineEnd = Math.min(cursor + chunkLineCount - 1, contentLines.length - 1)
-      cursor = lineEnd + 1
-      return { text, lineStart, lineEnd }
-    })
+    return alignLyricPages(contentLines, texts) ?? stanzaChunks(content)
   }
 
   if (!section.label) {

@@ -1,3 +1,5 @@
+import { createBlankDisplayTemplate } from '../../../src/shared/displayTemplates/library'
+import { lyricsToSlidesWithDisplayFitAndTracking } from '../../../src/renderer/src/utils/lyricsSlidesWithDisplayFit'
 import { createLexicalEvidenceMatcher } from '../../../src/shared/lyricTracking/evidence'
 import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking'
 import {
@@ -219,6 +221,45 @@ describe('lyricTrackingCoordinator (VRS-167)', () => {
     coordinator.ingestTranscript(transcript('How sweet the sound', 'how sweet the sound', false))
     expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
   })
+
+  it.each([
+    [{ maxWords: 2 }, 'One Two Three Four', ['One Two', 'Three Four', 'Five Six']],
+    [{ maxCharacters: 6 }, 'One Two Three Four', ['One', 'Two', 'Three', 'Four', 'Five', 'Six']],
+    [{ linesPerSlide: 2 }, 'One\nTwo  \nOne\nTwo', ['One\nTwo', 'One\nTwo', 'Five Six']],
+    [{ maxWords: 2 }, 'One Two Three\nFour', ['One Two', 'Three\nFour', 'Five Six']]
+  ] as const)(
+    'maps every projected page and anchor with %j and %s',
+    async (splitRules, verse, expected) => {
+      const lyrics = '[verse]\n' + verse + '\n[chorus]\nFive Six'
+      const template = createBlankDisplayTemplate('manual-test')
+      template.splitRules = splitRules
+      const { slides, document: preview } = await lyricsToSlidesWithDisplayFitAndTracking(
+        lyrics,
+        'song:a',
+        { songId: 'a', templates: [template], assignments: { defaults: { song: template.id } } }
+      )
+      expect(slides.map((s) => s.text)).toEqual(expected)
+      for (const slide of slides) {
+        const session = createLyricTrackingCoordinator().bindLiveSong({
+          serviceRunId: 'run',
+          itemId: 'song:a',
+          songId: 'a',
+          lyrics,
+          slides,
+          initialSlideId: slide.id
+        })
+        const doc = session.document!
+        expect(session.tracker?.slideId).toBe(slide.id)
+        for (const deck of [preview, doc]) {
+          const content = deck.slidesById[slide.id].lineIds
+            .map((id) => deck.linesById[id].displayText)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+          expect(content).toContain(slide.text.replace(/\s+/g, ' '))
+        }
+      }
+    }
+  )
 
   it('anchors the final custom split after a repeated lyric without shifting the chorus', () => {
     const lyrics = '[verse]\nOne\nTwo\nOne\nTwo\n[chorus]\nFive\nSix'

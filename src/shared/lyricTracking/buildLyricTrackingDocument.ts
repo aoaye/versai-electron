@@ -1,3 +1,4 @@
+import { alignLyricPages } from './sectionSlideChunks'
 import type { ProjectSlide } from '../types'
 import type {
   BuildLyricTrackingDocumentInput,
@@ -50,27 +51,26 @@ function matchOrderedDeck(
   slides: ProjectSlide[]
 ): LyricTrackingSlide[] | null {
   const lines = structure.linesById
-  const ids = logical.flatMap((map) => map.lineIds).filter((id) => lines[id]?.displayText.trim())
-  const mapped: LyricTrackingSlide[] = []
-  let index = 0
-  for (const slide of slides) {
-    const start = index
-    for (const text of (slide.text ?? '').split(/\r?\n/)) {
-      if (!text.trim()) continue
-      if (lines[ids[index]]?.displayText !== text) return null
-      index++
-    }
-    if (index === start) return null
-    mapped.push({
+  // The same source line can span multiple adjacent logical pages.
+  const ids = logical
+    .flatMap((map) => map.lineIds)
+    .filter((id, i, all) => id !== all[i - 1] && lines[id]?.displayText.trim())
+  const ranges = alignLyricPages(
+    ids.map((id) => lines[id].displayText),
+    slides.map((slide) => slide.text ?? '')
+  )
+  if (!ranges) return null
+  return slides.map((slide, i) => {
+    const { lineStart, lineEnd } = ranges[i]
+    return {
       slideId: slide.id,
       sourceSlideId: slide.sourceSlideId,
-      occurrenceId: lines[ids[start]].occurrenceId,
-      lineIds: ids.slice(start, index),
+      occurrenceId: lines[ids[lineStart]].occurrenceId,
+      lineIds: ids.slice(lineStart, lineEnd + 1),
       pageIndex: slide.pageIndex,
       pageCount: slide.pageCount
-    })
-  }
-  return index === ids.length ? mapped : null
+    }
+  })
 }
 
 function mapFinalSlides(
