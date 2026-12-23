@@ -47,3 +47,7 @@ Both independent reviewers at 6664762c reproduced missing or swapped performance
 ## Implementation review 11 — CHANGES_REQUIRED
 
 Both independent reviewers at 5ae3cc5d identified incorrect cue assignments after edited verses with a common refrain were reordered. Typecheck, lint, build, 93 focused tests and 3,721 unit tests passed (one skipped). The X11 caption test timed out at 30 seconds, both paste routes passed. Remove positional guesses for unrelated sections. Match on distinguishing lines and request confirmation on ambiguous settings. Correct and test cue-only cancellation guidance. Repeat all desktop workflows without increasing the timeout.
+
+## Implementation review 12 — CHANGES_REQUIRED
+
+Security passed at 5f407a54. UX identified that reordered verses could exchange slide breaks and a shared refrain could attach an unrelated cue. Changing the number of identical sections also made an occurrence-specific cue ambiguous. Build, typecheck, lint, 95 focused tests, 6 repeated desktop workflows and 3,723 active unit tests passed (one skipped). Require preserved occurrence order before reusing page groups, check line uniqueness against all source definitions and prompt for ambiguous repeat changes.

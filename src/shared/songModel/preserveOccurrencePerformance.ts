@@ -121,7 +121,7 @@ export function matchOccurrences(
       runs.set(source.definitionId, run)
     }
     const byLine = new Map<string, Set<string>>()
-    for (const id of runs.keys()) {
+    for (const id of new Set(sources.map((o) => o.definitionId))) {
       for (const line of lines.get(id) ?? []) {
         const ids = byLine.get(line) ?? new Set<string>()
         byLine.set(line, ids.add(id))
@@ -143,7 +143,8 @@ export function matchOccurrences(
       related.set(id, rows)
     }
     for (const [id, rows] of related) {
-      const run = runs.get(id)!
+      const run = runs.get(id)
+      if (!run) continue
       if (run.length === rows.length) rows.forEach((row, i) => assign(row, run[i]))
     }
     // No positional fallback for unrelated replacements. An unmatched
@@ -185,7 +186,34 @@ export function preserveOccurrencePerformance(
   arrangementId: string | undefined
 ): void {
   if (!arrangementId || !current.occurrences.some((item) => item.performance)) return
-  for (const [target, source] of matchOccurrences(current, next, arrangementId)) {
-    if (source.performance) target.performance = { ...source.performance }
+  const matched = matchOccurrences(current, next, arrangementId)
+  const originalCount = new Map<string, number>()
+  const mappedCount = new Map<string, number>()
+  const linked = new Map<string, Set<string>>()
+  for (const source of current.occurrences) {
+    if (source.arrangementId !== arrangementId) continue
+    originalCount.set(source.definitionId, (originalCount.get(source.definitionId) ?? 0) + 1)
+  }
+  for (const [target, source] of matched) {
+    mappedCount.set(source.definitionId, (mappedCount.get(source.definitionId) ?? 0) + 1)
+    const ids = linked.get(source.definitionId) ?? new Set<string>()
+    linked.set(source.definitionId, ids.add(target.definitionId))
+  }
+  for (const [target, source] of matched) {
+    if (!source.performance) continue
+    // A changed repeat count makes an occurrence-only cue ambiguous. Leave
+    // it unmatched so the bulk editor asks before removing that annotation.
+    const id = source.definitionId
+    if (originalCount.get(id) !== mappedCount.get(id)) continue
+    if (
+      next.occurrences.some(
+        (o) =>
+          o.arrangementId === arrangementId &&
+          !matched.has(o) &&
+          linked.get(id)?.has(o.definitionId)
+      )
+    )
+      continue
+    target.performance = { ...source.performance }
   }
 }

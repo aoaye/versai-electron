@@ -1,3 +1,4 @@
+import { matchOccurrences } from './preserveOccurrencePerformance'
 import { reflowReviewedLyrics } from './reflowReviewedLyrics'
 import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { buildSourceDocumentFromStructure } from './buildSourceDocumentFromEditor'
@@ -217,9 +218,18 @@ export function attachLyricPages(
   // A wording-only edit must retain reviewed slide breaks, including breaks
   // which are not represented in projectedLyrics. Structural edits repaginate.
   if (previous?.projectionSlideGroups?.length) {
+    const arrangement = previous.arrangements.find((a) => a.isDefault) ?? previous.arrangements[0]
+    const matches = arrangement ? matchOccurrences(previous, structure, arrangement.id) : undefined
+    const order = arrangement?.orderedOccurrenceIds
+    const sameOrder =
+      order &&
+      matches?.size === order.length &&
+      structure.occurrences.length === order.length &&
+      structure.occurrences.every((occ, i) => matches.get(occ)?.id === order[i])
     const original = buildSourceDocumentFromStructure(previous).atoms
     const oldIds = previous.projectionSlideGroups.flatMap((group) => group.sourceSpanIds)
     if (
+      sameOrder &&
       original.length === atoms.length &&
       oldIds.length === atoms.length &&
       original.every(

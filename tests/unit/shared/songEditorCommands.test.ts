@@ -945,3 +945,48 @@ it('uses distinct lines to match edited verses with a common refrain after reord
   expect(ambiguous.conflicts[0].kind).toBe('performance_conflict')
   expect(ambiguous.doc.structure).toEqual(doc.structure)
 })
+
+it('repaginates moved verses instead of exchanging their reviewed breaks', () => {
+  const doc = emptySongEditorDocument({ songId: 'fresh' })
+  doc.structure = structureWithReviewedPages(
+    doc.structure,
+    [['A'], ['B', 'C', 'D'], ['E', 'F', 'G'], ['H']],
+    true,
+    { text: 'Verse 1\nA\nB\nC\nD\nVerse 2\nE\nF\nG\nH', marker: '' }
+  )
+  const next = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    preferredLines: 2,
+    lyrics: 'Verse 1\nE\nF\nG\nH\nVerse 2\nA\nB\nC\nD'
+  }).doc
+  expect(editorLyricPageText(next.structure)).toBe('E\nF\n\nG\nH\n\nA\nB\n\nC\nD')
+})
+
+it('blocks moving an occurrence-only cue when identical choruses are added or removed', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nChorus\nLight\nVerse 2\nSouth\nChorus\nLight'
+  }).doc
+  doc.structure.occurrences[1].performance = { cue: 'First only' }
+  for (const lyrics of [
+    'Verse 1\nNorth\nVerse 2\nSouth\nChorus\nLight',
+    'Chorus\nLight\n' + doc.projectedLyrics
+  ]) {
+    const result = applySongEditorCommand(doc, { type: 'apply_bulk_lyrics', lyrics })
+    expect(result.conflicts[0].kind).toBe('performance_conflict')
+    expect(result.doc.structure).toEqual(doc.structure)
+  }
+})
+
+it('does not use a shared refrain as evidence after another verse is matched', () => {
+  const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nNorth\nLight\nVerse 2\nSouth\nLight'
+  }).doc
+  doc.structure.occurrences[0].performance = { cue: 'North only' }
+  const result = applySongEditorCommand(doc, {
+    type: 'apply_bulk_lyrics',
+    lyrics: 'Verse 1\nSouth\nLight\nVerse 2\nEast\nLight'
+  })
+  expect(result.conflicts[0].kind).toBe('performance_conflict')
+})
