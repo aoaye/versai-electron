@@ -1,3 +1,4 @@
+import { MediaHeaderHost } from '../../workspace/MediaHeader'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -392,6 +393,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   } = useSlideStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { toast, updateToast } = useToast()
+  const mediaHost = React.useContext(MediaHeaderHost)
   const mediaGridScope = useKeyboardScope('media-grid', MEDIA_GRID_SCOPE_HANDLERS)
 
   // Drag and drop state
@@ -1155,6 +1157,38 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     activeCategory === 'images' ||
     activeCategory === 'audio'
 
+  const fileActions = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size={mediaHost ? 'xs' : 'sm'}
+        onClick={() => setModalState({ type: 'createFolder', value: '' })}
+        className={mediaHost ? 'size-7 p-0' : 'h-7 px-xs gap-1 text-[11px] text-text-secondary'}
+        title="New Folder"
+        aria-label="New Folder"
+      >
+        <FolderPlus size={12} />
+        {!mediaHost && <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size={mediaHost ? 'xs' : 'sm'}
+        onClick={handleImportTrigger}
+        className={
+          mediaHost
+            ? 'size-7 p-0 text-action-primary'
+            : 'h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary bg-action-primary/10 hover:bg-action-primary/15'
+        }
+        title="Import File"
+        aria-label="Import File"
+      >
+        <UploadSimple size={12} weight="bold" />
+        {!mediaHost && <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>}
+      </Button>
+    </>
+  )
   const TABS: {
     id: 'recent' | 'loops' | 'videos' | 'images' | 'audio' | 'themes' | 'slides'
     label: string
@@ -1233,7 +1267,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       {/* Bar 1: Categories tab bar (left) + folder/import & Audio Channels actions (right) */}
       <div className="px-sm border-b border-border-subtle bg-background-elevated flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs py-0.5 shrink-0">
-        <div className="flex basis-full flex-wrap items-center gap-1 min-w-0 @[650px]:basis-auto @[650px]:flex-1">
+        <div
+          role="group"
+          aria-label="Media categories"
+          className="flex items-center flex-nowrap gap-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-thin"
+        >
           {TABS.map(({ id, label, Icon }) => (
             <Button
               key={id}
@@ -1251,16 +1289,22 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               }`}
             >
               <Icon
-                className="@[650px]:@max-[800px]:hidden"
+                className="@[500px]:@max-[650px]:hidden"
                 size={13}
                 weight={activeCategory === id ? 'fill' : 'regular'}
               />
-              <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
+              <span
+                className={
+                  activeCategory === id ? 'hidden @[340px]:inline' : 'hidden @[500px]:inline'
+                }
+              >
+                {label}
+              </span>
             </Button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2xs flex-wrap min-w-0">
+        <div className="flex items-center gap-2xs flex-wrap min-w-0 empty:hidden [&:has(>button:only-child:disabled)]:hidden">
           {isMediaCategory && (
             <>
               {breadcrumbs.length > 1 && (
@@ -1318,30 +1362,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                   </span>
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setModalState({ type: 'createFolder', value: '' })}
-                className="h-7 px-xs gap-1 text-[11px] text-text-secondary"
-                title="Create new folder"
-                aria-label="New Folder"
-              >
-                <FolderPlus size={12} />
-                <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleImportTrigger}
-                className="h-7 px-xs gap-1 text-[11px] font-semibold text-action-primary bg-action-primary/10 hover:bg-action-primary/15"
-                title="Import media file"
-                aria-label="Import File"
-              >
-                <UploadSimple size={12} weight="bold" />
-                <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>
-              </Button>
+              {mediaHost ? createPortal(fileActions, mediaHost) : fileActions}
             </>
           )}
 
@@ -1479,6 +1500,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           <DisplayTemplateGallery />
         ) : activeCategory === 'slides' ? (
           <QuickAccessStrip
+            toggleHost={mediaHost}
             section="slides"
             pinned={favoriteSlides.map((d) => ({ id: d.id, title: d.title }))}
             recent={recentDecks.map((d) => ({ id: d.id, title: d.title }))}
@@ -1497,6 +1519,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           />
         ) : (
           <QuickAccessStrip
+            toggleHost={mediaHost}
             section="media"
             pinned={favoriteMedia.map((m) => ({ id: m.id, title: m.title }))}
             recent={recentUsed.map((m) => ({ id: m.id, title: m.title }))}
@@ -1773,8 +1796,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               {folders.length === 0 &&
                 mediaList.length === 0 &&
                 (activeCategory !== 'loops' || currentFolderId !== null) && (
-                  <div className="text-[10px] text-text-muted font-mono w-full text-center">
-                    This folder is empty. Click Import to add files.
+                  <div className="w-full py-md text-center text-xs text-text-secondary">
+                    <p>This folder is empty.</p>
+                    <p className="mt-1">
+                      Drop files here or choose{' '}
+                      <UploadSimple aria-hidden="true" className="inline" size={14} /> Import File.
+                    </p>
                   </div>
                 )}
             </>

@@ -67,6 +67,28 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await expect(media).toBeHidden()
         await page.getByRole('button', { name: 'Show Media', exact: true }).click()
         await expect(media).toBeVisible()
+        const categories = media.getByRole('group', { name: 'Media categories' })
+        const actions = page.getByTestId('media-actions')
+        await categories.getByRole('button', { name: 'Videos' }).click()
+        await expect(actions.getByRole('button', { name: 'Import File' })).toBeVisible()
+        await expect(actions.getByRole('button', { name: 'New Folder' })).toBeVisible()
+        await expect(categories.getByRole('button')).toHaveCount(7)
+        expect(
+          await categories
+            .getByRole('button')
+            .evaluateAll((nodes) => new Set(nodes.map((n) => n.getBoundingClientRect().top)).size)
+        ).toBe(1)
+        await page.screenshot({ path: test.info().outputPath('media-pane.png') })
+        await actions.getByRole('button', { name: 'New Folder' }).press('Space')
+        await expect(page.getByPlaceholder('Folder Name')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(page.getByPlaceholder('Folder Name')).toBeHidden()
+        await categories.getByRole('button', { name: 'Themes' }).click()
+        await expect(actions.getByRole('button')).toHaveCount(0)
+        await categories.getByRole('button', { name: 'Audio' }).click()
+        await expect(actions.getByRole('button', { name: 'Import File' })).toHaveCount(1)
+        await page.locator('.versai-dockview-tab[data-panel-id="editor-viewer"]').first().click()
+        await expect(actions).toHaveCount(0)
         await assertNoHorizontalOverflow(page)
 
         if (size.width === MAIN_WINDOW_MIN_WIDTH) {

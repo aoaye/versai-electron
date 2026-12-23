@@ -1,0 +1,7 @@
+# VRS-438
+
+## Design Review
+
+design438 approved one cohesive change. Scope the active Media Browser header to its workspace. Reuse the existing handlers and portal the file actions and Quick Access toggle only, keeping chips in the pane and standalone controls in place. Preserve category restrictions, empty groups, separate slide preferences, recovery, breadcrumbs and audio channels. Use React context and a callback ref instead of a second document observer to handle replacement and popouts. Leave the transcript listener separate. Check keyboard activation, one-row tabs, cleanup, panel switching, standalone behavior, typecheck, lint, unit suite, build, desktop workflows and two fresh independent reviews.
+
+Prior ticket VRS-447 passed final review by security447c and ux447c at a3dd8488. All eight PR checks passed including four native reports in 51337799924. Merged as d766ad9c.
