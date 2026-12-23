@@ -195,6 +195,7 @@ export class TranscriptStabilizer {
       }
 
       let rawCommitted = this.rawCommitted
+      const drained = this.utteranceQueue[0]?.readyFinal
       while (this.utteranceQueue[0]?.readyFinal) {
         const head = this.utteranceQueue.shift()!
         this.utteranceById.delete(head.id)
@@ -204,7 +205,7 @@ export class TranscriptStabilizer {
       }
 
       const head = this.utteranceQueue[0]
-      if (head && head.provisional === undefined) {
+      if (head && (drained || head.provisional === undefined)) {
         const res = this.policy.ingest(head.text, 'partial', head.id)
         if (!res.skip) {
           rawCommitted = capitalizeEnglish(res.committedText)

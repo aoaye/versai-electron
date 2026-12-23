@@ -115,7 +115,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance'] as const) {
             .click()
           const live = page.getByTestId('live-monitor-box')
           await expect(live).toContainText('Wherefore')
-          await page.waitForTimeout(1200)
+          await page.waitForTimeout(2100)
           await app.evaluate(({ BrowserWindow }, committedText) => {
             BrowserWindow.getAllWindows()
               .find((w) => w.webContents.getURL().includes('index.html'))!

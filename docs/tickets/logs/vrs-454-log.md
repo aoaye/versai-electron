@@ -14,3 +14,7 @@ review454c reproduced duplicate provisional speech from a revised utterance in L
 ## Supplemental design
 
 design454extra recommends passing tracked utterance identity through TranscriptStabilizer into the internal LocalAgreement2 policy, keeping anonymous windows unchanged and avoiding duplicate queued heads. No IPC change. All stabilizer consumers (display, lyrics, phase and persistence) share this path. Keep a bounded previous speech window through dwell and load in the single follow-along hook, require new opening or continuation words in the tracker. Exercise real policy revisions through blackout, queue, expiry, commentary, failed retry and genuine rereading. Repeat all gates including two live reviewers. First serial run finished with 3844 passed, one skipped.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+review454d and safety454d found a delayed earlier final dropped the agreed part of a pending head. It could also move blocked speech past the absolute offset. Simultaneous corrections on both ends also revived the same opening. Replace suffix freshness with counts of the matched opening and continuation across bounded snapshots, replay a displaced pending head and cover both orders with production hypotheses. Architecture, performance and consistency passed. Types, lint, build and 133 focused tests passed. X11 pre-stage stayed on 13 in one run, 5/6 passed. Full Jest pending at verdict. User explicitly approved extra rounds for this queue.

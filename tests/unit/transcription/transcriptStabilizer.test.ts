@@ -294,3 +294,30 @@ it('does not repeat an agreed prefix when a second utterance queues or a first w
   expect(emit('', 'b', 2, 'final').committedText).toBe('Now put on the armour')
   expect(emit('another reading', 'c', 1).provisionalTail).toBe('another reading')
 })
+
+it('restores the full pending utterance after inserting an earlier final', () => {
+  const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+  const later = {
+    utteranceId: 'b',
+    windowStartMs: 5000,
+    hypothesisContract: 'cumulative-utterance' as const
+  }
+  stabilizer.ingest(hypothesis('put on', 'partial', { ...later, revision: 1 }))
+  stabilizer.ingest(hypothesis('put on the armour', 'partial', { ...later, revision: 2 }))
+  const inserted = stabilizer.ingest(
+    hypothesis('be strong', 'final', {
+      utteranceId: 'a',
+      windowStartMs: 0,
+      revision: 1,
+      hypothesisContract: 'cumulative-utterance'
+    })
+  )
+  expect(inserted?.display).toEqual({
+    committedText: 'Be strong',
+    provisionalTail: 'put on the armour'
+  })
+  expect(
+    stabilizer.ingest(hypothesis('put on the armour', 'final', { ...later, revision: 3 }))?.display
+      .committedText
+  ).toBe('Be strong put on the armour')
+})

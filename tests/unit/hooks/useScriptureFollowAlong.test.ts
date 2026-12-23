@@ -506,4 +506,73 @@ describe('useScriptureFollowAlong hook', () => {
       }
     )
   }
+
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it.each(['dwell', 'delayed', 'failure', 'blackout'])(
+      'rejects displaced ' + mode + ' evidence during %s',
+      async (reason) => {
+        let finish!: (value: typeof fetched) => void
+        const fetch = jest.spyOn(navigation, 'fetchNextVerseForSlide').mockResolvedValue(fetched)
+        if (reason === 'delayed')
+          fetch.mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finish = resolve
+              })
+          )
+        if (reason === 'failure')
+          jest
+            .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+            .mockRejectedValueOnce(Error('failed'))
+        const speak = replay(
+          mode,
+          reason === 'dwell' || reason === 'blackout' ? deck.slice(3) : [deck[3]!]
+        )
+        const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+        const common = {
+          backendId: 'test',
+          profileId: 'moonshine-base-unified-2000-v1',
+          hypothesisContract: 'cumulative-utterance',
+          audioTimeMs: 0,
+          wallTimeMs: 0,
+          windowStartMs: 5000,
+          windowEndMs: 6000,
+          hopMs: 1000,
+          utteranceId: 'b'
+        } as const
+        if (reason === 'blackout') act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+        const first = stabilizer.ingest({
+          ...common,
+          text: 'and having done all to stand stand therefore friends',
+          revision: 1,
+          kind: 'partial'
+        })!.display
+        await speak(first.committedText, first.provisionalTail, reason === 'dwell' ? 500 : 3000)
+        if (reason === 'blackout') act(() => useOutputStore.setState({ outputMode: 'live' }))
+        const revised = stabilizer.ingest({
+          ...common,
+          kind: 'final',
+          revision: 2,
+          ...(reason === 'blackout'
+            ? {
+                utteranceId: 'a',
+                windowStartMs: 0,
+                text: 'that ye may be able to withstand in the evil day'
+              }
+            : { text: 'day and done all to stand stand therefore listen church' })
+        })!.display
+        await speak(
+          revised.committedText,
+          revised.provisionalTail,
+          reason === 'dwell' ? 1100 : 3500
+        )
+        if (reason === 'delayed') await act(async () => finish(fetched))
+        expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+        expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+        await speak(revised.committedText + ' ' + revised.provisionalTail + ' ' + readingThrough(3))
+        const state = usePresentationStore.getState()
+        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      }
+    )
+  }
 })

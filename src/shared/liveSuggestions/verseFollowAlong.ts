@@ -140,6 +140,16 @@ function sliceAfterBaseline(committedText: string, baselineText: string): string
   return committedText.slice(shared)
 }
 
+export type VerseSpeechEvidence = { previous: string; current: string; anchor: string }
+
+function occurrences(text: string, phrase: string): number {
+  const words = ' ' + text + ' '
+  const needle = ' ' + phrase + ' '
+  let count = 0
+  for (let i = words.indexOf(needle); i >= 0; i = words.indexOf(needle, i + 1)) count++
+  return count
+}
+
 export class VerseFollowAlongTracker {
   private readonly config: VerseFollowAlongConfig
   private anchor: VerseFollowAlongAnchor | null = null
@@ -198,8 +208,8 @@ export class VerseFollowAlongTracker {
     committedText: string
     provisionalTail: string
     nowMs: number
-    /** Number of new trailing tokens since the last stabilized update. */
-    freshWords?: number
+    /** Full bounded snapshots include speech displaced across a take by late finals. */
+    evidence?: VerseSpeechEvidence
   }): VerseFollowAlongDecision {
     if (!this.anchor || this.currentTokens.length === 0) {
       return { action: 'none', reason: 'no_anchor', tailCoverage: 0, nextOpeningMatches: 0 }
@@ -229,7 +239,7 @@ export class VerseFollowAlongTracker {
     const tailThreshold = isShortVerse ? 1.0 : this.config.tailCoverageThreshold
     let nextOpeningMatches = 0
     const opening = this.nextTokens.slice(0, this.config.nextOpeningWords)
-    const freshFrom = recentTokens.length - (input.freshWords ?? recentTokens.length)
+
     // Score each possible split separately. A later repeat can be the real
     // opening even when the same phrase occurred earlier in the reading.
     for (let split = recentTokens.length - 1; split > 0 && opening.length; split--) {
@@ -242,7 +252,18 @@ export class VerseFollowAlongTracker {
       // previous failed lookup. Genuine continuation may extend past word four.
       let end = split + count
       while (end < recentTokens.length && recentTokens[end] === this.nextTokens[end - split]) end++
-      if (end <= freshFrom) continue
+      if (input.evidence) {
+        const { previous, current, anchor } = input.evidence
+        const phrase = recentTokens.slice(split, end).join(' ')
+        const openingPhrase = recentTokens.slice(split, split + Math.min(2, count)).join(' ')
+        // A correction can shift both ends of a partial, leaving the middle
+        // unchanged. Count the matched phrase, not changed transcript length.
+        if (
+          occurrences(current, phrase) <= occurrences(previous, phrase) ||
+          occurrences(current, openingPhrase) <= occurrences(anchor, openingPhrase)
+        )
+          continue
+      }
       const before = recentTokens.slice(0, split)
       const tailCoverage = tailScore(this.tailTokens, before)
       const completed = tailCoverage >= tailThreshold

@@ -3,6 +3,7 @@ import { extractScripturePassageKey } from '../../../shared/liveSuggestions/pass
 import { getScriptureAutomationSuppression } from '../../../shared/liveSuggestions/scriptureAutomationExecutor'
 import {
   DEFAULT_VERSE_FOLLOW_ALONG_CONFIG,
+  type VerseSpeechEvidence,
   VerseFollowAlongTracker,
   normalizeVerseTokens
 } from '../../../shared/liveSuggestions/verseFollowAlong'
@@ -92,25 +93,6 @@ function speechAfter(committed: string, provisional: string, offset: number): st
   return normalizeVerseTokens(tail.slice(-1200)).slice(-120).join(' ')
 }
 
-// Compare from the end of the prior rolling window. Only words beyond
-// its overlap can confirm a new boundary after a delay.
-function freshSuffix(previous: string, next: string): number {
-  const tokens = next.split(' ')
-  if (!previous) return tokens.length
-  const old = previous.split(' ')
-  let common = 0
-  while (common < tokens.length && old[common] === tokens[common]) common++
-  // The head may have rolled off or been corrected. Locate the old
-  // ending in the new text before treating a shifted prefix as new.
-  if (common < old.length && old.length >= 3) {
-    const ending = old.slice(-3).join(' ')
-    const overlap = (' ' + next + ' ').indexOf(' ' + ending + ' ')
-    if (overlap >= 0)
-      common = Math.max(common, next.slice(0, overlap + ending.length).split(' ').length)
-  }
-  return tokens.length - common
-}
-
 const verseText = (slide: ProjectSlide): string => slide.scripture?.primary.text ?? slide.text ?? ''
 
 /** One subscription while enabled. Each Live take owns its pending fetch and build. */
@@ -118,6 +100,7 @@ export function useScriptureFollowAlong(): void {
   const mode = useSettingsStore((s) => s.scriptureFollowAlongMode)
   const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const position = useRef(0)
+  const recent = useRef('')
 
   useEffect(() => {
     if (!enabled || mode === 'off') return
@@ -128,14 +111,16 @@ export function useScriptureFollowAlong(): void {
     const tracker = new VerseFollowAlongTracker()
     let generation = 0
     let pause = suppression.pauseVersion
-    let receive: (text: string) => void = () => {}
+    let receive: (text: string, evidence: VerseSpeechEvidence) => void = () => {}
 
     let baseline = position.current
+    let anchoredSpeech = recent.current
     let lastSpeech = ''
     let staging = false
     function anchor(): void {
       const ticket = ++generation
       baseline = position.current
+      anchoredSpeech = recent.current
       lastSpeech = ''
       staging = false
       pause = suppression.pauseVersion
@@ -168,8 +153,7 @@ export function useScriptureFollowAlong(): void {
       let loading = false
       let busy = false
       let fetched: FetchedScriptureVerse | null = null
-      let previous = ''
-      let pending: { text: string; at: number; freshWords: number } | undefined
+      let pending: { text: string; at: number; evidence: VerseSpeechEvidence } | undefined
       let retryAfter = 0
       function load(): void {
         if (loading || Date.now() < retryAfter) return
@@ -183,14 +167,14 @@ export function useScriptureFollowAlong(): void {
             fetched = result
             tracker.setNextVerseText(result.verse.text)
             if (pending && pending.text === lastSpeech && Date.now() - pending.at <= 2000)
-              processSpeech(pending.text, pending.at, pending.freshWords)
+              processSpeech(pending.text, pending.at, pending.evidence)
             pending = undefined
           })
       }
-      function processSpeech(text: string, at: number, freshWords: number): void {
+      function processSpeech(text: string, at: number, evidence: VerseSpeechEvidence): void {
         if (!current() || busy) return
         if (!next && !fetched) {
-          pending = { text, at, freshWords }
+          pending = { text, at, evidence }
           load()
           return
         }
@@ -198,7 +182,7 @@ export function useScriptureFollowAlong(): void {
           committedText: text,
           provisionalTail: '',
           nowMs: at,
-          freshWords
+          evidence
         })
         if (decision.tailCoverage >= 0.6)
           useScriptureHistoryStore.getState().recordVerseReadingActivity(at)
@@ -233,11 +217,7 @@ export function useScriptureFollowAlong(): void {
             if (generation === ticket) staging = false
           })
       }
-      receive = (text) => {
-        const freshWords = freshSuffix(previous, text)
-        previous = text
-        processSpeech(text, Date.now(), freshWords)
-      }
+      receive = (text, evidence) => processSpeech(text, Date.now(), evidence)
       if (!next) load()
     }
 
@@ -252,7 +232,7 @@ export function useScriptureFollowAlong(): void {
           (mode === 'pre-stage' &&
             !staging &&
             (s.activeSlideId !== prev.activeSlideId ||
-              s.transientPreviewSlides !== prev.transientPreviewSlides))
+              s.previewSource?.sourceId !== prev.previewSource?.sourceId))
         )
           anchor()
       }),
@@ -282,10 +262,13 @@ export function useScriptureFollowAlong(): void {
         const end = displayPosition({ committedText, provisionalTail })
         const paused = suppression.isHeldOrSnoozed(Date.now())
         if (pause !== suppression.pauseVersion) anchor()
+        const previous = recent.current
+        recent.current = speechAfter(committedText, provisionalTail, 0)
         position.current = end
         if (!end || paused || seeding) {
           seeding = false
           baseline = end
+          anchoredSpeech = recent.current
           lastSpeech = ''
           if (!end) anchor()
           return
@@ -293,7 +276,14 @@ export function useScriptureFollowAlong(): void {
         const text = speechAfter(committedText, provisionalTail, baseline)
         if (lastSpeech === text) return
         lastSpeech = text
-        if (text) receive(text)
+        // Once the original boundary has rolled out of the evidence window,
+        // a real rereading no longer needs to outnumber it.
+        if (
+          text.split(' ').length > DEFAULT_VERSE_FOLLOW_ALONG_CONFIG.recentSearchWords &&
+          (!anchoredSpeech || !recent.current.includes(anchoredSpeech.slice(-48)))
+        )
+          anchoredSpeech = ''
+        if (text) receive(text, { previous, current: recent.current, anchor: anchoredSpeech })
       })
     ]
     void api
@@ -306,7 +296,13 @@ export function useScriptureFollowAlong(): void {
           ...display,
           committedText: result.data.retrieval?.committedText || display.committedText
         })
+        recent.current = speechAfter(
+          result.data.retrieval?.committedText || display.committedText,
+          display.provisionalTail,
+          0
+        )
         baseline = position.current
+        anchoredSpeech = recent.current
       })
       .catch(() => {})
     return () => {
