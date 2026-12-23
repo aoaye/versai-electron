@@ -76,3 +76,11 @@ The user authorized resuming on 2026-12-23. Apply the proposed keyboard fix and 
 ## Implementation Review 4 — CHANGES_REQUIRED
 
 One PASS and one CHANGES_REQUIRED. Both verified visible keyboard selection. The remaining issue is blanket key suppression on Recent, filters and recall which can prevent emergency shortcuts reaching the window handler. Limit suppression to button activation keys and test modified commands. Build, typecheck and lint passed (four existing warnings), 3,640 tests passed with one skip, 69 focused tests and three desktop tests passed. The user explicitly authorized further independent review rounds for this sequential queue until each ticket passes.
+
+## Implementation Review 5 — PASS
+
+Both fresh reviewers passed all seven dimensions at 5ab222f8. LiveTranscriptPanel.tsx 157–219, workspacePanelActions.ts 612–674 and SuggestionCardStrip.tsx 167–182,310–373,425–446 deliver the two-line ticker, restored dock, ten-item history and safe keyboard selection. The remote branch contained a prior design only. It is preserved above, with the later ticket split retained.
+
+## Completion
+
+The active card now receives keyboard focus. Enter on the strip reveals a reference. A focused card accepts once, and history controls allow emergency shortcuts through. Typecheck and lint passed with four existing warnings. Serial Jest passed 3,641 tests with one skip and coverage disabled. All 70 focused tests passed. Electron built and three X11 workflows passed on the final implementation. All 52 desktop workflows passed before the last shortcut correction. The component suite checks acceptance and shortcut propagation. Desktop navigation checks monitor text without an actual live take.
