@@ -18,3 +18,9 @@ design454extra recommends passing tracked utterance identity through TranscriptS
 ## Implementation review 3 — CHANGES_REQUIRED
 
 review454d and safety454d found a delayed earlier final dropped the agreed part of a pending head. It could also move blocked speech past the absolute offset. Simultaneous corrections on both ends also revived the same opening. Replace suffix freshness with counts of the matched opening and continuation across bounded snapshots, replay a displaced pending head and cover both orders with production hypotheses. Architecture, performance and consistency passed. Types, lint, build and 133 focused tests passed. X11 pre-stage stayed on 13 in one run, 5/6 passed. Full Jest pending at verdict. User explicitly approved extra rounds for this queue.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+review454e found a withdrawn and restored opening could revive dwell evidence and a shortened final could block a new utterance. safety454e found a follow-up partial arriving before a delayed fetch could mask an eligible prior match. Architecture, performance and consistency passed. Types, lint, build and 142 focused passed. X11 5/6 and 2/6 repeated. Instrument the production hook in isolated runs to diagnose the intermittent failures. Full serial suite pending.
+
+The isolated trace reproduced 4/6 failures and every failed decision was min_dwell. Empty transcription startup reset the clock after the operator took 13. Keep take time through empty resets, wait for the fixture host to finish starting before injecting separate test speech and cover empty startup during a reading. Keep bounded revision history and retained fetch events with their original arrival times. No diagnostics remain in production.

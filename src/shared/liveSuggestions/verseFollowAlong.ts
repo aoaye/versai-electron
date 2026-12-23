@@ -140,7 +140,12 @@ function sliceAfterBaseline(committedText: string, baselineText: string): string
   return committedText.slice(shared)
 }
 
-export type VerseSpeechEvidence = { previous: string; current: string; anchor: string }
+export type VerseSpeechEvidence = {
+  previous: string
+  current: string
+  anchor: string
+  history: readonly string[]
+}
 
 function occurrences(text: string, phrase: string): number {
   const words = ' ' + text + ' '
@@ -253,13 +258,16 @@ export class VerseFollowAlongTracker {
       let end = split + count
       while (end < recentTokens.length && recentTokens[end] === this.nextTokens[end - split]) end++
       if (input.evidence) {
-        const { previous, current, anchor } = input.evidence
+        const { previous, current, anchor, history } = input.evidence
         const phrase = recentTokens.slice(split, end).join(' ')
         const openingPhrase = recentTokens.slice(split, split + Math.min(2, count)).join(' ')
         // A correction can shift both ends of a partial, leaving the middle
         // unchanged. Count the matched phrase, not changed transcript length.
         if (
           occurrences(current, phrase) <= occurrences(previous, phrase) ||
+          history.some(
+            (snapshot) => occurrences(current, phrase) <= occurrences(snapshot, phrase)
+          ) ||
           occurrences(current, openingPhrase) <= occurrences(anchor, openingPhrase)
         )
           continue

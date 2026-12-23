@@ -117,7 +117,11 @@ export function useScriptureFollowAlong(): void {
     let anchoredSpeech = recent.current
     let lastSpeech = ''
     let staging = false
-    function anchor(): void {
+    let partials: string[] = []
+    let takenAt = Date.now()
+    function anchor(resetDwell = true): void {
+      if (resetDwell) takenAt = Date.now()
+      partials = []
       const ticket = ++generation
       baseline = position.current
       anchoredSpeech = recent.current
@@ -147,13 +151,20 @@ export function useScriptureFollowAlong(): void {
         slideId: slide.id,
         currentVerseText: verseText(slide),
         nextVerseText: next ? verseText(next) : null,
-        anchoredAtMs: Date.now(),
+        anchoredAtMs: takenAt,
         baselineCommittedText: ''
       })
       let loading = false
       let busy = false
       let fetched: FetchedScriptureVerse | null = null
-      let pending: { text: string; at: number; evidence: VerseSpeechEvidence } | undefined
+      const pending: { text: string; at: number; evidence: VerseSpeechEvidence }[] = []
+      const retained = (text: string): boolean =>
+        text === lastSpeech ||
+        (' ' + lastSpeech + ' ').includes(
+          ' ' +
+            text.split(' ').slice(-DEFAULT_VERSE_FOLLOW_ALONG_CONFIG.recentSearchWords).join(' ') +
+            ' '
+        )
       let retryAfter = 0
       function load(): void {
         if (loading || Date.now() < retryAfter) return
@@ -166,15 +177,17 @@ export function useScriptureFollowAlong(): void {
             if (!current() || !result?.verse?.text?.trim()) return
             fetched = result
             tracker.setNextVerseText(result.verse.text)
-            if (pending && pending.text === lastSpeech && Date.now() - pending.at <= 2000)
-              processSpeech(pending.text, pending.at, pending.evidence)
-            pending = undefined
+            for (const event of pending.splice(0)) {
+              if (Date.now() - event.at <= 2000 && retained(event.text))
+                processSpeech(event.text, event.at, event.evidence)
+            }
           })
       }
       function processSpeech(text: string, at: number, evidence: VerseSpeechEvidence): void {
         if (!current() || busy) return
         if (!next && !fetched) {
-          pending = { text, at, evidence }
+          pending.push({ text, at, evidence })
+          if (pending.length > 16) pending.shift()
           load()
           return
         }
@@ -195,18 +208,7 @@ export function useScriptureFollowAlong(): void {
           currentSlide: slide!,
           fetchedNext: fetched,
           // A revision withdrawing the opening invalidates an in-flight build.
-          stillCurrent: () =>
-            current() &&
-            Date.now() - at <= 2000 &&
-            (text === lastSpeech ||
-              (' ' + lastSpeech + ' ').includes(
-                ' ' +
-                  text
-                    .split(' ')
-                    .slice(-DEFAULT_VERSE_FOLLOW_ALONG_CONFIG.recentSearchWords)
-                    .join(' ') +
-                  ' '
-              )),
+          stillCurrent: () => current() && Date.now() - at <= 2000 && retained(text),
           beforeStage: () => {
             staging = true
           }
@@ -270,10 +272,19 @@ export function useScriptureFollowAlong(): void {
           baseline = end
           anchoredSpeech = recent.current
           lastSpeech = ''
-          if (!end) anchor()
+          partials = []
+          if (!end) anchor(false)
           return
         }
         const text = speechAfter(committedText, provisionalTail, baseline)
+        const history = partials
+        // Keep evidence through partial withdrawal and restoration within
+        // an utterance. Once finalized, the next reading starts afresh.
+        partials = provisionalTail ? [...partials.slice(-15), recent.current] : []
+        if (!provisionalTail && end < baseline) {
+          baseline = end
+          anchoredSpeech = recent.current
+        }
         if (lastSpeech === text) return
         lastSpeech = text
         // Once the original boundary has rolled out of the evidence window,
@@ -283,7 +294,8 @@ export function useScriptureFollowAlong(): void {
           (!anchoredSpeech || !recent.current.includes(anchoredSpeech.slice(-48)))
         )
           anchoredSpeech = ''
-        if (text) receive(text, { previous, current: recent.current, anchor: anchoredSpeech })
+        if (text)
+          receive(text, { previous, current: recent.current, anchor: anchoredSpeech, history })
       })
     ]
     void api

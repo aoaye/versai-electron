@@ -575,4 +575,45 @@ describe('useScriptureFollowAlong hook', () => {
       }
     )
   }
+
+  for (const mode of ['pre-stage', 'auto-advance'] as const) {
+    it.each(['startup', 'restored', 'shortened', 'pending'])(
+      'handles ' + mode + ' with %s transcript',
+      async (reason) => {
+        let finish!: (value: typeof fetched) => void
+        if (reason === 'pending')
+          jest
+            .spyOn(navigation, 'fetchNextVerseForSlide')
+            .mockImplementationOnce(
+              () =>
+                new Promise((resolve) => {
+                  finish = resolve
+                })
+            )
+            .mockResolvedValue(null)
+        const speak = replay(mode, reason === 'pending' ? [deck[3]!] : deck.slice(3))
+        const phrase = 'and having done all to stand stand therefore'
+        if (reason === 'pending') {
+          await speak(readingThrough(3), '', 1100)
+          await speak(readingThrough(3) + ' friends', '', 100)
+          await act(async () => finish(fetched))
+        } else if (reason === 'startup') {
+          await speak('', '', 1500)
+          await speak(phrase, '', 100)
+        } else {
+          if (reason === 'shortened') act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+          await speak('', phrase, 500)
+          if (reason === 'shortened') act(() => useOutputStore.setState({ outputMode: 'live' }))
+          await speak('', 'and having done all to stand', 200)
+          const final = reason === 'shortened' ? 'amen' : phrase
+          await speak(final, '', 1100)
+          expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+          expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+          await speak(final + ' ' + ephesians[3] + ' ' + ephesians[4])
+        }
+        const state = usePresentationStore.getState()
+        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      }
+    )
+  }
 })

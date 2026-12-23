@@ -115,7 +115,16 @@ for (const mode of ['off', 'pre-stage', 'auto-advance'] as const) {
             .click()
           const live = page.getByTestId('live-monitor-box')
           await expect(live).toContainText('Wherefore')
-          await page.waitForTimeout(2100)
+          // The fake microphone also runs a real host, whose startup emits
+          // an empty snapshot. Finish startup before injecting a separate replay.
+          await expect
+            .poll(
+              async () =>
+                page.evaluate(async () => (await window.api.transcription.getStatus()).data?.phase),
+              { timeout: 20000 }
+            )
+            .toMatch(/^(ready|running|error)$/)
+          await page.waitForTimeout(1200)
           await app.evaluate(({ BrowserWindow }, committedText) => {
             BrowserWindow.getAllWindows()
               .find((w) => w.webContents.getURL().includes('index.html'))!
