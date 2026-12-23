@@ -32,3 +32,7 @@ Both reviewers found empty provisional text on a still-active partial discarded 
 ## Implementation review 6 — CHANGES_REQUIRED
 
 review454g found repeated partials or blackout restoration could erase revision history. safety454g found a leading commentary correction invalidated the entire deferred event. Preserve unique partial evidence until finalization and retain the shortest sufficient ordered suffix. Architecture, performance and consistency passed. Types, lint, build and 154 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the next queued serial run before launch on rejection.
+
+## Implementation review 7 — CHANGES_REQUIRED
+
+review454h and safety454h reproduced stalls when corrected tail wording or optional opening words invalidated literal comparisons. A longer final withdrawing blackout speech also left stale anchor counts. Recheck ordered eligibility on current speech using the original event's time and prior evidence. Reconcile anchored counts at finalization. Architecture, performance and consistency passed. Types, lint, build and 162 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.

@@ -158,8 +158,6 @@ export function useScriptureFollowAlong(): void {
       let busy = false
       let fetched: FetchedScriptureVerse | null = null
       const pending: { text: string; at: number; evidence: VerseSpeechEvidence }[] = []
-      const retained = (phrase: string): boolean =>
-        (' ' + lastSpeech + ' ').includes(' ' + phrase + ' ')
       let retryAfter = 0
       function load(): void {
         if (loading || Date.now() < retryAfter) return
@@ -204,7 +202,9 @@ export function useScriptureFollowAlong(): void {
           fetchedNext: fetched,
           // A revision withdrawing the opening invalidates an in-flight build.
           stillCurrent: () =>
-            current() && Date.now() - at <= 2000 && retained(decision.matchedSpeech ?? text),
+            current() &&
+            Date.now() - at <= 2000 &&
+            tracker.retainsBoundary(lastSpeech, decision.requiredOpeningWords ?? 1),
           beforeStage: () => {
             staging = true
           }
@@ -284,9 +284,12 @@ export function useScriptureFollowAlong(): void {
           return
         }
         const text = speechAfter(committedText, provisionalTail, baseline)
-        if (!partial && end < baseline) {
-          baseline = end
-          anchoredSpeech = recent.current
+        if (!partial && end < baseline) baseline = end
+        // A final may replace the whole anchored partial, even if it is
+        // longer. Retain only the corrected pre-take portion thereafter.
+        const anchorAtEvent = anchoredSpeech
+        if (!partial && anchoredSpeech) {
+          anchoredSpeech = speechAfter(committedText.slice(0, baseline), '', 0)
         }
         if (lastSpeech === text) return
         lastSpeech = text
@@ -298,7 +301,7 @@ export function useScriptureFollowAlong(): void {
         )
           anchoredSpeech = ''
         if (text)
-          receive(text, { previous, current: recent.current, anchor: anchoredSpeech, history })
+          receive(text, { previous, current: recent.current, anchor: anchorAtEvent, history })
       })
     ]
     void api

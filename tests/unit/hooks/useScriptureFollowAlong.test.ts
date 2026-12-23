@@ -425,7 +425,11 @@ describe('useScriptureFollowAlong hook', () => {
     expect(build).toHaveBeenCalledTimes(1)
     await speak(
       '',
-      (retained ? readingThrough(3) : 'unrelated commentary') + suffix + ' today',
+      (retained
+        ? readingThrough(3).replace('and done', 'and having done')
+        : 'unrelated commentary') +
+        suffix +
+        ' today',
       100
     )
     await act(async () => finish([deck[4]!]))
@@ -629,6 +633,9 @@ describe('useScriptureFollowAlong hook', () => {
       'withdrawal',
       'correction',
       'leading correction',
+      'tail correction',
+      'short correction',
+      'longer final',
       'blackout',
       'duplicates',
       'withdraw required'
@@ -671,7 +678,30 @@ describe('useScriptureFollowAlong hook', () => {
         expect(update.hasPendingSpeech).toBe(kind === 'partial')
         await speak('', '', delta, update)
       }
-      if (reason === 'leading correction' || reason === 'withdraw required') {
+      if (reason === 'longer final') {
+        act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+        await send(phrase, 1, 'partial', 500)
+        act(() => useOutputStore.setState({ outputMode: 'live' }))
+        const corrected = 'and having done all to stand now listen everyone'
+        await send(corrected, 2, 'final', 100)
+        await speak(corrected + ' and having done all to stand ' + ephesians[4])
+      } else if (reason === 'tail correction' || reason === 'short correction') {
+        await send(
+          reason === 'tail correction' ? readingThrough(3) : phrase + ' having your',
+          1,
+          'partial',
+          1100
+        )
+        await send(
+          reason === 'tail correction'
+            ? readingThrough(3).replace('and done', 'and having done')
+            : phrase + ' having',
+          2,
+          'final',
+          100
+        )
+        await act(async () => finish(fetched))
+      } else if (reason === 'leading correction' || reason === 'withdraw required') {
         await send('friend ' + phrase, 1, 'partial', 1100)
         await send(
           reason === 'leading correction' ? 'friends ' + phrase : 'friends listen stand therefore',

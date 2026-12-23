@@ -56,8 +56,7 @@ export type VerseFollowAlongDecision =
     }
   | {
       readonly action: 'advance'
-      /** Ordered evidence through the next opening, excluding later commentary. */
-      readonly matchedSpeech?: string
+      readonly requiredOpeningWords?: number
       readonly reason: 'tail_and_next_opening' | 'next_opening_strong' | 'tail_completed_boundary'
       readonly tailCoverage: number
       readonly nextOpeningMatches: number
@@ -211,6 +210,75 @@ export class VerseFollowAlongTracker {
     this.baselineCommitted = text
   }
 
+  /** Re-evaluate the ordered reading independently of dwell and cooldown.
+   * Keep the original minimum fresh opening through a correction. */
+  retainsBoundary(text: string, minimum: number): boolean {
+    const tokens = normalizeVerseTokens(boundedSpokenTail(text)).slice(
+      -this.config.recentSearchWords
+    )
+    return this.matchBoundary(tokens, undefined, minimum).action === 'advance'
+  }
+
+  private matchBoundary(
+    tokens: readonly string[],
+    evidence?: VerseSpeechEvidence,
+    minimum = 1
+  ): VerseFollowAlongDecision {
+    const short = this.currentTokens.length <= 3
+    const threshold = short ? 1 : this.config.tailCoverageThreshold
+    const opening = this.nextTokens.slice(0, this.config.nextOpeningWords)
+    let nextOpeningMatches = 0
+    for (let split = tokens.length - 1; split > 0 && opening.length; split--) {
+      if (tokens[split] !== opening[0]) continue
+      let length = 1
+      while (length < this.nextTokens.length && tokens[split + length] === this.nextTokens[length])
+        length++
+      const count = Math.min(length, opening.length)
+      nextOpeningMatches = Math.max(nextOpeningMatches, count)
+      const basic = Math.min(2, opening.length)
+      if (count < basic) continue
+      const before = tokens.slice(0, split)
+      const tailCoverage = tailScore(this.tailTokens, before)
+      const completed = tailCoverage >= threshold
+      const strong = Math.min(this.config.nextOpeningMinMatch, opening.length)
+      if (
+        !completed &&
+        (short ||
+          opening.length < 2 ||
+          count < strong ||
+          orderedCoverage(this.currentTokens, before) < this.config.minCurrentProgressForNextJump)
+      )
+        continue
+      let required = Math.max(minimum, completed ? basic : strong)
+      if (evidence) {
+        const { current, anchor, previous, history } = evidence
+        const first = opening.slice(0, basic).join(' ')
+        if (occurrences(current, first) <= occurrences(anchor, first)) continue
+        // Find the shortest fresh opening. An eligible retry may require
+        // continuation words beyond the usual opening window.
+        while (required <= length) {
+          const phrase = this.nextTokens.slice(0, required).join(' ')
+          const total = occurrences(current, phrase)
+          if (
+            total > occurrences(previous, phrase) &&
+            history.every((prior) => total > occurrences(prior, phrase))
+          )
+            break
+          required++
+        }
+      }
+      if (required > length) continue
+      return {
+        action: 'advance',
+        reason: completed ? 'tail_and_next_opening' : 'next_opening_strong',
+        requiredOpeningWords: required,
+        tailCoverage,
+        nextOpeningMatches: count
+      }
+    }
+    return { action: 'none', reason: 'in_progress', tailCoverage: 0, nextOpeningMatches }
+  }
+
   ingest(input: {
     committedText: string
     provisionalTail: string
@@ -245,79 +313,23 @@ export class VerseFollowAlongTracker {
 
     const isShortVerse = this.currentTokens.length <= 3
     const tailThreshold = isShortVerse ? 1.0 : this.config.tailCoverageThreshold
-    let nextOpeningMatches = 0
-    const opening = this.nextTokens.slice(0, this.config.nextOpeningWords)
-
-    // Score each possible split separately. A later repeat can be the real
-    // opening even when the same phrase occurred earlier in the reading.
-    for (let split = recentTokens.length - 1; split > 0 && opening.length; split--) {
-      if (recentTokens[split] !== opening[0]) continue
-      let count = 1
-      while (count < opening.length && recentTokens[split + count] === opening[count]) count++
-      nextOpeningMatches = Math.max(nextOpeningMatches, count)
-      if (count < Math.min(2, opening.length)) continue
-      // Do not let commentary revive a match from dwell, cooldown or a
-      // previous failed lookup. Genuine continuation may extend past word four.
-      let end = split + count
-      while (end < recentTokens.length && recentTokens[end] === this.nextTokens[end - split]) end++
-      if (input.evidence) {
-        const { previous, current, anchor, history } = input.evidence
-        const phrase = recentTokens.slice(split, end).join(' ')
-        const openingPhrase = recentTokens.slice(split, split + Math.min(2, count)).join(' ')
-        // A correction can shift both ends of a partial, leaving the middle
-        // unchanged. Count the matched phrase, not changed transcript length.
-        if (
-          occurrences(current, phrase) <= occurrences(previous, phrase) ||
-          history.some(
-            (snapshot) => occurrences(current, phrase) <= occurrences(snapshot, phrase)
-          ) ||
-          occurrences(current, openingPhrase) <= occurrences(anchor, openingPhrase)
-        )
-          continue
-      }
-      const before = recentTokens.slice(0, split)
-      const tailCoverage = tailScore(this.tailTokens, before)
-      const completed = tailCoverage >= tailThreshold
-      const strong =
-        !isShortVerse &&
-        opening.length >= 2 &&
-        count >= Math.min(this.config.nextOpeningMinMatch, opening.length) &&
-        orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump
-      if (!completed && !strong) continue
-      // Only retain the words needed for the decision. ASR may correct
-      // commentary before or after this span while the translation loads.
-      let start = 0
-      while (start + 1 < split) {
-        const suffix = before.slice(start + 1)
-        if (
-          completed
-            ? tailScore(this.tailTokens, suffix) < tailThreshold
-            : orderedCoverage(this.currentTokens, suffix) <
-              this.config.minCurrentProgressForNextJump
-        )
-          break
-        start++
-      }
-      const matchedSpeech = recentTokens.slice(start, end).join(' ')
+    const boundary = this.matchBoundary(recentTokens, input.evidence)
+    if (boundary.action === 'advance') {
       if (
         input.requireRetainedIn !== undefined &&
-        !occurrences(input.requireRetainedIn, matchedSpeech)
-      )
-        continue
+        !this.retainsBoundary(input.requireRetainedIn, boundary.requiredOpeningWords!)
+      ) {
+        return { ...boundary, action: 'none', reason: 'withdrawn' }
+      }
       this.lastAdvanceAtMs = nowMs
       this.tailMatchedAtMs = null
-      return {
-        action: 'advance',
-        matchedSpeech,
-        reason: completed ? 'tail_and_next_opening' : 'next_opening_strong',
-        tailCoverage,
-        nextOpeningMatches: count
-      }
+      return boundary
     }
+    const { nextOpeningMatches } = boundary
 
     const tailCoverage = tailScore(this.tailTokens, recentTokens)
     // With a known next verse, commentary after a quote is not evidence.
-    const tailCompleted = opening.length === 0 && tailCoverage >= tailThreshold
+    const tailCompleted = this.nextTokens.length === 0 && tailCoverage >= tailThreshold
 
     // Guard 3: Tail of N completed and held across a brief confirmation window.
     // Never advances on silence alone — tail itself MUST have been spoken and confirmed.
