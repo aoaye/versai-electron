@@ -1,3 +1,5 @@
+import { ProductionSessions } from './productionSessions'
+import { inStandby } from './standby'
 import { BrowserWindow, screen, Display } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
@@ -104,6 +106,11 @@ export function createMainWindow(): BrowserWindow {
   })
 
   protectWindow(mainWindow, true)
+  mainWindow.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) productionSessions.stop()
+  })
+  mainWindow.webContents.on('render-process-gone', () => productionSessions.stop())
+  mainWindow.webContents.on('destroyed', () => productionSessions.stop())
   setMainWindowRef(mainWindow)
 
   if (windowState.isMaximized) {
@@ -151,6 +158,12 @@ export function createMainWindow(): BrowserWindow {
   return mainWindow
 }
 
+export const productionSessions = new ProductionSessions(
+  (target) => (target === 'Audience' ? getAudienceWindow() : getStreamWindow()),
+  getMainWindow,
+  inStandby
+)
+
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
 }
@@ -197,6 +210,7 @@ function relocateWindow(
   displayId: number | undefined,
   options: { fullscreenWhenAssigned: boolean; fixedSize?: { width: number; height: number } }
 ): void {
+  productionSessions.stop(win.webContents)
   const { bounds, isFullscreen } = resolveDisplayBounds(displayId, options)
   if (win.isFullScreen()) {
     win.setFullScreen(false)
@@ -290,6 +304,7 @@ export function createAudienceWindow(
     }
   })
   protectWindow(audienceWindow)
+  productionSessions.watch(audienceWindow.webContents)
 
   audienceDisplayId = displayId
   audienceFullscreen = wantFullscreen
@@ -485,6 +500,7 @@ export function createStreamWindow(
     }
   })
   protectWindow(streamWindow)
+  productionSessions.watch(streamWindow.webContents)
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     streamWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/stream.html`)

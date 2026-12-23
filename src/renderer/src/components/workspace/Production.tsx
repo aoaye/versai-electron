@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Button, Input, Switch } from '../ui'
-import { useOutputStore } from '../../stores/outputStore'
-import type { Destination, Layers } from '../../../../shared/production'
+import { useProductionDelivery } from '../../hooks/useProductionDelivery'
+import type { Destination } from '../../../../shared/production'
 
 export function Production({ close }: { close: () => void }): React.JSX.Element {
   const [target, choose] = useState<Destination>('Audience')
@@ -10,29 +10,23 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
   const video = useRef<HTMLVideoElement>(null)
   const [stream, setStream] = useState<MediaStream>()
   const [error, warn] = useState('')
-  const [sending, send] = useState(false)
   const [busy, wait] = useState(false)
   const [inset, pip] = useState(true)
   const [text, write] = useState('')
   const [seconds, duration] = useState(15)
-  const [notice, announce] = useState('')
-  const valid = useOutputStore((s) => !s.isFrozen && s.outputMode === 'live')
-  const active = !!notice || sending
-  if (!valid && active) {
-    announce('')
-    send(false)
-  }
+  const { valid, active, accepted, sending, notice, startLayer, clearCamera, clearNotice } =
+    useProductionDelivery(target, video, inset, warn)
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => announce(''), seconds * 1000)
+    const timer = setTimeout(clearNotice, seconds * 1000)
     return () => clearTimeout(timer)
-  }, [notice, seconds])
+  }, [notice, seconds, clearNotice])
   useEffect(() => {
     if (!stream) return
     const el = video.current!
     el.srcObject = stream
     const ended = (): void => {
-      send(false)
+      clearCamera()
       setStream(undefined)
       warn('Camera disconnected.')
     }
@@ -41,7 +35,7 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
       stream.getTracks().forEach((t) => t.stop())
       el.srcObject = null
     }
-  }, [stream])
+  }, [stream, clearCamera])
   async function start(): Promise<void> {
     wait(true)
     warn('')
@@ -58,50 +52,6 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
       wait(false)
     }
   }
-  useEffect(() => {
-    if (!active) return
-    return () => {
-      void window.api.production?.send(target, {}).catch(() => {})
-    }
-  }, [active, target])
-  useEffect(() => {
-    const api = window.api.production
-    if (!api || !active || !valid) return
-    const canvas = document.createElement('canvas')
-    let closed = false
-    let pending = false
-    async function publish(): Promise<void> {
-      if (pending || closed) return
-      pending = true
-      try {
-        const frame: Layers = {}
-        if (notice) frame.notice = notice
-        const el = video.current
-        if (sending && el && el.readyState >= 2 && el.videoWidth) {
-          canvas.width = Math.min(640, el.videoWidth)
-          canvas.height = Math.round((canvas.width * el.videoHeight) / el.videoWidth)
-          canvas.getContext('2d')!.drawImage(el, 0, 0, canvas.width, canvas.height)
-          frame.image = canvas.toDataURL('image/jpeg', 0.68)
-          frame.inset = inset
-        }
-        if (!(await api!.send(target, frame))) throw new Error()
-      } catch {
-        if (!closed) {
-          warn('Cannot send. Check that the selected output is open.')
-          send(false)
-          announce('')
-        }
-      } finally {
-        pending = false
-      }
-    }
-    void publish()
-    const timer = setInterval(() => void publish(), sending ? 100 : 500)
-    return () => {
-      closed = true
-      clearInterval(timer)
-    }
-  }, [active, valid, target, notice, sending, inset])
   return (
     <aside
       aria-label="Camera and notices"
@@ -109,11 +59,15 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
         'fixed top-16 z-50 max-h-[80vh] overflow-y-auto w-80 max-w-full bg-background border border-border-subtle rounded-lg shadow-lg p-md space-y-sm ' +
         (left ? 'left-2' : 'right-2')
       }
-      onKeyDown={(e) => e.stopPropagation()}
+      data-public-controls
     >
       <div className="flex flex-wrap gap-xs items-center">
         <strong>
-          {active ? 'Sending to ' + target : stream ? 'Private preview' : 'Camera and notices'}
+          {active
+            ? (accepted ? 'Sending to ' : 'Connecting to ') + target
+            : stream
+              ? 'Private preview'
+              : 'Camera and notices'}
         </strong>
         <Button size="sm" variant="ghost" onClick={() => move(!left)}>
           Move
@@ -155,8 +109,7 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
               <Button
                 disabled={!valid || sending}
                 onClick={() => {
-                  warn('')
-                  send(true)
+                  startLayer('camera')
                 }}
               >
                 Send camera
@@ -164,7 +117,7 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
               <Button
                 variant="ghost"
                 onClick={() => {
-                  send(false)
+                  clearCamera()
                   setStream(undefined)
                 }}
               >
@@ -193,15 +146,14 @@ export function Production({ close }: { close: () => void }): React.JSX.Element 
         <Button
           disabled={!valid || !text.trim() || !!notice || seconds < 1 || seconds > 300}
           onClick={() => {
-            warn('')
-            announce(text.trim())
+            startLayer('notice', text.trim())
           }}
         >
           Send notice
         </Button>
       </div>
-      {sending && <Button onClick={() => send(false)}>Clear camera</Button>}
-      {notice && <Button onClick={() => announce('')}>Clear notice</Button>}
+      {sending && <Button onClick={() => clearCamera()}>Clear camera</Button>}
+      {notice && <Button onClick={() => clearNotice()}>Clear notice</Button>}
     </aside>
   )
 }

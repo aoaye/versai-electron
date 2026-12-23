@@ -207,6 +207,19 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     e
       .composedPath()
       .some((node) => node instanceof Element && node.matches('[data-kbd-scope="unsaved-changes"]'))
+  if (
+    e
+      .composedPath()
+      .some((node) => node instanceof Element && node.matches('[data-public-controls]'))
+  ) {
+    const shortcutAllowed =
+      activeScope !== 'text-entry' || e.ctrlKey || e.altKey || e.metaKey || e.key === 'Escape'
+    if (!e.repeat && shortcutAllowed) {
+      if (matchShortcut(e, activeShortcuts.clear)) handleClear()
+      else handleEmergency()
+    }
+    return
+  }
   if (deciding) {
     handleEmergency()
     return
@@ -280,7 +293,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
-  if (matchShortcut(e, activeShortcuts.clear)) {
+  if (matchShortcut(e, activeShortcuts.clear)) return handleClear()
+  function handleClear(): void {
     if (isSearchFocused || searchQuery) {
       setSearchQuery('')
       if (searchInputRef.current) {

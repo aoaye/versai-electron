@@ -1,0 +1,134 @@
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useOutputStore } from '../stores/outputStore'
+import type { Destination, Layers } from '../../../shared/production'
+
+interface Run {
+  session: Promise<string | null>
+  pending: boolean
+}
+
+const permitted = (state: ReturnType<typeof useOutputStore.getState>): boolean =>
+  !state.isFrozen && state.outputMode === 'live'
+
+interface Delivery {
+  valid: boolean
+  active: boolean
+  accepted: boolean
+  sending: boolean
+  notice: string
+  startLayer: (layer: 'camera' | 'notice', text?: string) => void
+  clearCamera: () => void
+  clearNotice: () => void
+}
+export function useProductionDelivery(
+  target: Destination,
+  video: RefObject<HTMLVideoElement | null>,
+  inset: boolean,
+  warn: (message: string) => void
+): Delivery {
+  const current = useRef<Run | null>(null)
+  const [sending, send] = useState(false)
+  const [notice, announce] = useState('')
+  const [accepted, ack] = useState(false)
+  const valid = useOutputStore(permitted)
+  const active = !!notice || sending
+
+  const release = useCallback(() => {
+    const run = current.current
+    current.current = null
+    if (run)
+      void run.session.then((id) => (id ? window.api.production?.end(id) : false)).catch(() => {})
+  }, [])
+  const stop = useCallback(() => {
+    release()
+    send(false)
+    announce('')
+    ack(false)
+  }, [release])
+
+  useLayoutEffect(() => {
+    const unsubscribe = useOutputStore.subscribe((state) => {
+      if (!permitted(state) && current.current) stop()
+    })
+    return () => {
+      unsubscribe()
+      release()
+    }
+  }, [release, stop])
+
+  // Only a deliberate operator action may acquire a destination.
+  function startLayer(layer: 'camera' | 'notice', text = ''): void {
+    const api = window.api.production
+    if (!api || !permitted(useOutputStore.getState())) return
+    if (!current.current)
+      current.current = { session: api.begin(target).catch(() => null), pending: false }
+    warn('')
+    ack(false)
+    if (layer === 'camera') send(true)
+    else announce(text)
+  }
+
+  useLayoutEffect(() => {
+    const run = current.current
+    if (!active || !valid) {
+      release()
+      return
+    }
+    if (!run) return
+    const canvas = document.createElement('canvas')
+    let closed = false
+    const live = (): boolean => !closed && current.current === run
+    const started = Date.now()
+    async function publish(): Promise<void> {
+      if (!run || !live() || run.pending) return
+      run.pending = true
+      try {
+        const session = await run.session
+        if (!live()) return
+        if (!session) throw new Error()
+        const frame: Layers = {}
+        if (notice) frame.notice = notice
+        const el = video.current
+        if (sending) {
+          if (el && el.readyState >= 2 && el.videoWidth) {
+            canvas.width = Math.min(640, el.videoWidth)
+            canvas.height = Math.round((canvas.width * el.videoHeight) / el.videoWidth)
+            canvas.getContext('2d')!.drawImage(el, 0, 0, canvas.width, canvas.height)
+            frame.image = canvas.toDataURL('image/jpeg', 0.68)
+            frame.inset = inset
+          } else if (Date.now() - started > 4000) {
+            send(false)
+            warn('No camera frames. Check the preview and try again.')
+            return
+          } else if (!notice) return
+        }
+        if (!(await window.api.production?.send(session, frame))) throw new Error()
+        if (live()) ack(!sending || !!frame.image)
+      } catch {
+        if (live()) {
+          stop()
+          warn('Send stopped. Check that ' + target + ' is open and ready, then send again.')
+        }
+      } finally {
+        run.pending = false
+      }
+    }
+    void publish()
+    const timer = setInterval(() => void publish(), sending ? 100 : 500)
+    return () => {
+      closed = true
+      clearInterval(timer)
+    }
+  }, [active, valid, target, notice, sending, inset, video, release, stop, warn])
+
+  return {
+    valid,
+    active,
+    accepted,
+    sending,
+    notice,
+    startLayer,
+    clearCamera: useCallback(() => send(false), []),
+    clearNotice: useCallback(() => announce(''), [])
+  }
+}

@@ -518,7 +518,9 @@ const api: VersaiAPI = {
     }
   },
   production: {
-    send: (to, layers) => ipcRenderer.invoke('production:send', to, layers),
+    begin: (to) => ipcRenderer.invoke('production:begin', to),
+    send: (session, layers) => ipcRenderer.invoke('production:send', session, layers),
+    end: (session) => ipcRenderer.invoke('production:end', session),
     listen: (callback) => {
       const handler = (
         _: Electron.IpcRendererEvent,
