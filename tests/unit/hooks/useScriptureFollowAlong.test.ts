@@ -625,62 +625,86 @@ describe('useScriptureFollowAlong hook', () => {
   }
 
   for (const mode of ['pre-stage', 'auto-advance'] as const) {
-    it.each(['withdrawal', 'correction'])(
-      'tracks actual ' + mode + ' LocalAgreement2 %s across an empty tail',
-      async (reason) => {
-        let finish!: (value: typeof fetched) => void
-        if (reason === 'correction')
-          jest
-            .spyOn(navigation, 'fetchNextVerseForSlide')
-            .mockImplementationOnce(
-              () =>
-                new Promise((resolve) => {
-                  finish = resolve
-                })
-            )
-            .mockResolvedValue(null)
-        const speak = replay(mode, reason === 'correction' ? [deck[3]!] : deck.slice(3))
-        const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
-        const phrase = 'and having done all to stand stand therefore'
-        const send = async (
-          text: string,
-          revision: number,
-          kind: 'partial' | 'final',
-          delta: number
-        ): Promise<void> => {
-          const update = stabilizer.ingest({
-            text,
-            kind,
-            utteranceId: 'b',
-            revision,
-            backendId: 'test',
-            profileId: 'moonshine-base-unified-2000-v1',
-            hypothesisContract: 'cumulative-utterance',
-            audioTimeMs: 0,
-            wallTimeMs: 0,
-            windowStartMs: 0,
-            windowEndMs: 1000,
-            hopMs: 1000
-          })!
-          expect(update.hasPendingSpeech).toBe(kind === 'partial')
-          await speak('', '', delta, update)
-        }
-        if (reason === 'correction') {
-          await send(phrase + ' friends', 1, 'partial', 1100)
-          await send(phrase + ' church', 2, 'final', 100)
-          await act(async () => finish(fetched))
-        } else {
-          await send(phrase, 1, 'partial', 500)
-          await send('and having done all to stand', 2, 'partial', 200)
-          expect(stabilizer.getSnapshot().display.provisionalTail).toBe('')
-          await send(phrase, 3, 'final', 1100)
+    it.each([
+      'withdrawal',
+      'correction',
+      'leading correction',
+      'blackout',
+      'duplicates',
+      'withdraw required'
+    ])('tracks actual ' + mode + ' LocalAgreement2 %s across an empty tail', async (reason) => {
+      let finish!: (value: typeof fetched) => void
+      const delaying = reason.includes('correction') || reason === 'withdraw required'
+      if (delaying)
+        jest
+          .spyOn(navigation, 'fetchNextVerseForSlide')
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finish = resolve
+              })
+          )
+          .mockResolvedValue(null)
+      const speak = replay(mode, delaying ? [deck[3]!] : deck.slice(3))
+      const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+      const phrase = 'and having done all to stand stand therefore'
+      const send = async (
+        text: string,
+        revision: number,
+        kind: 'partial' | 'final',
+        delta: number
+      ): Promise<void> => {
+        const update = stabilizer.ingest({
+          text,
+          kind,
+          utteranceId: 'b',
+          revision,
+          backendId: 'test',
+          profileId: 'moonshine-base-unified-2000-v1',
+          hypothesisContract: 'cumulative-utterance',
+          audioTimeMs: 0,
+          wallTimeMs: 0,
+          windowStartMs: 0,
+          windowEndMs: 1000,
+          hopMs: 1000
+        })!
+        expect(update.hasPendingSpeech).toBe(kind === 'partial')
+        await speak('', '', delta, update)
+      }
+      if (reason === 'leading correction' || reason === 'withdraw required') {
+        await send('friend ' + phrase, 1, 'partial', 1100)
+        await send(
+          reason === 'leading correction' ? 'friends ' + phrase : 'friends listen stand therefore',
+          2,
+          'final',
+          100
+        )
+        await act(async () => finish(fetched))
+        if (reason === 'withdraw required') {
           expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
           expect(usePresentationStore.getState().activeSlideId).toBe('queued')
-          await speak(phrase + ' ' + readingThrough(3))
+          await speak('friends listen stand therefore ' + readingThrough(3))
         }
-        const state = usePresentationStore.getState()
-        expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+      } else if (reason === 'correction') {
+        await send(phrase + ' friends', 1, 'partial', 1100)
+        await send(phrase + ' church', 2, 'final', 100)
+        await act(async () => finish(fetched))
+      } else {
+        if (reason === 'blackout') act(() => useOutputStore.setState({ outputMode: 'blackout' }))
+        await send(phrase, 1, 'partial', 500)
+        await send('and having done all to stand', 2, 'partial', 200)
+        expect(stabilizer.getSnapshot().display.provisionalTail).toBe('')
+        if (reason === 'duplicates')
+          for (let rev = 3; rev <= 40; rev++)
+            await send('and having done all to stand', rev, 'partial', 150)
+        if (reason === 'blackout') act(() => useOutputStore.setState({ outputMode: 'live' }))
+        await send(phrase, 41, 'final', 1100)
+        expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
+        expect(usePresentationStore.getState().activeSlideId).toBe('queued')
+        await speak(phrase + ' ' + readingThrough(3))
       }
-    )
+      const state = usePresentationStore.getState()
+      expect(mode === 'pre-stage' ? state.activeSlideId : state.liveSlideId).toBe(deck[4]!.id)
+    })
   }
 })

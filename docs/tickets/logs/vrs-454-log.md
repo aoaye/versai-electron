@@ -28,3 +28,7 @@ The isolated trace reproduced 4/6 failures and every failed decision was min_dwe
 ## Implementation review 5 — CHANGES_REQUIRED
 
 Both reviewers found empty provisional text on a still-active partial discarded history. safety454f also identified a harmless commentary correction invalidating a delayed match. Architecture, performance and consistency passed. Types, lint, build and 150 focused passed. X11 passed 6/6 and 6/6 additional repeated starts. Serial suite still running at verdict. Use optional pending state on existing stabilized snapshot from main (no new channel), keep the actual ordered proof through async completion and test with production policies.
+
+## Implementation review 6 — CHANGES_REQUIRED
+
+review454g found repeated partials or blackout restoration could erase revision history. safety454g found a leading commentary correction invalidated the entire deferred event. Preserve unique partial evidence until finalization and retain the shortest sufficient ordered suffix. Architecture, performance and consistency passed. Types, lint, build and 154 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the next queued serial run before launch on rejection.

@@ -101,6 +101,7 @@ export function useScriptureFollowAlong(): void {
   const enabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const position = useRef(0)
   const recent = useRef('')
+  const partials = useRef<string[]>([])
 
   useEffect(() => {
     if (!enabled || mode === 'off') return
@@ -117,11 +118,10 @@ export function useScriptureFollowAlong(): void {
     let anchoredSpeech = recent.current
     let lastSpeech = ''
     let staging = false
-    let partials: string[] = []
+
     let takenAt = Date.now()
     function anchor(resetDwell = true): void {
       if (resetDwell) takenAt = Date.now()
-      partials = []
       const ticket = ++generation
       baseline = position.current
       anchoredSpeech = recent.current
@@ -263,21 +263,27 @@ export function useScriptureFollowAlong(): void {
         const previous = recent.current
         recent.current = speechAfter(committedText, provisionalTail, 0)
         position.current = end
+        // Pending speech belongs to the utterance, even across a new take
+        // or a blackout. An empty provisional tail may still be a partial.
+        const history = partials.current
+        const partial = hasPendingSpeech ?? !!provisionalTail
+        if (!partial) partials.current = []
+        else if (recent.current && !history.includes(recent.current)) {
+          // A shortened revision must not evict the longer evidence it withdrew.
+          const distinct = history.filter((prior) => !recent.current.startsWith(prior + ' '))
+          if (!distinct.some((prior) => prior.startsWith(recent.current + ' '))) {
+            partials.current = [...distinct.slice(-31), recent.current]
+          }
+        }
         if (!end || paused || seeding) {
           seeding = false
           baseline = end
           anchoredSpeech = recent.current
           lastSpeech = ''
-          partials = []
           if (!end) anchor(false)
           return
         }
         const text = speechAfter(committedText, provisionalTail, baseline)
-        const history = partials
-        // Keep evidence through partial withdrawal and restoration within
-        // an utterance. Once finalized, the next reading starts afresh.
-        const partial = hasPendingSpeech ?? !!provisionalTail
-        partials = partial ? [...partials.slice(-15), recent.current] : []
         if (!partial && end < baseline) {
           baseline = end
           anchoredSpeech = recent.current

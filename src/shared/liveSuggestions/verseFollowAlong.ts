@@ -275,12 +275,6 @@ export class VerseFollowAlongTracker {
         )
           continue
       }
-      const matchedSpeech = recentTokens.slice(0, end).join(' ')
-      if (
-        input.requireRetainedIn !== undefined &&
-        !occurrences(input.requireRetainedIn, matchedSpeech)
-      )
-        continue
       const before = recentTokens.slice(0, split)
       const tailCoverage = tailScore(this.tailTokens, before)
       const completed = tailCoverage >= tailThreshold
@@ -290,6 +284,26 @@ export class VerseFollowAlongTracker {
         count >= Math.min(this.config.nextOpeningMinMatch, opening.length) &&
         orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump
       if (!completed && !strong) continue
+      // Only retain the words needed for the decision. ASR may correct
+      // commentary before or after this span while the translation loads.
+      let start = 0
+      while (start + 1 < split) {
+        const suffix = before.slice(start + 1)
+        if (
+          completed
+            ? tailScore(this.tailTokens, suffix) < tailThreshold
+            : orderedCoverage(this.currentTokens, suffix) <
+              this.config.minCurrentProgressForNextJump
+        )
+          break
+        start++
+      }
+      const matchedSpeech = recentTokens.slice(start, end).join(' ')
+      if (
+        input.requireRetainedIn !== undefined &&
+        !occurrences(input.requireRetainedIn, matchedSpeech)
+      )
+        continue
       this.lastAdvanceAtMs = nowMs
       this.tailMatchedAtMs = null
       return {
