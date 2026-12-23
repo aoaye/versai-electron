@@ -120,6 +120,11 @@ test('an external deck edit blocks exit and preserves the local draft', async ()
     page.once('dialog', (dialog) => dialog.accept())
     await reload.click()
     await expect(title).toHaveValue('External change')
+    await expect(
+      page
+        .locator('.versai-dockview-tab[data-panel-id^="doc-"]')
+        .filter({ hasText: 'External change' })
+    ).toHaveCount(1)
   } finally {
     await closeRehearsal(app)
   }

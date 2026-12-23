@@ -10,6 +10,7 @@ import {
   getSlideDeckBaselineUpdatedAt,
   getSlideDeckForSession,
   deckUpdatedAtMs,
+  unknownDeckRevision,
   markSlideDeckSessionConflict,
   refreshSlideDeckSession
 } from './slideDeckDocumentAdapter'
@@ -18,6 +19,11 @@ import { reconcileAgendaDeckUpdate } from '../agenda/reconcileAgendaWithLibrary'
 
 export interface SlideDeckDocumentSaveToast {
   (message: string, variant: 'success' | 'danger'): void
+}
+
+export function syncDeckTitle(sessionId: DocumentSessionId, title: string): void {
+  useDocumentWorkspaceStore.getState().updateSessionTitle(sessionId, title)
+  updateDocumentPanelTitle(sessionId, title)
 }
 
 export async function persistDeck(
@@ -29,7 +35,8 @@ export async function persistDeck(
   title?: string
 ): Promise<SlideInfo | null> {
   if (baseline === null) {
-    toast('Cannot verify the original deck version. Your draft is still open.', 'danger')
+    if (sessionId) markSlideDeckSessionConflict(sessionId, unknownDeckRevision)
+    toast(unknownDeckRevision, 'danger')
     return null
   }
   const res = await window.api.slides.update(deckId, {
@@ -54,8 +61,7 @@ export async function persistDeck(
   }
   if (sessionId) {
     refreshSlideDeckSession(sessionId, saved)
-    useDocumentWorkspaceStore.getState().updateSessionTitle(sessionId, saved.title)
-    updateDocumentPanelTitle(sessionId, saved.title)
+    syncDeckTitle(sessionId, saved.title)
   }
   reconcileAgendaDeckUpdate(saved)
   await useSlideStore.getState().fetchSlides()
