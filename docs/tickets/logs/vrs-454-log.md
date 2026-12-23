@@ -52,3 +52,7 @@ safety454k reproduced 10–13 then a stalled 14 when “stand therefore” in an
 ## Implementation review 11 — CHANGES_REQUIRED
 
 review454l reproduced stale anchor counts after a partial corrected “onto” to “unto” and safety454l reproduced an unintended transition on “the word stand therefore means…” after a long commentary gap. Compare stable overlap without requiring an unchanged ending and demand close evidence for weak openings. Types, lint, build and 176 focused tests passed. X11 6/6 and 6/6 repeated. Stopped the queued serial run before launch on rejection.
+
+## Implementation review 12 — CHANGES_REQUIRED
+
+Both reviewers reproduced an unintended transition after “what does stand therefore mean”. Enforce adjacency for weak evidence and reject reuse of the final word as the opening. Architecture, performance and consistency passed. Types, lint, build and 180 focused tests passed. X11 6/6 and 6/6 repeated. Serial suite pending at verdict.

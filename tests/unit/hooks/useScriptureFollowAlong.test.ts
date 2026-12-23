@@ -705,7 +705,7 @@ describe('useScriptureFollowAlong hook', () => {
       }
       if (reason.endsWith('repeat')) {
         await send(phrase, 1, 'partial', 500)
-        await send(phrase + ' stand therefore', 2, 'partial', 700)
+        await send(phrase + ' ' + phrase, 2, 'partial', 700)
         await send(phrase + ' listen church', 3, 'final', 100)
         await act(async () => (reason === 'fetch repeat' ? finish(fetched) : built([deck[4]!])))
         expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)
@@ -775,12 +775,17 @@ describe('useScriptureFollowAlong hook', () => {
   }
 
   for (const mode of ['pre-stage', 'auto-advance'] as const) {
-    it('rejects commentary before the opening in ' + mode, async () => {
+    it.each([
+      [
+        'and done all to stand',
+        'let us pause there and think about this the word stand therefore means to hold your ground'
+      ],
+      ['and done all to stand', 'the word stand therefore means to hold your ground'],
+      ['and having done all to stand', 'what does stand therefore mean'],
+      [ephesians[3]!, 'therefore having your faith tested']
+    ])('rejects commentary before the opening in ' + mode + ' %s %s', async (first, comment) => {
       const speak = replay(mode, deck.slice(3))
-      const first = 'and done all to stand'
-      const sermon =
-        first +
-        ' let us pause there and think about this the word stand therefore means to hold your ground'
+      const sermon = first + ' ' + comment
       await speak(first)
       await speak(sermon, '', 12000)
       expect(usePresentationStore.getState().liveSlideId).toBe(deck[3]!.id)

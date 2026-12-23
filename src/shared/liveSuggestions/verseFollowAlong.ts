@@ -245,7 +245,32 @@ export class VerseFollowAlongTracker {
   private boundaryScore(before: readonly string[], size: number): number {
     const strong = Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length)
     const close = this.currentTokens.length <= 3 || size < strong || this.nextTokens.length < 3
+    if (before.at(-1) !== this.tailTokens.at(-1)) return 0
     return tailScore(this.tailTokens, close ? before.slice(-this.tailTokens.length - 1) : before)
+  }
+
+  private strongProgress(before: readonly string[], size: number): boolean {
+    if (
+      this.currentTokens.length <= 3 ||
+      this.nextTokens.length < 3 ||
+      size < Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length)
+    )
+      return false
+    if (
+      before.at(-1) !== this.tailTokens.at(-1) &&
+      tailScore(this.tailTokens, before) >= this.config.tailCoverageThreshold
+    )
+      return false
+    // A word shared by adjacent verses can end the first or start the
+    // second. Do not treat the first verse's own ending as a fresh opening.
+    if (
+      this.nextTokens[0] === this.tailTokens.at(-1) &&
+      before.at(-1) !== this.nextTokens[0] &&
+      tailScore(this.tailTokens, [...before.slice(-this.tailTokens.length), this.nextTokens[0]!]) >=
+        this.config.tailCoverageThreshold
+    )
+      return false
+    return orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump
   }
 
   /** Count openings with their own preceding verse evidence. A late
@@ -262,9 +287,7 @@ export class VerseFollowAlongTracker {
       const short = this.currentTokens.length <= 3
       if (
         this.boundaryScore(before, size) >= (short ? 1 : this.config.tailCoverageThreshold) ||
-        (!short &&
-          size >= Math.min(this.config.nextOpeningMinMatch, this.nextTokens.length) &&
-          orderedCoverage(this.currentTokens, before) >= this.config.minCurrentProgressForNextJump)
+        this.strongProgress(before, size)
       )
         total++
     }
@@ -298,14 +321,7 @@ export class VerseFollowAlongTracker {
       const tailCoverage = this.boundaryScore(before, count)
       const completed = tailCoverage >= threshold
       const strong = Math.min(this.config.nextOpeningMinMatch, opening.length)
-      if (
-        !completed &&
-        (short ||
-          opening.length < 2 ||
-          count < strong ||
-          orderedCoverage(this.currentTokens, before) < this.config.minCurrentProgressForNextJump)
-      )
-        continue
+      if (!completed && !this.strongProgress(before, count)) continue
       let required = Math.max(
         minimum,
         completed && this.boundaryScore(before, basic) >= threshold ? basic : strong
