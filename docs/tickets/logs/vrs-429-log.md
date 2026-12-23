@@ -23,3 +23,7 @@ Security passed at bad2fd1a. UX identified that changing punctuation on one repe
 ## Implementation review 5 — CHANGES_REQUIRED
 
 Both reviewers found incorrect cue and chord assignment for mixed variants at 01890a33 despite 3,702 passing unit tests (one skipped), 74 focused tests and three desktop tests. Build, typecheck and lint passed. Reserve unchanged occurrences within each section type, then match exact moves and normalized variants before aligned wording edits. Cover three repeats, reordered variants, ambiguous joins and an edit adjacent to a shared chord.
+
+## Implementation review 6 — CHANGES_REQUIRED
+
+Both reviewers reproduced a shifted chord after punctuation insertion at 926359f0. Focused 76, desktop 3, build, typecheck and lint passed. The full test process terminated with signal 15 before completion. Share the review flow’s text position map, verify both point and range anchors against each edited repeat and block ambiguous changes. Repeat all gates on the corrected commit.

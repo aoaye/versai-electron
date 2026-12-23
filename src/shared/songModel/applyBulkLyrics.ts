@@ -1,3 +1,4 @@
+import { positionMap } from './positionMap'
 import { newSongModelId } from './ids'
 import {
   preserveOccurrencePerformance,
@@ -8,14 +9,30 @@ import { buildPersistedStructureFromLyrics } from './buildFromLyrics'
 import type { ChordAnchorConflict } from './editorTypes'
 import type { ChordEventRecord, LyricLineRecord, PersistedSongStructure } from './types'
 
-function clampLyricRangeAnchor(chord: ChordEventRecord, newTextLength: number): ChordEventRecord {
-  if (chord.anchor.kind !== 'lyric_range') return chord
-  const startOffset = Math.max(0, Math.min(chord.anchor.startOffset, newTextLength))
-  const endOffset = Math.max(startOffset, Math.min(chord.anchor.endOffset, newTextLength))
-  return {
-    ...chord,
-    anchor: { kind: 'lyric_range', startOffset, endOffset }
-  }
+function remountChord(
+  chord: ChordEventRecord,
+  old: LyricLineRecord,
+  line: LyricLineRecord
+): ChordEventRecord | null {
+  const anchor = chord.anchor
+  const mounted = { ...chord, lineId: line.id }
+  if (anchor.kind !== 'lyric_range' || old.displayText === line.displayText) return mounted
+  const { startOffset: start, endOffset: end } = anchor
+  const offsets = positionMap(old.displayText, line.displayText)
+  const from = offsets[start]
+  if (from === undefined || offsets[end] === undefined) return null
+  const selected = old.displayText.slice(start, end)
+  // End-exclusive ranges must not consume punctuation inserted just after
+  // the anchored word. A point follows the character on its right.
+  const to = from + selected.length
+  if (line.displayText.slice(from, to) !== selected) return null
+  if (
+    start === end &&
+    start < old.displayText.length &&
+    line.displayText[from] !== old.displayText[start]
+  )
+    return null
+  return { ...mounted, anchor: { kind: 'lyric_range', startOffset: from, endOffset: to } }
 }
 
 function linesInOccurrenceOrder(structure: PersistedSongStructure): LyricLineRecord[] {
@@ -68,8 +85,16 @@ function matchLyricLines(
       fresh = group(after, key)
     for (const [k, lines] of old) {
       const candidates = fresh.get(k)
-      if (!candidates || candidates.length !== lines.length || (unique && lines.length !== 1))
+      if (!candidates || candidates.length !== lines.length) continue
+      if (unique) {
+        const unresolved = lines.filter((line) => !mapped.has(line.id))
+        const available = candidates.filter((line) => !used.has(line.id))
+        if (unresolved.length === 1 && available.length === 1) {
+          mapped.set(unresolved[0].id, available[0])
+          used.add(available[0].id)
+        }
         continue
+      }
       lines.forEach((line, i) => {
         const target = candidates[i]
         if (!mapped.has(line.id) && !used.has(target.id)) {
@@ -159,7 +184,10 @@ export function applyBulkLyricsToStructure(
     const valid = destinations.filter(
       (line): line is LyricLineRecord => !!line && (origins.get(line.definitionId)?.size ?? 1) === 1
     )
-    if (valid.length !== destinations.length) {
+    const relocated = valid
+      .map((line) => remountChord(chord, oldLine, line))
+      .filter((item): item is ChordEventRecord => !!item)
+    if (relocated.length !== destinations.length) {
       conflicts.push({
         kind: 'chord_anchor_conflict',
         chordId: chord.id,
@@ -167,17 +195,8 @@ export function applyBulkLyricsToStructure(
       })
       continue
     }
-    valid.forEach((nextLine, index) =>
-      remounted.push(
-        clampLyricRangeAnchor(
-          {
-            ...chord,
-            id: index === 0 ? chord.id : newSongModelId(),
-            lineId: nextLine.id
-          },
-          nextLine.displayText.length
-        )
-      )
+    relocated.forEach((item, index) =>
+      remounted.push(index ? { ...item, id: newSongModelId() } : item)
     )
   }
 

@@ -735,3 +735,39 @@ it('keeps chords on unchanged lines when the adjacent lyric changes in a repeate
   expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(['0', '1'])
   expect(result.doc.structure.chords).toHaveLength(2)
 })
+
+it.each([8, 13])(
+  'remounts the chord over the same word or point with end offset %i on edited repeats',
+  (endOffset) => {
+    let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nAmazing grace\nChorus\nAmazing grace'
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: doc.structure.lines[0].id,
+      sourceToken: 'G',
+      chordId: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 8, endOffset }
+    }).doc
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nAmazing, grace!\nChorus\nAmazing grace'
+    })
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.chords.map((c) => c.anchor)).toEqual([
+      { kind: 'lyric_range', startOffset: 9, endOffset: endOffset + 1 },
+      { kind: 'lyric_range', startOffset: 8, endOffset }
+    ])
+    const reverse = applySongEditorCommand(result.doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nAmazing grace!\nChorus\nAmazing grace'
+    })
+    expect(reverse.conflicts).toEqual([])
+    expect(reverse.doc.structure.chords[0].anchor).toEqual({
+      kind: 'lyric_range',
+      startOffset: 8,
+      endOffset
+    })
+  }
+)
