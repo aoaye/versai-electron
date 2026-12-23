@@ -88,7 +88,13 @@ function chordDestinations(
           keys.get(line.definitionId) !== keys.get(id)
         )
           return []
-        const exact = candidates.find((l) => l.ordinal === line.ordinal)
+        // Manual page breaks insert blank records without changing the
+        // performed lyrics. Count matching words, not absolute row offsets.
+        const originals = before
+          .filter((l) => l.definitionId === line.definitionId)
+          .sort((a, b) => a.ordinal - b.ordinal)
+        if (originals.length !== candidates.length) return []
+        const exact = candidates.sort((a, b) => a.ordinal - b.ordinal)[originals.indexOf(line)]
         if (!exact) return []
         result.push(exact)
       } else {

@@ -35,3 +35,7 @@ Both reviewers found punctuation could move chords across otherwise distinct ver
 ## Implementation review 8 — CHANGES_REQUIRED
 
 Both independent reviewers at cd08e5d8 reproduced cue swaps on changing an earlier chorus while appending a new one. Build, typecheck, lint, 80 focused tests, 3 desktop workflows and 3,708 unit tests passed (one skipped). Reserve exact aligned repeats within normalized groups independently of unrelated insertions. Use shared lines for unambiguous wording edits and test insertions before, between and after chorus repeats.
+
+## Implementation review 9 — CHANGES_REQUIRED
+
+At 6b5cdb44 the two independent reviews identified cue ordering across simultaneous wording edits and insertion, plus chord placement on inserting a blank page break. Typecheck failed TS18048. Lint, build, 85 focused tests, 3 desktop workflows and 3,713 active unit tests passed (one skipped). Guard missing source arrays, map identical source repeats in performance order after matching wording changes and count matching lyric lines independently of blank records. Test both edited repeat slots at all insertion positions, plus unique and duplicate chord lines after a break.

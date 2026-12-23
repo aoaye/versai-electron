@@ -56,8 +56,8 @@ export function matchOccurrences(
   const previous = groups(current)
   const matched = new Map<Occurrence, Occurrence>()
   for (const [type, targets] of groups(next)) {
-    const sources = previous.get(type)
-    if (!sources) continue
+    const sources = previous.get(type) ?? []
+    if (!sources.length) continue
     const remaining = new Set(sources)
     function assign(target: Occurrence, source: Occurrence): void {
       remaining.delete(source)
@@ -129,7 +129,25 @@ export function matchOccurrences(
       if (sources.length === targets.length || shared(source, target)) assign(target, source)
     })
   }
-  return new Map([...matched].sort(([a], [b]) => a.position - b.position))
+  // The text of identical source occurrences cannot distinguish their cues.
+  // Once destinations are known, keep each shared definition in performance order.
+  const ordered = [...matched].sort(([a], [b]) => a.position - b.position)
+  const split = new Set<string>()
+  const repeats = new Map<string, Occurrence[]>()
+  for (const [target, source] of ordered) {
+    if (hashes.get(target.definitionId) !== hashes.get(source.definitionId))
+      split.add(source.definitionId)
+    const group = repeats.get(source.definitionId) ?? []
+    group.push(source)
+    repeats.set(source.definitionId, group)
+  }
+  for (const group of repeats.values()) group.sort((a, b) => b.position - a.position)
+  return new Map(
+    ordered.map(([target, source]) => [
+      target,
+      split.has(source.definitionId) ? repeats.get(source.definitionId)!.pop()! : source
+    ])
+  )
 }
 
 export function preserveOccurrencePerformance(

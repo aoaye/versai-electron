@@ -846,3 +846,47 @@ it.each([0, 1, 2])('keeps normalized repeats aligned across unrelated insertion 
   cues.splice(index, 0, undefined)
   expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
 })
+
+it.each([0, 1, 2])('aligns wording changes to shared lines across insertion at %i', (index) => {
+  for (const edited of [0, 1]) {
+    const doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Chorus\nLight\nToday\nChorus\nLight\nToday'
+    }).doc
+    doc.structure.occurrences.forEach((o, i) => {
+      o.performance = { cue: String(i) }
+    })
+    const words = ['Light\nToday', 'Light\nToday']
+    words[edited] = 'Light\nTomorrow'
+    words.splice(index, 0, 'New')
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: words.map((word) => 'Chorus\n' + word).join('\n')
+    })
+    const cues: (string | undefined)[] = ['0', '1']
+    cues.splice(index, 0, undefined)
+    expect(result.doc.structure.occurrences.map((o) => o.performance?.cue)).toEqual(cues)
+  }
+})
+it.each(['South', 'South\nSouth'])(
+  'keeps the final chord across manual page breaks before %s',
+  (tail) => {
+    let doc = applySongEditorCommand(emptySongEditorDocument({ songId: 'fresh' }), {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Verse 1\nNorth\n' + tail
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: doc.structure.lines.at(-1)!.id,
+      sourceToken: 'G',
+      chordId: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+    }).doc
+    const result = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: 'Verse 1\nNorth\n\n' + tail
+    })
+    expect(result.conflicts).toEqual([])
+    expect(result.doc.structure.chords[0].lineId).toBe(result.doc.structure.lines.at(-1)!.id)
+  }
+)
