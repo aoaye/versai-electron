@@ -64,6 +64,10 @@ test('packaged desktop without developer tools', async () => {
     await mark('launch')
     const first = await launch()
     const page = await waitForMainWindow(first)
+    // A clean install must show the dashboard, even on a slow first launch.
+    await expect(page.getByRole('dialog', { name: 'Welcome to VersAI' })).toBeVisible({
+      timeout: 45000
+    })
     await dismissLaunchOverlay(page)
     await mark('media')
     const resources = await first.evaluate(() => process.resourcesPath)

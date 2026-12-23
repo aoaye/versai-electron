@@ -23,3 +23,7 @@ Qualified package contents, unpacked FFprobe and the desktop import and restart 
 ## PR runner availability
 
 All three x64 native PR jobs and four standard checks passed. GitHub could not allocate a macOS 15 ARM runner in three PR attempts. Keep Intel on macOS 15 and use macOS 26 for Apple Silicon with identical checks. This revises only the CI host image and corresponding documentation. All jobs must pass before merge.
+
+## PR timing regression
+
+macOS 26 ARM passed on 51336679877. Intel job 158597253524 showed the welcome-overlay intercepting Workspace clicks after the optional dashboard helper returned. Require the clean profile dashboard to appear before proceeding, keeping the shared optional path for existing profiles. Recheck all gates with fresh independent reviews.
