@@ -3,6 +3,10 @@
  */
 import { TextEncoder } from 'node:util'
 import { act } from 'react'
+import {
+  expandServiceTemplate,
+  PRESET_TEMPLATES
+} from '../../../src/renderer/src/templates/presetTemplates'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
@@ -416,6 +420,28 @@ describe('live songs outside the agenda', () => {
         .map((e) => e.eventType)
     ).toEqual(['SONG_STARTED'])
   })
+
+  it.each([1000, 1735000000000])(
+    'binds Opening Hymn directly from the Full Church Service template and honors explicit links at %s',
+    async (now) => {
+      const { getById, bindLiveSong } = setup()
+      const { items, slidesByItemId } = expandServiceTemplate(
+        PRESET_TEMPLATES.find((t) => t.id === 'full-church-service')!,
+        now
+      )
+      const hymn = items.find((item) => item.title === 'Opening Hymn')!
+      const deck = slidesByItemId[hymn.id]
+      useServiceFlowStore.setState({ items, slidesByItemId })
+      await act(async () => applyAgendaItemLive(deck, hymn.id, false))
+      expect(getById).not.toHaveBeenCalled()
+      expect(bindLiveSong).toHaveBeenCalledWith(
+        expect.objectContaining({ songId: hymn.id, lyrics: deck.map((s) => s.text).join('\n\n') })
+      )
+      useServiceFlowStore.setState({ items: [{ ...hymn, librarySongId: '42' }] })
+      await act(async () => applyAgendaItemLive(deck, hymn.id, false))
+      expect(getById).toHaveBeenCalledWith('42', undefined)
+    }
+  )
 
   it('takes a library slide deck with copied song markup without starting a song', async () => {
     const { facts, bindLiveSong } = setup()
