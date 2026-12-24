@@ -23,3 +23,7 @@ fourth431ux and fourth431sec reproduced ambiguous compound numbers swallowing th
 ## Implementation review 5 — CHANGES_REQUIRED
 
 five431ux reproduced an ambiguous “to one another” continuation and a malformed hyphenated ordinal becoming a verse number. five431sec found no additional security blocker. Limit formatting to explicit chapters, simple cardinal values, and ascending compact ranges or plural verses with “through”. Added identity regressions. All 71 chunk tests passed. Previous revision passed 415 focused and five X11 tests. Repeat full gates at the corrected revision.
+
+## Implementation review 6 — CHANGES_REQUIRED
+
+six431sec found a range endpoint that could consume “two” in “through two Corinthians”. six431ux checked the desktop view and all 66 canonical names. Guard ambiguous endings with numbered titles from the shipped alias list, including short forms, and add cross-book tests. All 77 chunk tests passed. Previous revision passed typecheck, lint, 421 focused and five X11 tests. Stopped the superseded full run to keep memory available for verification of the corrected revision.

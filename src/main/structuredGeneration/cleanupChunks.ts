@@ -1,3 +1,4 @@
+import { aliases } from '../../db/data/book-aliases-en.json'
 import { DEFAULT_BOOK_NAMES } from '../../shared/englishBookNames'
 import { parseSpokenReference } from '../../shared/referenceParser'
 import { formatReference, type BookResolver } from '../../shared/scriptureReference'
@@ -27,6 +28,19 @@ const bookNames = [...books.keys()]
   .join('|')
 const bookStart = new RegExp(`^(?:${bookNames})(?= |,|$)`, 'i')
 const numberPart = /^(?:\d{1,3}|[a-z]+(?:-[a-z]+)?)$/i
+
+// Cardinal prefixes can be either an address ending or the start of
+// another book. Include short forms such as “two Cor” in the ambiguity check.
+const numberedTitles = new Set(
+  aliases
+    .filter(({ bookId }) => /^[123]/.test(bookId))
+    .map(({ alias }) =>
+      alias
+        .toLowerCase()
+        .replace(/^(?:[123]|i+)\s*/, '')
+        .replace(/\.$/, '')
+    )
+)
 
 function numberEnd(words: string[], start: number): number {
   const parts = words.slice(start, start + 4).map((w) => w.replace(/[,.:;!?]+$/, ''))
@@ -82,6 +96,11 @@ function mention(words: string[]): { count: number; formatted?: string } {
   }
   const count = i
   if (!book || !hasChapter || !chapter) return { count }
+  if (
+    /^(?:one|two|three|[123])$/i.test(words[count - 1]) &&
+    numberedTitles.has((words[count] ?? '').toLowerCase().replace(/[^a-z]+$/, ''))
+  )
+    return { count }
   // The search parser tolerates conversational "to" and punctuation as
   // range delimiters. Only abbreviate explicitly announced verse ranges.
   if (
