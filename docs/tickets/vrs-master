@@ -2408,6 +2408,6 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-459 — Improve multi-speaker diarization clustering and surface overlapping / group voices honestly (Complete)
 
-- ### VRS-460 — Restore full desktop regression coverage for suggestions and workspace recovery (In progress)
+- ### VRS-460 — Restore full desktop regression coverage for suggestions and workspace recovery (Complete)
 
 - ### VRS-461 — Benchmark contextual voice directives in shadow mode (Not started)
