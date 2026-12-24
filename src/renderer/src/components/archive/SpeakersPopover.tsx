@@ -111,13 +111,7 @@ export function SpeakersPopover({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') e.stopPropagation()
-      }}
-    >
+    <div ref={containerRef} className="relative" data-emergency-shortcuts-only>
       <Button
         type="button"
         variant="ghost"

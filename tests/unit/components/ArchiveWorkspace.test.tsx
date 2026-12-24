@@ -1,3 +1,7 @@
+import {
+  handleGlobalKeyDown,
+  type GlobalKeyboardShortcutDeps
+} from '../../../src/renderer/src/hooks/useGlobalKeyboardShortcuts'
 import { useElementWidth } from '../../../src/renderer/src/hooks/useElementWidth'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -386,11 +390,25 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await userEvent.click(screen.getByTestId('preview-voice-split-one'))
       await userEvent.click(screen.getByTestId('cancel-voice-split'))
       expect(screen.getByLabelText('Close speakers menu')).toHaveFocus()
-      const key = jest.fn()
+      const deps = {
+        presentPreview: jest.fn(),
+        nextSlide: jest.fn(),
+        setBlackout: jest.fn(),
+        toggleFreeze: jest.fn(),
+        toast: jest.fn()
+      } as unknown as GlobalKeyboardShortcutDeps
+      const key = (e: KeyboardEvent): void => handleGlobalKeyDown(e, deps)
       window.addEventListener('keydown', key)
       try {
         await userEvent.keyboard(' ')
-        expect(key).not.toHaveBeenCalled()
+        expect(deps.presentPreview).not.toHaveBeenCalled()
+        const trigger = screen.getByTestId('speakers-popover-trigger')
+        fireEvent.keyDown(trigger, { key: 'ArrowRight' })
+        expect(deps.nextSlide).not.toHaveBeenCalled()
+        fireEvent.keyDown(trigger, { key: 'b', ctrlKey: true })
+        fireEvent.keyDown(trigger, { key: 'E', ctrlKey: true, shiftKey: true })
+        expect(deps.setBlackout).toHaveBeenCalledTimes(1)
+        expect(deps.toggleFreeze).toHaveBeenCalledTimes(1)
       } finally {
         window.removeEventListener('keydown', key)
       }

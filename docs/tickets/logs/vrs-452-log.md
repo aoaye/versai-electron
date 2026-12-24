@@ -11,3 +11,7 @@ At e3cfd82a the security reviewer found a live workload transition could hold up
 ## Implementation review 2 — CHANGES_REQUIRED
 
 At 470c3448 typecheck, lint, 391 focused tests and all six desktop tests passed. A reviewer reproduced an earlier unclosed recording clock shadowing the selected recording after a restart. Scoped the clock mappings consistently for playback and analysis and added a competing-source test. Superseded the in-progress full suite with a fresh run on this change.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+At ebe9be4f the 405 focused tests, typecheck, lint, build and six X11 scenarios passed. The UX reviewer found blanket key suppression prevented emergency controls when focus returned to Speakers. Reused the global emergency shortcut route and exercised Space, arrows, Blackout and Freeze through the mounted menu with the real keyboard handler. Replaced the running full suite with the revised gates. The user explicitly authorized additional review rounds until each ticket passes.

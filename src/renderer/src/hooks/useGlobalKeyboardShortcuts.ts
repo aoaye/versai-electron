@@ -211,7 +211,11 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   if (
     e
       .composedPath()
-      .some((node) => node instanceof Element && node.matches('[data-public-controls]'))
+      .some(
+        (node) =>
+          node instanceof Element &&
+          node.matches('[data-public-controls], [data-emergency-shortcuts-only]')
+      )
   ) {
     const shortcutAllowed =
       activeScope !== 'text-entry' || e.ctrlKey || e.altKey || e.metaKey || e.key === 'Escape'
