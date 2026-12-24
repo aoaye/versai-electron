@@ -18,6 +18,7 @@ jest.mock('electron', () => ({
     on: jest.fn()
   },
   app: {
+    once: jest.fn(),
     getPath: jest.fn(() => '/tmp/versai-test-userData'),
     getVersion: jest.fn(() => '0.0.0'),
     isPackaged: false

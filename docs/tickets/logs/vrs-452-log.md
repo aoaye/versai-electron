@@ -19,3 +19,7 @@ At ebe9be4f the 405 focused tests, typecheck, lint, build and six X11 scenarios 
 ## Implementation review 4 — boundary correction
 
 At 56fbb9f5 typecheck, lint, build, 405 focused tests and six desktop flows passed. Review identified floating-point subtraction could reject a speech turn lasting exactly 1.5 seconds. Compare integer sample indices and test 0.51 to 2.01 seconds. Reverify the full diff and suite.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+At 04375df9 typecheck, lint, build, 406 focused tests and six desktop flows passed. Both reviewers found the full suite failed three global IPC registration tests because their Electron mock omitted app.once. Added only that mock method and included registration in the focused set. Production code unchanged.
