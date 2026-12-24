@@ -172,6 +172,7 @@ import {
   migrateScriptureProjectItems
 } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
+import { createAgendaPreviewSource } from '../../shared/presentationSource'
 import { agendaScriptureSelection } from './agenda/scriptureSelection'
 import { scriptureNavigationVersion } from './stores/scriptureStore'
 import type { AutosaveStatus, ScriptureSelection } from '../../shared/types'
@@ -941,7 +942,13 @@ function App(): React.JSX.Element {
         useScriptureStore.getState().books,
         useSettingsStore.getState().primaryTranslationId
       )
-      openScriptureViewer(selection, getSlidesForItem(item.id))
+      const slides = getSlidesForItem(item.id)
+      usePresentationStore
+        .getState()
+        .setPreviewSource(
+          createAgendaPreviewSource(item.id, item.title, slides.map((s) => s.id).join(':'))
+        )
+      openScriptureViewer(selection, slides)
       if (!selection)
         toast('Showing saved slides. This item has no usable scripture reference.', 'warning')
     },
@@ -1201,7 +1208,9 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
       const currentActiveId = presentation.activeSlideId
-      const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
+      const isAlreadyPreviewed =
+        !scriptureSlides[0]?.scripture?.suggestionId &&
+        scriptureSlides.some((slide) => slide.id === currentActiveId)
       const sourceRevision =
         scriptureSlides.length > 0
           ? scriptureSlides.map((slide) => slide.id).join(':')

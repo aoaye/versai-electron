@@ -29,6 +29,7 @@ import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptu
 import { formatTranslationLabel } from '../../../shared/translationSelection'
 import { resolveSearchTranslationIds } from '../../../shared/retrieval/searchCorpus'
 import { useBibleStore } from './bibleStore'
+import { useMediaStore } from './mediaStore'
 import { usePresentationStore } from './presentationStore'
 import { useSettingsStore } from './settingsStore'
 
@@ -1076,12 +1077,19 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   acceptCard: async (card, onPreview, onAddToAgenda, isCurrent) => {
+    const media = useMediaStore.getState()
     const promotion = ++promotionGeneration
     const resolved = await resolveAction(
       card,
       set,
       () => promotion === promotionGeneration && (isCurrent?.() ?? true)
     )
+    const latestMedia = useMediaStore.getState()
+    if (
+      media.previewBackgroundMedia !== latestMedia.previewBackgroundMedia ||
+      media.liveBackgroundMedia !== latestMedia.liveBackgroundMedia
+    )
+      return false
     if (!resolved) return false
     const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId

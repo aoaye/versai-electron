@@ -5,6 +5,7 @@ import { SuggestionCardStrip } from '../../../src/renderer/src/components/sugges
 import { OutputPreviewColumn } from '../../../src/renderer/src/components/workspace/OutputPreviewColumn'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
+import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { emptyStabilizedSnapshot } from '../../../src/shared/transcriptStabilization'
@@ -250,6 +251,38 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     expect(await acceptCard(card, preview, add, () => false)).toBe(false)
     expect(add).toHaveBeenCalledTimes(1)
   })
+  it.each(['previewBackgroundMedia', 'liveBackgroundMedia'] as const)(
+    'cancels a delayed promotion after changing %s',
+    async (key) => {
+      useSettingsStore.setState({
+        presentationMode: 'direct-live',
+        autoAddLiveSuggestionsToAgenda: true
+      })
+      let finish!: () => void
+      const getVersesByRange = jest.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({
+                success: true,
+                data: [{ bookName: 'John', bookNumber: 43, chapter: 3, verse: 16, text: 'Text' }]
+              })
+          })
+      )
+      ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+      const preview = jest.fn(),
+        add = jest.fn()
+      const first = useLiveSuggestionStore
+        .getState()
+        .acceptCard(makeCard('JHN.3.16', 'John 3:16'), preview, add)
+      useMediaStore.setState({ [key]: 'new.png' })
+      finish()
+      expect(await first).toBe(false)
+      expect(preview).not.toHaveBeenCalled()
+      expect(add).not.toHaveBeenCalled()
+      useMediaStore.setState({ [key]: '' })
+    }
+  )
   it('requires all chapters and carries the selected verse ranges across the boundary', async () => {
     const chapter = (n: number, v: number): unknown => ({
       success: true,

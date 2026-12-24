@@ -15,3 +15,7 @@ Baseline reproduction in /tmp/vr455-red showed an undefined Agenda selection. Li
 ## Implementation review 3 — CHANGES_REQUIRED
 
 17c322f3 shares pending requests, resets after navigation and tests a manual ASV change and deferred Add. Typecheck, lint, build, 408 focused tests and eight X11 scenarios passed. review455c and safety455c raised a return from song preview, old continuous cross-chapter labels and concurrent non-selecting additions. Continue under the user's explicit queue-wide authorization for additional independent review rounds.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+8bc4e59a ties preview ownership to saved slides, restores the first verifiable verse in legacy cross-chapter labels and distinguishes independent edits from plan replacement. 418 focused tests, eight X11, typecheck, lint and build passed. review455d identified overlapping ranges starting on the previous active slide and a later media preview reaching Live during pending selection. safety455d identified a stale preview source. Resolve all before rerunning.

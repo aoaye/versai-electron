@@ -120,18 +120,23 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
           const live = page.getByTestId('live-monitor-box')
           const before = await live.innerText()
-          await app.evaluate(({ BrowserWindow }) => {
-            BrowserWindow.getAllWindows()
-              .find((w) => w.isVisible())!
-              .webContents.send('speakerMemory:suggestion', {
-                canonicalVerseId: 'EPH.6.13',
-                spanEndVerseId: 'EPH.6.13',
-                referenceLabel: 'Ephesians 6:13',
-                speakerLabel: 'Fixture',
-                priorServiceCount: 3,
-                similarity: 0.92
-              })
-          })
+          const range = mode === 'preview-live'
+          const label = range ? 'Ephesians 6:13-14' : 'Ephesians 6:13'
+          await app.evaluate(
+            ({ BrowserWindow }, { range, label }) => {
+              BrowserWindow.getAllWindows()
+                .find((w) => w.isVisible())!
+                .webContents.send('speakerMemory:suggestion', {
+                  canonicalVerseId: 'EPH.6.13',
+                  spanEndVerseId: range ? 'EPH.6.14' : 'EPH.6.13',
+                  referenceLabel: label,
+                  speakerLabel: 'Fixture',
+                  priorServiceCount: 3,
+                  similarity: 0.92
+                })
+            },
+            { range, label }
+          )
           const card = page.getByTestId('suggestion-card-EPH.6.13')
           await card.hover({ timeout: 10000 })
           await card.getByTestId('suggestion-add-agenda-EPH.6.13').click()
@@ -140,7 +145,12 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await expect(input).toHaveValue('Ephesians 2:1')
           await expect(live).toHaveText(before)
           await page.getByRole('tab', { name: 'Songs', exact: true }).click()
-          await card.getByText('Ephesians 6:13', { exact: true }).click()
+          if (range) {
+            await page.getByTestId('library-tab-scriptures').click()
+            await input.fill('Ephesians 6:14')
+            await expect(page.getByTestId('preview-monitor-box')).toContainText('Stand therefore')
+          }
+          await card.getByText(label, { exact: true }).click()
           if (mode === 'direct-live') {
             await page
               .getByRole('dialog', { name: 'Start service?' })
@@ -151,7 +161,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await expect(
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
           ).toBeInViewport()
-          await expect(input).toHaveValue('Ephesians 6:13')
+          await expect(input).toHaveValue(label)
           if (mode === 'preview-live')
             await expect(page.getByTestId('preview-monitor-box')).toContainText(
               'Wherefore take unto'
@@ -159,7 +169,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await input.fill('Ephesians 3:1')
           await expect(viewer).toContainText('KJV wording 3')
           await row.first().click()
-          await expect(input).toHaveValue('Ephesians 6:13')
+          await expect(input).toHaveValue(label)
           await expect(
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
           ).toBeInViewport()
