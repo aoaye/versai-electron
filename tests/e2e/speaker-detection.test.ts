@@ -313,13 +313,18 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               await select(alex.id).click()
               await page.getByLabel('Display name', { exact: true }).fill('Alex Smith')
               await page.getByRole('button', { name: 'Save name' }).click()
-              const reviewMerge = async (): Promise<void> => {
+              const reviewMerge = async (double = false): Promise<void> => {
                 await manage.click()
                 await select(duplicate.data!.id).click()
                 await page.getByRole('button', { name: 'Merge into another person…' }).click()
-                await select(alex.id).click()
+                if (double) await select(alex.id).dblclick({ delay: 70 })
+                else await select(alex.id).click()
               }
-              await reviewMerge()
+              await reviewMerge(true)
+              await expect(page.getByRole('button', { name: 'Confirm merge' })).toBeEnabled()
+              expect(
+                (await page.evaluate(() => window.api.speakerIdentity.listPersons())).data
+              ).toHaveLength(2)
               await page.screenshot({ path: test.info().outputPath('people-merge.png') })
               await page.getByRole('button', { name: 'Cancel', exact: true }).click()
               expect(

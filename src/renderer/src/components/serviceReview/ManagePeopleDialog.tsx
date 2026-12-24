@@ -37,6 +37,14 @@ export function ManagePeopleDialog({
   const [directory, reload] = useDirectory({ mode: 'archive' })
   const [source, setSource] = useState<DirectoryPerson>()
   const [keep, setKeep] = useState<DirectoryPerson>()
+  // The dialog recenters on selection. A second pointer tap can land on
+  // Confirm at the same screen position as the former directory row.
+  const [readyToMerge, setReadyToMerge] = useState<DirectoryPerson>()
+  useEffect(() => {
+    if (!keep) return
+    const timer = setTimeout(() => setReadyToMerge(keep), 500)
+    return () => clearTimeout(timer)
+  }, [keep])
   const [choosing, setChoosing] = useState(false)
   const [name, setName] = useState('')
   const [query, setQuery] = useState('')
@@ -74,8 +82,10 @@ export function ManagePeopleDialog({
       setError(true)
       return
     }
-    if (choosing) setKeep(parsed.data)
-    else {
+    if (choosing) {
+      setReadyToMerge(undefined)
+      setKeep(parsed.data)
+    } else {
       setSource(parsed.data)
       setName(parsed.data.displayName)
     }
@@ -204,9 +214,12 @@ export function ManagePeopleDialog({
                   suggestions withdrawn. This cannot be undone.
                 </p>
                 <Button
-                  disabled={busy}
+                  disabled={busy || readyToMerge !== keep}
                   variant="danger"
-                  onClick={() => void save({ kind: 'merge', source, keep, confirmed: true })}
+                  onClick={(event) => {
+                    if (event.detail > 1 || readyToMerge !== keep) return
+                    void save({ kind: 'merge', source, keep, confirmed: true })
+                  }}
                 >
                   Confirm merge
                 </Button>
