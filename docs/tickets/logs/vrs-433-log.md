@@ -2,7 +2,7 @@
 
 ## Design Review
 
-design433 identified three independently large responsibilities. Deliver the VRS-433 local scoped graph and contextual Service Review sidebar including time jumps first. VRS-462 owns temporal habits, learned patterns and advisory live hints. VRS-463 owns destructive People management. Epic 46 extends the same local graph. No duplicate graph or speaker identity store.
+design433 identified three independently large responsibilities. Deliver the VRS-433 local scoped graph and contextual Service Review sidebar including time jumps first. VRS-464 owns temporal habits, learned patterns and advisory live hints. VRS-463 owns destructive People management. Epic 46 extends the same local graph. No duplicate graph or speaker identity store.
 
 Implement 0045 UUID adjacency with profile-local scope, per-run atomic projection, invalidation and deletion handling. Reuse typed service events, current topics, reviewed identities and archive privacy. Defer backfill during Live with shouldYieldArchiveIngest. Keep contextual hits distinct from chunk results because retained services can lack indexed chunks. Combine them in the existing debounced archive sidebar through a bounded operator-only serviceArchive.contextMatches call. Wait for the selected detail and use the existing clock and seek function. Guard against stale and missing audio. Test privacy, correction, hierarchy, multi-term search, traversal speed, compact and default UI and actual Electron playback. Require typecheck, lint, build, Jest, two fresh reviews including security and green CI.
 
@@ -38,4 +38,4 @@ six433ux and six433sec independently passed UX, correctness, edge cases, perform
 
 ## Completion summary
 
-Service Review now searches retained series, linked people, scripture, songs and topics and jumps to timed evidence. Results represent each term. Search a specific verse if the representative verse predates recording and a different verse is needed. The repeated identical 20-verse stress case across all 250 services took 16–22 ms, above the typical target. Learned patterns and people management follow separately in VRS-462 and VRS-463.
+Service Review now searches retained series, linked people, scripture, songs and topics and jumps to timed evidence. Results represent each term. Search a specific verse if the representative verse predates recording and a different verse is needed. The repeated identical 20-verse stress case across all 250 services took 16–22 ms, above the typical target. Learned patterns and people management follow separately in VRS-464 and VRS-463.
