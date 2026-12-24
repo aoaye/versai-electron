@@ -15,3 +15,7 @@ second431ux and second431sec found that zero continuations, punctuation, and the
 ## Implementation review 3 — CHANGES_REQUIRED
 
 third431sec reproduced punctuation changes between spoken addresses and across bounded prompts, plus a dropped “oh” following twenty. third431ux verified the cleaned desktop view. Check connectors between numeric and spoken address tokens both within and across prompts, and preserve ambiguous zero words. The user explicitly authorized further independent review cycles until passing for this queue.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+fourth431ux and fourth431sec reproduced ambiguous compound numbers swallowing the next instruction or book, altered punctuation around abbreviated books and verse suffixes, and quadratic scanning of repeated quotes. Preserve multi-token numbers verbatim and compare the entire interior of numbered speech, including the reassembled segment. This intentionally allows fewer stylistic edits in numbered passages. Replace backwards scanning with a forward token scan. Added regressions for aliases, suffixes, ambiguous endings and 30,000 closing quotes. All 65 chunk tests passed.

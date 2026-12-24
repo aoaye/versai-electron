@@ -201,3 +201,32 @@ it.each(['to 3:18', 'through verse 18', 'through eighteen'])(
     expect(result.rejected).toBeGreaterThan(0)
   }
 )
+
+it.each([
+  'Read John chapter three verse twenty one more time',
+  'Read John chapter three verse twenty two more times',
+  'Read John chapter three verse twenty two Timothy chapter 2 verse 2',
+  'Read John chapter three verse twenty one Kings chapter 8 verse 28'
+])('preserves ambiguous multiword endings in %s', async (raw) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})
+
+it.each([
+  ['Read I Jn 3:16 aloud', 'Read I. Jn 3:16 aloud.'],
+  ['Read 1JN 3:16 aloud', 'Read 1JN. 3:16 aloud.'],
+  ['Read John 3:16b–17', 'Read John 3:16b.–17.'],
+  ['Read John 3:16a 18', 'Read John 3:16a–18.']
+])('preserves book aliases and verse suffixes in %s', async (raw, proposal) => {
+  expect(await cleanupSegment(raw, async () => proposal)).toEqual({
+    text: raw,
+    chunks: 1,
+    rejected: 1
+  })
+})
+
+it('bypasses long quote runs without scanning backwards at each character', async () => {
+  const text = '”'.repeat(30000)
+  const complete = jest.fn()
+  expect(await cleanupSegment(text, complete)).toEqual({ text, chunks: 1, rejected: 1 })
+  expect(complete).not.toHaveBeenCalled()
+})

@@ -26,7 +26,6 @@ const bookNames = [...books.keys()]
   )
   .join('|')
 const bookStart = new RegExp(`^(?:${bookNames})(?= |,|$)`, 'i')
-const bookWords = new Set([...books.keys()].flatMap((name) => name.split(' ')))
 const numberPart = /^(?:\d{1,3}|[a-z]+(?:-[a-z]+)?)$/i
 
 function numberEnd(words: string[], start: number): number {
@@ -106,6 +105,8 @@ function mention(words: string[]): { count: number; formatted?: string } {
   // The search parser accepts shorthand and single-chapter inference.
   // Formatting may only retain explicitly supplied roles and values.
   const value = (from: number, to: number): number | undefined => {
+    // A second token may start another book or instruction (“one more time”).
+    if (to !== from + 1) return undefined
     const tokens = words.slice(from, to).map((w) => w.replace(/[,.:;!?]+$/, ''))
     const number = parseEnglishNumberAt(tokens, 0)
     return number?.consumed === tokens.length ? number.value : undefined
@@ -134,7 +135,9 @@ interface Chunk {
 
 function* splitChunks(text: string): Generator<Chunk> {
   // Speech engines can omit spaces after a sentence break.
-  const tokens = [...text.matchAll(/\S+?(?=\s|$|(?<=[.!?。！？]["”’')]*)[^.!?。！？"”’')])/gu)]
+  const tokens = [
+    ...text.matchAll(/(?:[^\s.!?。！？]+(?:[.!?。！？]+["”’')]*)?|[.!?。！？]+["”’')]*)/gu)
+  ]
   let chunk: Chunk | undefined
   let sentences = 0
   let words = 0
@@ -169,28 +172,17 @@ function* splitChunks(text: string): Generator<Chunk> {
   if (chunk) yield chunk
 }
 
-// Record separators and connectors between address tokens. Recheck the
-// assembled text too, since an address can straddle two bounded prompts.
+// Protect the entire interior of numbered speech, including unfamiliar
+// abbreviations, verse suffixes and connectors across prompt boundaries.
+// Permit capitalization and terminal sentence punctuation in these segments.
 function addressSyntax(text: string): string {
-  text = text.toLowerCase()
-  const links: string[] = []
-  let previous: RegExpMatchArray | undefined
-  for (const match of text.matchAll(/\p{N}+|[\p{L}\p{M}]+/gu)) {
-    const word = match[0]
-    if (
-      !bookWords.has(word) &&
-      !/^([iv]+|chapters?|verses?|hundred|thousand|million|\p{N}+)$/u.test(word) &&
-      !parseEnglishNumberAt([word], 0)
-    ) {
-      if (!/^(through|thru|to|until|unto|and|or|from|v|vs|ch|of|st|nd|rd|th)$/u.test(word))
-        previous = undefined
-      continue
-    }
-    if (previous)
-      links.push(text.slice(previous.index!, match.index! + word.length).replace(/\s+/gu, ' '))
-    previous = match
-  }
-  return JSON.stringify(links)
+  const lower = text.toLowerCase()
+  if (
+    !/\p{N}|\b(?:chapters?|verses?|hundred|thousand|million)\b/u.test(lower) &&
+    !lower.match(/[a-z]+/g)?.some((word) => parseEnglishNumberAt([word], 0))
+  )
+    return ''
+  return lower.trim().replace(/[.!?。！？]$/u, '')
 }
 
 function safeCleanup(source: string, candidate: string): boolean {
