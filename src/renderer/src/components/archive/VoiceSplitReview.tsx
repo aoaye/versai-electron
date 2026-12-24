@@ -12,6 +12,7 @@ export interface VoiceSplitContext {
 interface Props extends VoiceSplitContext {
   clusterId: string
   label: string
+  focusMenu: () => void
   dismiss: () => void
 }
 
@@ -49,6 +50,7 @@ export function VoiceSplitReview({
   label,
   playExample,
   refresh,
+  focusMenu,
   dismiss
 }: Props): React.ReactElement {
   const { toast } = useToast()
@@ -97,6 +99,7 @@ export function VoiceSplitReview({
   async function apply(previewId: string): Promise<void> {
     if (applying.current || !current.current) return
     stop.current?.()
+    focusMenu()
     applying.current = true
     setReview({ status: 'applying' })
     try {

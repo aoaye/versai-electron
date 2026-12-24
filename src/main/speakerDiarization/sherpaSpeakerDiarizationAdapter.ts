@@ -12,6 +12,7 @@ import {
   type ForkFn
 } from '../ml/utilityProcessHost'
 import { getRecordingsDir } from '../recording/recordingService'
+import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import { scheduleMl } from '../transcription/mlSerialize'
 import type { ClusterCentroidEntry } from './clusterCentroidStore'
 import { manualBaselineAdapter } from './manualBaselineAdapter'
@@ -190,13 +191,25 @@ async function runViaUtilityProcess(
 }
 
 /** Selected-turn embeddings must never be computed in the main process. */
+export class LiveSplitInterrupted extends Error {}
+
 export async function runVoiceSplitWorker(
   input: VoiceSplitWorkerInput,
-  signal: AbortSignal
+  parent: AbortSignal
 ): Promise<string[][]> {
-  if (signal.aborted) throw createAbortError()
+  if (parent.aborted) throw createAbortError()
+  // The shared ML scheduler prioritises queued ASR but never interrupts a running job.
+  const live = new AbortController()
+  const signal = AbortSignal.any([parent, live.signal])
+  const monitor = setInterval(() => {
+    if (shouldYieldArchiveIngest()) live.abort()
+  }, 100)
   try {
     return await scheduleMl({ class: 'structured-gen', signal }, async () => {
+      if (shouldYieldArchiveIngest()) {
+        live.abort()
+        throw createAbortError()
+      }
       const modulePath = resolveUtilityModulePath(__dirname, 'diarizationUtility.js')
       const fork = getElectronUtilityFork<HostToUtility>(modulePath)
       if (!fork) throw new Error('Voice analysis utility unavailable')
@@ -214,8 +227,11 @@ export async function runVoiceSplitWorker(
       return result.groups
     })
   } catch (error) {
-    if (signal.aborted) throw createAbortError()
+    if (parent.aborted) throw createAbortError()
+    if (live.signal.aborted) throw new LiveSplitInterrupted()
     throw error
+  } finally {
+    clearInterval(monitor)
   }
 }
 

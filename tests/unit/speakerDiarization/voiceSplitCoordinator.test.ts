@@ -20,6 +20,7 @@ jest.mock('../../../src/main/speakerDiarization/speakerPack', () => ({
   resolveVerifiedSpeakerPack: async () => ({})
 }))
 jest.mock('../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter', () => ({
+  LiveSplitInterrupted: class extends Error {},
   runVoiceSplitWorker: (...args: unknown[]) => mockWorker(...args)
 }))
 jest.mock('../../../src/db/repositories/clockMappingRepository', () => ({

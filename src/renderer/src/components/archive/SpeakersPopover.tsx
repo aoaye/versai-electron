@@ -57,7 +57,10 @@ export function SpeakersPopover({
     return counts
   }, [turns])
   const selected = clusters.find((c) => c.id === splitId)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const closeControl = useRef<HTMLButtonElement>(null)
   const close = (): void => {
+    trigger.current?.focus({ preventScroll: true })
     setSplitId(null)
     setOpen(false)
   }
@@ -119,6 +122,7 @@ export function SpeakersPopover({
         type="button"
         variant="ghost"
         size="xs"
+        ref={trigger}
         data-testid="speakers-popover-trigger"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
@@ -141,6 +145,7 @@ export function SpeakersPopover({
               type="button"
               variant="ghost"
               size="xs"
+              ref={closeControl}
               aria-label="Close speakers menu"
               onClick={close}
               className="h-5 w-5 p-0"
@@ -153,7 +158,11 @@ export function SpeakersPopover({
               {...voiceSplit}
               clusterId={selected.id}
               label={formatSpeakerClusterLabel(selected.label)}
-              dismiss={() => setSplitId(null)}
+              focusMenu={() => closeControl.current?.focus({ preventScroll: true })}
+              dismiss={() => {
+                closeControl.current?.focus({ preventScroll: true })
+                setSplitId(null)
+              }}
             />
           ) : (
             <>

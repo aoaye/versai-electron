@@ -347,6 +347,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       expect(api.applyVoiceSplit).toHaveBeenCalledWith({ previewId: 'plan' })
       expect(api.getReviewBundle).toHaveBeenCalledTimes(2)
       expect(screen.queryByTestId('confirm-voice-split')).toBeNull()
+      expect(screen.getByLabelText('Close speakers menu')).toHaveFocus()
       expect(audio.pause).toHaveBeenCalled()
     })
 
@@ -379,6 +380,22 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
         expect(api.applyVoiceSplit).not.toHaveBeenCalled()
       }
     )
+
+    it('keeps Space inside the speaker controls after cancelling a split', async () => {
+      await openSpeakers()
+      await userEvent.click(screen.getByTestId('preview-voice-split-one'))
+      await userEvent.click(screen.getByTestId('cancel-voice-split'))
+      expect(screen.getByLabelText('Close speakers menu')).toHaveFocus()
+      const key = jest.fn()
+      window.addEventListener('keydown', key)
+      try {
+        await userEvent.keyboard(' ')
+        expect(key).not.toHaveBeenCalled()
+      } finally {
+        window.removeEventListener('keydown', key)
+      }
+      expect(screen.getByTestId('speakers-popover-trigger')).toHaveFocus()
+    })
 
     it('rejects malformed groups and refuses to reuse a stale preview', async () => {
       const api = await openSpeakers()

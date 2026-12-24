@@ -1,3 +1,9 @@
+import {
+  setArchiveLiveWorkloadProvider,
+  resetArchiveLiveWorkloadProvider
+} from '../../../src/main/serviceArchive/liveWorkload'
+import { scheduleMl } from '../../../src/main/transcription/mlSerialize'
+import { LiveSplitInterrupted } from '../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter'
 import { EventEmitter } from 'node:events'
 import { resolveVerifiedSpeakerPack } from '../../../src/main/speakerDiarization/speakerPack'
 import * as host from '../../../src/main/ml/utilityProcessHost'
@@ -20,7 +26,11 @@ const input: VoiceSplitWorkerInput = {
   }))
 }
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => {
+  resetArchiveLiveWorkloadProvider()
+  jest.restoreAllMocks()
+  jest.useRealTimers()
+})
 
 function setup(vectors: number[][]): {
   samples: Float32Array
@@ -130,6 +140,48 @@ it('terminates active analysis and ignores late replies on cancellation', async 
   child.emit('exit', 1)
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   expect(child.kill).toHaveBeenCalledTimes(1)
+})
+
+it('yields the ML lock to ASR when service starts during analysis', async () => {
+  jest.useFakeTimers()
+  const child = fakeChild()
+  const result = expect(
+    runVoiceSplitWorker(input, new AbortController().signal)
+  ).rejects.toBeInstanceOf(LiveSplitInterrupted)
+  await Promise.resolve()
+  expect(child.postMessage).toHaveBeenCalled()
+  setArchiveLiveWorkloadProvider(() => ({
+    serviceRunActive: true,
+    asrBusy: true,
+    presentationBusy: false
+  }))
+  const transcription = scheduleMl({ class: 'asr' }, async () => true)
+  await jest.advanceTimersByTimeAsync(100)
+  await result
+  expect(child.kill).toHaveBeenCalledTimes(1)
+  await expect(transcription).resolves.toBe(true)
+})
+it('checks Live again at dispatch before starting a queued worker', async () => {
+  const child = fakeChild()
+  let release!: () => void
+  const running = scheduleMl(
+    { class: 'asr' },
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve
+      })
+  )
+  await Promise.resolve()
+  const pending = runVoiceSplitWorker(input, new AbortController().signal)
+  setArchiveLiveWorkloadProvider(() => ({
+    serviceRunActive: false,
+    asrBusy: false,
+    presentationBusy: true
+  }))
+  release()
+  await running
+  await expect(pending).rejects.toBeInstanceOf(LiveSplitInterrupted)
+  expect(child.postMessage).not.toHaveBeenCalled()
 })
 
 it('never runs native inference in main when isolation is unavailable', async () => {

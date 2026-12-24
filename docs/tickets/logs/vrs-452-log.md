@@ -3,3 +3,7 @@
 ## Design Review
 
 design452 recommends a single review workflow through ArchiveWorkspace, SyncedTranscriptPane and SpeakersPopover including saved audio without text. Preserve manual split. Use a strict operator-only preview, cancel and apply bridge. Main owns one expiring plan and revalidates the recording, worship, consent, current completed run, turns and protected links before a synchronous transaction. Isolate ephemeral two-group cosine analysis in the existing diarization worker. Return no vectors. Use measured speech evidence, reject weak results, test confirmation, cancellation, staleness and retained recordings. Require security and implementation reviews plus full local and desktop gates.
+
+## Implementation review 1 — CHANGES_REQUIRED
+
+At e3cfd82a the security reviewer found a live workload transition could hold up transcription behind the speaker worker. The UX reviewer reproduced Space dispatching live.take after cancelling. Typecheck and lint passed (two existing warnings), 388 focused tests and six Electron scenarios passed. Superseded the full run with the revised gates. Added dispatch checks and a scoped 100 ms abort monitor, a queued worker and ASR handoff regression, and explicit keyboard focus transfers on cancellation, confirmation and menu dismissal. Checked the compact preview screenshot and limited each audio example to its selected turn or five seconds.

@@ -17,7 +17,7 @@ import { getRecordingsDir } from '../recording/recordingService'
 import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import { resolveVerifiedSpeakerPack } from './speakerPack'
 import { hasClusterCentroidFile } from './clusterCentroidStore'
-import { runVoiceSplitWorker } from './sherpaSpeakerDiarizationAdapter'
+import { LiveSplitInterrupted, runVoiceSplitWorker } from './sherpaSpeakerDiarizationAdapter'
 import type { WorshipTimeSpan } from './worshipSpanGuard'
 
 class ReviewError extends Error {}
@@ -32,6 +32,10 @@ interface Job {
 }
 
 function safeError(error: unknown): Error {
+  if (error instanceof LiveSplitInterrupted)
+    return new ReviewError(
+      'Voice comparison stopped for live operation. Try again after the service.'
+    )
   return error instanceof ReviewError
     ? error
     : new Error(
