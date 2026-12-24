@@ -1,3 +1,4 @@
+import { expandServiceTemplateWithDisplayFit } from '../../../src/renderer/src/templates/presetTemplates'
 import { buildScriptureSlides } from '../../../src/renderer/src/utils/scriptureSlides'
 import { agendaScriptureSelection } from '../../../src/renderer/src/agenda/scriptureSelection'
 import type { ProjectItem, ProjectSlide } from '../../../src/shared/types'
@@ -134,4 +135,59 @@ it('uses the tagged slide translation when stale viewer coordinates happen to ma
   expect(
     agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')?.translationId
   ).toBe('ASV')
+})
+
+it.each(['per-verse', 'continuous'] as const)(
+  'restores scripture from legacy and current %s templates',
+  async (layout) => {
+    const verses = [16, 17].map((verse) => ({
+      id: String(verse),
+      bookNumber: 43,
+      bookName: 'John',
+      bookAbbreviation: 'Jn',
+      chapter: 3,
+      verse,
+      translationId: 'WEB',
+      text: 'Verse ' + verse
+    }))
+    const slides = buildScriptureSlides(verses, {
+      layout,
+      translationLabel: 'WEB',
+      rangeStart: 16,
+      rangeEnd: 17
+    })
+    const selection = agendaScriptureSelection(item, slides, [], 'WEB')!
+    for (const scriptureSelection of [undefined, selection]) {
+      const expanded = await expandServiceTemplateWithDisplayFit({
+        id: 'custom',
+        name: 'Custom',
+        description: '',
+        items: [
+          {
+            type: 'scripture',
+            title: 'Reading',
+            slides: slides.map((slide) => slide.text),
+            scriptureSelection
+          }
+        ]
+      })
+      const row = expanded.items[0]!
+      expect(
+        agendaScriptureSelection(
+          row,
+          expanded.slidesByItemId[row.id]!,
+          [],
+          scriptureSelection ? 'ASV' : 'WEB'
+        )
+      ).toEqual(selection)
+    }
+  }
+)
+it.each([
+  'Scripture Reading\n\n[Book Chapter:Verse]',
+  'John 3:16 (WEB)\n\n',
+  'Johnathan 3:16 (WEB)\n\nText',
+  'John 3:16\n\nText'
+])('ignores ambiguous template text %s', (text) => {
+  expect(agendaScriptureSelection(item, [{ id: 'old', text }], [], 'WEB')).toBeNull()
 })

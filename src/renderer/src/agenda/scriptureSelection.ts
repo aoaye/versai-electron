@@ -84,7 +84,13 @@ function selectionFromSlides(
   const segments: VerseSegment[] = []
   let translationId: string | undefined
   for (const slide of slides) {
-    const ref = slide.scripture?.primary?.reference
+    // Older custom templates kept only the generated citation and body.
+    // The parenthesized display label is not necessarily a translation ID.
+    const header =
+      !slide.scripture && typeof slide.text === 'string'
+        ? /^([^\r\n]+? \d+:\d+[\d:,; –—-]*) \([^\r\n]+\)\r?\n\r?\n(?=\s*\S)/.exec(slide.text)
+        : null
+    const ref = slide.scripture?.primary?.reference ?? header?.[1]
     if (typeof ref !== 'string' || !ref.trim()) return null
     const key = extractScripturePassageKey(slide)?.key
     translationId ??= key?.translationId
@@ -93,6 +99,10 @@ function selectionFromSlides(
     const normalized = ref.replace(/[–—]/g, '-')
     const cross = normalized.match(/^(.+?\s+(\d+):\d+)\s*-\s*(\d+):[1-9]\d*$/)
     if (cross && Number(cross[3]) <= Number(cross[2])) return null
+    if (header) {
+      const name = normalized.match(/^(.+?) \d+:/)?.[1]?.toLowerCase()
+      if (![...books, ...english].some((book) => book.bookName.toLowerCase() === name)) return null
+    }
     const parsed = parseReference(
       cross?.[1] ?? normalized,
       (part) =>

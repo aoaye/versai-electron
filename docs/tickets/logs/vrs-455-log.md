@@ -43,3 +43,7 @@ At e71c7485 review455i and safety455i reproduced an older tagged Agenda selectio
 ## Implementation review 10 — CHANGES_REQUIRED
 
 At 3cc6231d safety455j reproduced reversed saved ranges opening the wrong chapter and review455j found a disjoint speaker-memory hint expanding into an unintended continuous passage. Typecheck, lint, build, 448 focused tests and eight X11 workflows passed. Full Jest pending at verdict. Return normalized tagged ranges, prefer encoded slide translation, reject unsupported memory lists at indexing and injection, and derive actionable memory labels from hydrated coordinates. The memory index only suggests verifiable contiguous same-chapter spans. Ordinary suggestion and Agenda spans still support chapter boundaries.
+
+## Implementation review 11 — CHANGES_REQUIRED
+
+At 6c6b1449 safety455k reproduced missing reference metadata on application of text-only custom templates. review455k verified the X11 viewer selection screenshots. Typecheck, lint, build, 455 focused tests and eight X11 workflows passed, full Jest pending at finding. Preserve resolved scripture selection when creating and expanding custom templates. Recover known-book citations from older generated text headers without interpreting arbitrary placeholders. Legacy display labels can be names, so use the primary Bible for lookup when the translation ID was lost. Keep the saved slide text intact.

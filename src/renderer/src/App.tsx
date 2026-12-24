@@ -1985,6 +1985,13 @@ function App(): React.JSX.Element {
       return {
         title: item.title,
         type: item.type,
+        scriptureSelection:
+          agendaScriptureSelection(
+            item,
+            itemSlides,
+            useScriptureStore.getState().books,
+            useSettingsStore.getState().primaryTranslationId
+          ) ?? undefined,
         slides: itemSlides.map((slide) => slide.text)
       }
     })
