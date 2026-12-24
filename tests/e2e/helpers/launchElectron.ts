@@ -63,6 +63,23 @@ export async function waitForMainWindow(app: ElectronApplication): Promise<Page>
   throw new Error('Main window (index.html) did not appear')
 }
 
+/** Verify a normal operator quit before releasing a profile for reuse. */
+export async function expectCleanQuit(app: ElectronApplication): Promise<void> {
+  const child = app.process()
+  try {
+    await test.step('Quit normally and verify the exit status', async () => {
+      await Promise.all([
+        app.waitForEvent('close', { timeout: 15000 }),
+        app.evaluate(({ app }) => app.quit())
+      ])
+      expect(child.exitCode).toBe(0)
+    })
+  } catch (error) {
+    if (child.exitCode === null && !child.signalCode) await closeRehearsal(app).catch(() => {})
+    throw error
+  }
+}
+
 /** Tear down a disposable profile after checking its user-visible result. */
 export async function closeRehearsal(app: ElectronApplication): Promise<void> {
   try {
@@ -81,11 +98,21 @@ export async function dismissLaunchOverlay(page: Page): Promise<void> {
   } catch {
     return
   }
-  await page
-    .getByRole('dialog', { name: 'Welcome to VersAI' })
-    .getByRole('button', { name: 'Continue without a plan' })
-    .click()
-  await welcome.waitFor({ state: 'hidden' })
+  await continueFromDashboard(page)
+}
+
+export async function continueFromDashboard(page: Page): Promise<void> {
+  // A rendered dashboard may still sit behind the startup splash. Wait for
+  // the native window and the dialog transition before the single click.
+  const dashboard = page.getByRole('dialog', { name: 'Welcome to VersAI' })
+  await expect(dashboard).toBeVisible({ timeout: 45000 })
+  await page.waitForFunction(() => document.visibilityState === 'visible')
+  await dashboard.evaluate(async (dialog) => {
+    await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished))
+  })
+  await dashboard.getByRole('button', { name: 'Continue without a plan', exact: true }).click()
+  await expect(dashboard).toHaveCount(0)
+  await expect(page.locator('.welcome-overlay')).toHaveCount(0)
 }
 
 /** Resize the native host so Electron and its renderer agree on the available space. */

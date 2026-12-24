@@ -1,16 +1,14 @@
-import {
-  test,
-  expect,
-  _electron as electron,
-  type Page,
-  type ElectronApplication
-} from '@playwright/test'
+import { test, expect, _electron as electron, type ElectronApplication } from '@playwright/test'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, rm, writeFile, realpath } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { chooseCaptions, chooseFixture } from '../e2e/helpers/captions'
-import { closeRehearsal, waitForMainWindow } from '../e2e/helpers/launchElectron'
+import {
+  closeRehearsal,
+  continueFromDashboard,
+  waitForMainWindow
+} from '../e2e/helpers/launchElectron'
 import {
   verifyMacToolArchitectures,
   artifacts,
@@ -20,17 +18,6 @@ import {
   report,
   type Phase
 } from './settings'
-
-// Both launches use the default dashboard. The optional overlay helper can skip
-// dismissal on slow runners, leaving the next workspace action behind a modal.
-async function continueFromDashboard(page: Page): Promise<void> {
-  const dashboard = page.getByRole('dialog', { name: 'Welcome to VersAI' })
-  await expect(dashboard).toBeVisible({ timeout: 45000 })
-  const proceed = dashboard.getByRole('button', { name: 'Continue without a plan', exact: true })
-  await proceed.click()
-  await expect(dashboard).toHaveCount(0)
-  await expect(page.locator('.welcome-overlay')).toHaveCount(0)
-}
 
 test('packaged desktop without developer tools', async () => {
   const root = await mkdtemp(join(tmpdir(), 'versai-native-'))

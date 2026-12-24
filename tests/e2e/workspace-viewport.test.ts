@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../../src/shared/windowBounds'
 import {
   closeRehearsal,
+  expectCleanQuit,
   dismissLaunchOverlay,
   launchVersai,
   setMainWindowSize,
@@ -116,7 +117,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
           expect(bounds.height).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_HEIGHT)
         }
       } finally {
-        await app.close()
+        await closeRehearsal(app)
       }
     })
   }
@@ -178,7 +179,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         }
       }
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -206,7 +207,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await file.click()
       await expect(page.getByText('New Plan', { exact: true })).toBeVisible()
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -230,7 +231,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -264,16 +265,8 @@ test.describe('workspace viewport matrix (Dockview)', () => {
             })
           )
           .toBe(true)
-        await test.step('Wait for a clean exit before reusing the profile', async () => {
-          await Promise.all([
-            app.waitForEvent('close', { timeout: 15000 }),
-            app.evaluate(({ app }) => app.quit())
-          ])
-          expect(app.process().exitCode).toBe(0)
-        })
-      } catch (error) {
-        if (app.process().exitCode === null) await closeRehearsal(app).catch(() => {})
-        throw error
+      } finally {
+        await expectCleanQuit(app)
       }
     })
 
@@ -345,7 +338,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 })
@@ -385,6 +378,6 @@ test('Editor Focus hides Output Preview temporarily and showing it restores the 
     await output.click()
     await check(false, true)
   } finally {
-    await app.close()
+    await closeRehearsal(app)
   }
 })

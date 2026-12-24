@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  expectCleanQuit,
+  closeRehearsal,
   setMainWindowSize,
   createE2eUserDataDir,
   launchVersai,
@@ -20,7 +22,7 @@ test('Main window persists state and splash works', async () => {
     await expect.poll(() => splash.isClosed(), { timeout: 15000 }).toBe(true)
     await setMainWindowSize(mainWindow, electronApp, { width: 1200, height: 800 })
   } finally {
-    await electronApp.close()
+    await expectCleanQuit(electronApp)
   }
 
   const restarted = await launchVersai({ userDataDir })
@@ -35,7 +37,7 @@ test('Main window persists state and splash works', async () => {
       )
       .toEqual({ width: 1200, height: 800 })
   } finally {
-    await restarted.close()
+    await closeRehearsal(restarted)
   }
 })
 
@@ -66,6 +68,6 @@ test('startup recovers a missing monitor without cropping the operator controls'
       )
       .toEqual([bounds.width, bounds.height, bounds.height])
   } finally {
-    await app.close()
+    await expectCleanQuit(app)
   }
 })
