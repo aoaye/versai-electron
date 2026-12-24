@@ -1,3 +1,4 @@
+import { ScriptureViewer } from '../../../src/renderer/src/components/workspace/ScriptureViewer'
 /**
  * @jest-environment jsdom
  */
@@ -120,7 +121,7 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
   })
 
   it.each([false, true])(
-    'shares a pending search Add and cancels on plan switch (%s)',
+    'prepares a search Add privately and cancels on plan switch (%s)',
     async (switchPlan) => {
       const row = {
         bookNumber: 43,
@@ -133,25 +134,27 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
         translationId: 'kjv'
       }
       let finish!: () => void
-      const resolveSelectionVerses = jest.fn().mockImplementation(
+      const getVersesByRange = jest.fn().mockImplementation(
         () =>
           new Promise((resolve) => {
-            finish = () => resolve({ success: true, data: { primary: [row] } })
+            finish = () => resolve({ success: true, data: [row] })
           })
       )
       Object.assign(window.api.bible, {
         getVersesCount: jest.fn().mockResolvedValue({ success: true, data: 36 }),
         getChaptersCount: jest.fn().mockResolvedValue({ success: true, data: 21 }),
-        resolveSelectionVerses,
-        getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [row] })
+        getVersesByRange
       })
       const user = userEvent.setup()
       const add = jest.fn()
-      render(
+      const preview = jest.fn()
+      const ui = (projectId: string): React.JSX.Element => (
         <ToastProvider>
+          <ScriptureViewer projectId={projectId} onPreviewScripture={preview} />
           <ScriptureLibraryBrowser onAddScriptureToFlow={add} />
         </ToastProvider>
       )
+      const { rerender } = render(ui('old'))
       await user.click(screen.getByRole('button', { name: /Search/i }))
       act(() => {
         useScriptureStore.setState({
@@ -170,26 +173,34 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
       })
       fireEvent.contextMenu(screen.getByText(row.text))
       await user.click(screen.getByRole('button', { name: 'Add to Agenda' }))
-      expect(resolveSelectionVerses).toHaveBeenCalledTimes(1)
-      if (switchPlan)
-        useServiceFlowStore.getState().loadDraft({ items: [], activeId: '', slidesByItemId: {} })
+      expect(getVersesByRange).toHaveBeenCalledTimes(1)
+      if (switchPlan) {
+        useServiceFlowStore.getState().loadDraft({
+          items: [{ id: 'first', title: 'Opening', type: 'song' }],
+          activeId: 'first',
+          slidesByItemId: {}
+        })
+        rerender(ui('new'))
+      }
+      const recents = localStorage.getItem('recents-scriptures-new')
+      preview.mockClear()
+      const previous = useScriptureStore.getState().selection
       await act(async () => {
         finish()
       })
+      expect(preview).not.toHaveBeenCalled()
+      expect(useScriptureStore.getState().selection).toBe(previous)
       if (switchPlan) {
+        expect(useServiceFlowStore.getState().activeId).toBe('first')
+        expect(localStorage.getItem('recents-scriptures-new')).toBe(recents)
         expect(add).not.toHaveBeenCalled()
         expect(await screen.findByText(/Pending additions were canceled/)).toBeTruthy()
         return
       }
       await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
-      await act(async () => {
-        const state = useScriptureStore.getState()
-        const pending = state.applyScriptureSelection(state.selection, [])
-        finish()
-        await pending
-        await state.selectBook('kjv', { bookName: 'Mark', bookNumber: 41, bookAbbreviation: 'Mk' })
-      })
-      expect(useScriptureStore.getState().externalPreviewSegments).toBeNull()
+      expect(add.mock.calls[0][2].segments).toMatchObject([
+        { bookNumber: 43, chapter: 3, start: 16, end: 16 }
+      ])
     }
   )
 

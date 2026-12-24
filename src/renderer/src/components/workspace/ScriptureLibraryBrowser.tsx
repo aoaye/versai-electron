@@ -1,3 +1,4 @@
+import { loadAgendaPassage, passageSegments } from '../../agenda/loadAgendaPassage'
 import { AGENDA_CHANGED, captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
@@ -18,7 +19,7 @@ import {
   usePresentationStore,
   useSettingsStore
 } from '../../stores'
-import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
+import { ScriptureBookInfo, ProjectSlide, ScriptureSelection } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
 import { Badge, Banner, Button, Input, SearchInput, SegmentedControl } from '../ui'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
@@ -58,7 +59,11 @@ import {
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
   capturePlanGuard?: () => () => boolean
-  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
+  onAddScriptureToFlow?: (
+    title: string,
+    slides: ProjectSlide[],
+    selection?: ScriptureSelection
+  ) => void
   projectId?: string
 }
 
@@ -291,28 +296,46 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   ): Promise<void> => {
     if (!primaryTranslationId) return
     const currentPlan = action === 'add' ? capturePlanGuard() : undefined
-    const loaded = await loadPassage(
-      item.bookNumber,
-      item.bookName,
-      item.chapter,
-      item.verseStart,
-      item.verseEnd,
-      item.endChapter
-    )
-    if (currentPlan && !currentPlan()) {
-      toast(AGENDA_CHANGED, 'warning')
-      return
+    let selection: ScriptureSelection
+    let verses
+    let navigation = scriptureNavigationVersion()
+    const generation = ++previewGenerationRef.current
+    if (currentPlan) {
+      verses = await loadAgendaPassage(primaryTranslationId, item).catch(() => [])
+      if (!currentPlan()) {
+        toast(AGENDA_CHANGED, 'warning')
+        return
+      }
+      if (
+        generation !== previewGenerationRef.current ||
+        navigation !== scriptureNavigationVersion()
+      )
+        return
+      selection = {
+        translationId: primaryTranslationId,
+        secondaryTranslationId,
+        segments: passageSegments(verses, item.bookName)
+      }
+    } else {
+      const loaded = await loadPassage(
+        item.bookNumber,
+        item.bookName,
+        item.chapter,
+        item.verseStart,
+        item.verseEnd,
+        item.endChapter
+      )
+      if (!loaded || action === 'preview') return
+      navigation = scriptureNavigationVersion()
+      const current = useScriptureStore.getState()
+      selection = current.selection
+      verses = current.loadedVerses
     }
-    if (!loaded || action === 'preview') return
-
-    const verses = useScriptureStore.getState().loadedVerses
-    if (verses.length === 0) {
+    if (!verses.length) {
       toast(`Failed to load verses for ${item.bookName}`, 'danger')
       return
     }
-    const title = formatReference(useScriptureStore.getState().selection.segments)
-    const navigation = scriptureNavigationVersion()
-    const generation = ++previewGenerationRef.current
+    const title = formatReference(selection.segments)
     const slides = (await buildScriptureSlidesFromCurrentSettings(verses, title)).map((slide) =>
       slide.scripture
         ? {
@@ -329,7 +352,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       return
 
     if (action === 'add') {
-      onAddScriptureToFlow?.(`${title} (${translationLabel})`, slides)
+      onAddScriptureToFlow?.(`${title} (${translationLabel})`, slides, selection)
       return
     }
 

@@ -7,3 +7,7 @@ design457 reviewed the seven useAddToAgenda paths, App and serviceFlowStore. Sin
 ## Implementation review 1 — CHANGES_REQUIRED
 
 Before the fix the overlapping song and scripture test returned just Hymn. At 603b4fac the 72 focused tests, typecheck, lint, build and 15 X11 workflows passed. Full Jest pending at verdict. review457 and safety457 found stale text-only presentation confirmation and a missing cancellation warning after dismissed progress. review457 traced two scripture actions that capture identity after preparing slides. Check before prompts, expensive conversions and scripture preparation. Show a fresh warning on cancellation and cover the toolbar, search menu and dismissed presentation notification.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+At 376fabdf the insert was rejected but review457b reproduced a pending search Add leaking into Preview and new-plan recents via a mounted viewer. safety457b verified the earlier safeguards. Typecheck, lint, build, 94 focused tests and 15 X11 passed. Superseded queued full Jest. Prepare verses privately with the same validated loader as live suggestions and supply explicit selection at commit. Test mounted viewer, recents and active item during replacement.

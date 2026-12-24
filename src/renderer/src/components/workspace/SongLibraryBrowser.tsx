@@ -20,7 +20,7 @@ import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
 import { Button, Dropdown, SearchInput, Tabs, VirtualList, type RowComponentProps } from '../ui'
-import { SongWithTags, ProjectSlide } from '../../../../shared/types'
+import { SongWithTags, ProjectSlide, ScriptureSelection } from '../../../../shared/types'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -45,7 +45,11 @@ interface SongLibraryBrowserProps {
   collapsed?: boolean
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
   capturePlanGuard?: () => () => boolean
-  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
+  onAddScriptureToFlow?: (
+    title: string,
+    slides: ProjectSlide[],
+    selection?: ScriptureSelection
+  ) => void
   projectId?: string
 }
 
@@ -395,7 +399,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   selection.segments !== useScriptureStore.getState().selection.segments
                 )
                   return
-                onAddScriptureToFlow(title, slides)
+                onAddScriptureToFlow(title, slides, selection)
               })()
             }
           }}
