@@ -672,7 +672,11 @@ export interface LiveSuggestionState {
     onAddToAgenda?: CardAction,
     isCurrent?: () => boolean
   ) => Promise<boolean>
-  addCardToAgenda: (card: HydratedSuggestion, onAddToAgenda: CardAction) => Promise<boolean>
+  addCardToAgenda: (
+    card: HydratedSuggestion,
+    onAddToAgenda: CardAction,
+    isCurrent?: () => boolean
+  ) => Promise<boolean>
   dismissCard: (canonicalVerseId: string) => void
   refreshSemanticStatus: () => Promise<void>
   expireHeldCards: (nowMs?: number) => void
