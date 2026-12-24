@@ -1,3 +1,7 @@
+import {
+  hasCompleteChapterRange,
+  parseCanonicalVerseId
+} from '../../../shared/retrieval/canonicalRef'
 import { create } from 'zustand'
 import {
   computePromotionScore,
@@ -22,12 +26,14 @@ import {
   type SemanticReadiness
 } from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
-import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
+import type { HydratedCanonicalRef, ProjectSlide, ScriptureSelection } from '../../../shared/types'
+import { normalizeSegments, parseReference } from '../../../shared/scriptureReference'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptureSlides'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
 import { resolveSearchTranslationIds } from '../../../shared/retrieval/searchCorpus'
 import { useBibleStore } from './bibleStore'
+import { useMediaStore } from './mediaStore'
 import { usePresentationStore } from './presentationStore'
 import { useSettingsStore } from './settingsStore'
 
@@ -86,9 +92,13 @@ async function loadVersesForHydrated(
       start,
       end
     )
-    if (res.success && res.data) {
-      verses.push(...res.data)
-    }
+    if (
+      !res.success ||
+      !res.data ||
+      !hasCompleteChapterRange(res.data, translationId, ref.bookNumber, chapter, start, end)
+    )
+      return []
+    verses.push(...res.data)
   }
   return verses
 }
@@ -531,14 +541,62 @@ function mergeCardsForSearchResult(
   }
 }
 
+let promotionGeneration = 0
+let pendingPromotionId: string | null = null
+let sessionGeneration = 0
+type CardAction = (title: string, slides: ProjectSlide[], selection: ScriptureSelection) => void
+
+async function resolveAction(
+  card: HydratedSuggestion,
+  set: (state: Partial<LiveSuggestionState>) => void,
+  isCurrent?: () => boolean
+): Promise<Awaited<ReturnType<typeof resolveCardSlides>> | false> {
+  const session = sessionGeneration
+  const before = useSettingsStore.getState()
+  const resolved = await resolveCardSlides(card).catch(() => null)
+  const after = useSettingsStore.getState()
+  if (
+    session !== sessionGeneration ||
+    before.primaryTranslationId !== after.primaryTranslationId ||
+    before.secondaryTranslationId !== after.secondaryTranslationId
+  )
+    return false
+  if (isCurrent?.() === false) return false
+  if (!resolved) {
+    set({
+      lastError: after.primaryTranslationId
+        ? 'Could not load the full passage. Check the selected Bible translation.'
+        : 'Select a Bible translation first.'
+    })
+    return false
+  }
+  set({ lastError: null })
+  return resolved
+}
+
 async function resolveCardSlides(
   card: HydratedSuggestion
-): Promise<{ title: string; slides: ProjectSlide[] } | null> {
+): Promise<{ title: string; slides: ProjectSlide[]; selection: ScriptureSelection } | null> {
   const settings = useSettingsStore.getState()
   const translationId = settings.primaryTranslationId
-  if (!translationId) return null
+  if (!translationId || !card.hydrated.bookNumber) return null
 
-  const verses = await loadVersesForHydrated(translationId, card.hydrated)
+  const start = parseCanonicalVerseId(card.canonicalVerseId)
+  const end = parseCanonicalVerseId(card.spanEndVerseId || card.canonicalVerseId)
+  const ref = card.hydrated
+  if (
+    !start ||
+    !end ||
+    start.bookId !== end.bookId ||
+    ref.canonicalVerseId !== card.canonicalVerseId ||
+    start.chapter !== ref.chapter ||
+    start.verse !== ref.verseStart ||
+    end.chapter !== (ref.endChapter ?? ref.chapter) ||
+    end.verse !== ref.verseEnd
+  )
+    return null
+
+  const verses = await loadVersesForHydrated(translationId, ref)
   if (verses.length === 0) {
     return null
   }
@@ -586,7 +644,22 @@ async function resolveCardSlides(
         }
       : slide
   )
-  return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides }
+  if (!taggedSlides.length) return null
+  const selection: ScriptureSelection = {
+    translationId,
+    secondaryTranslationId: secondaryTranslationId ?? null,
+    segments: normalizeSegments(
+      verses.map((v) => ({
+        bookName: v.bookName || card.hydrated.bookName,
+        bookNumber: v.bookNumber,
+        chapter: v.chapter,
+        start: v.verse,
+        end: v.verse
+      }))
+    )
+  }
+  if (!selection.segments.length) return null
+  return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides, selection }
 }
 
 const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
@@ -621,12 +694,14 @@ export interface LiveSuggestionState {
   reanchor: () => void
   acceptCard: (
     card: HydratedSuggestion,
-    onPreview: (title: string, slides: ProjectSlide[]) => void,
-    onAddToAgenda?: (title: string, slides: ProjectSlide[]) => void
+    onPreview: CardAction,
+    onAddToAgenda?: CardAction,
+    isCurrent?: () => boolean
   ) => Promise<boolean>
   addCardToAgenda: (
     card: HydratedSuggestion,
-    onAddToAgenda: (title: string, slides: ProjectSlide[]) => void
+    onAddToAgenda: CardAction,
+    isCurrent?: () => boolean
   ) => Promise<boolean>
   dismissCard: (canonicalVerseId: string) => void
   refreshSemanticStatus: () => Promise<void>
@@ -656,6 +731,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   setEnabled: (enabled) => {
     if (!enabled) {
+      sessionGeneration++
       precedingPassage = null
       answeredPartial = null
       assembler.reset()
@@ -680,6 +756,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   reset: () => {
+    sessionGeneration++
     precedingPassage = null
     answeredPartial = null
     assembler.reset()
@@ -743,6 +820,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   dismissCard: (canonicalVerseId) => {
+    if (pendingPromotionId === canonicalVerseId) {
+      promotionGeneration++
+      pendingPromotionId = null
+    }
     const nowMs = Date.now()
     pruneDismissedCooldowns(nowMs)
     dismissedCooldownUntilByRef.set(canonicalVerseId, nowMs + DISMISS_COOLDOWN_MS)
@@ -833,6 +914,23 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   injectMemorySuggestion: async (event) => {
     const state = get()
     if (!state.enabled) return false
+    // Older speaker profiles used colons instead of canonical dot separators.
+    event = {
+      ...event,
+      canonicalVerseId: event.canonicalVerseId.replaceAll(':', '.'),
+      spanEndVerseId: event.spanEndVerseId.replaceAll(':', '.')
+    }
+    const start = parseCanonicalVerseId(event.canonicalVerseId)
+    const end = parseCanonicalVerseId(event.spanEndVerseId)
+    if (!start || !end || start.bookId !== end.bookId) return false
+    // Older indexes can collapse a list into a continuous range. Never expose
+    // such a card to Add, promotion or Recent.
+    const segments = parseReference(event.referenceLabel.replace(/[–—]/g, '-'), (bookName) => ({
+      bookName,
+      bookNumber: 1,
+      bookId: start.bookId
+    }))
+    if (segments && segments.length > 1) return false
     // Do not displace an active direct spoken scripture suggestion.
     if (state.cards.some((c) => !c.memoryHint)) return false
 
@@ -861,18 +959,18 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
 
     if (!hydrated) {
-      const parts = event.canonicalVerseId.split(':')
-      const endParts = event.spanEndVerseId.split(':')
       const bookName = event.referenceLabel.replace(/\s+\d+.*$/, '') || 'Scripture'
       hydrated = {
         canonicalVerseId: event.canonicalVerseId,
         spanEndVerseId: event.spanEndVerseId,
-        bookNumber: 1,
+        // Metadata-only cards have no verified passage. Never substitute Genesis.
+        bookNumber: 0,
         bookName,
         bookAbbreviation: bookName.slice(0, 4),
-        chapter: Number.parseInt(parts[1] ?? '1', 10) || 1,
-        verseStart: Number.parseInt(parts[2] ?? '1', 10) || 1,
-        verseEnd: Number.parseInt(endParts[2] ?? parts[2] ?? '1', 10) || 1,
+        chapter: start.chapter,
+        verseStart: start.verse,
+        endChapter: end.chapter,
+        verseEnd: end.verse,
         text: snippet,
         score: 0.75,
         sources: ['semantic']
@@ -886,7 +984,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       origin: 'memory-hint',
       canonicalVerseId: event.canonicalVerseId,
       spanEndVerseId: event.spanEndVerseId,
-      referenceLabel: event.referenceLabel,
+      referenceLabel: hydrated.bookNumber ? formatRefLabel(hydrated) : event.referenceLabel,
       snippet,
       score: 0.75,
       visible: true,
@@ -1023,18 +1121,27 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       })
   },
 
-  acceptCard: async (card, onPreview, onAddToAgenda) => {
-    const resolved = await resolveCardSlides(card)
-    if (!resolved) {
-      if (useSettingsStore.getState().primaryTranslationId) {
-        set({ lastError: 'Could not load verses for the selected suggestion.' })
-      }
+  acceptCard: async (card, onPreview, onAddToAgenda, isCurrent) => {
+    const media = useMediaStore.getState()
+    const promotion = ++promotionGeneration
+    pendingPromotionId = card.canonicalVerseId
+    const resolved = await resolveAction(
+      card,
+      set,
+      () => promotion === promotionGeneration && (isCurrent?.() ?? true)
+    )
+    if (promotion !== promotionGeneration) return false
+    pendingPromotionId = null
+    const latestMedia = useMediaStore.getState()
+    if (
+      media.previewBackgroundMedia !== latestMedia.previewBackgroundMedia ||
+      media.liveBackgroundMedia !== latestMedia.liveBackgroundMedia
+    )
       return false
-    }
-
+    if (!resolved) return false
     const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
-    onPreview(resolved.title, resolved.slides)
+    onPreview(resolved.title, resolved.slides, resolved.selection)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
     if (!isDirectLive && liveSlideIdBefore !== liveSlideIdAfter) {
       set({ lastError: 'Accept must not change the live slide.' })
@@ -1042,7 +1149,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
 
     if (useSettingsStore.getState().autoAddLiveSuggestionsToAgenda === true && onAddToAgenda) {
-      onAddToAgenda(resolved.title, resolved.slides)
+      onAddToAgenda(resolved.title, resolved.slides, resolved.selection)
     }
 
     invalidateSearch()
@@ -1093,15 +1200,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     return true
   },
 
-  addCardToAgenda: async (card, onAddToAgenda) => {
-    const resolved = await resolveCardSlides(card)
-    if (!resolved) {
-      if (useSettingsStore.getState().primaryTranslationId) {
-        set({ lastError: 'Could not load verses for the selected suggestion.' })
-      }
-      return false
-    }
-    onAddToAgenda(resolved.title, resolved.slides)
+  addCardToAgenda: async (card, onAddToAgenda, isCurrent) => {
+    const resolved = await resolveAction(card, set, isCurrent)
+    if (!resolved) return false
+    onAddToAgenda(resolved.title, resolved.slides, resolved.selection)
     return true
   },
 

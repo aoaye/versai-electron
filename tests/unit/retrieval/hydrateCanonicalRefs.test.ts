@@ -86,6 +86,12 @@ describe('hydrateCanonicalRefs', () => {
 
     const rows = await hydrateCanonicalRefs('WEB', [
       {
+        canonicalVerseId: 'ROM.7.1',
+        spanEndVerseId: 'ROM.9.1',
+        score: 1,
+        sources: ['lexical']
+      },
+      {
         canonicalVerseId: 'ROM.8.39',
         spanEndVerseId: 'ROM.9.1',
         score: 1,
@@ -93,6 +99,7 @@ describe('hydrateCanonicalRefs', () => {
       }
     ])
     expect(rows).toHaveLength(1)
+    expect(rows[0]?.canonicalVerseId).toBe('ROM.8.39')
     expect(rows[0]?.endChapter).toBe(9)
     expect(rows[0]?.text).toContain('height')
     expect(rows[0]?.text).toContain('truth')

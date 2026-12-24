@@ -340,6 +340,7 @@ export interface KeyboardShortcuts {
 }
 
 export interface TemplateItemSpec {
+  scriptureSelection?: ScriptureSelection
   title: string
   type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   slides: string[]

@@ -169,7 +169,10 @@ export function expandServiceTemplate(
     items.push({
       id: itemId,
       title: itemSpec.title,
-      type: itemSpec.type
+      type: itemSpec.type,
+      ...(itemSpec.type === 'scripture' && itemSpec.scriptureSelection
+        ? { scriptureSelection: itemSpec.scriptureSelection }
+        : {})
     })
     slidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => {
       const slide: ProjectSlide = {

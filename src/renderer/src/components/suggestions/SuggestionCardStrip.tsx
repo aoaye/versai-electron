@@ -29,6 +29,10 @@ interface CardTranslationPreview {
   hydrated: HydratedSuggestion['hydrated']
 }
 
+function passageKey(card: HydratedSuggestion): string {
+  return card.canonicalVerseId + '..' + (card.spanEndVerseId || card.canonicalVerseId)
+}
+
 export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   recentHost,
   mentionedTranslation,
@@ -39,6 +43,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const frozen = useOutputStore((s) => s.isFrozen)
   const sendsLive = direct && !frozen
   const enabled = useLiveSuggestionStore((s) => s.enabled)
+  const lastError = useLiveSuggestionStore((s) => s.lastError)
   const cards = useLiveSuggestionStore((s) => s.cards)
   const recentCards = useLiveSuggestionStore((s) => s.recentCards)
   const frozenRefId = useLiveSuggestionStore((s) => s.frozenRefId)
@@ -84,6 +89,13 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const [recentOpen, setRecentOpen] = useState(false)
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
   const requestSeqRef = useRef<Record<string, number>>({})
+  const nextRequest = useRef(0)
+  useEffect(() => {
+    const visible = new Set(cards.map(passageKey))
+    for (const key of Object.keys(requestSeqRef.current)) {
+      if (!visible.has(key)) delete requestSeqRef.current[key]
+    }
+  }, [cards])
 
   const clampedIndex = Math.max(
     0,
@@ -122,7 +134,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
 
   const resolveEffectiveCard = useCallback(
     (card: HydratedSuggestion): HydratedSuggestion => {
-      const preview = previewsByRef[card.canonicalVerseId]
+      const preview = previewsByRef[passageKey(card)]
       if (!preview) return card
       return {
         ...card,
@@ -136,8 +148,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const handleSelectTranslation = useCallback((card: HydratedSuggestion, translationId: string) => {
     const hydrateFn = window.api?.bible?.hydrateCanonicalRefs
     if (!hydrateFn) return
-    const nextSeq = (requestSeqRef.current[card.canonicalVerseId] ?? 0) + 1
-    requestSeqRef.current[card.canonicalVerseId] = nextSeq
+    const nextSeq = ++nextRequest.current
+    requestSeqRef.current[passageKey(card)] = nextSeq
     void hydrateFn(translationId, [
       {
         canonicalVerseId: card.canonicalVerseId,
@@ -147,12 +159,14 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       }
     ])
       .then((res) => {
-        if (requestSeqRef.current[card.canonicalVerseId] !== nextSeq) return
+        if (requestSeqRef.current[passageKey(card)] !== nextSeq) return
         const ref = res.success && res.data?.[0] ? res.data[0] : null
         if (!ref) return
+        const visible = new Set(useLiveSuggestionStore.getState().cards.map(passageKey))
+        if (!visible.has(passageKey(card))) return
         setPreviewsByRef((prev) => ({
-          ...prev,
-          [card.canonicalVerseId]: {
+          ...Object.fromEntries(Object.entries(prev).filter(([key]) => visible.has(key))),
+          [passageKey(card)]: {
             translationId,
             snippet: ref.text.slice(0, 160),
             hydrated: ref
@@ -290,7 +304,11 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               Select a verse to go live
             </span>
           )}
-          {semanticCue ? (
+          {lastError ? (
+            <span role="status" className="text-xs text-status-danger">
+              {lastError}
+            </span>
+          ) : semanticCue ? (
             <span
               data-testid="suggestion-semantic-status-cue"
               title={semanticCue}
@@ -377,7 +395,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
-              previewsByRef[card.canonicalVerseId]?.translationId ?? primaryTranslationId
+              previewsByRef[passageKey(card)]?.translationId ?? primaryTranslationId
             const isPast = card.cardState === 'past'
             const isAlternative = !isPast && card.groupRole === 'alternative'
             const showGroupEyebrow =

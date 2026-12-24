@@ -11,6 +11,7 @@ import { useScriptureStore } from '../stores/scriptureStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import {
+  type AgendaSelectMode,
   buildBlankAgendaItem,
   buildDeckAgendaItem,
   buildMediaAgendaItem,
@@ -56,7 +57,8 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   addScripture: (
     title: string,
     slides: ProjectSlide[],
-    scriptureSelection?: ScriptureSelection
+    scriptureSelection?: ScriptureSelection,
+    select?: AgendaSelectMode
   ) => void
   addSong: (song: SongWithTags) => Promise<void>
   addDeck: (deck: SlideInfo) => void
@@ -76,13 +78,22 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   }, [markDirty, selectItem])
 
   const addScripture = useCallback(
-    (title: string, slides: ProjectSlide[], scriptureSelection?: ScriptureSelection): void => {
+    (
+      title: string,
+      slides: ProjectSlide[],
+      scriptureSelection?: ScriptureSelection,
+      select?: AgendaSelectMode
+    ): void => {
       const scriptureStore = useScriptureStore.getState()
       const settings = useSettingsStore.getState()
+      const commit = captureCommitDeps()
+      let now = Date.now()
+      while (commit.items.some((item) => item.id === 'scripture-' + now)) now++
       const plan = buildScriptureAgendaItem({
-        now: Date.now(),
+        now,
         title,
         slides,
+        select,
         scriptureSelection:
           scriptureSelection ??
           (scriptureStore.selection.segments.length > 0
@@ -94,7 +105,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
               }
             : undefined)
       })
-      commitAgendaPlan(plan, captureCommitDeps())
+      commitAgendaPlan(plan, commit)
       toast(`Added "${title}" to Agenda`, 'success')
     },
     [captureCommitDeps, toast]

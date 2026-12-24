@@ -114,6 +114,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     activeChapter,
     selection,
     chapterVerses,
+    externalPreviewSegments,
     loadedVerses,
     favorites,
     toggleFavorite,
@@ -324,10 +325,39 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     verseGridRef.current?.scrollTo?.(0, 0)
   }, [activeChapter, browse.isContinuous])
 
+  const revealed = useRef<typeof externalPreviewSegments>(null)
+  useEffect(() => {
+    const target = externalPreviewSegments?.[0]
+    if (
+      !target ||
+      externalPreviewSegments !== selection.segments ||
+      revealed.current === externalPreviewSegments
+    )
+      return
+    if (browse.isContinuous) return
+    const selected = verseGridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!selected) return
+    selected.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    revealed.current = externalPreviewSegments
+  }, [browse.isContinuous, chapterVerses, externalPreviewSegments, selection.segments])
+
   const referenceTitle = verseSelection.formattedReference
 
   useEffect(() => {
-    if (isAligning) return
+    // A promoted card or Agenda item already owns its fitted, tagged slides.
+    const current = useScriptureStore.getState()
+    if (
+      isAligning ||
+      (current.externalPreviewSegments === selection.segments &&
+        (current.externalPreviewSlides === usePresentationStore.getState().transientPreviewSlides ||
+          (!usePresentationStore.getState().transientPreviewSlides.length &&
+            current.externalPreviewSlides ===
+              useServiceFlowStore.getState().slidesByItemId[
+                useServiceFlowStore.getState().activeId
+              ]))) ||
+      current.selection.segments !== selection.segments
+    )
+      return
     const previewScripture = onPreviewScriptureRef.current
     if (currentSlides.length === 0) {
       if (previewScripture) previewScripture('', currentSlides)
@@ -379,6 +409,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   ])
 
   useEffect(() => {
+    if (selection.segments === useScriptureStore.getState().externalPreviewSegments) {
+      pendingGoLiveRef.current = null
+      return
+    }
     if (isAligning || currentSlides.length === 0) return
     const pending = pendingGoLiveRef.current
     if (!pending) return
@@ -392,7 +426,14 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     pendingGoLiveRef.current = null
     const targetId = resolveSlideIdForVerse(currentSlides, matchedVerse, loadedVerses)
     takeScriptureLive(currentSlides, targetId)
-  }, [currentSlides, isAligning, loadedVerses, resolveSlideIdForVerse, takeScriptureLive])
+  }, [
+    currentSlides,
+    isAligning,
+    loadedVerses,
+    resolveSlideIdForVerse,
+    takeScriptureLive,
+    selection.segments
+  ])
 
   const columns = useMemo(
     () => splitIntoViewerColumns(chapterVerses, browse.effectiveColumns),
@@ -550,6 +591,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     return (
       <div
         key={v.id}
+        data-passage={v.chapter + '-' + v.verse}
         role="button"
         tabIndex={-1}
         aria-pressed={isRangeSelected}

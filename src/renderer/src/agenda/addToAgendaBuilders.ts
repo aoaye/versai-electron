@@ -10,7 +10,7 @@ import { parseSlideDeckContent } from '../utils/parseSlideDeckContent'
 import { insertAfterActive } from '../search/insertServiceItem'
 
 export type AgendaInsertMode = 'after-active' | 'append'
-export type AgendaSelectMode = 'always' | 'if-empty'
+export type AgendaSelectMode = 'always' | 'if-empty' | 'never'
 
 export interface AgendaAddPlan {
   item: ProjectItem
@@ -36,6 +36,7 @@ export function buildScriptureAgendaItem(input: {
   title: string
   slides: ProjectSlide[]
   scriptureSelection?: ScriptureSelection
+  select?: AgendaSelectMode
 }): AgendaAddPlan {
   const item: ProjectItem = {
     id: `scripture-${input.now}`,
@@ -43,7 +44,7 @@ export function buildScriptureAgendaItem(input: {
     type: 'scripture',
     scriptureSelection: input.scriptureSelection
   }
-  return { item, slides: input.slides, insert: 'after-active', select: 'always' }
+  return { item, slides: input.slides, insert: 'after-active', select: input.select ?? 'always' }
 }
 
 export function buildSongAgendaItem(input: {

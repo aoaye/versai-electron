@@ -172,7 +172,10 @@ import {
   migrateScriptureProjectItems
 } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
-import type { AutosaveStatus } from '../../shared/types'
+import { createAgendaPreviewSource } from '../../shared/presentationSource'
+import { agendaScriptureSelection } from './agenda/scriptureSelection'
+import { scriptureNavigationVersion } from './stores/scriptureStore'
+import type { AutosaveStatus, ScriptureSelection } from '../../shared/types'
 import { useNdiStatus } from './hooks/useNdiStatus'
 import { useAudioRoutingHydrate } from './hooks/useAudioRoutingHydrate'
 
@@ -910,10 +913,53 @@ function App(): React.JSX.Element {
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
     items[0] || { title: '' }
 
+  const songPreviewRequest = useRef(0)
+  const openScriptureViewer = useCallback(
+    (selection: ScriptureSelection | null, slides: ProjectSlide[]): void => {
+      songPreviewRequest.current++
+      const primary = useSettingsStore.getState().primaryTranslationId
+      const location = selection ?? { translationId: primary ?? '', segments: [] }
+      void useScriptureStore
+        .getState()
+        .applyScriptureSelection(
+          { ...location, translationId: primary || location.translationId },
+          slides
+        )
+      revealViewerTab()
+      setActiveLibraryTab('scriptures')
+      setCenterPaneTab('scriptures')
+      setPreviewSong(null)
+      setPreviewSlideDeck(null)
+      setPreviewTitle('')
+    },
+    [setPreviewSong, setPreviewSlideDeck, setPreviewTitle]
+  )
+  const openAgendaScripture = useCallback(
+    (item: ProjectItem): void => {
+      const selection = agendaScriptureSelection(
+        item,
+        getSlidesForItem(item.id),
+        useScriptureStore.getState().books,
+        useSettingsStore.getState().primaryTranslationId
+      )
+      const slides = getSlidesForItem(item.id)
+      usePresentationStore
+        .getState()
+        .setPreviewSource(
+          createAgendaPreviewSource(item.id, item.title, slides.map((s) => s.id).join(':'))
+        )
+      openScriptureViewer(selection, slides)
+      if (!selection)
+        toast('Showing saved slides. This item has no usable scripture reference.', 'warning')
+    },
+    [openScriptureViewer, toast]
+  )
+
   const handleSelectService = useCallback(
     (id: string): void => {
       revealViewerTab()
-      const item = items.find((it) => it.id === id)
+      // An Add can select the new row synchronously, before React renders the committed draft.
+      const item = useServiceFlowStore.getState().items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
           setPreviewBackgroundMedia(item.filePath)
@@ -938,18 +984,8 @@ function App(): React.JSX.Element {
         return
       }
       if (item && item.type === 'scripture') {
-        setActiveLibraryTab('scriptures')
-        setCenterPaneTab('scriptures')
+        openAgendaScripture(item)
         clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
-
-        const selection = item.scriptureSelection
-        if (selection) {
-          void useScriptureStore.getState().applyScriptureSelection(selection)
-        }
-
-        setPreviewSong(null)
-        setPreviewSlideDeck(null)
-        setPreviewTitle('')
         clearTransientPreviewSlides()
         setActiveServiceId(id)
         const firstSlideId = getSlidesForItem(id)[0]?.id || ''
@@ -973,7 +1009,7 @@ function App(): React.JSX.Element {
       }
     },
     [
-      items,
+      openAgendaScripture,
       setActiveLibraryTab,
       setCenterPaneTab,
       setPreviewSong,
@@ -1023,16 +1059,7 @@ function App(): React.JSX.Element {
         return
       }
       if (item && item.type === 'scripture') {
-        setActiveLibraryTab('scriptures')
-        setCenterPaneTab('scriptures')
-
-        const selection = item.scriptureSelection
-        if (selection) {
-          void useScriptureStore.getState().applyScriptureSelection(selection)
-        }
-
-        setPreviewSong(null)
-        setPreviewTitle('')
+        openAgendaScripture(item)
         const itemSlides = getSlidesForItem(itemId)
         const firstSlide = itemSlides[0]
 
@@ -1074,6 +1101,7 @@ function App(): React.JSX.Element {
       }
     },
     [
+      openAgendaScripture,
       items,
       setActiveLibraryTab,
       setCenterPaneTab,
@@ -1099,7 +1127,6 @@ function App(): React.JSX.Element {
     return song
   }, [])
 
-  const songPreviewRequest = useRef(0)
   const handlePreviewLibrarySong = useCallback(
     async (song: SongWithTags, takeLive = false): Promise<void> => {
       revealViewerTab()
@@ -1181,7 +1208,9 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
       const currentActiveId = presentation.activeSlideId
-      const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
+      const isAlreadyPreviewed =
+        !scriptureSlides[0]?.scripture?.suggestionId &&
+        scriptureSlides.some((slide) => slide.id === currentActiveId)
       const sourceRevision =
         scriptureSlides.length > 0
           ? scriptureSlides.map((slide) => slide.id).join(':')
@@ -1198,12 +1227,20 @@ function App(): React.JSX.Element {
         translationId: primaryTranslationId || selectedScripture.translationId || '',
         segments: selectedScripture.segments
       }
+      const agendaSelection =
+        activeItem &&
+        agendaScriptureSelection(
+          activeItem,
+          getSlidesForItem(activeItem.id),
+          useScriptureStore.getState().books,
+          primaryTranslationId
+        )
       const isViewingActiveServiceScripture =
         activeItem &&
         activeItem.type === 'scripture' &&
-        activeItem.scriptureSelection &&
+        agendaSelection &&
         storeSelection.segments.length > 0 &&
-        scriptureSelectionsMatch(activeItem.scriptureSelection, storeSelection)
+        scriptureSelectionsMatch(agendaSelection, storeSelection)
 
       if (!isViewingActiveServiceScripture) {
         setActiveServiceId('')
@@ -1219,35 +1256,81 @@ function App(): React.JSX.Element {
     ]
   )
 
+  const addSuggestion = useCallback(
+    (title: string, slides: ProjectSlide[], selection: ScriptureSelection) => {
+      handleAddScriptureToFlow(title, slides, selection, 'never')
+    },
+    [handleAddScriptureToFlow]
+  )
+  const planOpenGeneration = useRef(0)
+  const planGeneration = useCallback(() => planOpenGeneration.current, [])
+  const decidingClose = useRef(false)
+  const suggestionGuard = useCallback(() => {
+    const plan = planOpenGeneration.current
+    const draft = useServiceFlowStore.getState().planEpoch
+    return (): boolean =>
+      !decidingClose.current &&
+      plan === planOpenGeneration.current &&
+      draft === useServiceFlowStore.getState().planEpoch
+  }, [])
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
       // A preview click must never become a live take while the verse is loading.
       const requestedLive =
         useSettingsStore.getState().presentationMode === 'direct-live' &&
         !useOutputStore.getState().isFrozen
+      const before = usePresentationStore.getState()
+      const planCurrent = suggestionGuard()
+      const version = scriptureNavigationVersion()
+      const request = ++songPreviewRequest.current
+      const agenda = useServiceFlowStore.getState()
+      const mode = useOutputStore.getState().outputMode
       void useLiveSuggestionStore.getState().acceptCard(
         card,
-        (title, slides) => {
+        (title, slides, selection) => {
+          openScriptureViewer(selection, slides)
           handlePreviewScripture(title, slides)
+          setActiveServiceId('')
           const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
           const isFrozen = useOutputStore.getState().isFrozen
           if (requestedLive && isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
             presentClickedSlide(slides, slides[0].id, '')
           }
         },
-        (title, slides) => handleAddScriptureToFlow(title, slides)
+        addSuggestion,
+        () => {
+          const current = usePresentationStore.getState()
+          const flow = useServiceFlowStore.getState()
+          return (
+            planCurrent() &&
+            request === songPreviewRequest.current &&
+            version === scriptureNavigationVersion() &&
+            current.liveSlideId === before.liveSlideId &&
+            current.liveSlides === before.liveSlides &&
+            current.liveTakenFrom === before.liveTakenFrom &&
+            current.activeSlideId === before.activeSlideId &&
+            current.transientPreviewSlides === before.transientPreviewSlides &&
+            flow.activeId === agenda.activeId &&
+            mode === useOutputStore.getState().outputMode
+          )
+        }
       )
     },
-    [handlePreviewScripture, handleAddScriptureToFlow, presentClickedSlide]
+    [
+      handlePreviewScripture,
+      suggestionGuard,
+      addSuggestion,
+      presentClickedSlide,
+      openScriptureViewer,
+      setActiveServiceId
+    ]
   )
 
   const handleAddSuggestionToAgenda = useCallback(
     (card: HydratedSuggestion) => {
-      void useLiveSuggestionStore
-        .getState()
-        .addCardToAgenda(card, (title, slides) => handleAddScriptureToFlow(title, slides))
+      void useLiveSuggestionStore.getState().addCardToAgenda(card, addSuggestion, suggestionGuard())
     },
-    [handleAddScriptureToFlow]
+    [addSuggestion, suggestionGuard]
   )
 
   const handleEditSlideDeck = useCallback((deck: SlideInfo): void => {
@@ -1555,7 +1638,7 @@ function App(): React.JSX.Element {
   }
 
   const handleConfirmClearAll = (): void => {
-    setItems([])
+    commitDraft({ items: [], slidesByItemId: {}, activeId: '' }, true)
     setActiveServiceId('')
     clearTransientPreviewSlides()
     setActiveSlideId('')
@@ -1565,9 +1648,6 @@ function App(): React.JSX.Element {
   }
 
   // A native picker or async read can finish after a close decision starts.
-  const planOpenGeneration = useRef(0)
-  const planGeneration = useCallback(() => planOpenGeneration.current, [])
-  const decidingClose = useRef(false)
   const handleProjectOpenSuccess = useCallback(
     (projectData: ProjectData): void => {
       if (decidingClose.current) return
@@ -1857,11 +1937,14 @@ function App(): React.JSX.Element {
           toast('Agenda changed while preparing the template. Try again.', 'warning')
           return
         }
-        commitDraft({
-          items: newItems,
-          slidesByItemId: newSlidesByItemId,
-          activeId: newItems[0]?.id ?? ''
-        })
+        commitDraft(
+          {
+            items: newItems,
+            slidesByItemId: newSlidesByItemId,
+            activeId: newItems[0]?.id ?? ''
+          },
+          true
+        )
 
         if (newItems.length > 0) {
           const firstItemId = newItems[0].id
@@ -1902,6 +1985,13 @@ function App(): React.JSX.Element {
       return {
         title: item.title,
         type: item.type,
+        scriptureSelection:
+          agendaScriptureSelection(
+            item,
+            itemSlides,
+            useScriptureStore.getState().books,
+            useSettingsStore.getState().primaryTranslationId
+          ) ?? undefined,
         slides: itemSlides.map((slide) => slide.text)
       }
     })
@@ -3132,7 +3222,10 @@ function App(): React.JSX.Element {
             setActiveProject({ ...activeProject, checkpointId: id })
             if (revision) {
               const activeId = revision.items[0]?.id ?? ''
-              commitDraft({ items: revision.items, slidesByItemId: revision.slidesData, activeId })
+              commitDraft(
+                { items: revision.items, slidesByItemId: revision.slidesData, activeId },
+                true
+              )
               clearTransientPreviewSlides()
               setActiveSlideId(revision.slidesData[activeId]?.[0]?.id ?? '')
               setHasUnsavedChanges(true)

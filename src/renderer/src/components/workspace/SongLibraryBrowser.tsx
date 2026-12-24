@@ -380,7 +380,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   loadedVerses,
                   referenceLabel
                 )
-                if (generation !== scriptureAddGenerationRef.current) return
+                if (
+                  generation !== scriptureAddGenerationRef.current ||
+                  selection.segments !== useScriptureStore.getState().selection.segments
+                )
+                  return
                 onAddScriptureToFlow(title, slides)
               })()
             }

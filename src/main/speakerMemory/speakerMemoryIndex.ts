@@ -1,3 +1,4 @@
+import { parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
 import { and, desc, eq } from 'drizzle-orm'
 import { getDb } from '../../db/db'
 import {
@@ -230,6 +231,23 @@ export function buildSpeakerMemoryIndex(
       if (canonicalIds.length === 0 && options.resolveCanonicalIds) {
         canonicalIds = options.resolveCanonicalIds(rawLabel)
       }
+      // Memory cards carry just two endpoints. Do not invent intervening verses.
+      // Across chapters the index lacks translation-specific chapter lengths.
+      if (!Array.isArray(canonicalIds) || !canonicalIds.length) continue
+      const first = parseCanonicalVerseId(String(canonicalIds[0]).replaceAll(':', '.'))
+      if (
+        !first ||
+        !canonicalIds.every((id, i) => {
+          if (typeof id !== 'string') return false
+          const part = parseCanonicalVerseId(id.replaceAll(':', '.'))
+          return (
+            part?.bookId === first.bookId &&
+            part.chapter === first.chapter &&
+            part.verse === first.verse + i
+          )
+        })
+      )
+        continue
       const canonicalVerseId = canonicalIds[0]
       if (!canonicalVerseId) continue
       const spanEndVerseId = canonicalIds[canonicalIds.length - 1] ?? canonicalVerseId

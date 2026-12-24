@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useScriptureStore } from '../stores/scriptureStore'
 import { useBibleStore } from '../stores/bibleStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
@@ -28,6 +29,26 @@ export function useTranslationSelection(): {
   const primaryLabel = formatTranslationLabel(primaryTranslation, translationLabelFormat)
   const secondaryLabel = formatTranslationLabel(secondaryTranslation, translationLabelFormat)
 
+  // Explicit translation changes return ownership of Preview to the viewer.
+  const changeTranslation = (change: () => Promise<void>): Promise<void> => {
+    const pending = change()
+    const settings = useSettingsStore.getState()
+    const scripture = useScriptureStore.getState()
+    if (
+      settings.primaryTranslationId &&
+      scripture.selection.segments.length &&
+      (settings.primaryTranslationId !== primaryTranslationId ||
+        settings.secondaryTranslationId !== secondaryTranslationId)
+    ) {
+      void scripture.applyScriptureSelection({
+        ...scripture.selection,
+        translationId: settings.primaryTranslationId,
+        secondaryTranslationId: settings.secondaryTranslationId
+      })
+    }
+    return pending
+  }
+
   return {
     installed,
     primaryTranslationId,
@@ -35,9 +56,9 @@ export function useTranslationSelection(): {
     isDualActive: Boolean(primaryTranslationId && secondaryTranslationId),
     primaryLabel,
     secondaryLabel,
-    setPrimary: (id) => setPrimaryTranslation(id, installedIds),
-    setSecondary: (id) => setSecondaryTranslation(id, installedIds),
-    swap: () => swapTranslations(installedIds)
+    setPrimary: (id) => changeTranslation(() => setPrimaryTranslation(id, installedIds)),
+    setSecondary: (id) => changeTranslation(() => setSecondaryTranslation(id, installedIds)),
+    swap: () => changeTranslation(() => swapTranslations(installedIds))
   }
 }
 

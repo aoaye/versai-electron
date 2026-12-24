@@ -1,3 +1,4 @@
+import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -128,6 +129,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         (item) => item.id === settings.primaryTranslationId
       )
       const suffix = formatTranslationLabel(translation, settings.translationLabelFormat)
+      const navigation = scriptureNavigationVersion()
       const generation = ++previewGenerationRef.current
       void (async () => {
         const slides = (
@@ -140,7 +142,11 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               }
             : slide
         )
-        if (generation !== previewGenerationRef.current) return
+        if (
+          generation !== previewGenerationRef.current ||
+          navigation !== scriptureNavigationVersion()
+        )
+          return
         onPreviewScripture(`${title} (${suffix})`, slides)
       })()
     }
@@ -281,7 +287,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   ): Promise<void> => {
     if (!primaryTranslationId) return
-    await loadPassage(
+    const loaded = await loadPassage(
       item.bookNumber,
       item.bookName,
       item.chapter,
@@ -289,22 +295,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       item.verseEnd,
       item.endChapter
     )
-    if (action === 'preview') return
+    if (!loaded || action === 'preview') return
 
     const verses = useScriptureStore.getState().loadedVerses
     if (verses.length === 0) {
       toast(`Failed to load verses for ${item.bookName}`, 'danger')
       return
     }
-    const title = formatReference(
-      segmentsFromLegacyRange(
-        item.bookNumber,
-        item.bookName,
-        item.chapter,
-        item.verseStart,
-        item.verseEnd
-      )
-    )
+    const title = formatReference(useScriptureStore.getState().selection.segments)
+    const navigation = scriptureNavigationVersion()
     const generation = ++previewGenerationRef.current
     const slides = (await buildScriptureSlidesFromCurrentSettings(verses, title)).map((slide) =>
       slide.scripture
@@ -314,7 +313,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           }
         : slide
     )
-    if (generation !== previewGenerationRef.current) return
+    if (generation !== previewGenerationRef.current || navigation !== scriptureNavigationVersion())
+      return
 
     if (action === 'add') {
       onAddScriptureToFlow?.(`${title} (${translationLabel})`, slides)
@@ -417,7 +417,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
 
   const handleRefInputBlur = (): void => {
-    void applyTypedReference(refSearchValue || verseSelection.formattedReference)
+    // Each edit already submits. A blur submission could overtake the Agenda click.
     setRefInputFocused(false)
   }
 
@@ -516,14 +516,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     start: number,
     end: number,
     endChapter?: number
-  ): Promise<void> => {
-    if (!primaryTranslationId) return
-    const book = books.find((b) => b.bookNumber === bookNumber) || {
-      bookNumber,
-      bookName,
-      bookAbbreviation: bookName.substring(0, 3)
-    }
-    await selectBook(primaryTranslationId, book)
+  ): Promise<boolean> => {
+    if (!primaryTranslationId) return false
+    const request = ++parseRequest.current
+    let navigation = scriptureNavigationVersion()
+    const current = (): boolean =>
+      request === parseRequest.current &&
+      navigation === scriptureNavigationVersion() &&
+      useSettingsStore.getState().primaryTranslationId === primaryTranslationId
     const spanEndChapter = endChapter && endChapter > chapter ? endChapter : chapter
     let segments = segmentsFromLegacyRange(bookNumber, bookName, chapter, start, end)
     if (spanEndChapter !== chapter) {
@@ -532,27 +532,40 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         bookNumber,
         chapter
       )
+      if (!current()) return false
       const lastInStart = countRes.success && countRes.data ? countRes.data : start
       segments = [
         { bookNumber, bookName, chapter, start, end: lastInStart },
         { bookNumber, bookName, chapter: spanEndChapter, start: 1, end }
       ]
     }
-    await applyScriptureSelection({
+    const pending = applyScriptureSelection({
       translationId: primaryTranslationId,
       secondaryTranslationId,
       segments
     })
+    navigation = scriptureNavigationVersion()
+    await pending
+    if (!current()) return false
     setRefInputFocused(false)
     setSubTab('lookup')
+    return true
   }
 
+  const parseRequest = useRef(0)
   const applyTypedReference = async (raw: string): Promise<void> => {
     if (!primaryTranslationId) return
+    const request = ++parseRequest.current
+    const navigation = scriptureNavigationVersion()
+    const current = (): boolean =>
+      request === parseRequest.current &&
+      navigation === scriptureNavigationVersion() &&
+      useSettingsStore.getState().primaryTranslationId === primaryTranslationId
     const trimmed = raw.trim()
     if (!trimmed) return
 
     const res = await window.api.bible.parseReference(trimmed, null, 'typed')
+    if (!current()) return
     if (res.success && res.data?.ok) {
       const segments = res.data.value.segments
       if (isChapterOnlyReference(trimmed)) {
@@ -576,6 +589,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     const { bookPart, numbersPart } = splitBookAndNumbers(trimmed)
     if (!numbersPart && bookPart) {
       const probe = await window.api.bible.parseReference(`${bookPart} 1`, null, 'typed')
+      if (!current()) return
       if (probe.success && probe.data?.ok) {
         const first = probe.data.value.segments[0]
         const book = books.find((entry) => entry.bookNumber === first.bookNumber) || {

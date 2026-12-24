@@ -472,6 +472,88 @@ describe('ScriptureStore', () => {
     ])
   })
 
+  it('selects a neighbour after promotion and clears stale rows on an unreadable saved item', async () => {
+    const rows = [16, 17].map((verse) => ({
+      translationId: 'WEB',
+      id: String(verse),
+      bookNumber: 43,
+      chapter: 3,
+      verse,
+      bookName: 'John',
+      text: String(verse)
+    }))
+    mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 21 })
+    mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 36 })
+    mockGetVersesByRange.mockResolvedValueOnce({ success: true, data: rows })
+    mockResolveSelectionVerses.mockResolvedValueOnce({
+      success: true,
+      data: { primary: [rows[0]] }
+    })
+    const { applyScriptureSelection, applyVersePointer } = useScriptureStore.getState()
+    await applyScriptureSelection(
+      {
+        translationId: 'WEB',
+        segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
+      },
+      []
+    )
+    applyVersePointer(43, 'John', 3, 17, { shift: false, ctrl: false })
+    expect(useScriptureStore.getState().loadedVerses).toEqual([rows[1]])
+    await applyScriptureSelection({ translationId: 'WEB', segments: [] }, [])
+    expect(useScriptureStore.getState()).toMatchObject({
+      activeBook: null,
+      activeChapter: null,
+      chapterVerses: [],
+      loadedVerses: [],
+      bookVerses: []
+    })
+  })
+
+  it('does not let earlier book counts or verses revert a newer promotion', async () => {
+    let counts!: () => void, verses!: () => void
+    mockGetChaptersCount
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            counts = () => resolve({ success: true, data: 50 })
+          })
+      )
+      .mockResolvedValueOnce({ success: true, data: 21 })
+    mockGetVersesCount.mockResolvedValue({ success: true, data: 36 })
+    mockResolveSelectionVerses
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            verses = () => resolve({ success: true, data: { primary: [{ bookNumber: 1 }] } })
+          })
+      )
+      .mockResolvedValueOnce({ success: true, data: { primary: [{ bookNumber: 43 }] } })
+    mockGetVersesByRange.mockResolvedValue({ success: true, data: [] })
+    const apply = useScriptureStore.getState().applyScriptureSelection
+    const first = apply(
+      {
+        translationId: 'WEB',
+        segments: [{ bookName: 'Genesis', bookNumber: 1, chapter: 1, start: 1, end: 1 }]
+      },
+      []
+    )
+    const selection = {
+      translationId: 'WEB',
+      segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
+    }
+    await apply(selection, [])
+    counts()
+    verses()
+    await first
+    expect(useScriptureStore.getState()).toMatchObject({
+      chaptersCount: 21,
+      activeChapter: 3,
+      activeBook: { bookNumber: 43 },
+      loadedVerses: [{ bookNumber: 43 }],
+      externalPreviewSegments: selection.segments
+    })
+  })
+
   it('sets the shift-click anchor when applying a scripture ref', async () => {
     const book: ScriptureBookInfo = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jhn' }
     mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 21 })

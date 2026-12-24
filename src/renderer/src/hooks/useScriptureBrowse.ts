@@ -37,6 +37,12 @@ export function useScriptureBrowse(listWidthPx = 0): {
   const activeBook = useScriptureStore((s) => s.activeBook)
   const bookVerses = useScriptureStore((s) => s.bookVerses)
   const bookVersesLoading = useScriptureStore((s) => s.bookVersesLoading)
+  const external = useScriptureStore((s) =>
+    s.externalPreviewSegments === s.selection.segments &&
+    s.externalPreviewSegments?.[0]?.bookNumber === s.activeBook?.bookNumber
+      ? s.externalPreviewSegments
+      : null
+  )
   const pendingBrowseChapter = useScriptureStore((s) => s.pendingBrowseChapter)
   const loadBookVerses = useScriptureStore((s) => s.loadBookVerses)
   const clearBookVerses = useScriptureStore((s) => s.clearBookVerses)
@@ -71,10 +77,64 @@ export function useScriptureBrowse(listWidthPx = 0): {
 
   useEffect(() => {
     if (!isContinuous || pendingBrowseChapter == null) return
-    const index = browseRowIndexForChapter(rows, pendingBrowseChapter)
+    const target = external?.[0]
+    const verseIndex =
+      target && target.chapter === pendingBrowseChapter
+        ? browseRowIndexForVerse(rows, target.chapter, target.start ?? 1)
+        : -1
+    const index =
+      verseIndex >= 0 ? verseIndex : browseRowIndexForChapter(rows, pendingBrowseChapter)
     if (index < 0) return
     listRef.current?.scrollToRow({ index, align: 'start', behavior: 'auto' })
-  }, [isContinuous, pendingBrowseChapter, rows])
+  }, [isContinuous, pendingBrowseChapter, rows, external])
+
+  // The virtual list first estimates row heights and then measures wrapped text.
+  // Correct the estimated position only during the initial reveal.
+  useEffect(() => {
+    const target = external?.[0]
+    let list: HTMLElement | null = null
+    if (!isContinuous || !target || !rows.length) return
+    const index = browseRowIndexForVerse(rows, target.chapter, target.start ?? 1)
+    if (index < 0) return
+    let frame = 0
+    let attempts = 0
+    let stable = 0
+    const reveal = (): void => {
+      // react-window attaches its element after remounting with cached rows.
+      if (!list) {
+        list = listRef.current?.element ?? null
+        if (!list) {
+          if (++attempts < 12) frame = requestAnimationFrame(reveal)
+          return
+        }
+        list.addEventListener('wheel', cancel, { passive: true })
+        list.addEventListener('touchmove', cancel, { passive: true })
+      }
+      const row = list.querySelector<HTMLElement>(
+        '[data-passage="' + target.chapter + '-' + (target.start ?? 1) + '"]'
+      )
+      if (row) {
+        const bounds = list.getBoundingClientRect()
+        const rect = row.getBoundingClientRect()
+        const delta =
+          rect.top < bounds.top || rect.height > bounds.height
+            ? rect.top - bounds.top
+            : Math.max(0, rect.bottom - bounds.bottom)
+        if (Math.abs(delta) > 1) {
+          list.scrollTop += delta
+          stable = 0
+        } else stable++
+      } else listRef.current?.scrollToRow({ index, align: 'start', behavior: 'auto' })
+      if (++attempts < 12 && stable < 3) frame = requestAnimationFrame(reveal)
+    }
+    const cancel = (): void => cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(reveal)
+    return () => {
+      cancel()
+      list?.removeEventListener('wheel', cancel)
+      list?.removeEventListener('touchmove', cancel)
+    }
+  }, [isContinuous, external, rows])
 
   useEffect(() => {
     if (!isContinuous) return

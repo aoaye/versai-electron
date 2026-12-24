@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ScriptureLibraryBrowser } from '../../../src/renderer/src/components/workspace/ScriptureLibraryBrowser'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
@@ -116,5 +116,127 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     await user.click(optionsToggle)
     expect(optionsToggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByTestId('semantic-search-options-summary')).toHaveTextContent('High')
+  })
+
+  it('shares a pending search Add with the Library mount and clears the old target on manual navigation', async () => {
+    const row = {
+      bookNumber: 43,
+      bookName: 'John',
+      bookAbbreviation: 'Jn',
+      chapter: 3,
+      text: 'Passage to add',
+      verse: 16,
+      id: 'v16',
+      translationId: 'kjv'
+    }
+    let finish!: () => void
+    const resolveSelectionVerses = jest.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ success: true, data: { primary: [row] } })
+        })
+    )
+    Object.assign(window.api.bible, {
+      getVersesCount: jest.fn().mockResolvedValue({ success: true, data: 36 }),
+      getChaptersCount: jest.fn().mockResolvedValue({ success: true, data: 21 }),
+      resolveSelectionVerses,
+      getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [row] })
+    })
+    const user = userEvent.setup()
+    const add = jest.fn()
+    render(
+      <ToastProvider>
+        <ScriptureLibraryBrowser onAddScriptureToFlow={add} />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('button', { name: /Search/i }))
+    act(() => {
+      useScriptureStore.setState({
+        retrievalResults: [
+          {
+            ...row,
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            verseStart: 16,
+            verseEnd: 16,
+            sources: ['reference'],
+            score: 1
+          }
+        ]
+      })
+    })
+    fireEvent.contextMenu(screen.getByText(row.text))
+    await user.click(screen.getByRole('button', { name: 'Add to Agenda' }))
+    expect(resolveSelectionVerses).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finish()
+    })
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      const state = useScriptureStore.getState()
+      const pending = state.applyScriptureSelection(state.selection, [])
+      finish()
+      await pending
+      await state.selectBook('kjv', { bookName: 'Mark', bookNumber: 41, bookAbbreviation: 'Mk' })
+    })
+    expect(useScriptureStore.getState().externalPreviewSegments).toBeNull()
+  })
+
+  it('drops a pending cross-chapter search when an Agenda selection opens', async () => {
+    let finish!: () => void
+    const getVersesCount = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ success: true, data: 36 })
+          })
+      )
+      .mockResolvedValue({ success: true, data: 6 })
+    Object.assign(window.api.bible, {
+      getVersesCount,
+      getChaptersCount: jest.fn().mockResolvedValue({ success: true, data: 150 }),
+      resolveSelectionVerses: jest.fn().mockResolvedValue({ success: true, data: { primary: [] } }),
+      getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [] })
+    })
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <ScriptureLibraryBrowser />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('button', { name: /Search/i }))
+    act(() => {
+      useScriptureStore.setState({
+        retrievalResults: [
+          {
+            canonicalVerseId: 'JHN.3.36',
+            spanEndVerseId: 'JHN.4.1',
+            bookNumber: 43,
+            bookName: 'John',
+            bookAbbreviation: 'Jn',
+            chapter: 3,
+            verseStart: 36,
+            endChapter: 4,
+            verseEnd: 1,
+            sources: ['reference'],
+            text: 'Cross chapter result',
+            score: 1
+          }
+        ]
+      })
+    })
+    await user.click(screen.getByText('Cross chapter result'))
+    expect(getVersesCount).toHaveBeenCalledWith('kjv', 43, 3)
+    const selection = {
+      translationId: 'kjv',
+      segments: [{ bookName: 'Psalms', bookNumber: 19, chapter: 23, start: 1, end: 1 }]
+    }
+    await act(async () => {
+      await useScriptureStore.getState().applyScriptureSelection(selection, [])
+      finish()
+    })
+    expect(useScriptureStore.getState().selection.segments).toEqual(selection.segments)
+    expect(useScriptureStore.getState().activeChapter).toBe(23)
   })
 })

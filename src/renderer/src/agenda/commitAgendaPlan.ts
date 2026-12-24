@@ -11,7 +11,7 @@ export interface CommitAgendaPlanDeps {
 
 export function commitAgendaPlan(plan: AgendaAddPlan, deps: CommitAgendaPlanDeps): void {
   const flow = useServiceFlowStore.getState()
-  const select = plan.select === 'always' || deps.items.length === 0
+  const select = plan.select === 'always' || (plan.select === 'if-empty' && deps.items.length === 0)
   flow.commitDraft({
     items: insertAgendaItems(deps.items, deps.activeId, plan.item, plan.insert),
     slidesByItemId: { ...flow.slidesByItemId, [plan.item.id]: plan.slides },
