@@ -31,3 +31,5 @@ six431sec found a range endpoint that could consume “two” in “through two 
 ## Implementation review 7 — CHANGES_REQUIRED
 
 seven431ux found Arabic questions and Hindi sentences bypassing the three-sentence limit. Use Unicode sentence terminals and closing punctuation for forward scanning, sentence counts and terminal punctuation checks. Arabic, Hindi and compact Japanese tests bring the chunk suite to 80 passing tests. Previous revision passed typecheck, lint, 427 focused and five X11 tests. Stopped the superseded full run for a fresh pass.
+
+seven431sec also found singular and phonetic variants outside the alias list. Avoid relying on title recognition here. Preserve endings one through three followed by speech, including unrecognized words. This also leaves some valid citations in spoken form. All 83 chunk tests passed. Repeat full gates after both fixes.

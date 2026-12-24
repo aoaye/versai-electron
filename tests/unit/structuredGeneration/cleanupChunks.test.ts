@@ -242,13 +242,20 @@ it.each([
   expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
 })
 
-it.each(['two Corinthians', 'two Timothy', 'two Cor', 'two Tim', '2 Cor', 'three Jn'])(
-  'keeps a numbered book after a range cue intact for %s',
-  async (book) => {
-    const raw = 'Read Psalm chapter 119 verses one through ' + book + ' chapter three verse four'
-    expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
-  }
-)
+it.each([
+  '2 Corinthian',
+  'two Thessalonian',
+  'two core in thians',
+  'two Corinthians',
+  'two Timothy',
+  'two Cor',
+  'two Tim',
+  '2 Cor',
+  'three Jn'
+])('keeps a numbered book after a range cue intact for %s', async (book) => {
+  const raw = 'Read Psalm chapter 119 verses one through ' + book + ' chapter three verse four'
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})
 
 it.each([
   'من هنا؟ من هناك؟ من أنت؟ من معي؟',
