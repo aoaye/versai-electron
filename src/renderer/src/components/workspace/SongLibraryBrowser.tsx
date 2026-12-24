@@ -19,7 +19,10 @@ import {
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
-import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
+import {
+  buildScriptureSlidesFromCurrentSettings,
+  effectiveSecondaryTranslation
+} from '../../hooks/useAlignedScriptureSlides'
 import { Button, Dropdown, SearchInput, Tabs, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide, ScriptureSelection } from '../../../../shared/types'
 import { formatReference } from '../../../../shared/scriptureReference'
@@ -230,7 +233,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
   const { toast } = useToast()
   const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
-  const { primaryLabel: translationLabel } = useTranslationSelection()
+  const { primaryLabel: translationLabel, secondaryTranslationId } = useTranslationSelection()
 
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
@@ -397,7 +400,15 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   selection.segments !== useScriptureStore.getState().selection.segments
                 )
                   return
-                onAddScriptureToFlow(title, slides, selection)
+                const translationId = loadedVerses[0]?.translationId || selection.translationId
+                onAddScriptureToFlow(title, slides, {
+                  ...selection,
+                  translationId,
+                  secondaryTranslationId: effectiveSecondaryTranslation(
+                    translationId,
+                    secondaryTranslationId
+                  )
+                })
               })()
             }
           }}

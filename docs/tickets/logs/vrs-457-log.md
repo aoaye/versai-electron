@@ -15,3 +15,7 @@ At 376fabdf the insert was rejected but review457b reproduced a pending search A
 ## Implementation review 3 — CHANGES_REQUIRED
 
 At dcb52740 review457c reproduced a primary translation swap during search Add with empty viewer selection. Secondary metadata could disagree with the fitted slides. safety457c found no privileged boundary problem. Build, typecheck, lint and 274 focused tests passed. Recheck both translation settings after asynchronous work in both entry points. User explicitly approved extra rounds across this queue until each ticket passes.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+At e6fe4468 review457d and safety457d found missing or obsolete saved secondary translation IDs overriding the translation used for new toolbar slides. Both IDs are already checked for mid-operation changes. Share the effective secondary calculation with slide fitting and test empty, stale and disabled secondary settings as well as mid-fit cancellation. Typecheck, lint, build and 276 focused tests passed. Desktop suite running and queued full Jest superseded.
