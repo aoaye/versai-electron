@@ -9,6 +9,10 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  buildSpeakerDisplay,
+  segmentSpeakerLabel
+} from '../../../src/renderer/src/components/serviceReview/speakerDisplay'
 import { operatorCommandBus } from '../../../src/renderer/src/commands/operatorCommandBus'
 import { ServiceReviewSpeakersPanel } from '../../../src/renderer/src/components/serviceReview/ServiceReviewSpeakersPanel'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -190,6 +194,72 @@ beforeEach(() => {
 })
 
 describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
+  it('keeps repeated solo spans quiet and worship distinct from unknown', () => {
+    const bundle = {
+      clusters: [makeCluster('cl-1', 'speaker_1')],
+      turns: [
+        makeTurn({ transcriptSegmentIds: ['line'] }),
+        makeTurn({
+          id: 'next',
+          transcriptSegmentIds: ['line'],
+          startServiceUs: 2000000,
+          endServiceUs: 3000000
+        })
+      ],
+      assignments: [],
+      participants: []
+    }
+    expect(segmentSpeakerLabel(buildSpeakerDisplay(bundle), 'line')).toBeNull()
+    bundle.clusters = [makeCluster('cl-1', 'cluster_worship_song')]
+    expect(segmentSpeakerLabel(buildSpeakerDisplay(bundle), 'line')).toEqual('Worship / Song')
+  })
+
+  it('prefers reviewed intervals without hiding the next speaker on that line', () => {
+    const display = buildSpeakerDisplay({
+      clusters: [makeCluster('cl-1', 'speaker_1'), makeCluster('cl-2', 'speaker_2')],
+      turns: [
+        makeTurn({ transcriptSegmentIds: ['line'], overlap: true }),
+        makeTurn({ id: 'review', source: 'reviewer', transcriptSegmentIds: ['line'] }),
+        makeTurn({
+          id: 'next',
+          speakerClusterId: 'cl-2',
+          transcriptSegmentIds: ['line'],
+          startServiceUs: 1000000,
+          endServiceUs: 2000000
+        })
+      ],
+      assignments: [makeAssignment({})],
+      participants: [makeParticipant({})]
+    })
+    expect(segmentSpeakerLabel(display, 'line')).toEqual('Speaker A → Speaker 2')
+  })
+
+  it('keeps a legacy overlap listenable without exposing its assigned name or edit controls', () => {
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'speaker_1')]}
+        turns={[makeTurn({ overlap: true })]}
+        participants={[makeParticipant({})]}
+        assignments={[makeAssignment({})]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={{ kind: 'turn', id: 't-1' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(screen.getByTestId('speaker-turn-row-t-1')).toHaveTextContent('Multiple speakers')
+    expect(screen.queryByText('Speaker A')).toBeNull()
+    expect(screen.queryByTestId('speaker-cluster-chip-cl-1')).toBeNull()
+    expect(screen.queryByTestId('speaker-assignment-bar')).toBeNull()
+  })
+
   it('renders cluster chips with both a colour swatch and a text label', () => {
     render(
       <ServiceReviewSpeakersPanel

@@ -1,3 +1,4 @@
+import { GROUP_LABEL, GROUP_COLOUR } from './speakerDisplay'
 import React, { useMemo } from 'react'
 import type { RowComponentProps } from 'react-window'
 import { VirtualList } from '../ui/VirtualList'
@@ -34,7 +35,11 @@ function TurnRow({
   const turn = items[index]
   if (!turn) return null
   const clusterIdx = findClusterIndex(clusters, turn.speakerClusterId)
-  const colour = clusterIdx >= 0 ? speakerClusterColour(clusterIdx) : 'transparent'
+  const colour = turn.overlap
+    ? GROUP_COLOUR
+    : clusterIdx >= 0
+      ? speakerClusterColour(clusterIdx)
+      : 'transparent'
   const cluster = clusterIdx >= 0 ? clusters[clusterIdx] : null
 
   const effective = resolveTurnEffectiveAssignment(assignments, {
@@ -45,8 +50,10 @@ function TurnRow({
     ? (participants.find((p) => p.id === effective.serviceParticipantId) ?? null)
     : null
 
-  const label =
-    participant?.displayLabel ?? (cluster ? formatSpeakerClusterLabel(cluster.label) : 'unknown')
+  const label = turn.overlap
+    ? GROUP_LABEL
+    : (participant?.displayLabel ??
+      (cluster ? formatSpeakerClusterLabel(cluster.label) : 'unknown'))
   const selected = selectedTurnId === turn.id
   const isReviewerEdit = turn.source === 'reviewer'
   const confidenceUnknown = turn.confidence == null

@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { BookmarkSimple, Check, Copy, PencilSimple, Scissors, X } from '@phosphor-icons/react'
 import { Button, Input, SearchInput, Textarea, useToast } from '../ui'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
-import type { SpeakerCluster, SpeakerTurn } from '../../../../shared/speakerDiarization'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 import {
-  formatSpeakerClusterLabel,
-  speakerClusterColour
-} from '../serviceReview/speakerClusterColour'
+  isIndividualVoice,
+  GROUP_COLOUR,
+  segmentSpeakerLabel,
+  type SpeakerDisplay
+} from '../serviceReview/speakerDisplay'
 import { SpeakersPopover } from './SpeakersPopover'
 import { copyPlainText } from '../../studio'
 import { replaceWordInText } from '../../../../shared/serviceReview/wordCorrection'
@@ -17,9 +18,7 @@ export interface SyncedTranscriptPaneProps {
   hasAudio: boolean
   activeTimeSec: number
   highlightedIds: readonly string[]
-  clusters: readonly SpeakerCluster[]
-  turnsBySegmentId: ReadonlyMap<string, SpeakerTurn>
-  clusterDisplayNames: ReadonlyMap<string, string>
+  speakers: SpeakerDisplay
   detectingSpeakers?: boolean
   transcribing: boolean
   transcribeMessage?: string | null
@@ -51,9 +50,7 @@ export function SyncedTranscriptPane({
   hasAudio,
   activeTimeSec,
   highlightedIds,
-  clusters,
-  turnsBySegmentId,
-  clusterDisplayNames,
+  speakers,
   detectingSpeakers,
   transcribing,
   transcribeMessage,
@@ -87,13 +84,9 @@ export function SyncedTranscriptPane({
     }
   }, [])
 
+  const voices = useMemo(() => speakers.clusters.filter(isIndividualVoice), [speakers.clusters])
+  const voiceIds = useMemo(() => new Set(voices.map((c) => c.id)), [voices])
   const highlightSet = useMemo(() => new Set(highlightedIds), [highlightedIds])
-  const clusterIndexMap = useMemo(() => {
-    const map = new Map<string, number>()
-    clusters.forEach((c, idx) => map.set(c.id, idx))
-    return map
-  }, [clusters])
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return segments
@@ -145,19 +138,6 @@ export function SyncedTranscriptPane({
     const node = rowRefs.current.get(jumpSegmentId)
     node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [jumpSegmentId, jumpRequestId])
-
-  const showSpeakerLabelFor = (segmentId: string): { label: string; color: string } | null => {
-    const turn = turnsBySegmentId.get(segmentId)
-    if (!turn?.speakerClusterId) return null
-    const named = clusterDisplayNames.get(turn.speakerClusterId)
-    if (!named && clusters.length <= 1) return null
-    const cluster = clusters.find((c) => c.id === turn.speakerClusterId)
-    const idx = clusterIndexMap.get(turn.speakerClusterId) ?? 0
-    return {
-      label: named ?? formatSpeakerClusterLabel(cluster?.label ?? ''),
-      color: speakerClusterColour(idx)
-    }
-  }
 
   const handleCopy = async (seg: TranscriptSegment): Promise<void> => {
     try {
@@ -278,8 +258,9 @@ export function SyncedTranscriptPane({
             </span>
           )}
           <SpeakersPopover
-            clusters={clusters}
-            clusterDisplayNames={clusterDisplayNames}
+            clusters={voices}
+            hasGroup={speakers.hasGroup}
+            clusterDisplayNames={speakers.names}
             onRenameCluster={onRenameCluster}
             onMergeClusters={onMergeClusters}
           />
@@ -364,8 +345,19 @@ export function SyncedTranscriptPane({
               const ts = formatElapsedMs((seg.startServiceUs ?? 0) / 1000, { padMinutes: true })
               const isHighlighted = highlightSet.has(seg.id)
               const isActive = activeSegmentId === seg.id
-              const speaker = showSpeakerLabelFor(seg.id)
-              const turn = turnsBySegmentId.get(seg.id)
+              const speaker = segmentSpeakerLabel(speakers, seg.id)
+              const parts = speakers.bySegment.get(seg.id)
+              const first = parts?.[0]
+              const single =
+                first &&
+                parts?.every(
+                  (p) =>
+                    !p.turn.overlap &&
+                    p.turn.speakerClusterId === first.turn.speakerClusterId &&
+                    p.label === first.label
+                )
+                  ? first
+                  : undefined
               const isEditing = editingId === seg.id
 
               return (
@@ -405,9 +397,9 @@ export function SyncedTranscriptPane({
                       <div className="mb-0.5 inline-flex items-center gap-1.5 text-[10px] font-semibold text-text-secondary">
                         <span
                           className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: speaker.color }}
+                          style={{ backgroundColor: single?.color ?? GROUP_COLOUR }}
                         />
-                        <span>{speaker.label}</span>
+                        <span>{speaker}</span>
                       </div>
                     )}
                     {isEditing ? (
@@ -513,19 +505,20 @@ export function SyncedTranscriptPane({
                       >
                         <PencilSimple size={13} />
                       </Button>
-                      {turn && clusters.length >= 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          aria-label="Assign new speaker from here forward"
-                          title="Split new speaker from here forward"
-                          onClick={() => void onSplitSpeakerFromTurn(turn.id)}
-                          className="h-6 w-6 p-0"
-                        >
-                          <Scissors size={13} />
-                        </Button>
-                      )}
+                      {single?.turn.speakerClusterId &&
+                        voiceIds.has(single.turn.speakerClusterId) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            aria-label="Assign new speaker from here forward"
+                            title="Split new speaker from here forward"
+                            onClick={() => void onSplitSpeakerFromTurn(single.turn.id)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <Scissors size={13} />
+                          </Button>
+                        )}
                     </div>
                   )}
                 </div>

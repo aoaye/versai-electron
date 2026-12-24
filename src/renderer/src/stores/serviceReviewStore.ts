@@ -1,3 +1,4 @@
+import { GROUP_LABEL } from '../components/serviceReview/speakerDisplay'
 /**
  * Service Review workspace state (VRS-226 / VRS-278).
  * Loads domain IPC for a completed/interrupted run; never mutates Preview/Live.
@@ -583,9 +584,10 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         set({ speakerSelection: selection })
         return
       }
-      const cluster = turn.speakerClusterId
-        ? (state.speakerClusters.find((c) => c.id === turn.speakerClusterId) ?? null)
-        : null
+      const cluster =
+        !turn.overlap && turn.speakerClusterId
+          ? (state.speakerClusters.find((c) => c.id === turn.speakerClusterId) ?? null)
+          : null
       const provenance: Record<string, string> = {
         source: turn.source,
         confidence: turn.confidence == null ? 'unknown' : String(turn.confidence)
@@ -598,7 +600,11 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         selection: {
           source: 'speaker_turn',
           id: turn.id,
-          label: cluster ? formatSpeakerClusterLabel(cluster.label) : 'Speaker turn',
+          label: turn.overlap
+            ? GROUP_LABEL
+            : cluster
+              ? formatSpeakerClusterLabel(cluster.label)
+              : 'Speaker turn',
           evidenceIds: [...turn.transcriptSegmentIds],
           provenance,
           startServiceUs: turn.startServiceUs,
@@ -610,7 +616,7 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
 
     const cluster = state.speakerClusters.find((c) => c.id === selection.id) ?? null
     const clusterTurns = state.speakerTurns.filter(
-      (t) => t.speakerClusterId === selection.id && !t.stale
+      (t) => t.speakerClusterId === selection.id && !t.stale && !t.overlap
     )
     const evidenceIds = [...new Set(clusterTurns.flatMap((t) => t.transcriptSegmentIds))]
     set({

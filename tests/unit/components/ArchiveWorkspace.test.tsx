@@ -1,5 +1,5 @@
 import { useElementWidth } from '../../../src/renderer/src/hooks/useElementWidth'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../src/renderer/src/components/ui'
 import { ServiceAudioPlayer } from '../../../src/renderer/src/components/archive/ServiceAudioPlayer'
@@ -308,6 +308,103 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByTestId('archive-sidebar')).toBeNull()
     expect(screen.getByTestId('service-audio-player-empty')).toBe(player)
     expect(screen.getByTestId('service-inspector-pane')).toBe(inspector)
+  })
+
+  it('splits a single speaker from the first turn after a pause on the same line', async () => {
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'line', sequence: 1, text: 'One speaker', startServiceUs: 0 }]
+      })
+    })
+    const splitClusterFromTurn = jest.fn().mockResolvedValue({ success: true })
+    Object.assign(window.api, { speakerDiarization: { splitClusterFromTurn } })
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          playbackUri: 'test.mp3',
+          clusters: [
+            { id: 'one', label: 'speaker_1' },
+            { id: 'song', label: 'cluster_worship_song' },
+            { id: 'unknown', label: 'unknown' }
+          ],
+          turns: [2, 0].map((start) => ({
+            id: 'turn-' + start,
+            speakerClusterId: 'one',
+            transcriptSegmentIds: ['line'],
+            startServiceUs: start * 1000000,
+            endServiceUs: (start + 1) * 1000000
+          }))
+        }
+      })
+    })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await userEvent.click(await screen.findByLabelText('Assign new speaker from here forward'))
+    expect(splitClusterFromTurn).toHaveBeenCalledWith({ turnId: 'turn-0', scope: 'same_cluster' })
+    expect(await screen.findByRole('button', { name: 'Speakers (1)' })).toBeVisible()
+  })
+
+  it('keeps successive speakers in order and marks group speech without offering a split', async () => {
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'seg', sequence: 1, text: 'Panel discussion', startServiceUs: 0 }]
+      })
+    })
+    const turn = { transcriptSegmentIds: ['seg'], speakerClusterId: 'one', startServiceUs: 0 }
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          playbackUri: 'test.mp3',
+          recordingOriginUs: 500000,
+          clusters: [
+            { id: 'one', label: 'speaker_1' },
+            { id: 'two', label: 'speaker_2' }
+          ],
+          turns: [
+            { ...turn, id: 'last', speakerClusterId: 'two', startServiceUs: 2000000 },
+            {
+              ...turn,
+              id: 'group',
+              speakerClusterId: null,
+              startServiceUs: 1000000,
+              endServiceUs: 2000000,
+              overlap: true
+            },
+            { ...turn, id: 'first' },
+            { ...turn, id: 'stale', stale: true, overlap: true }
+          ],
+          participants: [{ id: 'host', displayLabel: 'Host' }],
+          assignments: [
+            { id: 'a', scope: 'TURN', speakerTurnId: 'first', serviceParticipantId: 'host' }
+          ]
+        }
+      })
+    })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    expect(await screen.findByText('Host → Multiple speakers → Speaker 2')).toBeVisible()
+    expect(screen.getAllByText('Panel discussion')).toHaveLength(1)
+    expect(screen.queryByLabelText('Assign new speaker from here forward')).toBeNull()
+    const player = screen.getByTestId('service-audio-player').querySelector('audio')!
+    Object.defineProperty(player, 'duration', { value: 10 })
+    fireEvent.loadedMetadata(player)
+    expect(screen.getByTitle('Multiple speakers')).toHaveStyle({ left: '5%', width: '10%' })
+    await userEvent.click(screen.getByRole('button', { name: 'Speakers (2)' }))
+    expect(
+      within(screen.getByTestId('speakers-popover')).getByText('Multiple speakers')
+    ).toBeVisible()
   })
 
   it('opens the saved transcript marker even without a recording', async () => {

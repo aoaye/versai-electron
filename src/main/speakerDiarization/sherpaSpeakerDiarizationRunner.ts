@@ -12,6 +12,7 @@ import {
   type DiarizationAdapterTurnInput
 } from '../../shared/speakerDiarization'
 import { computeNormalizedCentroid, type ClusterCentroidEntry } from './clusterCentroidStore'
+import { clipVoices, voiceIntervals, reconcileFragments, soloSamples } from './voiceIntervals'
 import { manualBaselineAdapter } from './manualBaselineAdapter'
 import type { DiarizationModelPaths } from './utilityProtocol'
 import {
@@ -22,7 +23,7 @@ import {
   type WorshipTimeSpan
 } from './worshipSpanGuard'
 
-export const SHERPA_DIARIZATION_CONFIG_VERSION = 'diarization-sherpa-v1' as const
+export const SHERPA_DIARIZATION_CONFIG_VERSION = 'diarization-sherpa-v2' as const
 
 const TARGET_SAMPLE_RATE = 16_000
 const ANTI_ALIAS_CUTOFF_HZ = 7_200
@@ -276,12 +277,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function overlapUs(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
-  const s = Math.max(aStart, bStart)
-  const e = Math.min(aEnd, bEnd)
-  return Math.max(0, e - s)
-}
-
 function extractClusterCentroids(
   sherpa: SherpaDiarizationModule,
   embeddingModelPath: string,
@@ -429,16 +424,46 @@ export async function runSherpaDiarizationInProcess(
 
     const rawSegments = diarization
       .run((model) => model.process(maskedSamples))
-      .filter((seg) => seg.end > seg.start)
+      .filter(
+        (seg) =>
+          Number.isSafeInteger(seg.speaker) &&
+          seg.speaker >= 0 &&
+          Number.isFinite(seg.start) &&
+          Number.isFinite(seg.end)
+      )
+      .map((seg) => ({
+        ...seg,
+        start: Math.max(0, seg.start),
+        end: Math.min(maskedSamples.length / TARGET_SAMPLE_RATE, seg.end)
+      }))
       .map((seg) => ({
         ...seg,
         startServiceUs: originUs + Math.round(seg.start * 1_000_000),
         endServiceUs: originUs + Math.round(seg.end * 1_000_000)
       }))
+      .filter((seg) => seg.endServiceUs > seg.startServiceUs)
       .filter((seg) => !isSpanGuardedAsWorship(seg.startServiceUs, seg.endServiceUs, worshipSpans))
 
     throwIfAborted(input.signal)
 
+    const intervals = voiceIntervals(rawSegments)
+    const solo = soloSamples(intervals, originUs)
+    if (!(options.numClusters && options.numClusters > 0) && sherpa.SpeakerEmbeddingExtractor) {
+      const merges = reconcileFragments(solo, (samples, labels) =>
+        extractClusterCentroids(
+          sherpa,
+          modelPaths.embeddingModel,
+          maskedSamples,
+          TARGET_SAMPLE_RATE,
+          samples,
+          labels
+        )
+      )
+      for (const span of intervals) {
+        if (span.speaker != null) span.speaker = merges.get(span.speaker) ?? span.speaker
+      }
+      throwIfAborted(input.signal)
+    }
     const speakerIdsInOrder: number[] = []
     const labelBySpeaker = new Map<number, string>()
     const clusterIndexByLabel = new Map<string, number>()
@@ -454,7 +479,8 @@ export async function runSherpaDiarizationInProcess(
       return idx
     }
 
-    for (const seg of rawSegments) {
+    for (const seg of intervals) {
+      if (seg.speaker === null) continue
       if (!labelBySpeaker.has(seg.speaker)) {
         speakerIdsInOrder.push(seg.speaker)
         const label = `speaker_${speakerIdsInOrder.length}`
@@ -463,120 +489,64 @@ export async function runSherpaDiarizationInProcess(
       }
     }
 
-    let turns: DiarizationAdapterTurnInput[] = []
-    if (input.transcriptSegments.length > 0) {
-      const sorted = [...input.transcriptSegments].sort((a, b) => a.sequence - b.sequence)
-      for (let i = 0; i < sorted.length; i += 1) {
+    const turns: DiarizationAdapterTurnInput[] = []
+    function addTurn(
+      startServiceUs: number | null,
+      endServiceUs: number | null,
+      ids: string[],
+      speaker: number | null,
+      overlap = false,
+      worship = false
+    ): void {
+      const speakerClusterIndex = worship
+        ? ensureCluster(WORSHIP_CLUSTER_LABEL)
+        : speaker === null
+          ? null
+          : ensureCluster(labelBySpeaker.get(speaker)!)
+      turns.push({
+        speakerClusterIndex,
+        source: 'auto',
+        transcriptSegmentIds: ids,
+        startServiceUs,
+        endServiceUs,
+        overlap,
+        gapAfterUs: null,
+        confidence: null,
+        notes: worship ? WORSHIP_GUARD_NOTE : null
+      })
+    }
+    if (input.transcriptSegments.length) {
+      for (const [i, t] of input.transcriptSegments.entries()) {
         throwIfAborted(input.signal)
-        if (input.yieldIfBusy && i > 0 && i % 32 === 0) {
-          await input.yieldIfBusy()
-        }
-        const tSeg = sorted[i]!
-        const next = sorted[i + 1]
-        const gapAfterUs =
-          next && tSeg.endServiceUs !== null && next.startServiceUs !== null
-            ? Math.max(0, next.startServiceUs - tSeg.endServiceUs)
-            : null
-
-        if (isSpanGuardedAsWorship(tSeg.startServiceUs, tSeg.endServiceUs, worshipSpans)) {
-          const worshipIdx = ensureCluster(WORSHIP_CLUSTER_LABEL)
-          turns.push({
-            speakerClusterIndex: worshipIdx,
-            source: 'auto',
-            transcriptSegmentIds: [tSeg.id],
-            startServiceUs: tSeg.startServiceUs,
-            endServiceUs: tSeg.endServiceUs,
-            overlap: false,
-            gapAfterUs,
-            confidence: null,
-            notes: WORSHIP_GUARD_NOTE
-          })
+        if (input.yieldIfBusy && i > 0 && i % 32 === 0) await input.yieldIfBusy()
+        const { startServiceUs: start, endServiceUs: end } = t
+        if (isSpanGuardedAsWorship(start, end, worshipSpans)) {
+          addTurn(start, end, [t.id], null, false, true)
           continue
         }
-
-        let bestSpeaker: number | null = null
-        let bestOverlap = 0
-        const overlappingSpeakers = new Set<number>()
-        if (tSeg.startServiceUs != null && tSeg.endServiceUs != null) {
-          for (const dSeg of rawSegments) {
-            const ov = overlapUs(
-              tSeg.startServiceUs,
-              tSeg.endServiceUs,
-              dSeg.startServiceUs,
-              dSeg.endServiceUs
-            )
-            if (ov > 0) {
-              overlappingSpeakers.add(dSeg.speaker)
-              if (ov > bestOverlap) {
-                bestOverlap = ov
-                bestSpeaker = dSeg.speaker
-              }
-            }
-          }
-        }
-
-        const clusterLabel = bestSpeaker != null ? labelBySpeaker.get(bestSpeaker) : undefined
-        const speakerClusterIndex = clusterLabel !== undefined ? ensureCluster(clusterLabel) : null
-        const durationUs =
-          tSeg.startServiceUs != null && tSeg.endServiceUs != null
-            ? Math.max(1, tSeg.endServiceUs - tSeg.startServiceUs)
-            : 0
-        const confidence =
-          bestSpeaker != null && durationUs > 0
-            ? Math.min(1, Math.round((bestOverlap / durationUs) * 100) / 100)
-            : null
-
-        turns.push({
-          speakerClusterIndex,
-          source: 'auto',
-          transcriptSegmentIds: [tSeg.id],
-          startServiceUs: tSeg.startServiceUs,
-          endServiceUs: tSeg.endServiceUs,
-          overlap: overlappingSpeakers.size > 1,
-          gapAfterUs,
-          confidence,
-          notes: null
-        })
+        const slices =
+          start != null && end != null && end > start ? clipVoices(intervals, start, end) : []
+        if (!slices.length) addTurn(start, end, [t.id], null)
+        for (const span of slices)
+          addTurn(
+            span.startServiceUs,
+            span.endServiceUs,
+            [t.id],
+            span.speaker,
+            span.speaker === null
+          )
       }
     } else {
-      const combined: DiarizationAdapterTurnInput[] = []
-      for (const dSeg of rawSegments) {
-        const clusterIdx = ensureCluster(labelBySpeaker.get(dSeg.speaker)!)
-        combined.push({
-          speakerClusterIndex: clusterIdx,
-          source: 'auto',
-          transcriptSegmentIds: [],
-          startServiceUs: dSeg.startServiceUs,
-          endServiceUs: dSeg.endServiceUs,
-          overlap: false,
-          gapAfterUs: null,
-          confidence: 0.85,
-          notes: null
-        })
-      }
-      for (const wSpan of worshipSpans) {
-        const worshipIdx = ensureCluster(WORSHIP_CLUSTER_LABEL)
-        combined.push({
-          speakerClusterIndex: worshipIdx,
-          source: 'auto',
-          transcriptSegmentIds: [],
-          startServiceUs: wSpan.startServiceUs,
-          endServiceUs: wSpan.endServiceUs,
-          overlap: false,
-          gapAfterUs: null,
-          confidence: null,
-          notes: WORSHIP_GUARD_NOTE
-        })
-      }
-      combined.sort((a, b) => (a.startServiceUs ?? 0) - (b.startServiceUs ?? 0))
-      turns = combined.map((cur, idx) => {
-        const next = combined[idx + 1]
-        const gapAfterUs =
-          next && cur.endServiceUs !== null && next.startServiceUs !== null
-            ? Math.max(0, next.startServiceUs - cur.endServiceUs)
-            : null
-        return { ...cur, gapAfterUs }
-      })
+      for (const span of intervals)
+        addTurn(span.startServiceUs, span.endServiceUs, [], span.speaker, span.speaker === null)
+      for (const span of worshipSpans)
+        addTurn(span.startServiceUs, span.endServiceUs, [], null, false, true)
+    }
+    turns.sort((a, b) => (a.startServiceUs ?? Infinity) - (b.startServiceUs ?? Infinity))
+    for (const [i, turn] of turns.entries()) {
+      const next = turns[i + 1]?.startServiceUs
+      if (next != null && turn.endServiceUs != null)
+        turns[i] = { ...turn, gapAfterUs: Math.max(0, next - turn.endServiceUs) }
     }
 
     const rawCounts = new Array<number>(clusters.length).fill(0)
@@ -610,7 +580,7 @@ export async function runSherpaDiarizationInProcess(
       })
     }
 
-    if (finalizedClusters.length === 0) {
+    if (finalizedClusters.length === 0 && !turns.some((turn) => turn.overlap)) {
       return {
         output: await manualBaselineAdapter.run(input),
         centroids: [],
@@ -638,7 +608,7 @@ export async function runSherpaDiarizationInProcess(
         modelPaths.embeddingModel,
         maskedSamples,
         TARGET_SAMPLE_RATE,
-        rawSegments,
+        soloSamples(intervals, originUs),
         survivingLabelBySpeaker
       )
     }

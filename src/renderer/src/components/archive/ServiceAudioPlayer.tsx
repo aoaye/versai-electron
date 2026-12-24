@@ -11,8 +11,9 @@ import { Button } from '../ui'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 
 export interface TimelineSpeakerSegment {
-  startRatio: number
-  endRatio: number
+  startSeconds: number
+  endSeconds: number
+  label: string
   color: string
 }
 
@@ -22,7 +23,7 @@ export interface ServiceAudioPlayerProps {
   seekSeconds: number | null
   seekRequestId: number
   onTimeUpdate?: (seconds: number) => void
-  /** Optional color-coded speaker timeline segments (0..1 ratios). */
+  /** Optional color-coded speaker timeline segments (recording seconds). */
   speakerSegments?: readonly TimelineSpeakerSegment[]
 }
 
@@ -151,7 +152,7 @@ export function ServiceAudioPlayer({
     setMuted(next === 0)
   }
 
-  const showSpeakerBar = Boolean(speakerSegments && speakerSegments.length > 0)
+  const showSpeakerBar = Boolean(duration > 0 && speakerSegments && speakerSegments.length > 0)
 
   return (
     <div
@@ -200,10 +201,11 @@ export function ServiceAudioPlayer({
             speakerSegments!.map((seg, idx) => (
               <div
                 key={idx}
+                title={seg.label}
                 className="absolute top-0 h-full opacity-55"
                 style={{
-                  left: `${seg.startRatio * 100}%`,
-                  width: `${Math.max(0.4, (seg.endRatio - seg.startRatio) * 100)}%`,
+                  left: `${(seg.startSeconds / duration) * 100}%`,
+                  width: `${((seg.endSeconds - seg.startSeconds) / duration) * 100}%`,
                   backgroundColor: seg.color
                 }}
               />
@@ -229,6 +231,16 @@ export function ServiceAudioPlayer({
           step={0.1}
           value={Math.min(currentTime, duration > 0 ? duration : 1)}
           aria-label="Audio timeline"
+          onPointerMove={(event) => {
+            const slider = event.currentTarget
+            const rect = slider.getBoundingClientRect()
+            const seconds = (duration * (event.clientX - rect.left)) / rect.width
+            const label =
+              speakerSegments?.find((s) => s.startSeconds <= seconds && seconds < s.endSeconds)
+                ?.label ?? ''
+            if (slider.title !== label) slider.title = label
+          }}
+          onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
           onChange={handleScrub}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />

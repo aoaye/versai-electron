@@ -8,6 +8,7 @@ import {
 } from '../serviceReview/speakerClusterColour'
 
 export interface SpeakersPopoverProps {
+  hasGroup: boolean
   clusters: readonly SpeakerCluster[]
   /** Resolved display name per clusterId (from speakerIdentity participants). */
   clusterDisplayNames: ReadonlyMap<string, string>
@@ -20,6 +21,7 @@ export interface SpeakersPopoverProps {
  * Real names are persisted via `speakerIdentity` — never via anonymous cluster labels.
  */
 export function SpeakersPopover({
+  hasGroup,
   clusters,
   clusterDisplayNames,
   onRenameCluster,
@@ -47,7 +49,7 @@ export function SpeakersPopover({
     }
   }, [open])
 
-  if (clusters.length === 0) return null
+  if (!hasGroup && clusters.length === 0) return null
 
   const startEdit = (cluster: SpeakerCluster): void => {
     setEditingId(cluster.id)
@@ -80,7 +82,7 @@ export function SpeakersPopover({
         className="gap-1.5 rounded-full border border-border-subtle bg-background-elevated px-2.5 text-[11px] font-medium text-text-secondary hover:text-text-primary"
       >
         <Users size={13} />
-        <span>Speakers ({clusters.length})</span>
+        <span>{clusters.length ? `Speakers (${clusters.length})` : 'Multiple speakers'}</span>
       </Button>
 
       {open && (
@@ -104,6 +106,12 @@ export function SpeakersPopover({
             </Button>
           </div>
           <ul className="flex flex-col gap-1.5">
+            {hasGroup && (
+              <li className="text-[11px] text-text-secondary">
+                <strong>Multiple speakers</strong> · Overlapping voices cannot be named
+                individually.
+              </li>
+            )}
             {clusters.map((cluster, idx) => {
               const display =
                 clusterDisplayNames.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
@@ -198,9 +206,11 @@ export function SpeakersPopover({
               )
             })}
           </ul>
-          <p className="mt-2 text-[10px] text-text-muted">
-            Tip: Hover any transcript line to split a new speaker from that point forward.
-          </p>
+          {clusters.length > 0 && (
+            <p className="mt-2 text-[10px] text-text-muted">
+              Hover a single-speaker line to split a new speaker from that point forward.
+            </p>
+          )}
         </div>
       )}
     </div>
