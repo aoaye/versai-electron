@@ -218,3 +218,56 @@ describe('selectSuggestionGroup (VRS-359)', () => {
     ])
   })
 })
+
+describe('stable close scores', () => {
+  function replay(order: string[], scores: Record<string, number>, band = 0.05): string[] {
+    let now = 0
+    const tracker = new SuggestionTracker(
+      { smoothingAlpha: 1, incumbencyBand: band },
+      { nowMs: () => now }
+    )
+    const send = (ids: string[]): string[] =>
+      tracker
+        .ingest({
+          candidates: ids.map((id) => candidate(id, scores[id]!).candidate),
+          promotionByRef: scores
+        })
+        .map((c) => c.canonicalVerseId)
+    // Seed map insertion order without promoting any candidate.
+    tracker.ingest({
+      candidates: order.map((id) => candidate(id, 0).candidate),
+      promotionByRef: Object.fromEntries(order.map((id) => [id, 0]))
+    })
+    const ids = Object.keys(scores)
+    for (let n = 1; n < ids.length; n++) {
+      now += 100
+      send(ids.slice(0, n))
+    }
+    now += 100
+    return send(ids)
+  }
+  it('anchors overlapping bands to the highest score regardless of insertion order', () => {
+    const scores = { 'GEN.1.1': 0.7, 'MAT.1.1': 0.74, 'ROM.1.1': 0.78 }
+    for (const order of [
+      Object.keys(scores),
+      Object.keys(scores).reverse(),
+      ['MAT.1.1', 'GEN.1.1', 'ROM.1.1']
+    ]) {
+      expect(replay(order, scores)).toEqual(['MAT.1.1', 'ROM.1.1', 'GEN.1.1'])
+    }
+  })
+  it('breaks simultaneous exact ties by stable ID even with zero incumbency', () => {
+    for (const band of [0, 0.05]) {
+      const tracker = new SuggestionTracker({ incumbencyBand: band })
+      const ids = ['ROM.1.1', 'GEN.1.1']
+      expect(
+        tracker
+          .ingest({
+            candidates: ids.map((id) => candidate(id, 0.8).candidate),
+            promotionByRef: Object.fromEntries(ids.map((id) => [id, 0.8]))
+          })
+          .map((c) => c.canonicalVerseId)
+      ).toEqual([...ids].reverse())
+    }
+  })
+})

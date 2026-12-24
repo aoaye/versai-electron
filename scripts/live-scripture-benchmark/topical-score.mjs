@@ -1,4 +1,4 @@
-import fixtures from './fixtures/operator-topical.v1.json' with { type: 'json' }
+import topical from './fixtures/operator-topical.v1.json' with { type: 'json' }
 
 export function freshCards({ frames, at }) {
   const seen = new Set(frames[0].cards.map(([id]) => id))
@@ -22,7 +22,7 @@ function timing(samples) {
   }
 }
 
-export function score(results) {
+export function score(results, fixtures = topical) {
   const summary = {}
   for (const surface of ['manual', 'live', 'frames']) {
     const rows = results[surface]
@@ -46,7 +46,38 @@ export function score(results) {
       else if (rank) times.push(fresh[rank - 1].ms)
       return rank || null
     })
-    summary[surface] = { ranks, negativeHits, timing: timing(times) }
+    summary[surface] = {
+      ...(!cards
+        ? {
+            gaps: rows.map((row) => ({
+              semantic: adjacentGaps(row.semantic, 0.01),
+              rrf: adjacentGaps(
+                row.candidates.map((c) => [c.canonicalVerseId, c.score]),
+                0.0003
+              )
+            }))
+          }
+        : {}),
+      ranks,
+      negativeHits,
+      negatives: fixtures.filter((r) => r.kind === 'negative').length,
+      timing: timing(times)
+    }
   }
   return summary
+}
+
+// Descriptive bins for adjacent scores, never a production decision threshold.
+export function adjacentGaps(pairs, threshold) {
+  const counts = { equal: 0, near: 0 }
+  for (let i = 0; i < pairs.length; i++) {
+    const value = pairs[i][1]
+    if (!Number.isFinite(value)) throw Error('Missing score')
+    if (!i) continue
+    const gap = pairs[i - 1][1] - value
+    if (gap < 0) throw Error('Unsorted scores')
+    if (!gap) counts.equal++
+    else if (gap <= threshold + Number.EPSILON) counts.near++
+  }
+  return counts
 }

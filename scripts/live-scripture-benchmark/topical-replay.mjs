@@ -4,7 +4,9 @@ import electron from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import fixtures from './fixtures/operator-topical.v1.json' with { type: 'json' }
+import topical from './fixtures/operator-topical.v1.json' with { type: 'json' }
+import ranking from './fixtures/operator-ranking.v1.json' with { type: 'json' }
+const fixtures = process.argv[4] === 'ranking' ? ranking : topical
 
 const [xml, output] = process.argv.slice(2)
 if (!output || !fs.statSync(xml).isFile())
@@ -151,7 +153,21 @@ try {
             query,
             ms: performance.now() - start,
             outcome: res.data.partial.semanticOutcome,
-            labels: hydrated.data.map((r) => r.bookName + ' ' + r.chapter + ':' + r.verseStart),
+            candidates: res.data.candidates,
+            fused: res.data.fusionDebug.fused,
+            labels: hydrated.data.map(
+              (r) =>
+                r.bookName +
+                ' ' +
+                r.chapter +
+                ':' +
+                r.verseStart +
+                (r.verseEnd === r.verseStart
+                  ? ''
+                  : '–' +
+                    (r.endChapter && r.endChapter !== r.chapter ? r.endChapter + ':' : '') +
+                    r.verseEnd)
+            ),
             ranked: hydrated.data.map((r) => [r.canonicalVerseId, r.spanEndVerseId, r.sources]),
             lexical: lexicalHits.sort((a, b) => a.rank - b.rank).map((r) => r.canonicalVerseId),
             semantic: semanticHits
@@ -231,7 +247,7 @@ try {
   for (const label of labels)
     await browser.getByText(label, { exact: true }).first().waitFor({ timeout: 5000 })
   results.typedMs = Date.now() - start
-  results.summary = score(results)
+  results.summary = score(results, fixtures)
   console.log(results.summary)
   fs.writeFileSync(output, JSON.stringify(results, null, 2), { flag: 'wx' })
 } catch (error) {

@@ -69,6 +69,29 @@ describe('VRS-129 lexical FTS retrieval', () => {
     closeActiveTestDatabase()
   })
 
+  it('resolves equal BM25 before limiting regardless of insertion order', () => {
+    createTestDatabase({ seedCanonical: true })
+    const engine = new FtsLexicalSearchEngine()
+    for (const id of ['KJV', 'WEB']) {
+      const verses = id === 'KJV' ? [3, 1, 2] : [2, 3, 1]
+      seedTranslation(
+        id,
+        verses.map((verse) => ({
+          verseId: 'MAT.6.' + verse,
+          bookNumber: 40,
+          chapter: 6,
+          verse,
+          text: 'identical wording',
+          canonicalVerseId: 'MAT.6.' + verse
+        }))
+      )
+      rebuildVerseFtsForTranslation(id)
+      const hits = engine.search('identical wording', [id], 2)
+      expect(hits.map((hit) => hit.canonicalVerseId)).toEqual(['MAT.6.1', 'MAT.6.2'])
+      expect(hits[0]?.rank).toEqual(hits[1]?.rank)
+    }
+  })
+
   it('searches uppercase boolean words as literal verse wording', () => {
     createTestDatabase({ seedCanonical: true })
     seedTranslation('KJV', [
