@@ -1,5 +1,7 @@
 import { lyricSteps } from '../../../shared/lyricPages'
 import { useSettingsStore } from './settingsStore'
+// Output-specific pages share one Live slide and tracker anchor. Only a slide
+// boundary records SLIDE_DISPLAYED, in either direction.
 function stepsFor(slide: ProjectSlide): number {
   return (useServiceFlowStore.getState().liveItem?.type ?? slide.generatedContentType) === 'song'
     ? lyricSteps(slide, useSettingsStore.getState().outputs)

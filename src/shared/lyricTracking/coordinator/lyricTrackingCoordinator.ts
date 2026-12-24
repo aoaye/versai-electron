@@ -37,13 +37,16 @@ import {
   type LyricTrackingSessionSnapshot
 } from './types'
 
+// VRS-449. Measured from the speechEnd event, after the detector hangover.
+export const DEFAULT_INSTRUMENTAL_SILENCE_DELAY_MS = 2500
+
 export interface LyricTrackingCoordinatorOptions {
   matcher?: LyricEvidenceMatcher
   tracker?: AdaptiveLyricTracker
   policy?: Partial<LyricTrackerPolicy>
   maxFactualQueue?: number
   nowMs?: () => number
-  /** Minimum sustained VAD silence before entering INSTRUMENTAL (ms). Defaults to 2000 ms. */
+  /** Minimum sustained VAD silence before entering INSTRUMENTAL (ms). */
   instrumentalSilenceDelayMs?: number
   /** Minimum tracker confidence before local-only scope is tried first. Default 0. */
   localScopeMinConfidence?: number
@@ -119,7 +122,8 @@ export class LyricTrackingCoordinator {
     this.matcher = options?.matcher ?? createLexicalEvidenceMatcher()
     this.tracker = options?.tracker ?? createAdaptiveLyricTracker(options?.policy)
     this.nowMs = options?.nowMs ?? (() => Date.now())
-    this.instrumentalSilenceDelayMs = options?.instrumentalSilenceDelayMs ?? 2000
+    this.instrumentalSilenceDelayMs =
+      options?.instrumentalSilenceDelayMs ?? DEFAULT_INSTRUMENTAL_SILENCE_DELAY_MS
     this.persistInterpreted = options?.persistInterpreted
     this.onSnapshot = options?.onSnapshot
     this.localScopeMinConfidence = options?.localScopeMinConfidence ?? 0

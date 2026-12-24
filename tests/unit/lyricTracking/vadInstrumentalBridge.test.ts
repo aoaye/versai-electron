@@ -56,7 +56,7 @@ describe('VAD -> LyricTracking INSTRUMENTAL bridge (AI-06)', () => {
     })
     expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
 
-    // Emit speechStart then speechEnd on the VAD pipeline and advance past 2000ms silence delay
+    // Emit speechStart then speechEnd on the VAD pipeline and advance past 2500ms silence delay
     const listeners = (vad as unknown as { eventListeners: Set<(e: unknown) => void> })
       .eventListeners
     for (const cb of listeners) {
@@ -69,6 +69,8 @@ describe('VAD -> LyricTracking INSTRUMENTAL bridge (AI-06)', () => {
       })
     }
     jest.advanceTimersByTime(2200)
+    expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+    jest.advanceTimersByTime(300)
     expect(coordinator.getSnapshot().tracker?.mode).toBe('INSTRUMENTAL')
 
     for (const cb of listeners) {
