@@ -27,3 +27,7 @@ c875935d fixed background invalidation, stale source and overlap. Typecheck, lin
 ## Implementation review 6 — CHANGES_REQUIRED
 
 6c6448ca retains whole-book data but the remounted list starts with a null element. X11 passed 7/8 and diagnostics showed scrollTop 0 of 826px at the repeated selection. Typecheck, lint, build and 421 focused tests passed. review455f and safety455f independently reproduced stale translation snippet ranges for suggestions sharing a starting verse. Retry initial list attachment within the bounded reveal and scope translation previews to both endpoints.
+
+## Implementation review 7 — CHANGES_REQUIRED
+
+7e58c4d4 passed 440 focused tests, eight X11, typecheck, lint and build. review455g reproduced an incomplete translation returning a shorter passage with a misleading label. safety455g noted pending takes after Dismiss. Reject partial ranges, cancel matching pending promotion on explicit dismissal and bound the translation preview cache.

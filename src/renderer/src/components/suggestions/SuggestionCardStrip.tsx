@@ -89,6 +89,18 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const [recentOpen, setRecentOpen] = useState(false)
   const [previewsByRef, setPreviewsByRef] = useState<Record<string, CardTranslationPreview>>({})
   const requestSeqRef = useRef<Record<string, number>>({})
+  const nextRequest = useRef(0)
+  useEffect(() => {
+    const visible = new Set(cards.map(passageKey))
+    for (const key of Object.keys(requestSeqRef.current)) {
+      if (!visible.has(key)) delete requestSeqRef.current[key]
+    }
+    setPreviewsByRef((prev) =>
+      Object.keys(prev).some((key) => !visible.has(key))
+        ? Object.fromEntries(Object.entries(prev).filter(([key]) => visible.has(key)))
+        : prev
+    )
+  }, [cards])
 
   const clampedIndex = Math.max(
     0,
@@ -141,7 +153,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const handleSelectTranslation = useCallback((card: HydratedSuggestion, translationId: string) => {
     const hydrateFn = window.api?.bible?.hydrateCanonicalRefs
     if (!hydrateFn) return
-    const nextSeq = (requestSeqRef.current[passageKey(card)] ?? 0) + 1
+    const nextSeq = ++nextRequest.current
     requestSeqRef.current[passageKey(card)] = nextSeq
     void hydrateFn(translationId, [
       {

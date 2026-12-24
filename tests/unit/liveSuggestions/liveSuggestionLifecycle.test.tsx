@@ -283,6 +283,49 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
       useMediaStore.setState({ [key]: '' })
     }
   )
+  it.each([3, 4])(
+    'refuses partial passages ending in chapter %i before Add or promotion',
+    async (endChapter) => {
+      const card = makeCard('JHN.3.16', 'John 3:16-17')
+      card.hydrated = { ...card.hydrated, endChapter, verseEnd: endChapter === 3 ? 17 : 1 }
+      const getVersesByRange = jest.fn().mockResolvedValue({
+        success: true,
+        data: [
+          { bookName: 'John', bookNumber: 43, chapter: 3, verse: 17, text: 'Only the next verse' }
+        ]
+      })
+      ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+      const { acceptCard, addCardToAgenda } = useLiveSuggestionStore.getState()
+      const preview = jest.fn(),
+        add = jest.fn()
+      expect(await addCardToAgenda(card, add)).toBe(false)
+      expect(await acceptCard(card, preview, add)).toBe(false)
+      expect(preview).not.toHaveBeenCalled()
+      expect(add).not.toHaveBeenCalled()
+      expect(useLiveSuggestionStore.getState().lastError).toContain('full passage')
+    }
+  )
+
+  it('cancels a pending direct promotion on explicit dismissal of that card', async () => {
+    useSettingsStore.setState({
+      presentationMode: 'direct-live',
+      autoAddLiveSuggestionsToAgenda: true
+    })
+    const card = makeCard('JHN.3.16', 'John 3:16')
+    const getVersesByRange = jest.fn().mockResolvedValue({
+      success: true,
+      data: [{ bookName: 'John', bookNumber: 43, chapter: 3, verse: 16, text: 'Text' }]
+    })
+    ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+    const preview = jest.fn(),
+      add = jest.fn()
+    const pending = useLiveSuggestionStore.getState().acceptCard(card, preview, add)
+    useLiveSuggestionStore.getState().dismissCard(card.canonicalVerseId)
+    expect(await pending).toBe(false)
+    expect(preview).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('requires all chapters and carries the selected verse ranges across the boundary', async () => {
     const chapter = (n: number, v: number): unknown => ({
       success: true,

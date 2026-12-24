@@ -89,6 +89,18 @@ async function loadVersesForHydrated(
       end
     )
     if (!res.success || !res.data?.length) return []
+    // A translation may omit a verse. Never label partial results as the full passage.
+    if (
+      res.data.some(
+        (v, i) =>
+          v.chapter !== chapter ||
+          v.bookNumber !== ref.bookNumber ||
+          v.verse !== start + i ||
+          (v.translationId && v.translationId !== translationId)
+      ) ||
+      (chapter === endChapter && res.data.at(-1)?.verse !== end)
+    )
+      return []
     verses.push(...res.data)
   }
   return verses
@@ -533,6 +545,7 @@ function mergeCardsForSearchResult(
 }
 
 let promotionGeneration = 0
+let pendingPromotionId: string | null = null
 let sessionGeneration = 0
 type CardAction = (title: string, slides: ProjectSlide[], selection: ScriptureSelection) => void
 
@@ -555,7 +568,7 @@ async function resolveAction(
   if (!resolved) {
     set({
       lastError: after.primaryTranslationId
-        ? 'Could not load verses for the selected suggestion.'
+        ? 'Could not load the full passage. Check the selected Bible translation.'
         : 'Select a Bible translation first.'
     })
     return false
@@ -795,6 +808,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   dismissCard: (canonicalVerseId) => {
+    if (pendingPromotionId === canonicalVerseId) {
+      promotionGeneration++
+      pendingPromotionId = null
+    }
     const nowMs = Date.now()
     pruneDismissedCooldowns(nowMs)
     dismissedCooldownUntilByRef.set(canonicalVerseId, nowMs + DISMISS_COOLDOWN_MS)
@@ -1079,11 +1096,14 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   acceptCard: async (card, onPreview, onAddToAgenda, isCurrent) => {
     const media = useMediaStore.getState()
     const promotion = ++promotionGeneration
+    pendingPromotionId = card.canonicalVerseId
     const resolved = await resolveAction(
       card,
       set,
       () => promotion === promotionGeneration && (isCurrent?.() ?? true)
     )
+    if (promotion !== promotionGeneration) return false
+    pendingPromotionId = null
     const latestMedia = useMediaStore.getState()
     if (
       media.previewBackgroundMedia !== latestMedia.previewBackgroundMedia ||

@@ -1315,7 +1315,14 @@ describe('VRS-358 & VRS-359 past card stack and scored multi-card groups', () =>
       .mockResolvedValueOnce({
         success: true,
         data: [
-          hydratedRef('MAT.7.7', 'Ask and it shall be given'),
+          {
+            ...hydratedRef('MAT.7.7', 'Ask and it shall be given'),
+            bookNumber: 40,
+            bookName: 'Matthew',
+            chapter: 7,
+            verseStart: 7,
+            verseEnd: 7
+          },
           hydratedRef('LUK.11.9', 'And I say unto you Ask')
         ]
       })
