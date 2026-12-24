@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { Check, ClockCounterClockwise, PushPin } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { canTakeSuggestionLive } from '../../stores/suggestionPresentation'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import { useOutputStore } from '../../stores/outputStore'
@@ -39,9 +40,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   onAccept,
   onAddToAgenda
 }) => {
-  const direct = useSettingsStore((s) => s.presentationMode === 'direct-live')
+  const mode = useSettingsStore((s) => s.presentationMode)
   const frozen = useOutputStore((s) => s.isFrozen)
-  const sendsLive = direct && !frozen
   const enabled = useLiveSuggestionStore((s) => s.enabled)
   const lastError = useLiveSuggestionStore((s) => s.lastError)
   const cards = useLiveSuggestionStore((s) => s.cards)
@@ -299,9 +299,11 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
     >
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          {sendsLive && (
+          {cards.some((card) => canTakeSuggestionLive(card, mode, frozen)) && (
             <span className="text-xs font-semibold text-status-danger">
-              Select a verse to go live
+              {cards.some((card) => card.chapterOnly)
+                ? 'Verses go live. Chapters open in Preview.'
+                : 'Select a verse to go live'}
             </span>
           )}
           {lastError ? (
@@ -394,6 +396,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
         <div ref={grid} className="suggestion-grid grid shrink-0 grid-cols-3 gap-1 p-0.5">
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
+            const sendsLive = canTakeSuggestionLive(card, mode, frozen)
             const activeTranslationId =
               previewsByRef[passageKey(card)]?.translationId ?? primaryTranslationId
             const isPast = card.cardState === 'past'
@@ -409,7 +412,12 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ? 'h-[7rem] w-[12.25rem] border border-border-subtle'
                 : 'h-[8.5rem] w-[15rem] border border-border-subtle'
             return (
-              <div key={card.canonicalVerseId} className="flex min-w-0 flex-col gap-1">
+              // A later explicit verse 1 must not turn a pointer-down on a
+              // chapter preview into a Live click on the same DOM node.
+              <div
+                key={card.canonicalVerseId + (card.chapterOnly ? ':chapter' : '')}
+                className="flex min-w-0 flex-col gap-1"
+              >
                 {showGroupEyebrow ? (
                   <span
                     data-testid="suggestion-group-divider"
@@ -420,8 +428,18 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                 ) : null}
                 <div
                   role="button"
-                  aria-label={`${sendsLive ? 'Go live with' : 'Preview'} ${card.referenceLabel}`}
-                  title={sendsLive ? 'Send this passage directly to Live' : 'Preview this passage'}
+                  aria-label={
+                    card.chapterOnly
+                      ? `Open chapter and preview ${card.referenceLabel}`
+                      : `${sendsLive ? 'Go live with' : 'Preview'} ${card.referenceLabel}`
+                  }
+                  title={
+                    card.chapterOnly
+                      ? 'Open the chapter and preview verse 1 without changing Live'
+                      : sendsLive
+                        ? 'Send this passage directly to Live'
+                        : 'Preview this passage'
+                  }
                   onFocus={() => setFocusedId(card.canonicalVerseId)}
                   tabIndex={0}
                   data-testid={`suggestion-card-${card.canonicalVerseId}`}
@@ -530,6 +548,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                       isPast || isAlternative ? 'text-[11px]' : 'text-xs'
                     }`}
                   >
+                    {card.chapterOnly && <strong>Chapter preview · </strong>}
                     {effectiveCard.snippet}
                   </p>
                   {translationPills.length > 0 ? (

@@ -4,7 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { SuggestionCardStrip } from '../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
 import { OutputPreviewColumn } from '../../../src/renderer/src/components/workspace/OutputPreviewColumn'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
-import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
+import {
+  cancelPendingSuggestion,
+  useLiveSuggestionStore
+} from '../../../src/renderer/src/stores/liveSuggestionStore'
 import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -312,7 +315,7 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     }
   )
 
-  it('cancels a pending direct promotion on explicit dismissal of that card', async () => {
+  it.each(['dismissal', 'new draft'])('cancels a pending promotion on %s', async (action) => {
     useSettingsStore.setState({
       presentationMode: 'direct-live',
       autoAddLiveSuggestionsToAgenda: true
@@ -326,7 +329,8 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     const preview = jest.fn(),
       add = jest.fn()
     const pending = useLiveSuggestionStore.getState().acceptCard(card, preview, add)
-    useLiveSuggestionStore.getState().dismissCard(card.canonicalVerseId)
+    if (action === 'new draft') cancelPendingSuggestion()
+    else useLiveSuggestionStore.getState().dismissCard(card.canonicalVerseId)
     expect(await pending).toBe(false)
     expect(preview).not.toHaveBeenCalled()
     expect(add).not.toHaveBeenCalled()

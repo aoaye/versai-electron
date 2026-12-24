@@ -4,6 +4,7 @@ import {
   passageSegments
 } from '../../agenda/loadAgendaPassage'
 import { captureAgendaGuard } from '../../agenda/commitAgendaPlan'
+import { cancelPendingSuggestion } from '../../stores/liveSuggestionStore'
 import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -637,6 +638,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
 
   const handleRefSearchChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    cancelPendingSuggestion()
     const val = e.target.value
     const filtered = val.replace(/[^a-zA-Z0-9\s:\-,;]/g, '')
 
@@ -962,7 +964,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   <div className="flex gap-2xs">
                     <SearchInput
                       value={searchInput}
-                      onChange={setSearchInput}
+                      onChange={(value) => {
+                        cancelPendingSuggestion()
+                        setSearchInput(value)
+                      }}
                       placeholder="Ask or quote a passage"
                       aria-label="Ask or quote a passage"
                       containerClassName="flex-1 min-w-0"

@@ -1,3 +1,5 @@
+import { canTakeSuggestionLive } from './suggestionPresentation'
+import { useOutputStore } from './outputStore'
 import { loadAgendaPassage, passageSegments } from '../agenda/loadAgendaPassage'
 import { parseCanonicalVerseId } from '../../../shared/retrieval/canonicalRef'
 import { create } from 'zustand'
@@ -251,7 +253,7 @@ async function runLiveSearch(
           chapter = undefined
           return
         }
-        void hydrateCandidates([waiting.candidate], new Set([id]), 'reference_resolved')
+        void hydrateCandidates([waiting.candidate], new Set([id]), 'reference_resolved', true)
           .then((result) => {
             if (generation !== searchGeneration || chapter !== waiting) return
             chapter = undefined
@@ -279,7 +281,8 @@ async function runLiveSearch(
   async function hydrateCandidates(
     mergedCandidates: RetrievalCandidate[],
     referenceResolvedIds: ReadonlySet<string>,
-    combinedOutcome: SemanticOutcome | undefined
+    combinedOutcome: SemanticOutcome | undefined,
+    chapterOnly = false
   ): Promise<LiveSearchResult> {
     if (!translationId) throw Error('Missing translation')
     const hydrate = await window.api.bible.hydrateCanonicalRefs(
@@ -330,7 +333,7 @@ async function runLiveSearch(
       .map((card) => {
         const ref = hydrate.data!.find((r) => r.canonicalVerseId === card.canonicalVerseId)
         if (!ref) return null
-        return { ...card, hydrated: ref }
+        return { ...card, hydrated: ref, ...(chapterOnly ? { chapterOnly: true } : {}) }
       })
       .filter((card): card is HydratedSuggestion => card != null)
 
@@ -514,6 +517,13 @@ function mergeCardsForSearchResult(
 
 let promotionGeneration = 0
 let pendingPromotionId: string | null = null
+
+export function cancelPendingSuggestion(): void {
+  if (pendingPromotionId !== null) {
+    promotionGeneration++
+    pendingPromotionId = null
+  }
+}
 let sessionGeneration = 0
 type CardAction = (title: string, slides: ProjectSlide[], selection: ScriptureSelection) => void
 
@@ -783,10 +793,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   dismissCard: (canonicalVerseId) => {
-    if (pendingPromotionId === canonicalVerseId) {
-      promotionGeneration++
-      pendingPromotionId = null
-    }
+    if (pendingPromotionId === canonicalVerseId) cancelPendingSuggestion()
     const nowMs = Date.now()
     pruneDismissedCooldowns(nowMs)
     dismissedCooldownUntilByRef.set(canonicalVerseId, nowMs + DISMISS_COOLDOWN_MS)
@@ -1102,7 +1109,11 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     )
       return false
     if (!resolved) return false
-    const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
+    const isDirectLive = canTakeSuggestionLive(
+      card,
+      useSettingsStore.getState().presentationMode,
+      useOutputStore.getState().isFrozen
+    )
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
     onPreview(resolved.title, resolved.slides, resolved.selection)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
