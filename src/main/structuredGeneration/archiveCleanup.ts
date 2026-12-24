@@ -18,7 +18,7 @@ import {
 import type { StructuredGenerationHost } from './host'
 import { CLEANUP_MODEL_ID, getStructuredGenerationModelManifest } from './modelManifest'
 import { createStructuredGenerationRuntime } from './runtime/createRuntime'
-import { cleanupSegment } from './cleanupChunks'
+import { cleanupSegment, preserveDelta } from './cleanupChunks'
 import { beginCleanup, finishCleanup } from './cleanupJob'
 
 function checkSource(runId: string): void {
@@ -93,20 +93,22 @@ export async function cleanUpTranscript(
           let rejected = 0,
             chunks = 0,
             changed = 0
-          for (const segment of segments) {
+          for (const [index, segment] of segments.entries()) {
             check()
-            const result = await cleanupSegment(segment.text, async (user) => {
-              check()
-              return worker.generate({
-                runId: randomUUID(),
-                taskId: 'transcript-display-polish',
-                input: null,
-                prompt: { system: '', user },
-                timeoutMs: 60000,
-                maxOutputTokens: 512,
-                signal
-              })
-            })
+            const result = preserveDelta(segment.text, segments[index + 1]?.text)
+              ? { text: segment.text, chunks: 1, rejected: 1 }
+              : await cleanupSegment(segment.text, async (user) => {
+                  check()
+                  return worker.generate({
+                    runId: randomUUID(),
+                    taskId: 'transcript-display-polish',
+                    input: null,
+                    prompt: { system: '', user },
+                    timeoutMs: 60000,
+                    maxOutputTokens: 512,
+                    signal
+                  })
+                })
             changes.push({ id: segment.id, original: segment.text, cleaned: result.text })
             rejected += result.rejected
             chunks += result.chunks

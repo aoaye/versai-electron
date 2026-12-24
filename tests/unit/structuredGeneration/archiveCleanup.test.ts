@@ -2,6 +2,7 @@ import { cleanUpTranscript } from '../../../src/main/structuredGeneration/archiv
 import { interruptCleanup } from '../../../src/main/structuredGeneration/cleanupJob'
 import { StructuredGenerationGovernor } from '../../../src/main/structuredGeneration/governor'
 
+let mockDeltas: string[] | undefined
 const mockGovernor = new StructuredGenerationGovernor()
 const mockSave = jest.fn()
 const mockGenerate = jest.fn()
@@ -22,11 +23,12 @@ jest.mock('../../../src/db/repositories/serviceEventRepository', () => ({
 }))
 jest.mock('../../../src/db/repositories/transcriptRepository', () => ({
   getSessionForRun: async () => ({ id: 's', status: 'CLOSED', retentionMode: 'SAVE_LOCAL' }),
-  listSegments: async () => [
-    { id: 'old', text: 'outdated' },
-    { id: 'a', text: 'hello everyone', supersedesSegmentId: 'old' },
-    { id: 'b', text: 'read John 3:16' }
-  ],
+  listSegments: async () =>
+    mockDeltas?.map((text, index) => ({ id: String(index), text })) ?? [
+      { id: 'old', text: 'outdated' },
+      { id: 'a', text: 'hello everyone', supersedesSegmentId: 'old' },
+      { id: 'b', text: 'read John 3:16' }
+    ],
   saveTranscriptCleanup: (...args: unknown[]) => mockSave(...args)
 }))
 jest.mock('../../../src/main/transcription/transcriptionHost', () => ({
@@ -51,6 +53,7 @@ jest.mock('../../../src/main/structuredGeneration/driver', () => ({
   })
 }))
 beforeEach(() => {
+  mockDeltas = undefined
   jest.resetAllMocks()
   mockVerify.mockResolvedValue('fixture.gguf')
   mockPhase = 'idle'
@@ -100,4 +103,18 @@ it('blocks duplicate runs and stops on cancellation during verification', async 
   })
   await expect(run()).rejects.toThrow(/stopped/)
   expect(mockStart).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['read John chapter four verse twenty', ' one'],
+  ['Read Psalm chapter 119 verses one through two', ' Corinthians chapter three verse four'],
+  ['read John', ' three sixteen'],
+  ['read 1 Jn 3:16', ' through eighteen'],
+  ['read Jn', ' 3:16']
+])('preserves unfinished citations across retained deltas after %s', async (first, second) => {
+  mockDeltas = [first, second]
+  mockGenerate.mockImplementation(async ({ prompt }) => prompt.user + '.')
+  await run()
+  expect(mockSave.mock.calls[0][2][0]).toEqual({ id: '0', original: first, cleaned: first })
+  expect(mockGenerate).toHaveBeenCalledTimes(1)
 })

@@ -204,6 +204,21 @@ function addressSyntax(text: string): string {
   return lower.trim().replace(/[\p{Sentence_Terminal}]$/u, '')
 }
 
+// A saved ASR delta may stop halfway through a citation. Do not abbreviate
+// or punctuate that row, even when the next delta starts with a book title
+// or an unrecognizable fragment. Keep row identities and timings intact.
+export function preserveDelta(text: string, next: string | undefined): boolean {
+  if (next === undefined || sentenceEnd.test(text.trimEnd())) return false
+  if (addressSyntax(text)) return true
+  const last = text
+    .toLowerCase()
+    .match(/[a-z]+/g)
+    ?.at(-1)
+  if (last && (books.has(last) || /^(?:i|ii|iii|v|vs|ch)$/.test(last))) return true
+  const first = next.trimStart().split(/\s+/, 1)[0]
+  return Boolean(addressSyntax(first))
+}
+
 function safeCleanup(source: string, candidate: string): boolean {
   const ratio = candidate.split(/\s+/).length / source.split(/\s+/).length
   if (!candidate || ratio < 0.75 || ratio > 1.2 || /[<>#*`{}]|[.!?,]{4}/.test(candidate))

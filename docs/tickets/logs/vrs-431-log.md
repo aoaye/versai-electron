@@ -33,3 +33,7 @@ six431sec found a range endpoint that could consume “two” in “through two 
 seven431ux found Arabic questions and Hindi sentences bypassing the three-sentence limit. Use Unicode sentence terminals and closing punctuation for forward scanning, sentence counts and terminal punctuation checks. Arabic, Hindi and compact Japanese tests bring the chunk suite to 80 passing tests. Previous revision passed typecheck, lint, 427 focused and five X11 tests. Stopped the superseded full run for a fresh pass.
 
 seven431sec also found singular and phonetic variants outside the alias list. Avoid relying on title recognition here. Preserve endings one through three followed by speech, including unrecognized words. This also leaves some valid citations in spoken form. All 83 chunk tests passed. Repeat full gates after both fixes.
+
+## Implementation review 8 — CHANGES_REQUIRED
+
+eight431ux reproduced an address split across ASR deltas being abbreviated before its continuation. eight431sec reported no security blocker. Preserve incomplete numbered rows and likely book boundaries when another delta follows. This trades punctuation coverage for fidelity while keeping timestamps, edits and row identities intact. Added production orchestrator cases for split verse numbers, ranges, aliases and numbered titles. 94 cleanup tests passed. Previous revision passed 433 focused, typecheck, lint, build and five desktop workflows. The superseded full run was stopped for a clean run.
