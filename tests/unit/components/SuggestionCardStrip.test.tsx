@@ -69,6 +69,26 @@ describe('SuggestionCardStrip (AI-04)', () => {
     ;(window as unknown as { api?: unknown }).api = originalApi
   })
 
+  it('distinguishes chapter previews from explicit verses in Direct Live', () => {
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+    const verse = useLiveSuggestionStore.getState().cards[0]!
+    const chapter = {
+      ...verse,
+      canonicalVerseId: 'JHN.3.1',
+      referenceLabel: 'John 3:1',
+      chapterOnly: true,
+      hydrated: { ...verse.hydrated, canonicalVerseId: 'JHN.3.1', verseStart: 1, verseEnd: 1 }
+    }
+    useLiveSuggestionStore.setState({ cards: [chapter, verse] })
+    const accept = jest.fn()
+    render(<SuggestionCardStrip onAccept={accept} />)
+    expect(screen.getByText('Verses go live. Chapters open in Preview.')).toBeVisible()
+    expect(screen.getByTestId('suggestion-card-JHN.3.16')).toHaveAccessibleName(/Go live with/)
+    fireEvent.click(screen.getByRole('button', { name: 'Open chapter and preview John 3:1' }))
+    expect(accept).toHaveBeenCalledWith(chapter)
+    act(() => useSettingsStore.setState({ presentationMode: 'preview-live' }))
+  })
+
   it('warns when a card can go live and reverts to Preview while frozen', () => {
     useSettingsStore.setState({ presentationMode: 'direct-live' })
     render(<SuggestionCardStrip onAccept={jest.fn()} />)

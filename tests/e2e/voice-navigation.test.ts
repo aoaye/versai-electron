@@ -1,6 +1,6 @@
 import { ephesians, readingThrough } from '../fixtures/ephesians'
 import { test, expect } from '@playwright/test'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   launchVersai,
@@ -20,12 +20,17 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
         : 'Ephesians 6 follow-along ' + mode,
     async () => {
       test.setTimeout(90000)
-      const app = await launchVersai({
-        microphoneFixture: join(
-          __dirname,
-          '../../scripts/transcribe-spike/fixtures/speech/clip-order/concord.wav'
-        )
-      })
+      // Keep the fake device active without a second transcript interrupting
+      // the replay while the chapter citation waits for a verse.
+      const microphoneFixture = test.info().outputPath('quiet.wav')
+      const wav = await readFile(
+        join(__dirname, '../../scripts/transcribe-spike/fixtures/speech/clip-order/concord.wav')
+      )
+      const data = wav.indexOf('data')
+      if (data < 0) throw Error('Missing PCM data')
+      wav.fill(0, data + 8)
+      await writeFile(microphoneFixture, wav)
+      const app = await launchVersai({ microphoneFixture })
       try {
         const page = await waitForMainWindow(app)
         await setMainWindowSize(page, app, { width: 1536, height: 900 })
@@ -111,6 +116,28 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
         if (await discard.isVisible()) await discard.click()
         await dismissLaunchOverlay(page)
         await page.getByTestId('library-tab-scriptures').click()
+        const replayReading = async (text: string): Promise<void> => {
+          // The fake microphone also runs a real host, whose startup emits
+          // an empty snapshot. Finish startup before injecting a separate replay.
+          await expect
+            .poll(
+              async () =>
+                page.evaluate(async () => (await window.api.transcription.getStatus()).data?.phase),
+              { timeout: 20000 }
+            )
+            .toMatch(/^(ready|running|error)$/)
+          await page.waitForTimeout(1200)
+          await app.evaluate(({ BrowserWindow }, committedText) => {
+            BrowserWindow.getAllWindows()
+              .find((w) => w.webContents.getURL().includes('index.html'))!
+              .webContents.send('transcription:stabilized', {
+                display: { committedText, provisionalTail: '' },
+                retrieval: { committedText },
+                revision: null,
+                policyId: 'local-agreement-2'
+              })
+          }, text)
+        }
         if (promotion) {
           const viewer = page.getByTestId('scripture-viewer')
           const input = page.getByLabel('Composed scripture reference')
@@ -191,6 +218,24 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await expect(
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
           ).toBeInViewport()
+          const priorLive = await live.innerText()
+          await replayReading('Please turn with me to Ephesians chapter six.')
+          const chapter = page.getByTestId('suggestion-card-EPH.6.1')
+          await expect(chapter).toHaveAccessibleName(/Open chapter and preview/, { timeout: 12000 })
+          await page.screenshot({ path: test.info().outputPath('before-chapter.png') })
+          await chapter.getByText('Chapter preview', { exact: false }).click()
+          await expect(input).toHaveValue('Ephesians 6:1')
+          await expect(
+            viewer.locator('[aria-pressed=true]').filter({ hasText: 'KJV wording 6' })
+          ).toBeInViewport()
+          await expect(viewer).toContainText('Verse 2')
+          if (mode === 'preview-live')
+            await expect(page.getByTestId('preview-monitor-box')).toContainText('KJV wording 6')
+          await expect(live).toHaveText(priorLive)
+          await expect(page.getByRole('dialog', { name: 'Start service?' })).toHaveCount(0)
+          await page.screenshot({ path: test.info().outputPath('chapter.png') })
+          await row.first().click()
+          await expect(input).toHaveValue(label)
           if (mode === 'preview-live') {
             const preview = page.getByTestId('preview-monitor-box')
             await page.getByRole('tab', { name: 'Songs', exact: true }).click()
@@ -225,26 +270,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
             .click()
           const live = page.getByTestId('live-monitor-box')
           await expect(live).toContainText('Wherefore')
-          // The fake microphone also runs a real host, whose startup emits
-          // an empty snapshot. Finish startup before injecting a separate replay.
-          await expect
-            .poll(
-              async () =>
-                page.evaluate(async () => (await window.api.transcription.getStatus()).data?.phase),
-              { timeout: 20000 }
-            )
-            .toMatch(/^(ready|running|error)$/)
-          await page.waitForTimeout(1200)
-          await app.evaluate(({ BrowserWindow }, committedText) => {
-            BrowserWindow.getAllWindows()
-              .find((w) => w.webContents.getURL().includes('index.html'))!
-              .webContents.send('transcription:stabilized', {
-                display: { committedText, provisionalTail: '' },
-                retrieval: { committedText },
-                revision: null,
-                policyId: 'local-agreement-2'
-              })
-          }, readingThrough(3))
+          await replayReading(readingThrough(3))
           await expect(
             mode === 'pre-stage' ? page.getByTestId('preview-monitor-box') : live
           ).toContainText('Stand therefore')

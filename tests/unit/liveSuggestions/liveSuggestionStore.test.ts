@@ -191,7 +191,21 @@ describe('liveSuggestionStore', () => {
       await jest.advanceTimersByTimeAsync(1)
       expect(cards()).toEqual(['PSA.23.1'])
       await jest.advanceTimersByTimeAsync(10001)
-      expect(useLiveSuggestionStore.getState().recentCards[0]?.canonicalVerseId).toBe('PSA.23.1')
+      const recent = useLiveSuggestionStore.getState().recentCards[0]!
+      expect(recent).toMatchObject({ canonicalVerseId: 'PSA.23.1', chapterOnly: true })
+      store.recallRecent(recent)
+      expect(useLiveSuggestionStore.getState().cards[0]?.chapterOnly).toBe(true)
+    })
+
+    it('replaces a delayed chapter with an explicit verse one at the same ID', async () => {
+      mockRetrievalSearch.mockResolvedValue(reference('PSA.23.1', true))
+      await speak('Psalm 23')
+      await jest.advanceTimersByTimeAsync(3000)
+      expect(useLiveSuggestionStore.getState().cards[0]?.chapterOnly).toBe(true)
+      mockRetrievalSearch.mockResolvedValue(reference('PSA.23.1', false))
+      await speak('Psalm 23 verse one', 'Psalm 23')
+      expect(cards()).toEqual(['PSA.23.1'])
+      expect(useLiveSuggestionStore.getState().cards[0]?.chapterOnly).toBeFalsy()
     })
     it.each(['John chapter 3', 'John 3', 'John three'])(
       'anchors split %s and cancels before a slow verse response',

@@ -161,6 +161,7 @@ import {
 } from './stores'
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
 import { useServiceReviewStore } from './stores/serviceReviewStore'
+import { canTakeSuggestionLive } from './stores/suggestionPresentation'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { ServiceStartDialog } from './components/service/ServiceStartDialog'
 import { useServiceStartPromptStore } from './stores/serviceStartPromptStore'
@@ -1276,9 +1277,13 @@ function App(): React.JSX.Element {
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
       // A preview click must never become a live take while the verse is loading.
-      const requestedLive =
-        useSettingsStore.getState().presentationMode === 'direct-live' &&
-        !useOutputStore.getState().isFrozen
+      const mayTakeLive = (): boolean =>
+        canTakeSuggestionLive(
+          card,
+          useSettingsStore.getState().presentationMode,
+          useOutputStore.getState().isFrozen
+        )
+      const requestedLive = mayTakeLive()
       const before = usePresentationStore.getState()
       const planCurrent = capturePlanGuard()
       const version = scriptureNavigationVersion()
@@ -1291,9 +1296,7 @@ function App(): React.JSX.Element {
           openScriptureViewer(selection, slides)
           handlePreviewScripture(title, slides)
           setActiveServiceId('')
-          const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
-          const isFrozen = useOutputStore.getState().isFrozen
-          if (requestedLive && isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
+          if (requestedLive && mayTakeLive() && slides.length > 0 && slides[0]) {
             presentClickedSlide(slides, slides[0].id, '')
           }
         },

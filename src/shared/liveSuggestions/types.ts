@@ -89,6 +89,8 @@ export interface SuggestionCardModel {
 }
 
 export interface HydratedSuggestion extends SuggestionCardModel {
+  /** A chapter citation whose first verse is only a starting point for the picker. */
+  chapterOnly?: boolean
   hydrated: HydratedCanonicalRef
 }
 
