@@ -80,12 +80,13 @@ export function SyncedTranscriptPane({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState('')
   const [wordPopover, setWordPopover] = useState<WordPopoverState | null>(null)
+  const [cleaning, setCleaning] = useState(false)
   const [showCopy, setShowCopy] = useState(false)
   const hasCopy = useMemo(
     () => !!cleanupSource && original.some((s) => s.cleanedText != null),
     [original, cleanupSource]
   )
-  const cleaned = showCopy && hasCopy
+  const cleaned = showCopy && hasCopy && !editingId && !wordPopover
   const segments = useMemo(
     () => (cleaned ? original.map((s) => ({ ...s, text: s.cleanedText ?? s.text })) : original),
     [original, cleaned]
@@ -194,7 +195,7 @@ export function SyncedTranscriptPane({
       if (replaceAll) {
         ok = await onReplaceWordInService(wrongWord, clean)
       } else {
-        const seg = segments.find((s) => s.id === segmentId)
+        const seg = original.find((s) => s.id === segmentId)
         if (seg) {
           const { nextText } = replaceWordInText(seg.text, wrongWord, clean)
           if (nextText !== seg.text) ok = await onUpdateSegmentText(seg.id, nextText)
@@ -327,6 +328,7 @@ export function SyncedTranscriptPane({
           )}
           <CleanupControl
             source={cleanupSource}
+            onRunning={setCleaning}
             disabled={!!(editingId || wordPopover || transcribing || detectingSpeakers)}
             hasCopy={hasCopy}
             refresh={() => {
@@ -531,7 +533,9 @@ export function SyncedTranscriptPane({
                             onSeekSegment(seg)
                           }
                         }}
-                        onDoubleClick={cleaned ? undefined : () => handleDoubleClickText(seg)}
+                        onDoubleClick={
+                          cleaned || cleaning ? undefined : () => handleDoubleClickText(seg)
+                        }
                         className="cursor-pointer select-text text-[12.5px] leading-relaxed text-text-primary [overflow-wrap:anywhere]"
                       >
                         {seg.text}
@@ -571,6 +575,7 @@ export function SyncedTranscriptPane({
                           type="button"
                           variant="ghost"
                           size="xs"
+                          disabled={cleaning}
                           aria-label="Edit block"
                           title="Edit text"
                           onClick={() => {

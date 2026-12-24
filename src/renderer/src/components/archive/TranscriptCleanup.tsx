@@ -8,11 +8,13 @@ export function CleanupControl({
   source,
   disabled = false,
   refresh,
+  onRunning,
   hasCopy = false
 }: {
   source?: { serviceRunId: string; id: string }
   disabled?: boolean
   refresh?: () => void
+  onRunning?: (running: boolean) => void
   hasCopy?: boolean
 }): React.ReactElement {
   const [installed, setInstalled] = useState<boolean | null>(null)
@@ -78,6 +80,7 @@ export function CleanupControl({
       }
       if (!source) return
       running.current = true
+      onRunning?.(true)
       setBusy('clean')
       setStatus('Checking the model…')
       const result = await window.api.serviceTranscript.cleanUp(source.serviceRunId, source.id)
@@ -105,6 +108,7 @@ export function CleanupControl({
     } finally {
       if (id === generation.current) {
         running.current = false
+        onRunning?.(false)
         setBusy(null)
       }
     }

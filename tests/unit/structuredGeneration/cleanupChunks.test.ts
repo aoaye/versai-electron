@@ -130,3 +130,33 @@ describe('post-service transcript cleanup', () => {
     expect(complete).toHaveBeenCalledTimes(1)
   })
 })
+
+it.each([
+  ['John chapter three verse twenty First Kings chapter 8 verse 28', 'John 3:20 1 Kings 8:28'],
+  ['Read John chapter twenty First Corinthians chapter 2', 'Read John 20 1 Corinthians 2'],
+  [
+    'Psalms chapter 119 verse one hundred and five',
+    'Psalms chapter 119 verse one hundred and five'
+  ],
+  [
+    'Psalm chapter one hundred and nineteen verse one hundred and five',
+    'Psalm chapter one hundred and nineteen verse one hundred and five'
+  ]
+])('preserves adjacent numbered books and ambiguous hundreds in %s', async (raw, expected) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(expected)
+})
+it.each(['One.2 men arrived.3 men left.4 prayed.5 waited.', 'One.”Two.”Three.”Four.”'])(
+  'limits compact sentences with digits and quotes in %s',
+  async (raw) => {
+    const result = await cleanupSegment(raw, async (t) => t)
+    expect(result).toEqual({ text: raw, chunks: 2, rejected: 0 })
+  }
+)
+
+it.each([
+  'John chapter one twenty three',
+  'John chapter three verse one two',
+  'John chapter three verse twenty first thing'
+])('does not silently reinterpret %s', async (raw) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})

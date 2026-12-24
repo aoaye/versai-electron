@@ -6,7 +6,7 @@ import { validateDisplayPolishDiff } from '../../shared/transcription/transcript
 
 const MAX_WORDS = 55
 const MAX_BYTES = 384
-const sentenceEnd = /[.!?。！？]["”')]*$/u
+const sentenceEnd = /[.!?。！？]["”’')]*$/u
 const books = new Map<string, number>(DEFAULT_BOOK_NAMES.map((name, i) => [name.toLowerCase(), i]))
 books.set('psalm', books.get('psalms')!)
 const resolveBook: BookResolver = (name) => {
@@ -32,6 +32,13 @@ const numberPart = /^(?:\d{1,3}|[a-z]+(?:-[a-z]+)?)$/i
 function numberEnd(words: string[], start: number): number {
   const parts = words.slice(start, start + 4).map((w) => w.replace(/[,.:;!?]+$/, ''))
   if (!parts.length || !numberPart.test(parts[0])) return start
+  // A numbered book starts a new address, even without intervening punctuation.
+  for (let offset = 0; offset < parts.length; offset++) {
+    if (bookStart.test(words.slice(start + offset, start + offset + 3).join(' '))) {
+      parts.length = offset
+      break
+    }
+  }
   const parsed = parseEnglishNumberAt(parts, 0)
   return parsed && Number.isInteger(parsed.value) && parsed.value > 0 && parsed.value <= 999
     ? start + parsed.consumed
@@ -77,8 +84,16 @@ function mention(words: string[]): { count: number; formatted?: string } {
   if (!book || !hasChapter || (!chapter && !verse) || (!verse && count > addressEnd))
     return { count }
   const phrase = words.slice(0, count).join(' ')
+  // The shared number parser may stop at “hundred” before “and five”.
+  // Keep the entire spoken wording when we cannot prove the address is complete.
+  if (/\b(?:hundred|thousand|million)\b/i.test(phrase + ' ' + (words[count] ?? '')))
+    return { count }
+  // Avoid turning a prefix of a digit sequence into a definite address.
+  if (numberEnd(words, count) > count) return { count }
   const match = /^(["“'(]*)(.*?)([.,!?;”"')]+)?$/.exec(phrase)
   if (!match || /[.!?;]/.test(match[2])) return { count }
+  if (/\b(?:first|second|third)\b/i.test(words.slice(book.split(' ').length, count).join(' ')))
+    return { count }
   const parsed = parseSpokenReference(match[2], resolveBook)
   if (!parsed.ok || parsed.value.segments.length !== 1) return { count }
   return { count, formatted: match[1] + formatReference(parsed.value.segments) + (match[3] ?? '') }
@@ -92,7 +107,7 @@ interface Chunk {
 
 function* splitChunks(text: string): Generator<Chunk> {
   // Speech engines can omit spaces after a sentence break.
-  const tokens = [...text.matchAll(/\S+?(?=\s|$|(?<=[.!?。！？])\p{L})/gu)]
+  const tokens = [...text.matchAll(/\S+?(?=\s|$|(?<=[.!?。！？]["”’')]*)[^.!?。！？"”’')])/gu)]
   let chunk: Chunk | undefined
   let sentences = 0
   let words = 0
