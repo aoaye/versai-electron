@@ -96,9 +96,11 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   setPreviewSource: (previewSource) => set({ previewSource }),
   clearPreviewSource: () => set({ previewSource: null }),
   recordLiveTake: () => {
-    const { previewSource } = get()
+    const { previewSource, loop } = get()
+    const { liveItem } = useServiceFlowStore.getState()
     set({
       liveTakenFrom: {
+        loop: liveItem ? (liveItem.type === 'presentation' ? (liveItem.loop ?? true) : true) : loop,
         takenFrom: previewSource,
         takenAt: Date.now()
       }
@@ -138,7 +140,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   },
   nextSlide: () => {
     if (useOutputStore.getState().isFrozen) return
-    const { liveSlides, liveSlideId, loop } = get()
+    const { liveSlides, liveSlideId, liveTakenFrom, loop: previewLoop } = get()
+    const loop = liveTakenFrom?.loop ?? previewLoop
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex === -1) return
@@ -182,7 +185,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   },
   prevSlide: () => {
     if (useOutputStore.getState().isFrozen) return
-    const { liveSlides, liveSlideId, loop } = get()
+    const { liveSlides, liveSlideId, liveTakenFrom, loop: previewLoop } = get()
+    const loop = liveTakenFrom?.loop ?? previewLoop
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex === -1) return

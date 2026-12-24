@@ -148,6 +148,7 @@ export function unfreezeReturnToOnAir(): void {
   flowStore.setActiveId(snapshot.liveId)
 
   usePresentationStore.setState({
+    loop: snapshot.liveTakenFrom?.loop ?? usePresentationStore.getState().loop,
     liveTakenFrom: snapshot.liveTakenFrom ?? null,
     previewSource: snapshot.liveTakenFrom?.takenFrom ?? null,
     liveSlides: snapshot.liveSlides,

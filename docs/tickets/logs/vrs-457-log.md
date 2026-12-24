@@ -19,3 +19,7 @@ At dcb52740 review457c reproduced a primary translation swap during search Add w
 ## Implementation review 4 — CHANGES_REQUIRED
 
 At e6fe4468 review457d and safety457d found missing or obsolete saved secondary translation IDs overriding the translation used for new toolbar slides. Both IDs are already checked for mid-operation changes. Share the effective secondary calculation with slide fitting and test empty, stale and disabled secondary settings as well as mid-fit cancellation. Typecheck, lint, build and 276 focused tests passed. Desktop suite running and queued full Jest superseded.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+At 88816b80 safety457e reproduced a non-looping timed Live presentation restarting when a pending Add auto-selected a song after the last row was removed. review457e verified the translation fix. Typecheck, lint, build and 283 focused tests passed. Desktop running and queued full Jest superseded. Capture the Live playback policy with each take and preserve it across Preview changes and freeze restoration. Regression exercises the final timer and a subsequent intentional looping take.

@@ -1,3 +1,5 @@
+import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { act } from 'react'
 import {
   captureAgendaGuard,
@@ -141,4 +143,54 @@ it('rejects completions captured before undo even after redo restores the same r
   expect(useServiceFlowStore.getState().items).toEqual([...existing].reverse())
   expect(deps.markDirty).not.toHaveBeenCalled()
   expect(deps.selectItem).not.toHaveBeenCalled()
+})
+
+it('keeps a timed Live deck stopped when delayed Add selects the only remaining row', () => {
+  jest.useFakeTimers()
+  const flow = useServiceFlowStore.getState
+  const presentation = usePresentationStore.getState
+  const previous = presentation()
+  const output = useOutputStore.getState()
+  try {
+    useOutputStore.setState({ outputMode: 'live', isFrozen: false })
+    flow().loadDraft({
+      items: [{ id: 'deck', type: 'presentation', title: 'Deck', loop: false }],
+      activeId: 'deck',
+      slidesByItemId: {
+        deck: [
+          { id: 'first', text: 'First' },
+          { id: 'last', text: 'Last', duration: 1 }
+        ]
+      }
+    })
+    usePresentationStore.setState({
+      activeSlideId: 'last',
+      transientPreviewSlides: [],
+      loop: false
+    })
+    presentation().goLive()
+    const isCurrent = captureAgendaGuard()
+    flow().setItems([])
+    const plan = buildBlankAgendaItem({ now: 4, type: 'song', count: 1 })
+    plan.slides = [
+      { id: 'one', text: 'One' },
+      { id: 'two', text: 'Two' }
+    ]
+    const selectItem = jest.fn(() => {
+      presentation().setLoop(true)
+      presentation().setActiveSlideId('two')
+    })
+    expect(commitAgendaPlan(plan, { isCurrent, markDirty: jest.fn(), selectItem })).toBe(true)
+    expect(selectItem).toHaveBeenCalled()
+    jest.advanceTimersByTime(1100)
+    expect(presentation().liveSlideId).toBe('last')
+    presentation().goLive()
+    expect(presentation().liveSlideId).toBe('two')
+    presentation().nextSlide()
+    expect(presentation().liveSlideId).toBe('one')
+  } finally {
+    usePresentationStore.setState(previous)
+    useOutputStore.setState(output)
+    jest.useRealTimers()
+  }
 })
