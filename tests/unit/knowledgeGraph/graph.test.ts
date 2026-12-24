@@ -202,7 +202,9 @@ test('round-trips compound displayed titles to one jump per original time', () =
     'Jn 3:36-4:2',
     'John 3:16,18',
     'Song of Solomon 2:1,3; 3:2',
-    '1 John 1:9–10 (NIV)'
+    '1 John 1:9–10 (NIV)',
+    'John3:14',
+    '1st John 2:2'
   ]) {
     seed(title)
     db.prepare(
@@ -211,4 +213,18 @@ test('round-trips compound displayed titles to one jump per original time', () =
     projectNext(db)
     expect(search(title).map((x) => x.serviceRunId)).toEqual([title])
   }
+})
+
+test('prefers playable repeats as trim changes without rebuilding', () => {
+  const db = getSqlite()
+  seed('trim')
+  db.exec(`INSERT INTO service_events(id,service_run_id,sequence,event_type,data_level,source,start_ms,observed_at,payload_json,created_at)
+ SELECT 'repeat',service_run_id,2,event_type,data_level,source,15000,observed_at,payload_json,created_at FROM service_events WHERE id='trim'`)
+  projectNext(db)
+  expect(search('Romans')[0]?.startServiceUs).toBe(12345000)
+  db.exec('UPDATE service_runs SET trim_start_ms=15000,trim_end_ms=45000')
+  expect(search('Romans')[0]?.startServiceUs).toBe(15000000)
+  db.exec('UPDATE service_runs SET trim_start_ms=0,trim_end_ms=12345')
+  expect(search('Romans')[0]?.startServiceUs).toBe(12345000)
+  expect(projectNext(db)).toBe(false)
 })

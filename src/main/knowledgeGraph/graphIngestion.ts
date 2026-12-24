@@ -249,13 +249,13 @@ function speakers(db: Database, runId: string): ContextEvidence[] {
     ORDER BY t.start_service_us IS NULL,t.start_service_us,t.id LIMIT 4096`
     )
     .all(runId, run.id, run.recording_id)
-  // Use one evidence link per person, preferring the earliest timed turn.
-  const firstTurn = new Map<string, ContextEvidence>()
+  // Keep timed links across the recording so edits to trim need no reindex.
+  const evidence: ContextEvidence[] = []
   for (const row of rows) {
     const participant = turns.get(row.id) ?? (row.cluster && clusters.get(row.cluster))
     const person = participant && linked.get(participant)
-    if (person && !firstTurn.has(person.key))
-      firstTurn.set(person.key, {
+    if (person)
+      evidence.push({
         kind: 'speaker',
         key: person.key,
         label: person.label,
@@ -263,7 +263,7 @@ function speakers(db: Database, runId: string): ContextEvidence[] {
         startServiceUs: row.start
       })
   }
-  return [...firstTurn.values()]
+  return evidence
 }
 
 function themes(db: Database, runId: string): ContextEvidence[] {

@@ -3,14 +3,20 @@ import type {
   ArchiveContextMatch,
   ArchiveContextFilters
 } from '../../shared/serviceArchive/contextMatches'
+import { splitBookAndNumbers } from '../../shared/scriptureReference'
 import { bookResolver, scriptureReader } from './graphIngestion'
 import { eligible, tokens, version } from './graphRepository'
 
 // Treat a citation as one exact term. The same resolver handles display labels,
 // common aliases, numbered books and single-chapter shorthand during ingestion.
 function queryTerms(db: Database, text: string): string[][] {
+  const resolve = bookResolver(db)
+  const { bookPart, numbersPart } = splitBookAndNumbers(text.trim())
+  const normalized = resolve(bookPart) && numbersPart ? bookPart + ' ' + numbersPart : text
   const parts =
-    text
+    normalized
+      .replace(/(\p{L})(?=\d)/gu, '$1 ')
+      .replace(/\b(1st|2nd|3rd)\s+(?=\p{L})/giu, (_, ordinal) => ordinal[0] + ' ')
       .replace(/(\d)\s*\([\p{L}\p{N}-]{2,12}\)\s*$/u, '$1')
       .replace(
         /(\d)\s*([:;,–—-])\s*(?=\d)/g,
@@ -18,7 +24,6 @@ function queryTerms(db: Database, text: string): string[][] {
       )
       .match(/\d+(?:[:,;-]\d+)+|[\p{L}\p{M}\p{N}]+/gu) ?? []
   if (!parts.length || parts.length > 16) return []
-  const resolve = bookResolver(db)
   const terms: string[][] = []
   for (let i = 0; i < parts.length; ) {
     let consumed = false
@@ -89,7 +94,7 @@ export function findContextMatches(
  ), complete AS (
  SELECT pid FROM evidence GROUP BY pid HAVING count(DISTINCT ord)=?
  ), services AS (
- SELECT p.run_id,p.id,s.started_at FROM complete c JOIN kg_projection p ON p.id=c.pid
+ SELECT p.run_id,p.id,s.started_at,s.trim_start_ms,s.trim_end_ms FROM complete c JOIN kg_projection p ON p.id=c.pid
  JOIN archived_services a ON a.service_run_id=p.run_id
  JOIN service_runs s ON s.id=p.run_id
  WHERE p.version=? AND ${eligible}
@@ -98,7 +103,9 @@ export function findContextMatches(
  ORDER BY s.started_at DESC,p.run_id LIMIT 100
  ), ranked AS (
  SELECT s.run_id AS serviceRunId,e.label,e.kind,e.us AS startServiceUs,s.started_at,
- row_number() OVER(PARTITION BY s.id,e.kind,e.ord ORDER BY e.us IS NULL,e.us,e.label) AS pos
+ row_number() OVER(PARTITION BY s.id,e.kind,e.ord ORDER BY e.us IS NULL,
+ CASE WHEN e.us >= coalesce(s.trim_start_ms,0)*1000 AND (s.trim_end_ms IS NULL OR e.us<s.trim_end_ms*1000) THEN 0 ELSE 1 END,
+ e.us,e.label) AS pos
  FROM services s JOIN evidence e ON s.id=e.pid
  )
  SELECT DISTINCT serviceRunId,label,kind,startServiceUs FROM ranked WHERE pos=1

@@ -23,3 +23,7 @@ second433ux and second433sec reproduced missing song titles resembling book name
 ## Implementation review 3 — CHANGES_REQUIRED
 
 third433sec and third433ux found compound reference parsing differences and a missing warning for text search failure. Route addresses through the exact ingestion reader, preserve separators and translated labels, group scripture jumps at an identical service time, and retain available contextual results with a partial-search warning. All 49 focused graph and workspace tests passed. The previous revision passed typecheck, lint, build, 272 focused tests and nine Linux workflows. Additional independent reviews are explicitly authorized for the queue.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+fourth433sec passed all seven dimensions. fourth433ux found that repeated evidence outside trim could obscure an in-range match and compact or ordinal references could be missed. Resolve with the shared splitBookAndNumbers normalizer and prefer the earliest in-range evidence, preserving all timed speaker links so trim remains editable without rebuilding. The existing per-run turn bound applies. All 13 graph tests passed including re-trim and compact/ordinal round trips. Previous revision passed 4242 Jest tests with one integration skip, 274 focused tests, typecheck, lint, build and nine desktop workflows.

@@ -123,7 +123,9 @@ test('resolves reviewed turns after corrections, suppressing anonymous overrides
     ('next','run','d','a','CLUSTER','c',NULL,'reviewer','first',2),
     ('override','run','d','u','TURN',NULL,'t2','reviewer',NULL,3)`)
   expect(readContextEvidence(db, 'run')).toEqual([
-    { kind: 'speaker', key: 'p', label: 'Ada', sourceId: 't1', startServiceUs: 30 }
+    { kind: 'speaker', key: 'p', label: 'Ada', sourceId: 't1', startServiceUs: 30 },
+    { kind: 'speaker', key: 'p', label: 'Ada', sourceId: 't4', startServiceUs: 40 },
+    { kind: 'speaker', key: 'p', label: 'Ada', sourceId: 't5', startServiceUs: null }
   ])
   db.exec("UPDATE persons SET status='TOMBSTONED' WHERE id='p'")
   expect(readContextEvidence(db, 'run')).toEqual([])
