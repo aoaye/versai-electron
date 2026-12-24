@@ -51,3 +51,11 @@ Manual and live retrieval each hit 7 of 9 positive prompts at five. This counts 
 All eight negatives had zero hydrated results and zero new cards. Three still displayed the preceding answer. These are small synthetic samples, with one continuous sequence and 1.8 seconds per observation. Earlier exploratory revision snapshots incorrectly treated every append as a correction and are excluded. The renderer receives cumulative punctuated stabilized text with a preceding speech gap and no revision. Its context, promotion and history can differ from direct per-query live retrieval. No per-stage attribution of the missing cards. Rehearsal audio and partial corrections remain untested here.
 
 Nearest-rank p50/p95 including hydration in milliseconds were 39.8/45.8 manual and 24.4/32.8 live (17 each). The actual Semantic input showed both target results in 47 ms after Enter. Newly visible correct cards took 113.3/153.1 ms from just before IPC dispatch (4 successes, 5 misses excluded). Manual ran first, then live, cards and typed smoke, so caches may be warm. These timings exclude speech recognition and startup. The p95 is the maximum at this sample size.
+
+## Implementation review 1 — PASS
+
+review456 and safety456 independently passed all seven dimensions at bcaa7c8a, including filesystem handling. Both recommended earlier cleanup registration, now verified before launch and after exit. Three complete replays reproduced ranks and negative counts. Final typed smoke 39 ms. Node scorer 2 passed including regrouped cards and incomplete/degraded/silent runs. Typecheck, lint (two existing warnings), build, 468 focused Jest, 3,964 full Jest (one skipped), 8 X11 workflows including suggestion promotion in both modes passed.
+
+## Completion summary
+
+Reproducible benchmark and baseline. No runtime change. Retest passage retrieval and card promotion on independent service examples before tuning.
