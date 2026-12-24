@@ -95,11 +95,6 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
     for (const key of Object.keys(requestSeqRef.current)) {
       if (!visible.has(key)) delete requestSeqRef.current[key]
     }
-    setPreviewsByRef((prev) =>
-      Object.keys(prev).some((key) => !visible.has(key))
-        ? Object.fromEntries(Object.entries(prev).filter(([key]) => visible.has(key)))
-        : prev
-    )
   }, [cards])
 
   const clampedIndex = Math.max(
@@ -167,8 +162,10 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
         if (requestSeqRef.current[passageKey(card)] !== nextSeq) return
         const ref = res.success && res.data?.[0] ? res.data[0] : null
         if (!ref) return
+        const visible = new Set(useLiveSuggestionStore.getState().cards.map(passageKey))
+        if (!visible.has(passageKey(card))) return
         setPreviewsByRef((prev) => ({
-          ...prev,
+          ...Object.fromEntries(Object.entries(prev).filter(([key]) => visible.has(key))),
           [passageKey(card)]: {
             translationId,
             snippet: ref.text.slice(0, 160),
