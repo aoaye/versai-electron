@@ -10,6 +10,7 @@ const [xml, output] = process.argv.slice(2)
 if (!output || !fs.statSync(xml).isFile())
   throw Error('Supply KJV XML path and new output JSON path')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'versai-topical-'))
+process.once('exit', () => fs.rmSync(profile, { recursive: true, force: true }))
 // Zero samples keep capture active and isolate injected transcripts from real microphone input.
 const silence = Buffer.alloc(44 + 32000 * 30)
 silence.write('RIFF')
@@ -251,5 +252,4 @@ try {
     })
     .catch(() => {})
   await app.close()
-  fs.rmSync(profile, { recursive: true, force: true })
 }
