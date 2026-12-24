@@ -20,6 +20,8 @@ export interface PresentationPreviewSource {
 }
 
 export interface PresentationLiveSnapshot {
+  /** Playback policy captured at take, independent of subsequent preview changes. */
+  loop?: boolean
   takenFrom: PresentationPreviewSource | null
   takenAt: number
 }

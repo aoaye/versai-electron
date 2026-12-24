@@ -1,7 +1,13 @@
+import * as aligned from '../../src/renderer/src/hooks/useAlignedScriptureSlides'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SongLibraryBrowser } from '../../src/renderer/src/components/workspace/SongLibraryBrowser'
-import { useSongStore, useSettingsStore } from '../../src/renderer/src/stores'
+import {
+  useScriptureStore,
+  useServiceFlowStore,
+  useSongStore,
+  useSettingsStore
+} from '../../src/renderer/src/stores'
 import { ToastProvider } from '../../src/renderer/src/components/ui/Toast'
 
 jest.mock('../../src/renderer/src/components/workspace/ScriptureLibraryBrowser', () => ({
@@ -93,6 +99,76 @@ describe('SongLibraryBrowser compact chrome (UI-05)', () => {
       searchResultIds: null
     })
   })
+
+  it.each(['plan', 'translation', 'unchanged', 'stale', 'disabled'])(
+    'checks the plan and translations during Scripture toolbar Add (%s)',
+    async (change) => {
+      const settings = useSettingsStore.getState()
+      useSettingsStore.setState({
+        primaryTranslationId: 'WEB',
+        secondaryTranslationId: change === 'disabled' ? null : 'KJV'
+      })
+      const add = jest.fn()
+      let finish!: () => void
+      const build = jest
+        .spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings')
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              finish = () => resolve([{ id: 'slide', text: 'Verse' }])
+            })
+        )
+      const book = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jn' }
+      const previous = useScriptureStore.getState()
+      try {
+        useScriptureStore.setState({
+          activeBook: book,
+          activeChapter: 3,
+          selection: {
+            secondaryTranslationId: change === 'unchanged' ? undefined : 'ASV',
+            translationId: 'WEB',
+            segments: [{ ...book, chapter: 3, start: 16, end: 16 }]
+          },
+          loadedVerses: [
+            { ...book, id: 'v', chapter: 3, verse: 16, text: 'Verse', translationId: 'WEB' }
+          ]
+        })
+        render(
+          <ToastProvider>
+            <SongLibraryBrowser {...baseProps} activeTab="scriptures" onAddScriptureToFlow={add} />
+          </ToastProvider>
+        )
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Add to Agenda' }))
+        await act(async () => {
+          if (change === 'plan')
+            useServiceFlowStore
+              .getState()
+              .loadDraft({ items: [], slidesByItemId: {}, activeId: '' })
+          if (change === 'translation') useSettingsStore.setState({ secondaryTranslationId: 'ASV' })
+          finish()
+        })
+        if (['unchanged', 'stale', 'disabled'].includes(change)) {
+          expect(add.mock.calls[0][2]).toMatchObject({
+            translationId: 'WEB',
+            secondaryTranslationId: change === 'disabled' ? null : 'KJV'
+          })
+        } else {
+          expect(add).not.toHaveBeenCalled()
+          expect(
+            await screen.findByText(
+              change === 'plan' ? /Pending additions were canceled/ : /Bible translation changed/
+            )
+          ).toBeTruthy()
+        }
+      } finally {
+        build.mockRestore()
+        act(() => {
+          useScriptureStore.setState(previous)
+          useSettingsStore.setState(settings)
+        })
+      }
+    }
+  )
 
   it('renders a single compact toolbar and maximizes space for song rows', () => {
     render(

@@ -24,6 +24,7 @@ import { usePresentLive } from './live/usePresentLive'
 import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
 import { toggleOutputFreeze } from './outputs/freezeOutput'
 import { formatElapsedMs } from '../../shared/timeFormat'
+import { captureAgendaGuard } from './agenda/commitAgendaPlan'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useApplyTheme, useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
@@ -1022,6 +1023,15 @@ function App(): React.JSX.Element {
     ]
   )
 
+  const planOpenGeneration = useRef(0)
+  const planGeneration = useCallback(() => planOpenGeneration.current, [])
+  const decidingClose = useRef(false)
+  const capturePlanGuard = useCallback(() => {
+    const plan = planOpenGeneration.current
+    const currentDraft = captureAgendaGuard()
+    return (): boolean =>
+      !decidingClose.current && plan === planOpenGeneration.current && currentDraft()
+  }, [])
   const {
     addScripture: handleAddScriptureToFlow,
     addSong,
@@ -1030,6 +1040,7 @@ function App(): React.JSX.Element {
     addDroppedFiles,
     addFromToolbar
   } = useAddToAgenda({
+    captureGuard: capturePlanGuard,
     markDirty: () => setHasUnsavedChanges(true),
     selectItem: handleSelectService
   })
@@ -1262,17 +1273,6 @@ function App(): React.JSX.Element {
     },
     [handleAddScriptureToFlow]
   )
-  const planOpenGeneration = useRef(0)
-  const planGeneration = useCallback(() => planOpenGeneration.current, [])
-  const decidingClose = useRef(false)
-  const suggestionGuard = useCallback(() => {
-    const plan = planOpenGeneration.current
-    const draft = useServiceFlowStore.getState().planEpoch
-    return (): boolean =>
-      !decidingClose.current &&
-      plan === planOpenGeneration.current &&
-      draft === useServiceFlowStore.getState().planEpoch
-  }, [])
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
       // A preview click must never become a live take while the verse is loading.
@@ -1280,7 +1280,7 @@ function App(): React.JSX.Element {
         useSettingsStore.getState().presentationMode === 'direct-live' &&
         !useOutputStore.getState().isFrozen
       const before = usePresentationStore.getState()
-      const planCurrent = suggestionGuard()
+      const planCurrent = capturePlanGuard()
       const version = scriptureNavigationVersion()
       const request = ++songPreviewRequest.current
       const agenda = useServiceFlowStore.getState()
@@ -1318,7 +1318,7 @@ function App(): React.JSX.Element {
     },
     [
       handlePreviewScripture,
-      suggestionGuard,
+      capturePlanGuard,
       addSuggestion,
       presentClickedSlide,
       openScriptureViewer,
@@ -1328,9 +1328,11 @@ function App(): React.JSX.Element {
 
   const handleAddSuggestionToAgenda = useCallback(
     (card: HydratedSuggestion) => {
-      void useLiveSuggestionStore.getState().addCardToAgenda(card, addSuggestion, suggestionGuard())
+      void useLiveSuggestionStore
+        .getState()
+        .addCardToAgenda(card, addSuggestion, capturePlanGuard())
     },
-    [addSuggestion, suggestionGuard]
+    [addSuggestion, capturePlanGuard]
   )
 
   const handleEditSlideDeck = useCallback((deck: SlideInfo): void => {
@@ -2836,6 +2838,7 @@ function App(): React.JSX.Element {
                         onError={logPanelError}
                       >
                         <SongLibraryBrowser
+                          capturePlanGuard={capturePlanGuard}
                           onSongAction={runSongAction}
                           focusSongAction={focusSongAction}
                           onActionFocused={clearSongFocus}

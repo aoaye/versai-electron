@@ -89,12 +89,10 @@ export async function buildScriptureSlidesFromCurrentSettings(
   const { installedBibles } = useBibleStore.getState()
   const effectivePrimaryId =
     primaryTranslationIdOverride ?? verses[0]?.translationId ?? settings.primaryTranslationId
-  const effectiveSecondaryId =
-    settings.secondaryTranslationId &&
-    effectivePrimaryId &&
-    settings.secondaryTranslationId.toUpperCase() === effectivePrimaryId.toUpperCase()
-      ? null
-      : settings.secondaryTranslationId
+  const effectiveSecondaryId = effectiveSecondaryTranslation(
+    effectivePrimaryId,
+    settings.secondaryTranslationId
+  )
   const primaryTranslation = effectivePrimaryId
     ? installedBibles.find((b) => b.id.toUpperCase() === effectivePrimaryId.toUpperCase())
     : undefined
@@ -274,4 +272,13 @@ export function useAlignedScriptureSlides({
     slides: resolvedKey === buildKey ? slides : interimSlides,
     isAligning
   }
+}
+
+export function effectiveSecondaryTranslation(
+  primary: string | null,
+  secondary: string | null
+): string | null {
+  return secondary && primary && secondary.toUpperCase() === primary.toUpperCase()
+    ? null
+    : secondary
 }

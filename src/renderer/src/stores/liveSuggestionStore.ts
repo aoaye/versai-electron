@@ -1,7 +1,5 @@
-import {
-  hasCompleteChapterRange,
-  parseCanonicalVerseId
-} from '../../../shared/retrieval/canonicalRef'
+import { loadAgendaPassage, passageSegments } from '../agenda/loadAgendaPassage'
+import { parseCanonicalVerseId } from '../../../shared/retrieval/canonicalRef'
 import { create } from 'zustand'
 import {
   computePromotionScore,
@@ -27,7 +25,7 @@ import {
 } from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide, ScriptureSelection } from '../../../shared/types'
-import { normalizeSegments, parseReference } from '../../../shared/scriptureReference'
+import { parseReference } from '../../../shared/scriptureReference'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptureSlides'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
@@ -74,33 +72,6 @@ function formatRefLabel(ref: HydratedCanonicalRef): string {
   }
   if (ref.verseStart === ref.verseEnd) return `${ref.bookName} ${ref.chapter}:${ref.verseStart}`
   return `${ref.bookName} ${ref.chapter}:${ref.verseStart}-${ref.verseEnd}`
-}
-
-async function loadVersesForHydrated(
-  translationId: string,
-  ref: HydratedCanonicalRef
-): Promise<import('../../../shared/types').ScriptureVerseInfo[]> {
-  const endChapter = ref.endChapter ?? ref.chapter
-  const verses: import('../../../shared/types').ScriptureVerseInfo[] = []
-  for (let chapter = ref.chapter; chapter <= endChapter; chapter += 1) {
-    const start = chapter === ref.chapter ? ref.verseStart : 1
-    const end = chapter === endChapter ? ref.verseEnd : Number.MAX_SAFE_INTEGER
-    const res = await window.api.bible.getVersesByRange(
-      translationId,
-      ref.bookNumber,
-      chapter,
-      start,
-      end
-    )
-    if (
-      !res.success ||
-      !res.data ||
-      !hasCompleteChapterRange(res.data, translationId, ref.bookNumber, chapter, start, end)
-    )
-      return []
-    verses.push(...res.data)
-  }
-  return verses
 }
 
 function mergeSubQueryCandidates(
@@ -596,7 +567,7 @@ async function resolveCardSlides(
   )
     return null
 
-  const verses = await loadVersesForHydrated(translationId, ref)
+  const verses = await loadAgendaPassage(translationId, ref)
   if (verses.length === 0) {
     return null
   }
@@ -648,15 +619,7 @@ async function resolveCardSlides(
   const selection: ScriptureSelection = {
     translationId,
     secondaryTranslationId: secondaryTranslationId ?? null,
-    segments: normalizeSegments(
-      verses.map((v) => ({
-        bookName: v.bookName || card.hydrated.bookName,
-        bookNumber: v.bookNumber,
-        chapter: v.chapter,
-        start: v.verse,
-        end: v.verse
-      }))
-    )
+    segments: passageSegments(verses, card.hydrated.bookName)
   }
   if (!selection.segments.length) return null
   return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides, selection }

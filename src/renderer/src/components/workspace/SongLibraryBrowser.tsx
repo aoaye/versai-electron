@@ -1,3 +1,6 @@
+import { captureScriptureAddGuard } from '../../agenda/loadAgendaPassage'
+import { useToast } from '../ui/Toast'
+import { captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
@@ -16,9 +19,12 @@ import {
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
-import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
+import {
+  buildScriptureSlidesFromCurrentSettings,
+  effectiveSecondaryTranslation
+} from '../../hooks/useAlignedScriptureSlides'
 import { Button, Dropdown, SearchInput, Tabs, VirtualList, type RowComponentProps } from '../ui'
-import { SongWithTags, ProjectSlide } from '../../../../shared/types'
+import { SongWithTags, ProjectSlide, ScriptureSelection } from '../../../../shared/types'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -42,7 +48,12 @@ interface SongLibraryBrowserProps {
   /** @deprecated Dockview owns visibility — kept for collapse tests until callers drop it. */
   collapsed?: boolean
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
-  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
+  capturePlanGuard?: () => () => boolean
+  onAddScriptureToFlow?: (
+    title: string,
+    slides: ProjectSlide[],
+    selection?: ScriptureSelection
+  ) => void
   projectId?: string
 }
 
@@ -196,6 +207,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   selectedSongId,
   collapsed = false,
   onPreviewScripture,
+  capturePlanGuard = captureAgendaGuard,
   onAddScriptureToFlow,
   projectId
 }) => {
@@ -219,8 +231,9 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     getFilteredSongs
   } = useSongStore()
 
+  const { toast } = useToast()
   const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
-  const { primaryLabel: translationLabel } = useTranslationSelection()
+  const { primaryLabel: translationLabel, secondaryTranslationId } = useTranslationSelection()
 
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
@@ -374,18 +387,28 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
               const referenceLabel = formatReference(selection.segments) || undefined
+              const current = captureScriptureAddGuard(capturePlanGuard(), toast)
               const generation = ++scriptureAddGenerationRef.current
               void (async () => {
                 const slides = await buildScriptureSlidesFromCurrentSettings(
                   loadedVerses,
                   referenceLabel
                 )
+                if (!current()) return
                 if (
                   generation !== scriptureAddGenerationRef.current ||
                   selection.segments !== useScriptureStore.getState().selection.segments
                 )
                   return
-                onAddScriptureToFlow(title, slides)
+                const translationId = loadedVerses[0]?.translationId || selection.translationId
+                onAddScriptureToFlow(title, slides, {
+                  ...selection,
+                  translationId,
+                  secondaryTranslationId: effectiveSecondaryTranslation(
+                    translationId,
+                    secondaryTranslationId
+                  )
+                })
               })()
             }
           }}
@@ -613,6 +636,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         ) : (
           <ScriptureLibraryBrowser
             onPreviewScripture={onPreviewScripture}
+            capturePlanGuard={capturePlanGuard}
             onAddScriptureToFlow={onAddScriptureToFlow}
             projectId={projectId}
           />

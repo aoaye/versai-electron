@@ -36,6 +36,7 @@ function applyTransientPreview(
   activeSlideId?: string
 ): void {
   const presentation = usePresentationStore.getState()
+  if (source.documentKind !== 'slide-deck') presentation.setLoop(true)
   presentation.setPreviewSource(source)
   presentation.setTransientPreviewSlides(slides)
   presentation.setActiveSlideId(activeSlideId ?? slides[0]?.id ?? '')

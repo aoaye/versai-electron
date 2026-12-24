@@ -165,7 +165,7 @@ export function replaceLiveScripture(slides: ProjectSlide[], slideId: string): b
     liveSlideId: slideId,
     lyricStep: 0,
     previewLockedToLive: false,
-    liveTakenFrom: { takenFrom: source, takenAt: Date.now() }
+    liveTakenFrom: { takenFrom: source, takenAt: Date.now(), loop: true }
   })
   usePresentationStore.getState().setupAutoAdvance()
   useServiceFlowStore.getState().setLiveId('')

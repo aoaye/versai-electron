@@ -1,3 +1,4 @@
+import { ScriptureViewer } from '../../../src/renderer/src/components/workspace/ScriptureViewer'
 /**
  * @jest-environment jsdom
  */
@@ -6,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { ScriptureLibraryBrowser } from '../../../src/renderer/src/components/workspace/ScriptureLibraryBrowser'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import {
+  useServiceFlowStore,
   useBibleStore,
   useScriptureStore,
   useSettingsStore
@@ -118,69 +120,104 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     expect(screen.getByTestId('semantic-search-options-summary')).toHaveTextContent('High')
   })
 
-  it('shares a pending search Add with the Library mount and clears the old target on manual navigation', async () => {
-    const row = {
-      bookNumber: 43,
-      bookName: 'John',
-      bookAbbreviation: 'Jn',
-      chapter: 3,
-      text: 'Passage to add',
-      verse: 16,
-      id: 'v16',
-      translationId: 'kjv'
-    }
-    let finish!: () => void
-    const resolveSelectionVerses = jest.fn().mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          finish = () => resolve({ success: true, data: { primary: [row] } })
-        })
-    )
-    Object.assign(window.api.bible, {
-      getVersesCount: jest.fn().mockResolvedValue({ success: true, data: 36 }),
-      getChaptersCount: jest.fn().mockResolvedValue({ success: true, data: 21 }),
-      resolveSelectionVerses,
-      getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [row] })
-    })
-    const user = userEvent.setup()
-    const add = jest.fn()
-    render(
-      <ToastProvider>
-        <ScriptureLibraryBrowser onAddScriptureToFlow={add} />
-      </ToastProvider>
-    )
-    await user.click(screen.getByRole('button', { name: /Search/i }))
-    act(() => {
-      useScriptureStore.setState({
-        retrievalResults: [
-          {
-            ...row,
-            canonicalVerseId: 'JHN.3.16',
-            spanEndVerseId: 'JHN.3.16',
-            verseStart: 16,
-            verseEnd: 16,
-            sources: ['reference'],
-            score: 1
-          }
-        ]
+  it.each(['unchanged', 'plan', 'primary', 'secondary'])(
+    'prepares a search Add privately and checks for changes (%s)',
+    async (change) => {
+      const switchPlan = change === 'plan'
+      const row = {
+        bookNumber: 43,
+        bookName: 'John',
+        bookAbbreviation: 'Jn',
+        chapter: 3,
+        text: 'Pending passage ' + change,
+        verse: 16,
+        id: 'v16',
+        translationId: 'kjv'
+      }
+      let finish!: () => void
+      const getVersesByRange = jest.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ success: true, data: [row] })
+          })
+      )
+      Object.assign(window.api.bible, {
+        getVersesCount: jest.fn().mockResolvedValue({ success: true, data: 36 }),
+        getChaptersCount: jest.fn().mockResolvedValue({ success: true, data: 21 }),
+        getVersesByRange
       })
-    })
-    fireEvent.contextMenu(screen.getByText(row.text))
-    await user.click(screen.getByRole('button', { name: 'Add to Agenda' }))
-    expect(resolveSelectionVerses).toHaveBeenCalledTimes(1)
-    await act(async () => {
-      finish()
-    })
-    await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
-    await act(async () => {
-      const state = useScriptureStore.getState()
-      const pending = state.applyScriptureSelection(state.selection, [])
-      finish()
-      await pending
-      await state.selectBook('kjv', { bookName: 'Mark', bookNumber: 41, bookAbbreviation: 'Mk' })
-    })
-    expect(useScriptureStore.getState().externalPreviewSegments).toBeNull()
-  })
+      const user = userEvent.setup()
+      const add = jest.fn()
+      const preview = jest.fn()
+      const ui = (projectId: string): React.JSX.Element => (
+        <ToastProvider>
+          <ScriptureViewer projectId={projectId} onPreviewScripture={preview} />
+          <ScriptureLibraryBrowser onAddScriptureToFlow={add} />
+        </ToastProvider>
+      )
+      const { rerender } = render(ui('old'))
+      await user.click(screen.getByRole('button', { name: /Search/i }))
+      act(() => {
+        useScriptureStore.setState({
+          retrievalResults: [
+            {
+              ...row,
+              canonicalVerseId: 'JHN.3.16',
+              spanEndVerseId: 'JHN.3.16',
+              verseStart: 16,
+              verseEnd: 16,
+              sources: ['reference'],
+              score: 1
+            }
+          ]
+        })
+      })
+      fireEvent.contextMenu(screen.getByText(row.text))
+      await user.click(screen.getByRole('button', { name: 'Add to Agenda' }))
+      expect(getVersesByRange).toHaveBeenCalledTimes(1)
+      if (switchPlan) {
+        useServiceFlowStore.getState().loadDraft({
+          items: [{ id: 'first', title: 'Opening', type: 'song' }],
+          activeId: 'first',
+          slidesByItemId: {}
+        })
+        rerender(ui('new'))
+      }
+      const recents = localStorage.getItem('recents-scriptures-new')
+      if (change === 'primary' || change === 'secondary') {
+        act(() =>
+          useSettingsStore.setState(
+            change === 'primary'
+              ? { primaryTranslationId: 'web' }
+              : { secondaryTranslationId: 'web' }
+          )
+        )
+      }
+      preview.mockClear()
+      const previous = useScriptureStore.getState().selection
+      await act(async () => {
+        finish()
+      })
+      expect(preview).not.toHaveBeenCalled()
+      expect(useScriptureStore.getState().selection).toBe(previous)
+      if (switchPlan) {
+        expect(useServiceFlowStore.getState().activeId).toBe('first')
+        expect(localStorage.getItem('recents-scriptures-new')).toBe(recents)
+        expect(add).not.toHaveBeenCalled()
+        expect(await screen.findByText(/Pending additions were canceled/)).toBeTruthy()
+        return
+      }
+      if (change !== 'unchanged') {
+        expect(add).not.toHaveBeenCalled()
+        expect(await screen.findByText(/Bible translation changed/)).toBeTruthy()
+        return
+      }
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+      expect(add.mock.calls[0][2].segments).toMatchObject([
+        { bookNumber: 43, chapter: 3, start: 16, end: 16 }
+      ])
+    }
+  )
 
   it('drops a pending cross-chapter search when an Agenda selection opens', async () => {
     let finish!: () => void
