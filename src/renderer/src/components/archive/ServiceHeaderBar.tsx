@@ -1,8 +1,8 @@
+import { canExportReview } from '../../../../shared/serviceArchive/types'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowClockwise,
   CaretDown,
-  Check,
   Copy,
   DotsThree,
   Export,
@@ -14,6 +14,20 @@ import { Button, Input } from '../ui'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 import { archiveServiceTitle, formatArchiveDate, formatServiceDuration } from './labels'
 
+const reviewExports = [
+  ['guide-pdf', 'Study Guide (PDF)'],
+  ['guide-md', 'Study Guide (Markdown)'],
+  ['chapters', 'YouTube Chapters'],
+  ['markers-csv', 'Editor Markers (CSV)'],
+  ['markers-edl', 'Editor Markers (EDL)']
+] as const
+export type ReviewExport =
+  | (typeof reviewExports)[number][0]
+  | 'recap'
+  | 'songs'
+  | 'raw-md'
+  | 'raw-json'
+
 const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Night', 'Special']
 
 export interface ServiceHeaderBarProps {
@@ -21,7 +35,8 @@ export interface ServiceHeaderBarProps {
   compact?: boolean
   leftCollapsed: boolean
   rightCollapsed: boolean
-  slmConnected: boolean
+  previewing?: boolean
+  onReviewExport: (format: ReviewExport) => void
   hasSongs: boolean
   hasTranscript: boolean
   onToggleLeft: () => void
@@ -31,11 +46,6 @@ export interface ServiceHeaderBarProps {
     series?: string | null
     serviceType?: string | null
   }) => Promise<void>
-  onCopyRecap: () => void
-  onExportSongReportCsv: () => void
-  onExportTranscriptMd: () => void
-  onExportTranscriptJson: () => void
-  onOpenAiSettings: () => void
   onRefresh: () => void
   onReindex: () => void
   onDelete: () => void
@@ -59,17 +69,13 @@ export function ServiceHeaderBar({
   compact,
   leftCollapsed,
   rightCollapsed,
-  slmConnected,
+  previewing,
+  onReviewExport,
   hasSongs,
   hasTranscript,
   onToggleLeft,
   onToggleRight,
   onUpdateMetadata,
-  onCopyRecap,
-  onExportSongReportCsv,
-  onExportTranscriptMd,
-  onExportTranscriptJson,
-  onOpenAiSettings,
   onRefresh,
   onReindex,
   onDelete
@@ -81,16 +87,25 @@ export function ServiceHeaderBar({
   const [showTypeMenu, setShowTypeMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
-  const [recapCopied, setRecapCopied] = useState(false)
-  const recapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const headerRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
+  const exportTrigger = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const menu = menuRef.current
+    const parent = headerRef.current?.parentElement
+    if (!showExportMenu || !menu || !parent) return
+    const fit = (): void => {
+      const space = parent.getBoundingClientRect().bottom - menu.getBoundingClientRect().top - 6
+      if (space > 0) menu.style.maxHeight = space + 'px'
     }
-  }, [])
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(parent)
+    if (headerRef.current) observer.observe(headerRef.current)
+    return () => observer.disconnect()
+  }, [showExportMenu])
+  const headerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!showTypeMenu && !showExportMenu && !showMoreMenu) return
@@ -103,6 +118,8 @@ export function ServiceHeaderBar({
     }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        if (showExportMenu) exportTrigger.current?.focus()
         setShowTypeMenu(false)
         setShowExportMenu(false)
         setShowMoreMenu(false)
@@ -132,8 +149,20 @@ export function ServiceHeaderBar({
   }
 
   useEffect(() => {
-    if (editingTitle) inputRef.current?.select()
+    if (editingTitle) {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    }
   }, [editingTitle])
+
+  const restoreEditFocus = useRef<'title' | 'series' | null>(null)
+  const titleButton = useRef<HTMLButtonElement>(null)
+  const seriesButton = useRef<HTMLButtonElement>(null)
+  React.useLayoutEffect(() => {
+    if (restoreEditFocus.current === 'title' && !editingTitle) titleButton.current?.focus()
+    if (restoreEditFocus.current === 'series' && !editingSeries) seriesButton.current?.focus()
+    restoreEditFocus.current = null
+  }, [editingTitle, editingSeries])
 
   const commitTitle = async (): Promise<void> => {
     const trimmed = titleDraft.trim()
@@ -188,8 +217,10 @@ export function ServiceHeaderBar({
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={() => void commitTitle()}
               onKeyDown={(e) => {
+                if (e.key === 'Escape' || e.key === 'Enter') restoreEditFocus.current = 'title'
                 if (e.key === 'Enter') void commitTitle()
                 if (e.key === 'Escape') {
+                  e.preventDefault()
                   setTitleDraft(archiveServiceTitle(summary))
                   setEditingTitle(false)
                 }
@@ -200,6 +231,7 @@ export function ServiceHeaderBar({
             // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
             <button
               type="button"
+              ref={titleButton}
               data-testid="service-title-heading"
               onClick={() => setEditingTitle(true)}
               title="Click to rename service"
@@ -233,8 +265,10 @@ export function ServiceHeaderBar({
                 onChange={(e) => setSeriesDraft(e.target.value)}
                 onBlur={() => void commitSeries()}
                 onKeyDown={(e) => {
+                  if (e.key === 'Escape' || e.key === 'Enter') restoreEditFocus.current = 'series'
                   if (e.key === 'Enter') void commitSeries()
                   if (e.key === 'Escape') {
+                    e.preventDefault()
                     setSeriesDraft(summary.series ?? '')
                     setEditingSeries(false)
                   }
@@ -245,6 +279,7 @@ export function ServiceHeaderBar({
               // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
               <button
                 type="button"
+                ref={seriesButton}
                 data-testid="service-series-pill"
                 onClick={() => setEditingSeries(true)}
                 className="rounded-full border border-border-subtle bg-background-secondary/70 px-2 py-[1px] text-[10px] font-medium text-text-secondary hover:border-border-strong hover:text-text-primary"
@@ -307,16 +342,18 @@ export function ServiceHeaderBar({
           variant="primary"
           size="xs"
           data-testid="copy-recap-button"
+          disabled={!canExportReview(summary) || previewing}
           onClick={() => {
-            onCopyRecap()
-            setRecapCopied(true)
-            if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
-            recapTimerRef.current = setTimeout(() => setRecapCopied(false), 1500)
+            onReviewExport('recap')
           }}
           className="gap-1.5"
         >
-          {recapCopied ? <Check size={13} /> : <Copy size={13} />}
-          <span>{recapCopied ? 'Recap copied' : 'Copy Recap'}</span>
+          <Copy size={13} />
+          <span>
+            {summary.trimStartMs != null || summary.trimEndMs != null
+              ? 'Copy range recap'
+              : 'Copy Recap'}
+          </span>
         </Button>
 
         {/* Export dropdown */}
@@ -325,7 +362,17 @@ export function ServiceHeaderBar({
             type="button"
             variant="secondary"
             size="xs"
+            ref={exportTrigger}
+            aria-expanded={showExportMenu}
             data-testid="service-export-menu-trigger"
+            disabled={!canExportReview(summary) || previewing}
+            title={
+              previewing
+                ? 'Apply or cancel the trim before exporting'
+                : !canExportReview(summary)
+                  ? 'Export is disabled for this archive'
+                  : undefined
+            }
             onClick={() => {
               setShowExportMenu((v) => !v)
               setShowMoreMenu(false)
@@ -336,58 +383,40 @@ export function ServiceHeaderBar({
             <span>Export</span>
             <CaretDown size={11} />
           </Button>
-          {showExportMenu && (
+          {showExportMenu && canExportReview(summary) && !previewing && (
             <div
-              className="absolute right-0 top-full z-30 mt-1 flex w-60 flex-col rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              className="absolute right-0 top-full z-30 mt-1 flex max-h-[55vh] w-60 flex-col overflow-y-auto [&>*]:shrink-0 rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              ref={menuRef}
               data-testid="service-export-menu"
             >
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
-              <button
-                type="button"
-                disabled={slmConnected}
-                onClick={() => {
-                  setShowExportMenu(false)
-                  if (!slmConnected) onOpenAiSettings()
-                }}
-                title={
-                  slmConnected
-                    ? 'Full SLM generation lands in VRS-434'
-                    : 'Connect a local AI model in Settings → AI & intelligence'
-                }
-                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
-              >
-                <span className="font-medium">Sermon Notes / Study Guide</span>
-                <span className="text-[9px]">
-                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
-                </span>
-              </button>
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
-              <button
-                type="button"
-                disabled={slmConnected}
-                onClick={() => {
-                  setShowExportMenu(false)
-                  if (!slmConnected) onOpenAiSettings()
-                }}
-                title={
-                  slmConnected
-                    ? 'Full SLM generation lands in VRS-434'
-                    : 'Connect a local AI model in Settings → AI & intelligence'
-                }
-                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
-              >
-                <span className="font-medium">YouTube Chapters</span>
-                <span className="text-[9px]">
-                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
-                </span>
-              </button>
+              <span className="px-2.5 py-1 text-[11px] text-text-muted">Selected range</span>
+              {reviewExports.map(([format, label]) => (
+                <Button
+                  key={format}
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="justify-start"
+                  onClick={() => {
+                    exportTrigger.current?.focus()
+                    setShowExportMenu(false)
+                    onReviewExport(format)
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+              <span className="mt-1 border-t border-border-subtle px-2.5 py-1 text-[11px] text-text-muted">
+                Full service
+              </span>
               {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
               <button
                 type="button"
                 disabled={!hasSongs}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
-                  onExportSongReportCsv()
+                  onReviewExport('songs')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >
@@ -402,8 +431,9 @@ export function ServiceHeaderBar({
                 type="button"
                 disabled={!hasTranscript}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
-                  onExportTranscriptMd()
+                  onReviewExport('raw-md')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >
@@ -414,8 +444,9 @@ export function ServiceHeaderBar({
                 type="button"
                 disabled={!hasTranscript}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
-                  onExportTranscriptJson()
+                  onReviewExport('raw-json')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >

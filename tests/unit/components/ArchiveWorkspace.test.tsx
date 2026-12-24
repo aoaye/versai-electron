@@ -114,6 +114,60 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     return { bundle, getReviewBundle, regenerate, getPackStatus }
   }
 
+  it('keeps Space and arrows in trim and export while retaining emergency controls', async () => {
+    renderRecording()
+    const audio = (await screen.findByTestId('service-audio-player')).querySelector('audio')!
+    audio.pause = jest.fn()
+    Object.defineProperty(audio, 'duration', { value: 80 })
+    fireEvent.loadedMetadata(audio)
+    const deps = {
+      presentPreview: jest.fn(),
+      nextSlide: jest.fn(),
+      setClear: jest.fn(),
+      setOutputMode: jest.fn(),
+      searchInputRef: { current: null },
+      setBlackout: jest.fn(),
+      toggleFreeze: jest.fn(),
+      toast: jest.fn()
+    } as unknown as GlobalKeyboardShortcutDeps
+    const key = (e: KeyboardEvent): void => handleGlobalKeyDown(e, deps)
+    window.addEventListener('keydown', key)
+    try {
+      const trim = screen.getByRole('button', { name: 'Trim' })
+      trim.focus()
+      await userEvent.keyboard(' ')
+      expect(screen.getByRole('slider', { name: 'Trim start' })).toHaveFocus()
+      await userEvent.keyboard('{ArrowRight}')
+      await userEvent.keyboard('{Escape}')
+      expect(screen.getByRole('button', { name: 'Trim' })).toHaveFocus()
+      await userEvent.click(screen.getByTestId('service-export-menu-trigger'))
+      screen.getByRole('button', { name: 'Study Guide (PDF)' }).focus()
+      await userEvent.keyboard(' ')
+      expect(screen.getByTestId('service-export-menu-trigger')).toHaveFocus()
+      for (const isClear of [true, false]) {
+        Object.assign(deps, { isClear })
+        await userEvent.click(screen.getByTestId('service-export-menu-trigger'))
+        screen.getByRole('button', { name: 'Study Guide (PDF)' }).focus()
+        await userEvent.keyboard('{Escape}')
+        expect(screen.getByTestId('service-export-menu-trigger')).toHaveFocus()
+        await userEvent.click(screen.getByTestId('service-title-heading'))
+        await userEvent.keyboard('{Escape}')
+        expect(screen.queryByTestId('service-title-input')).toBeNull()
+      }
+      expect(deps.setClear).not.toHaveBeenCalled()
+      expect(deps.setOutputMode).not.toHaveBeenCalled()
+      screen.getByTestId('service-export-menu-trigger').focus()
+      fireEvent.keyDown(document.activeElement!, { key: 'b', ctrlKey: true })
+      fireEvent.keyDown(document.activeElement!, { key: 'E', ctrlKey: true, shiftKey: true })
+      expect(deps.presentPreview).not.toHaveBeenCalled()
+      expect(deps.nextSlide).not.toHaveBeenCalled()
+      expect(deps.setBlackout).toHaveBeenCalledTimes(1)
+      expect(deps.toggleFreeze).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', key)
+    }
+  })
+
   it('runs detection for saved audio without a transcript and refreshes the selected recording', async () => {
     const { bundle, getReviewBundle, regenerate } = renderRecording()
     const user = userEvent.setup()
@@ -907,6 +961,64 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     })
     await user.click(screen.getByTestId('summary-open-ai-settings'))
     expect(onOpenSettings).toHaveBeenCalledWith('ai')
+  })
+
+  it('limits copied range recaps to complete highlights and rechecks export permission', async () => {
+    const summary = { ...SAMPLE_SERVICE, trimEndMs: 2000 }
+    Object.assign(window.api.serviceNotes, {
+      getCurrent: jest.fn().mockResolvedValue({
+        success: true,
+        data: { document: { sections: [{ title: 'Full recap', blocks: [] }] } }
+      })
+    })
+    const writeClipboardText = jest.fn().mockResolvedValue({ success: true })
+    const getService = jest.fn().mockResolvedValue({ success: true, data: { summary } })
+    Object.assign(window.api, { app: { writeClipboardText }, serviceArchive: { getService } })
+    useArchiveStore.setState({ services: [summary] })
+    useSettingsStore.setState({ reviewMarkers: { 'run-1': ['ok', 'cut'] } })
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 's' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [
+          { id: 'ok', sequence: 1, text: 'Included', startServiceUs: 0, endServiceUs: 1000000 },
+          {
+            id: 'cut',
+            sequence: 2,
+            text: 'Partial',
+            startServiceUs: 1000000,
+            endServiceUs: 3000000
+          }
+        ]
+      })
+    })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await screen.findByText('Included')
+    await userEvent.click(screen.getByTestId('copy-recap-button'))
+    expect(writeClipboardText).toHaveBeenCalledWith(expect.stringContaining('Included'))
+    expect(writeClipboardText.mock.calls[0][0]).not.toMatch(/Partial|Full recap/)
+    getService.mockResolvedValue({
+      success: true,
+      data: { summary: { ...summary, mayExport: false } }
+    })
+    await userEvent.click(screen.getByTestId('copy-recap-button'))
+    expect(writeClipboardText).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables archive downloads and recap on a tombstoned service even with mayExport set', async () => {
+    useArchiveStore.setState({ services: [{ ...SAMPLE_SERVICE, lifecycleState: 'TOMBSTONED' }] })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await act(async () => {})
+    expect(screen.getByTestId('service-export-menu-trigger')).toBeDisabled()
+    expect(screen.getByTestId('copy-recap-button')).toBeDisabled()
   })
 
   it('closes Export menu on Escape and disables raw transcript exports when empty', async () => {

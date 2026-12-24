@@ -1,3 +1,4 @@
+import { canExportReview } from '../../../../shared/serviceArchive/types'
 import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdentity'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,7 +9,14 @@ import { useSettingsStore } from '../../stores/settingsStore'
 import { Button, SearchInput, SegmentedControl, useToast } from '../ui'
 import { ArchiveServiceList } from './ArchiveServiceList'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
-import { ServiceHeaderBar } from './ServiceHeaderBar'
+import { createReviewClock } from '../../../../shared/serviceReview/dualClock'
+import { formatMarkersCsv, formatMarkersEdl } from '../../../../shared/serviceReview/nleMarkers'
+import {
+  formatReviewGuide,
+  formatReviewChapters,
+  reviewMarkersForExport
+} from '../../../../shared/serviceReview/reviewExports'
+import { ServiceHeaderBar, type ReviewExport } from './ServiceHeaderBar'
 import { ServiceAudioPlayer } from './ServiceAudioPlayer'
 import { useDetectSpeakers } from './useDetectSpeakers'
 import { SpeakerDetectionPrompt } from '../serviceReview/SpeakerDetectionPrompt'
@@ -46,7 +54,7 @@ export interface ArchiveWorkspaceProps {
   onOpenSettings?: (section: SettingsSectionId) => void
 }
 
-function downloadTextFile(filename: string, content: string, mime = 'text/plain'): void {
+function downloadFile(filename: string, content: BlobPart, mime = 'text/plain'): void {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const a = document.createElement('a')
   a.href = url
@@ -118,6 +126,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const [filterType, setFilterType] = useState('')
   const [filterDateFrom, setFilterDateFrom] = useState('')
 
+  const [trimPreview, setTrimPreview] = useState(false)
   const playerRef = useRef<HTMLAudioElement | null>(null)
   const [seekSeconds, setSeekSeconds] = useState<number | null>(null)
   const [seekRequestId, setSeekRequestId] = useState(0)
@@ -135,6 +144,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     null
   )
 
+  const [eventsReady, setEventsReady] = useState(false)
   const [serviceEvents, setServiceEvents] = useState<ServiceEvent[]>([])
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [prevRunId, setPrevRunId] = useState(selectedServiceRunId)
@@ -142,10 +152,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     setPrevRunId(selectedServiceRunId)
     setSeekSeconds(null)
     setActiveTimeSec(0)
+    setTrimPreview(false)
     setJumpSegmentId(null)
     setSummaryText('')
     setSummarySectionId(null)
     setServiceEvents([])
+    setEventsReady(false)
     setTranscribeProgress(null)
   }
 
@@ -219,15 +231,28 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         active = false
       }
     }
-    void window.api?.serviceEvents
-      ?.list?.(selectedServiceRunId)
-      .then((res) => {
+    const runId = selectedServiceRunId
+    void (async () => {
+      const rows: ServiceEvent[] = []
+      let afterSequence = 0
+      while (active) {
+        const result = await window.api.serviceEvents.list(runId, { afterSequence, limit: 1000 })
         if (!active) return
-        setServiceEvents(res?.success && Array.isArray(res.data) ? res.data : [])
-      })
-      .catch(() => {
-        if (active) setServiceEvents([])
-      })
+        if (!result?.success || !Array.isArray(result.data)) throw new Error()
+        rows.push(...result.data)
+        if (result.data.length < 1000) break
+        const next = rows[rows.length - 1].sequence
+        if (!(next > afterSequence)) throw new Error()
+        afterSequence = next
+      }
+      if (active) {
+        setServiceEvents(rows)
+        setEventsReady(true)
+      }
+    })().catch(() => {
+      if (active)
+        toast('Could not load the complete service log. Reopen this service to retry.', 'warning')
+    })
     void window.api?.serviceNotes
       ?.getCurrent?.(selectedServiceRunId)
       .then((res) => {
@@ -250,7 +275,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     return () => {
       active = false
     }
-  }, [selectedServiceRunId])
+  }, [selectedServiceRunId, toast])
 
   const speakers = useMemo(
     () => buildSpeakerDisplay(detailData?.speakerBundle),
@@ -346,6 +371,39 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [services, selectedServiceRunId]
   )
 
+  const trimStartMs = activeSummary?.trimStartMs ?? null
+  const trimEndMs = activeSummary?.trimEndMs ?? null
+  const reviewClock = useMemo(
+    () =>
+      createReviewClock({
+        startedAt: activeSummary?.startedAt ?? null,
+        trimStartMs,
+        trimEndMs,
+        recordingOriginUs: detailData?.speakerBundle?.recordingOriginUs,
+        recordingSampleRate: detailData?.speakerBundle?.recordingSampleRate,
+        clockMappingSegments: detailData?.speakerBundle?.clockMappingSegments
+      }),
+    [activeSummary?.startedAt, trimStartMs, trimEndMs, detailData?.speakerBundle]
+  )
+  const saveTrim = async (trim: {
+    startMs: number | null
+    endMs: number | null
+  }): Promise<boolean> => {
+    if (!selectedServiceRunId) return false
+    const response = await window.api.serviceArchive.updateMetadata?.({
+      serviceRunId: selectedServiceRunId,
+      trim
+    })
+    if (!response?.success || !response.data?.updated) return false
+    useArchiveStore.setState((state) => ({
+      services: state.services.map((row) =>
+        row.serviceRunId === selectedServiceRunId
+          ? { ...row, trimStartMs: trim.startMs, trimEndMs: trim.endMs }
+          : row
+      )
+    }))
+    return true
+  }
   const visiblePane = activeSummary ? pane : 'services'
   const showList = compact ? visiblePane === 'services' : !leftCollapsed || !activeSummary
   const showInspector = compact ? visiblePane === 'inspector' : !rightCollapsed
@@ -355,6 +413,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     return raw.filter((s) => !superseded.has(s.id))
   }, [detailData?.transcriptSegments])
 
+  const visibleSegments = useMemo(
+    () =>
+      trimStartMs == null && trimEndMs == null
+        ? segments
+        : segments.filter(
+            (seg) => seg.startServiceUs != null && reviewClock.resolve(seg.startServiceUs).inWindow
+          ),
+    [segments, reviewClock, trimStartMs, trimEndMs]
+  )
   const highlightedIds = useMemo(
     () => (selectedServiceRunId ? (reviewMarkers?.[selectedServiceRunId] ?? []) : []),
     [reviewMarkers, selectedServiceRunId]
@@ -362,8 +429,8 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   const highlightedSegments = useMemo(() => {
     const set = new Set(highlightedIds)
-    return segments.filter((s) => set.has(s.id))
-  }, [segments, highlightedIds])
+    return visibleSegments.filter((s) => set.has(s.id))
+  }, [visibleSegments, highlightedIds])
 
   const markerNotes = useMemo(
     () => (selectedServiceRunId ? (reviewMarkerNotes?.[selectedServiceRunId] ?? {}) : {}),
@@ -402,7 +469,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     })
   }, [speakers, detailData?.speakerBundle])
 
-  const liveLogItems = useMemo(
+  const fullLog = useMemo(
     () =>
       buildLiveLogItems({
         events: serviceEvents,
@@ -412,9 +479,16 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [serviceEvents, detailData?.factOccurrences, detailData?.alignmentPairs]
   )
 
+  const liveLogItems = useMemo(
+    () =>
+      fullLog.filter(
+        (item) => item.startMs == null || reviewClock.resolve(item.startMs * 1000).inWindow
+      ),
+    [fullLog, reviewClock]
+  )
   const hasSongs = useMemo(
-    () => liveLogItems.some((i) => i.status === 'displayed' && i.contentType === 'songs'),
-    [liveLogItems]
+    () => fullLog.some((i) => i.status === 'displayed' && i.contentType === 'songs'),
+    [fullLog]
   )
 
   const playbackUri = detailData?.speakerBundle?.playbackUri ?? null
@@ -422,23 +496,24 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const seekToServiceUs = useCallback(
     (startServiceUs: number) => {
       if (!playbackUri) return
-      const bundle = detailData?.speakerBundle
-      const resolved = resolveAudioSeekSeconds({
-        targetServiceUs: startServiceUs,
-        serviceTimeOriginUs: bundle?.recordingOriginUs,
-        sampleRate: bundle?.recordingSampleRate,
-        clockMappingSegments: bundle?.clockMappingSegments
-      })
-      setSeekSeconds(resolved ?? Math.max(0, startServiceUs / 1_000_000))
+      setSeekSeconds(reviewClock.toSeconds(startServiceUs))
       setSeekRequestId((n) => n + 1)
     },
-    [playbackUri, detailData?.speakerBundle]
+    [playbackUri, reviewClock]
   )
 
   const playVoiceExample = (startSeconds: number, endSeconds: number): (() => void) => {
     const player = playerRef.current
     if (!player) {
       toast('This recording is unavailable.', 'warning')
+      return () => undefined
+    }
+    if (trimStartMs != null)
+      startSeconds = Math.max(startSeconds, reviewClock.toSeconds(trimStartMs * 1000))
+    if (trimEndMs != null)
+      endSeconds = Math.min(endSeconds, reviewClock.toSeconds(trimEndMs * 1000))
+    if (startSeconds >= endSeconds) {
+      toast('This example is outside the selected range.', 'warning')
       return () => undefined
     }
     let stopped = false
@@ -667,24 +742,118 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [reloadDetail, toast]
   )
 
-  const handleCopyRecap = useCallback(async () => {
-    if (!activeSummary) return
-    const recap = formatServiceRecap({
-      title: archiveServiceTitle(activeSummary),
-      dateLabel: formatArchiveDate(activeSummary.startedAt),
-      series: activeSummary.series,
-      serviceType: activeSummary.serviceType,
-      summaryText: summaryText || null,
-      liveLog: collapseConsecutiveVerses(liveLogItems),
-      highlightedQuotes: highlightedSegments.map((s) => s.text)
-    })
-    try {
-      await copyPlainText(recap)
-      toast('Recap copied to clipboard', 'success')
-    } catch {
-      toast('Could not copy recap', 'warning')
+  const exportReview = async (format: ReviewExport): Promise<void> => {
+    if (!activeSummary || !canExportReview(activeSummary) || trimPreview) return
+    if (!detailData || !eventsReady) {
+      toast('Wait for the transcript and service log to load.', 'warning')
+      return
     }
-  }, [activeSummary, summaryText, liveLogItems, highlightedSegments, toast])
+    const { serviceRunId, startedAt, endedAt } = activeSummary
+    try {
+      const latest = await window.api.serviceArchive.getService(serviceRunId)
+      if (useArchiveStore.getState().selectedServiceRunId !== serviceRunId) return
+      const summary = latest.data?.summary
+      if (
+        !latest.success ||
+        !canExportReview(summary) ||
+        (summary?.trimStartMs ?? null) !== trimStartMs ||
+        (summary?.trimEndMs ?? null) !== trimEndMs
+      )
+        throw new Error('This archive changed or cannot be exported. Refresh Service Review.')
+      const title = archiveServiceTitle(activeSummary)
+      const dateLabel = formatArchiveDate(startedAt)
+      if (format === 'songs')
+        return downloadFile('song-report.csv', formatSongReportCsv(serviceEvents), 'text/csv')
+      if (format === 'raw-md')
+        return downloadFile(
+          'transcript.md',
+          formatRawTranscriptMarkdown({ title, dateLabel, segments, speakerLabelForSegment }),
+          'text/markdown'
+        )
+      if (format === 'raw-json')
+        return downloadFile(
+          'transcript.json',
+          formatRawTranscriptJson({
+            serviceRunId,
+            title,
+            dateLabel,
+            segments,
+            speakerLabelForSegment
+          }),
+          'application/json'
+        )
+      if (format === 'recap') {
+        const trimmed = trimStartMs != null || trimEndMs != null
+        const recap = formatServiceRecap({
+          title,
+          dateLabel,
+          series: activeSummary.series,
+          serviceType: activeSummary.serviceType,
+          summaryText: trimmed ? null : summaryText,
+          liveLog: collapseConsecutiveVerses(liveLogItems),
+          highlightedQuotes: highlightedSegments
+            .filter(
+              (s) =>
+                trimEndMs == null || (s.endServiceUs != null && s.endServiceUs <= trimEndMs * 1000)
+            )
+            .map((s) => s.text)
+        })
+        await copyPlainText(recap)
+        toast(
+          trimmed
+            ? 'Range recap copied without the full service summary.'
+            : 'Recap copied to clipboard',
+          'success'
+        )
+        return
+      }
+      if (format === 'guide-pdf' || format === 'guide-md') {
+        const text = formatReviewGuide({
+          title: archiveServiceTitle(activeSummary),
+          date: formatArchiveDate(startedAt),
+          clock: reviewClock,
+          notes: detailData.noteAccepted,
+          highlights: highlightedSegments,
+          items: liveLogItems,
+          markdown: format === 'guide-md',
+          trimEndMs
+        })
+        if (format === 'guide-md') return downloadFile('study-guide.md', text, 'text/markdown')
+        const result = await window.api.serviceArchive.printGuide({ serviceRunId, text })
+        if (!result.success || !result.data?.pdf?.length)
+          throw new Error(result.error?.message || 'Could not create the PDF.')
+        if (useArchiveStore.getState().selectedServiceRunId === serviceRunId)
+          downloadFile('study-guide.pdf', new Uint8Array(result.data.pdf), 'application/pdf')
+        return
+      }
+      const markers = reviewMarkersForExport(
+        serviceEvents,
+        liveLogItems,
+        highlightedSegments,
+        markerNotes,
+        trimEndMs
+      )
+      if (format === 'chapters') {
+        const end =
+          trimEndMs ??
+          serviceEvents.find((e) => e.eventType === 'SERVICE_ENDED')?.startMs ??
+          (startedAt && endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : null)
+        return downloadFile(
+          'chapters.txt',
+          formatReviewChapters(markers, reviewClock, end == null ? null : end - (trimStartMs ?? 0))
+        )
+      }
+      if (format === 'markers-csv')
+        return downloadFile(
+          'editor-markers.csv',
+          formatMarkersCsv(markers, reviewClock),
+          'text/csv'
+        )
+      downloadFile('editor-markers.edl', formatMarkersEdl(markers, reviewClock))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not prepare export.', 'warning')
+    }
+  }
 
   const speakerLabelForSegment = useCallback(
     (segmentId: string) => segmentSpeakerLabel(speakers, segmentId),
@@ -743,6 +912,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     <div
       ref={workspaceRef}
       className={`flex ${compact ? 'flex-col' : ''} h-full min-h-0 w-full overflow-hidden bg-background-primary text-text-primary`}
+      onKeyDown={(event) => {
+        // Escape dismisses local review UI. It must not also clear or resume Live.
+        if (event.key === 'Escape') event.preventDefault()
+      }}
+      data-emergency-shortcuts-only
       data-testid="archive-workspace"
     >
       {compact && (
@@ -872,42 +1046,13 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
               summary={activeSummary}
               leftCollapsed={leftCollapsed}
               rightCollapsed={rightCollapsed}
-              slmConnected={slmConnected}
+              previewing={trimPreview}
+              onReviewExport={(format) => void exportReview(format)}
               hasSongs={hasSongs}
               hasTranscript={segments.length > 0}
               onToggleLeft={() => setLeftCollapsed((v) => !v)}
               onToggleRight={() => setRightCollapsed((v) => !v)}
               onUpdateMetadata={handleUpdateMetadata}
-              onCopyRecap={() => void handleCopyRecap()}
-              onExportSongReportCsv={() =>
-                downloadTextFile('song-report.csv', formatSongReportCsv(serviceEvents), 'text/csv')
-              }
-              onExportTranscriptMd={() =>
-                downloadTextFile(
-                  'transcript.md',
-                  formatRawTranscriptMarkdown({
-                    title: archiveServiceTitle(activeSummary),
-                    dateLabel: formatArchiveDate(activeSummary.startedAt),
-                    segments,
-                    speakerLabelForSegment
-                  }),
-                  'text/markdown'
-                )
-              }
-              onExportTranscriptJson={() =>
-                downloadTextFile(
-                  'transcript.json',
-                  formatRawTranscriptJson({
-                    serviceRunId: activeSummary.serviceRunId,
-                    title: archiveServiceTitle(activeSummary),
-                    dateLabel: formatArchiveDate(activeSummary.startedAt),
-                    segments,
-                    speakerLabelForSegment
-                  }),
-                  'application/json'
-                )
-              }
-              onOpenAiSettings={() => onOpenSettings?.('ai')}
               onRefresh={() => {
                 void refreshBrowse()
                 reloadDetail()
@@ -934,101 +1079,116 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                 className={
                   compact && showInspector
                     ? 'hidden'
-                    : 'flex min-h-0 min-w-0 flex-1 flex-col bg-background-primary'
+                    : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background-primary'
                 }
               >
-                {playbackUri && detectedSpeakerCount !== null && (
-                  <p role="status" className="shrink-0 px-md py-xs text-xs text-text-secondary">
-                    {detectedSpeakerCount === 0
-                      ? speakers.hasGroup
-                        ? 'Multiple speakers detected together.'
-                        : 'No speakers identified.'
-                      : detectedSpeakerCount === 1
-                        ? '1 speaker detected'
-                        : detectedSpeakerCount + ' speakers detected'}
-                    {detectedSpeakerCount > 0 &&
-                      speakers.hasGroup &&
-                      ' · Multiple speakers overlap'}
-                  </p>
-                )}
-                {playbackUri && !detectedSpeakerCount && !speakers.hasGroup && (
-                  <SpeakerDetectionPrompt
-                    hasRecording
-                    manual={speakerRun?.profileId === 'manual_baseline'}
-                    busy={Boolean(transcribingRunId || detectingRunId)}
-                    detecting={detectingRunId === selectedServiceRunId}
-                    onDetect={() => void detect()}
-                  />
-                )}
-                <SyncedTranscriptPane
-                  key={`transcript-${activeSummary.serviceRunId}-${detailData?.transcriptSession?.id ?? ''}`}
-                  cleanupSource={
-                    detailData?.transcriptSession?.status === 'CLOSED' &&
-                    detailData.transcriptSession.serviceRunId === activeSummary.serviceRunId &&
-                    detailData.transcriptSession.retentionMode === 'SAVE_LOCAL'
-                      ? detailData.transcriptSession
-                      : undefined
-                  }
-                  refreshTranscript={reloadDetail}
-                  segments={segments}
-                  hasAudio={Boolean(playbackUri)}
-                  activeTimeSec={activeTimeSec}
-                  highlightedIds={highlightedIds}
-                  speakers={speakers}
-                  voiceSplit={
-                    playbackUri &&
-                    speakerRun?.status === 'COMPLETE' &&
-                    speakerRun.profileId === 'real_model_shipped' &&
-                    speakerRun.versionStatus === 'CURRENT' &&
-                    speakerRun.serviceRunId === selectedServiceRunId &&
-                    !transcribingRunId &&
-                    !detectingRunId &&
-                    (!compact || visiblePane === 'transcript')
-                      ? {
-                          serviceRunId: speakerRun.serviceRunId,
-                          diarizationRunId: speakerRun.id,
-                          playExample: playVoiceExample,
-                          refresh: () => {
-                            if (
-                              useArchiveStore.getState().selectedServiceRunId ===
-                              speakerRun.serviceRunId
-                            )
-                              reloadDetail()
+                <div
+                  data-testid="review-material"
+                  className={trimPreview ? 'hidden' : 'flex min-h-[12rem] flex-1 flex-col'}
+                >
+                  {playbackUri && detectedSpeakerCount !== null && (
+                    <p role="status" className="shrink-0 px-md py-xs text-xs text-text-secondary">
+                      {detectedSpeakerCount === 0
+                        ? speakers.hasGroup
+                          ? 'Multiple speakers detected together.'
+                          : 'No speakers identified.'
+                        : detectedSpeakerCount === 1
+                          ? '1 speaker detected'
+                          : detectedSpeakerCount + ' speakers detected'}
+                      {detectedSpeakerCount > 0 &&
+                        speakers.hasGroup &&
+                        ' · Multiple speakers overlap'}
+                    </p>
+                  )}
+                  {playbackUri && !detectedSpeakerCount && !speakers.hasGroup && (
+                    <SpeakerDetectionPrompt
+                      hasRecording
+                      manual={speakerRun?.profileId === 'manual_baseline'}
+                      busy={Boolean(transcribingRunId || detectingRunId)}
+                      detecting={detectingRunId === selectedServiceRunId}
+                      onDetect={() => void detect()}
+                    />
+                  )}
+                  <SyncedTranscriptPane
+                    key={`transcript-${activeSummary.serviceRunId}-${detailData?.transcriptSession?.id ?? ''}`}
+                    cleanupSource={
+                      detailData?.transcriptSession?.status === 'CLOSED' &&
+                      detailData.transcriptSession.serviceRunId === activeSummary.serviceRunId &&
+                      detailData.transcriptSession.retentionMode === 'SAVE_LOCAL'
+                        ? detailData.transcriptSession
+                        : undefined
+                    }
+                    refreshTranscript={reloadDetail}
+                    clock={reviewClock}
+                    rangeEmpty={segments.length > 0 && !visibleSegments.length}
+                    segments={visibleSegments}
+                    hasAudio={Boolean(playbackUri)}
+                    activeTimeSec={
+                      activeTimeSec > 0 ? reviewClock.toServiceUs(activeTimeSec) / 1000000 : 0
+                    }
+                    highlightedIds={highlightedIds}
+                    speakers={speakers}
+                    voiceSplit={
+                      !trimPreview &&
+                      playbackUri &&
+                      speakerRun?.status === 'COMPLETE' &&
+                      speakerRun.profileId === 'real_model_shipped' &&
+                      speakerRun.versionStatus === 'CURRENT' &&
+                      speakerRun.serviceRunId === selectedServiceRunId &&
+                      !transcribingRunId &&
+                      !detectingRunId &&
+                      (!compact || visiblePane === 'transcript')
+                        ? {
+                            serviceRunId: speakerRun.serviceRunId,
+                            diarizationRunId: speakerRun.id,
+                            playExample: playVoiceExample,
+                            refresh: () => {
+                              if (
+                                useArchiveStore.getState().selectedServiceRunId ===
+                                speakerRun.serviceRunId
+                              )
+                                reloadDetail()
+                            }
                           }
-                        }
-                      : undefined
-                  }
-                  detectingSpeakers={Boolean(detectingRunId)}
-                  transcribing={transcribing}
-                  transcribeMessage={transcribeProgress?.message ?? null}
-                  onTranscribeRecording={() => void handleTranscribeRecording()}
-                  onCancelTranscribe={() =>
-                    void window.api?.recording?.cancelTranscribe?.(activeSummary.serviceRunId)
-                  }
-                  onSeekSegment={handleSeekSegment}
-                  onToggleHighlight={handleToggleHighlight}
-                  onUpdateSegmentText={handleUpdateSegmentText}
-                  onReplaceWordInService={handleReplaceWordInService}
-                  onRememberHotword={handleRememberHotword}
-                  onReviewIdentity={
-                    speakerRun?.status === 'COMPLETE' &&
-                    speakerRun.versionStatus === 'CURRENT' &&
-                    speakerRun.serviceRunId === selectedServiceRunId &&
-                    !transcribingRunId &&
-                    !detectingRunId
-                      ? handleReviewIdentity
-                      : undefined
-                  }
-                  onMergeClusters={handleMergeClusters}
-                  onSplitSpeakerFromTurn={handleSplitSpeakerFromTurn}
-                  jumpSegmentId={jumpSegmentId}
-                  jumpRequestId={jumpRequestId}
-                />
+                        : undefined
+                    }
+                    detectingSpeakers={Boolean(detectingRunId)}
+                    transcribing={transcribing}
+                    transcribeMessage={transcribeProgress?.message ?? null}
+                    onTranscribeRecording={() => void handleTranscribeRecording()}
+                    onCancelTranscribe={() =>
+                      void window.api?.recording?.cancelTranscribe?.(activeSummary.serviceRunId)
+                    }
+                    onSeekSegment={handleSeekSegment}
+                    onToggleHighlight={handleToggleHighlight}
+                    onUpdateSegmentText={handleUpdateSegmentText}
+                    onReplaceWordInService={handleReplaceWordInService}
+                    onRememberHotword={handleRememberHotword}
+                    onReviewIdentity={
+                      speakerRun?.status === 'COMPLETE' &&
+                      speakerRun.versionStatus === 'CURRENT' &&
+                      speakerRun.serviceRunId === selectedServiceRunId &&
+                      !transcribingRunId &&
+                      !detectingRunId
+                        ? handleReviewIdentity
+                        : undefined
+                    }
+                    onMergeClusters={handleMergeClusters}
+                    onSplitSpeakerFromTurn={handleSplitSpeakerFromTurn}
+                    jumpSegmentId={jumpSegmentId}
+                    jumpRequestId={jumpRequestId}
+                  />
+                </div>
                 <ServiceAudioPlayer
+                  onPreviewChange={setTrimPreview}
                   key={`audio-${activeSummary.serviceRunId}`}
                   hidden={compact && visiblePane !== 'transcript'}
                   playbackUri={playbackUri}
                   playerRef={playerRef}
+                  clock={reviewClock}
+                  trimStartMs={trimStartMs}
+                  trimEndMs={trimEndMs}
+                  onTrim={activeSummary.runStatus === 'ENDED' ? saveTrim : undefined}
                   seekSeconds={seekSeconds}
                   seekRequestId={seekRequestId}
                   onTimeUpdate={setActiveTimeSec}
@@ -1049,6 +1209,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                 <ServiceInspectorPane
                   key={activeSummary.serviceRunId}
                   canSeekAudio={Boolean(playbackUri)}
+                  clock={reviewClock}
                   liveLogItems={liveLogItems}
                   hasAgenda={(detailData?.alignmentPairs?.length ?? 0) > 0}
                   slmConnected={slmConnected}

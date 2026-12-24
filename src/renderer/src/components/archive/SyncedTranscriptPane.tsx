@@ -1,3 +1,5 @@
+import { ReviewStamp } from './ReviewStamp'
+import type { ReviewClock } from '../../../../shared/serviceReview/dualClock'
 import { CleanupControl } from './TranscriptCleanup'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { BookmarkSimple, Check, Copy, PencilSimple, Scissors, X } from '@phosphor-icons/react'
@@ -16,6 +18,8 @@ import { copyPlainText } from '../../studio'
 import { replaceWordInText } from '../../../../shared/serviceReview/wordCorrection'
 
 export interface SyncedTranscriptPaneProps {
+  rangeEmpty?: boolean
+  clock?: ReviewClock
   cleanupSource?: { serviceRunId: string; id: string }
   refreshTranscript?: () => void
   segments: readonly TranscriptSegment[]
@@ -51,6 +55,8 @@ interface WordPopoverState {
 }
 
 export function SyncedTranscriptPane({
+  rangeEmpty,
+  clock,
   segments: original,
   cleanupSource,
   refreshTranscript,
@@ -234,6 +240,12 @@ export function SyncedTranscriptPane({
   )
 
   // Empty state when no transcript exists (hides Find in transcript!)
+  if (rangeEmpty)
+    return (
+      <p className="p-md text-xs text-text-secondary">
+        No transcript starts in this range. Edit the trim or reset it to see the full transcript.
+      </p>
+    )
   if (segments.length === 0) {
     return (
       <>
@@ -280,7 +292,7 @@ export function SyncedTranscriptPane({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       {/* Compact transcript toolbar: Find in transcript + Speakers (N) popover */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-md py-2">
         <SearchInput
@@ -406,7 +418,7 @@ export function SyncedTranscriptPane({
 
       {/* Scrollable synced transcript */}
       <div
-        className="min-h-0 flex-1 overflow-y-auto px-md py-sm"
+        className="min-h-16 flex-1 overflow-y-auto px-md py-sm"
         onWheel={() => {
           userScrolledAtRef.current = Date.now()
         }}
@@ -419,7 +431,12 @@ export function SyncedTranscriptPane({
         ) : (
           <div className="flex flex-col gap-1">
             {filtered.map((seg) => {
-              const ts = formatElapsedMs((seg.startServiceUs ?? 0) / 1000, { padMinutes: true })
+              const ts = formatElapsedMs(
+                seg.startServiceUs == null
+                  ? 0
+                  : (clock?.resolve(seg.startServiceUs).relativeMs ?? seg.startServiceUs / 1000),
+                { padMinutes: true }
+              )
               const isHighlighted = highlightSet.has(seg.id)
               const isActive = activeSegmentId === seg.id
               const speaker = segmentSpeakerLabel(speakers, seg.id)
@@ -458,7 +475,7 @@ export function SyncedTranscriptPane({
                   {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
                   <button
                     type="button"
-                    disabled={!hasAudio}
+                    disabled={!hasAudio || seg.startServiceUs == null}
                     onClick={() => {
                       setClickedSegmentId(seg.id)
                       onSeekSegment(seg)
@@ -466,7 +483,7 @@ export function SyncedTranscriptPane({
                     title={hasAudio ? `Jump to ${ts}` : ts}
                     className="mt-0.5 shrink-0 rounded px-1 font-mono text-[11px] font-semibold tabular-nums text-action-primary hover:bg-action-primary/10 disabled:cursor-default disabled:text-text-muted disabled:hover:bg-transparent"
                   >
-                    {ts}
+                    <ReviewStamp us={seg.startServiceUs} clock={clock} />
                   </button>
 
                   <div className="min-w-0 flex-1">

@@ -406,7 +406,9 @@ export const serviceRuns = sqliteTable('service_runs', {
   capabilitySnapshotJson: text('capability_snapshot_json'),
   /** Optional Service Review metadata (VRS-423). */
   series: text('series'),
-  serviceType: text('service_type')
+  serviceType: text('service_type'),
+  trimStartMs: integer('trim_start_ms'),
+  trimEndMs: integer('trim_end_ms')
 })
 
 export const serviceEvents = sqliteTable(

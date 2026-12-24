@@ -5,7 +5,7 @@ import { formatElapsedMs } from '../timeFormat'
 import type { LiveLogEntry } from './liveLog'
 import { formatScriptureList } from './liveLog'
 
-function csvEscape(value: string | number): string {
+export function csvEscape(value: string | number): string {
   // Imported titles may be interpreted as formulas when opened in a spreadsheet.
   const text = String(value)
   const str = typeof value === 'string' && /^\s*[=+@＝＋－＠-]/u.test(text) ? "'" + text : text
