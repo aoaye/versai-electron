@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, renderHook, waitFor, screen } from '@testing-library/react'
+import { act, renderHook, waitFor, screen, fireEvent } from '@testing-library/react'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { useAddToAgenda } from '../../../src/renderer/src/agenda/useAddToAgenda'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
@@ -224,5 +224,44 @@ describe('pending Agenda additions', () => {
     })
     expect(markDirty).not.toHaveBeenCalled()
     expect(screen.queryByText(/Pending additions were canceled/)).toBeNull()
+  })
+
+  it('explains cancellation after dismissed progress without prompting over another plan', async () => {
+    const { add, readFile, markDirty } = setup()
+    let finish!: () => void
+    const parseForAgenda = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({
+              success: true,
+              data: {
+                slides: [{ id: 'one', text: 'Title' }],
+                visualSource: 'text-only',
+                importType: 'pptx'
+              }
+            })
+        })
+    )
+    Object.assign(window.api, { slides: { parseForAgenda } })
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      let pending!: Promise<void>
+      act(() => {
+        pending = add.addDroppedFiles(['/plan.pptx', '/next.txt'])
+      })
+      fireEvent.click(await screen.findByLabelText('Dismiss notification'))
+      replace()
+      await act(async () => {
+        finish()
+        await pending
+      })
+      expect(confirm).not.toHaveBeenCalled()
+      expect(readFile).not.toHaveBeenCalled()
+      expect(markDirty).not.toHaveBeenCalled()
+      expect(await screen.findByText(/Pending additions were canceled/)).toBeTruthy()
+    } finally {
+      confirm.mockRestore()
+    }
   })
 })

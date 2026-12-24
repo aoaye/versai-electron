@@ -1,6 +1,9 @@
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { insertAgendaItems, type AgendaAddPlan } from './addToAgendaBuilders'
 
+export const AGENDA_CHANGED =
+  'Agenda changed. Pending additions were canceled. Try again in the current Agenda.'
+
 export interface CommitAgendaPlanDeps {
   isCurrent: () => boolean
   markDirty: () => void

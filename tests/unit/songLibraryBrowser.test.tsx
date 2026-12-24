@@ -1,7 +1,13 @@
+import * as aligned from '../../src/renderer/src/hooks/useAlignedScriptureSlides'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SongLibraryBrowser } from '../../src/renderer/src/components/workspace/SongLibraryBrowser'
-import { useSongStore, useSettingsStore } from '../../src/renderer/src/stores'
+import {
+  useScriptureStore,
+  useServiceFlowStore,
+  useSongStore,
+  useSettingsStore
+} from '../../src/renderer/src/stores'
 import { ToastProvider } from '../../src/renderer/src/components/ui/Toast'
 
 jest.mock('../../src/renderer/src/components/workspace/ScriptureLibraryBrowser', () => ({
@@ -92,6 +98,47 @@ describe('SongLibraryBrowser compact chrome (UI-05)', () => {
       sortBy: 'title',
       searchResultIds: null
     })
+  })
+
+  it('cancels the Scripture toolbar Add if the plan changes while slides fit', async () => {
+    const add = jest.fn()
+    let finish!: () => void
+    const build = jest.spyOn(aligned, 'buildScriptureSlidesFromCurrentSettings').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve([{ id: 'slide', text: 'Verse' }])
+        })
+    )
+    const book = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jn' }
+    const previous = useScriptureStore.getState()
+    try {
+      useScriptureStore.setState({
+        activeBook: book,
+        activeChapter: 3,
+        selection: {
+          translationId: 'WEB',
+          segments: [{ ...book, chapter: 3, start: 16, end: 16 }]
+        },
+        loadedVerses: [
+          { ...book, id: 'v', chapter: 3, verse: 16, text: 'Verse', translationId: 'WEB' }
+        ]
+      })
+      render(
+        <ToastProvider>
+          <SongLibraryBrowser {...baseProps} activeTab="scriptures" onAddScriptureToFlow={add} />
+        </ToastProvider>
+      )
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Add to Agenda' }))
+      await act(async () => {
+        useServiceFlowStore.getState().loadDraft({ items: [], slidesByItemId: {}, activeId: '' })
+        finish()
+      })
+      expect(add).not.toHaveBeenCalled()
+      expect(await screen.findByText(/Pending additions were canceled/)).toBeTruthy()
+    } finally {
+      build.mockRestore()
+      act(() => useScriptureStore.setState(previous))
+    }
   })
 
   it('renders a single compact toolbar and maximizes space for song rows', () => {

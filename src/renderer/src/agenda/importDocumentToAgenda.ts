@@ -14,7 +14,7 @@ export interface ImportDocumentToasts {
 }
 
 export type ImportDocumentResult =
-  | { ok: false }
+  | { ok: false; toastId?: string }
   | {
       ok: true
       plan: AgendaAddPlan
@@ -45,7 +45,8 @@ function nextDocSuffix(): string {
 
 export async function importDocumentToAgenda(
   filePath: string,
-  toasts: ImportDocumentToasts
+  toasts: ImportDocumentToasts,
+  isCurrent: () => boolean = () => true
 ): Promise<ImportDocumentResult> {
   const { toast, updateToast } = toasts
   const ext = filePath.split('.').pop()?.toLowerCase() || ''
@@ -61,6 +62,7 @@ export async function importDocumentToAgenda(
       })
       return null
     })
+    if (!isCurrent()) return { ok: false, toastId }
     if (!parsed) return { ok: false }
     if (!parsed.success || !parsed.data) {
       updateToast(toastId, {
@@ -83,6 +85,7 @@ export async function importDocumentToAgenda(
       })
       try {
         const bufferRes = await window.api.fs.readFileBuffer(parsed.data.pendingPdfPath)
+        if (!isCurrent()) return { ok: false, toastId }
         if (!bufferRes.success || !bufferRes.data) {
           updateToast(toastId, {
             message: 'Failed to read LibreOffice PDF',
@@ -92,14 +95,17 @@ export async function importDocumentToAgenda(
         }
         const { rasterizePdfBuffer } = await import('../utils/pdfImport')
         const { mergePdfPagesWithTextHints } = await import('@shared/pptxImportLabels')
+        if (!isCurrent()) return { ok: false, toastId }
         const pagesData = mergePdfPagesWithTextHints(
           await rasterizePdfBuffer(bufferRes.data),
           parsed.data.slides
         )
+        if (!isCurrent()) return { ok: false, toastId }
         const materialize = await window.api.slides.materializePdfForAgenda(title, pagesData, {
           importType: 'pptx',
           visualSource: 'libreoffice'
         })
+        if (!isCurrent()) return { ok: false, toastId }
         if (!materialize.success || !materialize.data) {
           updateToast(toastId, {
             message: materialize.error?.message || 'Failed to prepare LibreOffice slides',
@@ -112,6 +118,7 @@ export async function importDocumentToAgenda(
         visualSource = 'libreoffice'
         importType = materialize.data.importType
       } catch (e: unknown) {
+        if (!isCurrent()) return { ok: false, toastId }
         updateToast(toastId, {
           message: e instanceof Error ? e.message : 'LibreOffice PDF raster failed',
           type: 'danger'
@@ -120,6 +127,7 @@ export async function importDocumentToAgenda(
       }
     }
 
+    if (!isCurrent()) return { ok: false, toastId }
     if (!slides.length) {
       updateToast(toastId, {
         type: 'danger',
@@ -164,6 +172,7 @@ export async function importDocumentToAgenda(
     const toastId = toast(`Importing PDF "${baseName}" into Agenda…`, 'info', 0)
     try {
       const bufferRes = await window.api.fs.readFileBuffer(filePath)
+      if (!isCurrent()) return { ok: false, toastId }
       if (!bufferRes.success || !bufferRes.data) {
         updateToast(toastId, {
           message: 'Failed to read PDF file',
@@ -172,8 +181,11 @@ export async function importDocumentToAgenda(
         return { ok: false }
       }
       const { rasterizePdfBuffer } = await import('../utils/pdfImport')
+      if (!isCurrent()) return { ok: false, toastId }
       const pagesData = await rasterizePdfBuffer(bufferRes.data)
+      if (!isCurrent()) return { ok: false, toastId }
       const materialize = await window.api.slides.materializePdfForAgenda(baseName, pagesData)
+      if (!isCurrent()) return { ok: false, toastId }
       if (!materialize.success || !materialize.data) {
         updateToast(toastId, {
           message: materialize.error?.message || 'Failed to prepare PDF for Agenda',
@@ -201,6 +213,7 @@ export async function importDocumentToAgenda(
         toastId
       }
     } catch (e: unknown) {
+      if (!isCurrent()) return { ok: false, toastId }
       updateToast(toastId, {
         message: e instanceof Error ? e.message : 'PDF import failed',
         type: 'danger'
@@ -210,6 +223,7 @@ export async function importDocumentToAgenda(
   }
 
   const readRes = await window.api.fs.readFile(filePath)
+  if (!isCurrent()) return { ok: false }
   if (!readRes.success || !readRes.data?.trim()) {
     toast(`Failed to read file: ${readRes.error?.message || 'The document is empty.'}`, 'danger')
     return { ok: false }

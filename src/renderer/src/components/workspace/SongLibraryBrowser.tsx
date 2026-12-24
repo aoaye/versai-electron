@@ -1,3 +1,5 @@
+import { useToast } from '../ui/Toast'
+import { AGENDA_CHANGED, captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
@@ -42,6 +44,7 @@ interface SongLibraryBrowserProps {
   /** @deprecated Dockview owns visibility — kept for collapse tests until callers drop it. */
   collapsed?: boolean
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  capturePlanGuard?: () => () => boolean
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
@@ -196,6 +199,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   selectedSongId,
   collapsed = false,
   onPreviewScripture,
+  capturePlanGuard = captureAgendaGuard,
   onAddScriptureToFlow,
   projectId
 }) => {
@@ -219,6 +223,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     getFilteredSongs
   } = useSongStore()
 
+  const { toast } = useToast()
   const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
   const { primaryLabel: translationLabel } = useTranslationSelection()
 
@@ -374,12 +379,17 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
               const referenceLabel = formatReference(selection.segments) || undefined
+              const current = capturePlanGuard()
               const generation = ++scriptureAddGenerationRef.current
               void (async () => {
                 const slides = await buildScriptureSlidesFromCurrentSettings(
                   loadedVerses,
                   referenceLabel
                 )
+                if (!current()) {
+                  toast(AGENDA_CHANGED, 'warning')
+                  return
+                }
                 if (
                   generation !== scriptureAddGenerationRef.current ||
                   selection.segments !== useScriptureStore.getState().selection.segments
@@ -613,6 +623,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         ) : (
           <ScriptureLibraryBrowser
             onPreviewScripture={onPreviewScripture}
+            capturePlanGuard={capturePlanGuard}
             onAddScriptureToFlow={onAddScriptureToFlow}
             projectId={projectId}
           />

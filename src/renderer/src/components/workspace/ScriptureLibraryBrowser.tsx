@@ -1,3 +1,4 @@
+import { AGENDA_CHANGED, captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -56,6 +57,7 @@ import {
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  capturePlanGuard?: () => () => boolean
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
@@ -65,6 +67,7 @@ type ScriptureSubTab = 'lookup' | 'search' | 'favorites' | 'recents'
 export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({
   projectId,
   onPreviewScripture,
+  capturePlanGuard = captureAgendaGuard,
   onAddScriptureToFlow
 }) => {
   const {
@@ -287,6 +290,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   ): Promise<void> => {
     if (!primaryTranslationId) return
+    const currentPlan = action === 'add' ? capturePlanGuard() : undefined
     const loaded = await loadPassage(
       item.bookNumber,
       item.bookName,
@@ -295,6 +299,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       item.verseEnd,
       item.endChapter
     )
+    if (currentPlan && !currentPlan()) {
+      toast(AGENDA_CHANGED, 'warning')
+      return
+    }
     if (!loaded || action === 'preview') return
 
     const verses = useScriptureStore.getState().loadedVerses
@@ -313,6 +321,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           }
         : slide
     )
+    if (currentPlan && !currentPlan()) {
+      toast(AGENDA_CHANGED, 'warning')
+      return
+    }
     if (generation !== previewGenerationRef.current || navigation !== scriptureNavigationVersion())
       return
 

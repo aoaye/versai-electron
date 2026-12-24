@@ -20,6 +20,7 @@ import {
   buildSongAgendaItem
 } from './addToAgendaBuilders'
 import {
+  AGENDA_CHANGED,
   captureAgendaGuard,
   nextAgendaStamp,
   commitAgendaPlan,
@@ -75,7 +76,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   addDroppedFiles: (filePaths: string[]) => Promise<void>
   addFromToolbar: (type: AgendaToolbarType) => void
 } {
-  const { toast, updateToast } = useToast()
+  const { toast, updateToast, dismissToast } = useToast()
   const { markDirty, selectItem, captureGuard = captureAgendaGuard } = deps
 
   const captureCommitDeps = useCallback((): CommitAgendaPlanDeps => {
@@ -84,12 +85,10 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
 
   const cancel = useCallback(
     (toastId?: string): void => {
-      const message =
-        'Agenda changed. Pending additions were canceled. Try again in the current Agenda.'
-      if (toastId) updateToast(toastId, { message, type: 'warning', duration: 5000 })
-      else toast(message, 'warning')
+      if (toastId) dismissToast(toastId)
+      toast(AGENDA_CHANGED, 'warning', 5000)
     },
-    [toast, updateToast]
+    [toast, dismissToast]
   )
 
   const addScripture = useCallback(
@@ -213,9 +212,13 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
 
   const addImportedDocument = useCallback(
     async (filePath: string, commitDeps: CommitAgendaPlanDeps): Promise<void> => {
-      const result = await importDocumentToAgenda(filePath, { toast, updateToast })
+      const result = await importDocumentToAgenda(
+        filePath,
+        { toast, updateToast },
+        commitDeps.isCurrent
+      )
       if (!result.ok) {
-        if (!commitDeps.isCurrent()) cancel()
+        if (!commitDeps.isCurrent()) cancel(result.toastId)
         return
       }
       if (!commitAgendaPlan(result.plan, commitDeps)) return cancel(result.toastId)

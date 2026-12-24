@@ -2838,6 +2838,7 @@ function App(): React.JSX.Element {
                         onError={logPanelError}
                       >
                         <SongLibraryBrowser
+                          capturePlanGuard={capturePlanGuard}
                           onSongAction={runSongAction}
                           focusSongAction={focusSongAction}
                           onActionFocused={clearSongFocus}
