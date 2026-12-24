@@ -59,3 +59,9 @@ review456 and safety456 independently passed all seven dimensions at bcaa7c8a, i
 ## Completion summary
 
 Reproducible benchmark and baseline. No runtime change. Retest passage retrieval and card promotion on independent service examples before tuning.
+
+## Revised design review
+
+Upstream f7791825 revised the ticket before merge. The prior completion summary applies only to the initial measurement. Draft #370 stays gated. ranking456 recommends an independent frozen multi-topic set, persistence of semantic, fusion, span and hydration order, separate exact and near gaps, repeated replays and deterministic FTS ordering before LIMIT. Review live ordering independently of retrieval because promotion and dwell state can change the visible leader. Keep thresholds, model and UI unchanged. Test production ranking, scorer, broad SQL queries, negative exposure and X11.
+
+Predeclared adjacent gaps on descending scores. Exact means numeric equality. Near means positive and at most .01 for semantic cosine or .0003 for RRF (roughly one top-rank step at k=60). These are descriptive bins only. Use separate fixture runs to avoid mixing speaker context.
