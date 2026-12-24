@@ -22,6 +22,8 @@ export interface TranscriptRevision {
 }
 
 export interface StabilizedTranscriptSnapshot {
+  /** An agreed partial can have an empty provisional tail before its final. */
+  readonly hasPendingSpeech?: boolean
   readonly display: DisplayTranscript
   readonly retrieval: RetrievalTranscript
   /** Set only on the ingest that changed committed text. */

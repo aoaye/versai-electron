@@ -1,3 +1,4 @@
+import type { DisplayTranscript } from '../../../src/shared/transcriptStabilization'
 import type { TranscriptionHypothesis } from '../../../src/shared/transcription'
 import { TranscriptStabilizer } from '../../../src/main/transcription/transcriptStabilizer'
 import { createAlignAttStubPolicy } from '../../../src/main/transcription/policies/alignAttStub'
@@ -262,4 +263,61 @@ describe('VRS-355 ordered dual-pass utterance reconciliation', () => {
       })
     ).toBeNull()
   })
+})
+
+it('does not repeat an agreed prefix when a second utterance queues or a first word changes', () => {
+  const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+  function emit(
+    text: string,
+    utteranceId: string,
+    revision: number,
+    kind: 'partial' | 'final' = 'partial'
+  ): DisplayTranscript {
+    return stabilizer.ingest(
+      hypothesis(text, kind, { utteranceId, revision, hypothesisContract: 'cumulative-utterance' })
+    )!.display
+  }
+  emit('put on', 'a', 1)
+  emit('put on the armour', 'a', 2)
+  expect(emit('stand therefore', 'b', 1)).toEqual({
+    committedText: 'Put on',
+    provisionalTail: 'the armour stand therefore'
+  })
+  expect(emit('now put on the armour', 'a', 3)).toEqual({
+    committedText: '',
+    provisionalTail: 'now put on the armour stand therefore'
+  })
+  expect(emit('now put on the armour', 'a', 4, 'final')).toEqual({
+    committedText: 'Now put on the armour',
+    provisionalTail: 'stand therefore'
+  })
+  expect(emit('', 'b', 2, 'final').committedText).toBe('Now put on the armour')
+  expect(emit('another reading', 'c', 1).provisionalTail).toBe('another reading')
+})
+
+it('restores the full pending utterance after inserting an earlier final', () => {
+  const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+  const later = {
+    utteranceId: 'b',
+    windowStartMs: 5000,
+    hypothesisContract: 'cumulative-utterance' as const
+  }
+  stabilizer.ingest(hypothesis('put on', 'partial', { ...later, revision: 1 }))
+  stabilizer.ingest(hypothesis('put on the armour', 'partial', { ...later, revision: 2 }))
+  const inserted = stabilizer.ingest(
+    hypothesis('be strong', 'final', {
+      utteranceId: 'a',
+      windowStartMs: 0,
+      revision: 1,
+      hypothesisContract: 'cumulative-utterance'
+    })
+  )
+  expect(inserted?.display).toEqual({
+    committedText: 'Be strong',
+    provisionalTail: 'put on the armour'
+  })
+  expect(
+    stabilizer.ingest(hypothesis('put on the armour', 'final', { ...later, revision: 3 }))?.display
+      .committedText
+  ).toBe('Be strong put on the armour')
 })
