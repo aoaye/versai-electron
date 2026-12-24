@@ -2,7 +2,7 @@ import type { SherpaSpeakerEmbeddingExtractorInstance } from '../speakerDiarizat
 import { createSherpaModel } from '../ml/inferenceProvider'
 import type { SpeakerMemorySuggestionEvent } from '../../shared/liveSuggestions/types'
 import { getVadPipeline } from '../audio/vadPipeline'
-import { getLyricTrackingCoordinator } from '../lyricTracking/lyricTrackingHost'
+import { isLiveSongActive } from '../lyricTracking/lyricTrackingHost'
 import { parseScriptureReferenceQuery } from '../referenceParserService'
 import { resolveDiarizationModelPaths } from '../speakerDiarization/sherpaSpeakerDiarizationRunner'
 import { scheduleMl } from '../transcription/mlSerialize'
@@ -82,10 +82,7 @@ export function installSpeakerMemoryBridge(): void {
       index,
       extractor,
       manager,
-      isSongActive: () => {
-        const snap = getLyricTrackingCoordinator().getSnapshot()
-        return snap.songId != null || snap.itemId != null || snap.tracker != null
-      },
+      isSongActive: isLiveSongActive,
       scheduleExtract: (fn) => scheduleMl({ class: 'embedding' }, fn),
       onSuggestion: broadcastMemorySuggestion
     })

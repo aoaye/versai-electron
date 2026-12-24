@@ -1,5 +1,5 @@
 {
-  "edition": "1.6",
+  "edition": "1.7",
   "topics": [
     {
       "id": "new-song",
@@ -308,6 +308,9 @@
       "keywords": [
         "language",
         "transcription quality",
+        "voice navigation",
+        "hotwords",
+        "lyric tracking",
         "scripture search",
         "ai",
         "models",
@@ -317,7 +320,10 @@
       "path": "Settings › AI & intelligence",
       "steps": [
         "Choose the transcription quality and spoken language for the service. Check the input under Audio & recording if the transcript stays empty.",
-        "Review scripture search quality and decide whether accepted suggestions should enter the Agenda."
+        "Press comma or Enter after each custom name. To add several spoken forms at once, paste a line such as Assembly = a sembly, ass embly.",
+        "Live lyric tracking suggests slides while a song is live. Switch it off for regular transcription. You still control the slides.",
+        "Review scripture search quality and decide whether accepted suggestions should enter the Agenda. Automatic staging and projection of detected passages are unavailable.",
+        "Voice navigation is on for new profiles. With transcription running and scripture live, commands such as “next verse” can change the audience screen even in Suggestions only. Turn off Voice navigation cues and set Scripture verse follow-along to Off for manual navigation."
       ],
       "action": "ai",
       "actionLabel": "Open AI settings"

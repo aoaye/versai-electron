@@ -8,14 +8,13 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  Textarea
+  SelectValue
 } from '../../ui'
+import { HotwordInput } from './HotwordInput'
 import {
-  MAX_CUSTOM_HOTWORDS,
-  normalizeCustomHotwordsSetting,
-  parseCustomHotwords
-} from '../../../../../shared/transcription/customHotwords'
+  automationLevelAvailability,
+  type AutomationLevel
+} from '../../../../../shared/liveSuggestions/automation'
 import {
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
   normalizeInputChannelMode,
@@ -108,6 +107,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     scriptureSnoozeSeconds,
     autoAddLiveSuggestionsToAgenda,
     scriptureFollowAlongMode,
+    automationLevel,
+    lyricTrackingEnabled,
     voiceNavigationCuesEnabled,
     inferenceDevicePreference,
     liveSuggestionDiagnosticsEnabled,
@@ -134,20 +135,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
   const [recordingsRefreshKey, setRecordingsRefreshKey] = React.useState(0)
   const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
   const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
-  const [hotwordsDraftOverride, setHotwordsDraftOverride] = React.useState<string | null>(null)
-  const hotwordsDraft = hotwordsDraftOverride ?? customHotwords ?? ''
-  const parsedHotwords = React.useMemo(() => parseCustomHotwords(hotwordsDraft), [hotwordsDraft])
-  const commitCustomHotwords = React.useCallback(
-    (nextRaw: string) => {
-      const normalized = normalizeCustomHotwordsSetting(nextRaw)
-      setHotwordsDraftOverride(null)
-      if (normalized !== (customHotwords ?? '')) {
-        void updateSettings({ customHotwords: normalized })
-      }
-    },
-    [customHotwords, updateSettings]
-  )
-
+  const [voiceError, setVoiceError] = useState('')
+  const [savingVoice, setSavingVoice] = useState(false)
+  const [assistanceError, setAssistanceError] = useState('')
+  const saveAssistance = (patch: Parameters<typeof updateSettings>[0]): void => {
+    setAssistanceError('')
+    void updateSettings(patch).catch(() =>
+      setAssistanceError('Could not save your live assistance preferences. Try again.')
+    )
+  }
   const needsRetrieval = isSettingsRowVisible('live-retrieval-quality', matchingIds)
   React.useEffect(() => {
     if (!needsRetrieval) return
@@ -353,9 +349,16 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           show('scripture-snooze') ||
           show('live-suggestion-auto-agenda') ||
           show('scripture-follow-along-mode') ||
+          show('live-lyric-tracking') ||
+          show('scripture-automation') ||
           show('voice-navigation-cues')
         }
       >
+        {assistanceError && (
+          <p role="alert" className="text-xs text-status-danger">
+            {assistanceError}
+          </p>
+        )}
         <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
           <AsrModelControl
             tier={performanceMode}
@@ -376,64 +379,10 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
         />
 
         <SettingsRow id="live-custom-hotwords" visible={show('live-custom-hotwords')}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <SettingsFieldLabel
-              htmlFor="live-custom-hotwords-input"
-              label="Custom hotwords & vocabulary"
-              tooltip="One church name, pastor name, or ministry term per line. Optional aliases: Livingstone Church = living stone church, livingston church. Takes effect immediately without restarting capture; paused automatically during songs."
-            />
-            <span
-              className="text-[11px] tabular-nums text-text-secondary"
-              data-testid="live-custom-hotwords-count"
-            >
-              {parsedHotwords.entries.length} / {MAX_CUSTOM_HOTWORDS}
-            </span>
-          </div>
-          <Textarea
-            id="live-custom-hotwords-input"
-            value={hotwordsDraft}
-            onChange={(e) => setHotwordsDraftOverride(e.target.value)}
-            onBlur={() => {
-              if (hotwordsDraftOverride !== null) commitCustomHotwords(hotwordsDraftOverride)
-            }}
-            rows={4}
-            placeholder={'Livingstone Church = living stone church\nPastor Adeyemi\nGrace Chapel'}
-            className="font-mono text-xs"
-            data-testid="live-custom-hotwords-input"
+          <HotwordInput
+            value={customHotwords ?? ''}
+            onChange={(customHotwords) => saveAssistance({ customHotwords })}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-text-secondary">
-              {parsedHotwords.truncatedCount > 0
-                ? `${parsedHotwords.truncatedCount} extra ${parsedHotwords.truncatedCount === 1 ? 'entry' : 'entries'} over the ${MAX_CUSTOM_HOTWORDS}-entry limit will be ignored.`
-                : 'Syntax: Canonical Name = misheard alias, another alias'}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-7 text-xs"
-                disabled={hotwordsDraft === (customHotwords ?? '')}
-                data-testid="live-custom-hotwords-save"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => commitCustomHotwords(hotwordsDraft)}
-              >
-                Save
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                disabled={!hotwordsDraft && !(customHotwords ?? '')}
-                data-testid="live-custom-hotwords-clear"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => commitCustomHotwords('')}
-              >
-                Clear
-              </Button>
-            </div>
-          </div>
         </SettingsRow>
         <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>
           <SettingsFieldLabel
@@ -560,6 +509,54 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           testId="live-suggestion-auto-agenda-toggle"
         />
 
+        <SettingsToggleRow
+          id="live-lyric-tracking"
+          visible={show('live-lyric-tracking')}
+          htmlFor="live-lyric-tracking-toggle"
+          label="Live lyric tracking"
+          tooltip="Follow the current song and suggest slides. You decide when to show them. Turning this off resumes regular transcription."
+          checked={lyricTrackingEnabled !== false}
+          onCheckedChange={(checked) => saveAssistance({ lyricTrackingEnabled: checked })}
+          testId="live-lyric-tracking-toggle"
+        />
+        <SettingsRow id="scripture-automation" visible={show('scripture-automation')}>
+          <SettingsFieldLabel
+            label="Scripture automation"
+            tooltip="Choose how to handle newly detected passages. Voice navigation and verse follow-along have separate controls."
+          />
+          <Select
+            value={automationLevel ?? 'suggestions_only'}
+            onValueChange={(v) => saveAssistance({ automationLevel: v as AutomationLevel })}
+          >
+            <SelectTrigger
+              size="sm"
+              className="mt-2xs max-w-sm"
+              aria-label="Scripture automation"
+              data-testid="scripture-automation-select"
+            >
+              <SelectValue placeholder="Choose Suggestions only" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="suggestions_only">Suggestions only</SelectItem>
+              <SelectItem
+                value="auto_select_scripture"
+                disabled={automationLevelAvailability('auto_select_scripture') !== 'available'}
+              >
+                Auto-stage to Preview
+              </SelectItem>
+              <SelectItem
+                value="auto_display_scripture"
+                disabled={automationLevelAvailability('auto_display_scripture') !== 'available'}
+              >
+                Auto-Live
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="mt-2xs text-xs text-text-secondary">
+            Suggestions stay under your control. Automatic staging and projection are unavailable
+            until validated in live services.
+          </p>
+        </SettingsRow>
         <SettingsRow id="scripture-follow-along-mode" visible={show('scripture-follow-along-mode')}>
           <SettingsFieldLabel
             label="Scripture verse follow-along"
@@ -582,7 +579,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="off">Off — Manual advance only</SelectItem>
+              <SelectItem value="off">Off — No verse follow-along</SelectItem>
               <SelectItem value="pre-stage">Pre-stage — Queue next verse in Preview</SelectItem>
               <SelectItem value="auto-advance">Auto-advance — Move Live to next verse</SelectItem>
             </SelectContent>
@@ -597,14 +594,31 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           tooltip='Allows spoken commands such as "next verse", "previous verse", "go back", "jump to verse 14", and "beginning/end of the chapter" only while a scripture slide is live. Short cues ("next", "move on") also require a speech pause (or recent verse reading when Follow-Along is enabled).'
           checked={voiceNavigationCuesEnabled === true}
           onCheckedChange={(checked) => {
+            setVoiceError('')
+            setSavingVoice(true)
             void updateSettings({ voiceNavigationCuesEnabled: checked })
+              .catch(() =>
+                setVoiceError(
+                  checked
+                    ? 'Could not enable voice navigation. Try again.'
+                    : 'Voice navigation is off for this session. Could not save the change. It may turn back on after restart.'
+                )
+              )
+              .finally(() => setSavingVoice(false))
           }}
+          disabled={savingVoice}
           testId="voice-navigation-cues-toggle"
         />
+        {voiceError && (
+          <p role="alert" className="text-xs text-status-danger">
+            {voiceError}
+          </p>
+        )}
         {show('voice-navigation-cues') && (
           <p className="text-xs text-text-secondary">
-            When enabled, spoken commands change live scripture even in Preview/Live mode. Try
-            “chapter five”, “previous scripture”, “show this in ASV” or “previous version”.
+            When enabled, spoken commands can change live scripture even in Suggestions only or
+            Preview/Live mode. Try “chapter five”, “previous scripture”, “show this in ASV” or
+            “previous version”.
           </p>
         )}
       </SettingsGroup>

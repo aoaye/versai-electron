@@ -556,10 +556,11 @@ export interface AppSettings {
    */
   scriptureFollowAlongMode?: import('./liveSuggestions/verseFollowAlong').ScriptureFollowAlongMode
   /**
-   * Opt-in context-gated voice navigation cues when a scripture slide is live (VRS-348).
-   * Default false.
+   * Context-gated voice navigation during live scripture. New profiles default to on.
    */
   voiceNavigationCuesEnabled?: boolean
+  /** Follow the live song independently of diagnostics. On unless disabled. */
+  lyricTrackingEnabled?: boolean
   /** Dev lyric-tracking diagnostics panel (VRS-169). Default false. */
   lyricTrackingDiagnosticsEnabled?: boolean
   /**

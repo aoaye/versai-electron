@@ -94,6 +94,8 @@ test('settings separates setup tasks and finds advanced controls without changin
     await expect(row('live-audio-vad')).toBeVisible()
 
     for (const [query, section, setting] of [
+      ['lyric following', 'ai', 'live-lyric-tracking'],
+      ['auto-live', 'ai', 'scripture-automation'],
       ['lyric following', 'ai', 'lyric-tracking-diagnostics'],
       ['semantic search', 'ai', 'live-retrieval-quality'],
       ['SMPTE', 'localControl', 'time-code-ltc-enabled'],
@@ -172,6 +174,68 @@ test('settings separates setup tasks and finds advanced controls without changin
       await checkSegmentedFields(content)
       await page.screenshot({ path: test.info().outputPath(id + '.png') })
     }
+  } finally {
+    await closeRehearsal(app)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('live assistance settings survive restart and tracking can pause a live song', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'versai-assistance-'))
+  let app = await launchVersai({ userDataDir: dir })
+  try {
+    const page = await waitForMainWindow(app)
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
+    await dismissLaunchOverlay(page)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByTestId('settings-nav-ai').click()
+    const voice = page.getByTestId('voice-navigation-cues-toggle')
+    await expect(voice).toHaveAttribute('data-state', 'checked')
+    await voice.click()
+    const term = page.getByTestId('live-custom-hotwords-input')
+    await term.fill('Pastor Chris')
+    await term.press('Comma')
+    await term.fill('Assembly = a sembly, ass embly')
+    await term.press('Enter')
+    await expect(page.getByRole('button', { name: 'Remove Pastor Chris' })).toBeVisible()
+    await term.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: test.info().outputPath('hotwords.png') })
+    const tracking = page.getByTestId('live-lyric-tracking-toggle')
+    const bind = (): Promise<string | null | undefined> =>
+      page.evaluate(
+        async () =>
+          (
+            await window.api.lyricTracking.bindLiveSong({
+              itemId: 'example',
+              songId: 'example',
+              serviceRunId: 'test',
+              lyrics: '[Verse]\nFirst line\nSecond line'
+            })
+          ).data?.itemId
+      )
+    expect(await bind()).toBe('example')
+    await tracking.click()
+    const item = (): Promise<string | null | undefined> =>
+      page.evaluate(async () => (await window.api.lyricTracking.getSnapshot()).data?.itemId)
+    await expect.poll(item).toBeNull()
+    expect(await bind()).toBeNull()
+    await tracking.click()
+    await expect.poll(item).toBe('example')
+    await tracking.click()
+    await expect.poll(item).toBeNull()
+    await voice.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: test.info().outputPath('tracking.png') })
+    await page.evaluate(() => window.api.lyricTracking.unbindLiveSong('unbind'))
+    await closeRehearsal(app)
+    app = await launchVersai({ userDataDir: dir })
+    const next = await waitForMainWindow(app)
+    await dismissLaunchOverlay(next)
+    expect(await next.evaluate(async () => (await window.api.settings.get()).data)).toMatchObject({
+      voiceNavigationCuesEnabled: false,
+      lyricTrackingEnabled: false,
+      customHotwords: 'Pastor Chris\nAssembly = a sembly, ass embly',
+      automationLevel: 'suggestions_only'
+    })
   } finally {
     await closeRehearsal(app)
     await rm(dir, { recursive: true, force: true })

@@ -180,3 +180,10 @@ describe('lyric automation policy fail-closed inputs (simulated PASS)', () => {
     ).toBe('manual_suppression')
   })
 })
+it.each(['auto_select_scripture', 'auto_display_scripture'] as const)(
+  'keeps suggestions available for legacy %s without granting automatic presentation',
+  (level) => {
+    expect(isAutomationEnabled(level, 'suggestions')).toBe(true)
+    expect(isAutomationEnabled(level, level)).toBe(false)
+  }
+)

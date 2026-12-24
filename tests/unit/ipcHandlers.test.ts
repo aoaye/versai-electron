@@ -74,6 +74,27 @@ describe('IPC Handlers Registration', () => {
     jest.clearAllMocks()
   })
 
+  it('rejects invalid live preferences and changes from other frames', async () => {
+    registerIpcHandlers()
+    const handle = (ipcMain.handle as jest.Mock).mock.calls.find(
+      ([key]) => key === 'settings:update'
+    )![1]
+    const event = { sender: mockSender, senderFrame: mockSender.mainFrame }
+    const { updateAppSettings } = await import('../../src/main/store')
+    for (const patch of [
+      { lyricTrackingEnabled: 1 },
+      { clearKeys: [['voiceNavigationCuesEnabled']] },
+      { automationLevel: 'auto_display_scripture' },
+      { voiceNavigationCuesEnabled: 'true' }
+    ]) {
+      expect(await handle(event, patch)).toMatchObject({ success: false })
+    }
+    expect(
+      await handle({ ...event, senderFrame: {} }, { voiceNavigationCuesEnabled: true })
+    ).toMatchObject({ success: false })
+    expect(updateAppSettings).not.toHaveBeenCalled()
+  })
+
   it('restricts speaker consent to a boolean from the operator frame', async () => {
     registerIpcHandlers()
     const handle = (ipcMain.handle as jest.Mock).mock.calls.find(

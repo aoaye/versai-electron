@@ -5,6 +5,7 @@ import {
   createLyricTrackingCoordinator,
   type InterpretedLyricTrackerEvent,
   type LyricTrackingCoordinator,
+  type LyricTrackingLiveSongContext,
   type LyricTrackingSessionSnapshot
 } from '../../shared/lyricTracking/coordinator'
 import { createLexicalEvidenceMatcher } from '../../shared/lyricTracking/evidence'
@@ -172,9 +173,52 @@ export function installVadLyricTrackingBridge(vad: VadPipeline = getVadPipeline(
   })
 }
 
+// Keep just the current operator-confirmed song while following is off. Speaker
+// memory still needs to know this is music and stage chords stay independent.
+let liveSong: LyricTrackingLiveSongContext | null = null
+export function isLiveSongActive(): boolean {
+  return liveSong !== null || coordinator?.getSnapshot().itemId != null
+}
+export function bindTrackingSong(
+  context: LyricTrackingLiveSongContext,
+  enabled: boolean
+): LyricTrackingSessionSnapshot {
+  liveSong = context
+  const tracker = getLyricTrackingCoordinator()
+  return enabled ? tracker.bindLiveSong(context) : tracker.unbindLiveSong()
+}
+export function setLyricTrackingEnabled(enabled: boolean): void {
+  if (!enabled) coordinator?.unbindLiveSong()
+  else if (liveSong && !coordinator?.getSnapshot().itemId)
+    getLyricTrackingCoordinator().bindLiveSong(liveSong)
+}
+
 export function feedLyricTrackingFactual(events: readonly ServiceEvent[]): void {
   const c = getLyricTrackingCoordinator()
   for (const event of events) {
+    if (
+      liveSong &&
+      event.serviceRunId === liveSong.serviceRunId &&
+      event.dataLevel !== 'INTERPRETED' &&
+      event.dataLevel !== 'SYNTHESIZED'
+    ) {
+      if (
+        event.eventType === 'SERVICE_ENDED' ||
+        (event.eventType === 'SONG_ENDED' &&
+          'itemId' in event.payload &&
+          event.payload.itemId === liveSong.itemId)
+      )
+        liveSong = null
+      else if (
+        event.eventType === 'SLIDE_DISPLAYED' &&
+        'slideId' in event.payload &&
+        typeof event.payload.slideId === 'string' &&
+        'itemId' in event.payload &&
+        event.payload.itemId === liveSong.itemId
+      ) {
+        liveSong = { ...liveSong, initialSlideId: event.payload.slideId }
+      }
+    }
     c.ingestFactualEvent(event)
   }
 }
@@ -209,10 +253,12 @@ export function getLyricTrackingDiagnostics(options?: {
 }
 
 export function stopLyricTracking(reason = 'stopped'): void {
+  liveSong = null
   getLyricTrackingCoordinator().stop(reason)
 }
 
 export function setLyricTrackingCoordinatorForTests(next: LyricTrackingCoordinator | null): void {
+  liveSong = null
   if (next === null) {
     unsubVad?.()
     unsubVad = null

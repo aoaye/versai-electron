@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { getAppSettings } from '../../store'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
@@ -7,6 +8,7 @@ import {
   lyricTrackingLiveSongContextSchema
 } from '../../../shared/lyricTracking/coordinator'
 import {
+  bindTrackingSong,
   getLyricTrackingCoordinator,
   getLyricTrackingDiagnostics,
   installVadLyricTrackingBridge,
@@ -39,8 +41,9 @@ export function registerLyricTrackingHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (context) => {
-        return getLyricTrackingCoordinator().bindLiveSong(
-          context as import('../../../shared/lyricTracking/coordinator').LyricTrackingLiveSongContext
+        return bindTrackingSong(
+          context as import('../../../shared/lyricTracking/coordinator').LyricTrackingLiveSongContext,
+          getAppSettings().lyricTrackingEnabled !== false
         )
       }, bindSchema)(event, ...raw)
     }

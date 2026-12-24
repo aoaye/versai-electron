@@ -456,6 +456,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'ai',
     label: 'Transcription mode and spoken language',
     keywords: [
+      'basic',
+      'standard',
+      'high',
+      'ultra',
       'asr',
       'speech recognition',
       'whisper',
@@ -645,6 +649,33 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'ai',
     label: 'Auto-add accepted suggestions to Agenda',
     keywords: ['agenda', 'auto add', 'live suggestions', 'scripture', 'service plan']
+  },
+  {
+    id: 'scripture-automation',
+    section: 'ai',
+    label: 'Scripture automation',
+    keywords: [
+      'auto-live',
+      'auto live',
+      'auto-stage',
+      'auto stage',
+      'suggestions only',
+      'preview',
+      'projection'
+    ]
+  },
+  {
+    id: 'live-lyric-tracking',
+    section: 'ai',
+    label: 'Live lyric tracking',
+    keywords: [
+      'lyric following',
+      'song',
+      'follow lyrics',
+      'singing',
+      'worship',
+      'slide suggestions'
+    ]
   },
   {
     id: 'scripture-follow-along-mode',

@@ -1,3 +1,4 @@
+import { setLyricTrackingEnabled } from '../../lyricTracking/lyricTrackingHost'
 import { getMainWindow } from '../../windowManager'
 import { ipcMain } from 'electron'
 import type { AppSettings } from '../../../shared/types'
@@ -148,6 +149,35 @@ export function registerSettingsHandlers(): void {
     'settings:update',
     async (event, settings: Partial<AppSettings> & { clearKeys?: string[] }) => {
       if (
+        !settings ||
+        typeof settings !== 'object' ||
+        Array.isArray(settings) ||
+        (settings.clearKeys !== undefined &&
+          (!Array.isArray(settings.clearKeys) ||
+            settings.clearKeys.some((key) => typeof key !== 'string')))
+      ) {
+        return { success: false, error: { message: 'Invalid settings update.' } }
+      }
+      for (const key of [
+        'lyricTrackingEnabled',
+        'voiceNavigationCuesEnabled',
+        'automationLevel'
+      ] as const) {
+        if (!Object.hasOwn(settings, key) && !settings.clearKeys?.includes(key)) continue
+        const main = getMainWindow()?.webContents
+        if (
+          !main ||
+          event.sender !== main ||
+          event.senderFrame !== main.mainFrame ||
+          settings.clearKeys?.includes(key) ||
+          (key === 'automationLevel'
+            ? settings[key] !== 'suggestions_only'
+            : typeof settings[key] !== 'boolean')
+        ) {
+          return { success: false, error: { message: 'Invalid live assistance preference.' } }
+        }
+      }
+      if (
         settings &&
         (Object.hasOwn(settings, 'speakerDetectionEnabled') ||
           (Array.isArray(settings.clearKeys) &&
@@ -223,6 +253,8 @@ export function registerSettingsHandlers(): void {
           }
         }
         updateAppSettings(patch)
+        if (patch.lyricTrackingEnabled !== undefined)
+          setLyricTrackingEnabled(patch.lyricTrackingEnabled)
         syncAudioCaptureEnabledFromSettings()
         maybeApplyVadSettings(patch)
         maybeApplyMidiControl(patch)
