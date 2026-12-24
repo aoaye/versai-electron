@@ -7,3 +7,7 @@ design452 recommends a single review workflow through ArchiveWorkspace, SyncedTr
 ## Implementation review 1 — CHANGES_REQUIRED
 
 At e3cfd82a the security reviewer found a live workload transition could hold up transcription behind the speaker worker. The UX reviewer reproduced Space dispatching live.take after cancelling. Typecheck and lint passed (two existing warnings), 388 focused tests and six Electron scenarios passed. Superseded the full run with the revised gates. Added dispatch checks and a scoped 100 ms abort monitor, a queued worker and ASR handoff regression, and explicit keyboard focus transfers on cancellation, confirmation and menu dismissal. Checked the compact preview screenshot and limited each audio example to its selected turn or five seconds.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+At 470c3448 typecheck, lint, 391 focused tests and all six desktop tests passed. A reviewer reproduced an earlier unclosed recording clock shadowing the selected recording after a restart. Scoped the clock mappings consistently for playback and analysis and added a competing-source test. Superseded the in-progress full suite with a fresh run on this change.

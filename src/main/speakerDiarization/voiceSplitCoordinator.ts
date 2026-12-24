@@ -5,7 +5,7 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { VoiceSplitRequest, VoiceSplitPreview } from '../../shared/ipc/versaiApi'
 import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
-import { resolveAudioSeekSeconds } from '../../shared/serviceClockMapping'
+import { mappingsForRecording, resolveAudioSeekSeconds } from '../../shared/serviceClockMapping'
 import {
   getVoiceSplitSnapshot,
   applyVoiceSplitSnapshot,
@@ -78,7 +78,7 @@ export class VoiceSplitCoordinator {
   }> {
     this.check(job)
     const { serviceRunId, diarizationRunId } = job.request
-    const [spans, clockMappingSegments] = await Promise.all([
+    const [spans, mappings] = await Promise.all([
       this.worship(serviceRunId),
       clockMappingRepository.listByRun(serviceRunId)
     ])
@@ -98,6 +98,7 @@ export class VoiceSplitCoordinator {
     const { fileName, sampleRate, serviceTimeOriginUs, sampleCount } = meta
     const stat = lstatSync(join(recordingsDir, fileName))
     if (!stat.isFile()) throw new ReviewError(changed)
+    const clockMappingSegments = mappingsForRecording(mappings, meta)
     const seek = (targetServiceUs: number): number | null =>
       resolveAudioSeekSeconds({
         targetServiceUs,

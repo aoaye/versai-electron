@@ -1,6 +1,8 @@
+import { audioSampleAdapter } from '../../../src/shared/serviceClockAdapters'
 import { VoiceSplitCoordinator } from '../../../src/main/speakerDiarization/voiceSplitCoordinator'
 import type { ServiceRecordingMetadata } from '../../../src/shared/serviceRecording'
 
+const mockMappings: unknown[] = []
 const mockApply = jest.fn()
 const mockWorker = jest.fn()
 let mockFingerprint = 'one'
@@ -24,7 +26,7 @@ jest.mock('../../../src/main/speakerDiarization/sherpaSpeakerDiarizationAdapter'
   runVoiceSplitWorker: (...args: unknown[]) => mockWorker(...args)
 }))
 jest.mock('../../../src/db/repositories/clockMappingRepository', () => ({
-  listByRun: async () => []
+  listByRun: async () => mockMappings
 }))
 jest.mock('../../../src/db/repositories/diarizationRepository', () => ({
   getVoiceSplitSnapshot: () => ({
@@ -59,6 +61,7 @@ const recording = {
 const worship = jest.fn()
 const coordinator = new VoiceSplitCoordinator(() => recording, worship)
 beforeEach(() => {
+  mockMappings.length = 0
   mockEnabled = true
   mockProtected = false
   mockFingerprint = 'one'
@@ -72,6 +75,34 @@ beforeEach(() => {
 afterEach(() => {
   coordinator.invalidate()
   jest.useRealTimers()
+})
+
+it('ignores a previous open recording clock and honours the selected recording offset', async () => {
+  for (const [id, origin] of [
+    ['previous', 0],
+    ['record', 2e6]
+  ] as const) {
+    mockMappings.push({
+      ...audioSampleAdapter({
+        serviceRunId: 's',
+        sourceId: 'recording:' + id,
+        sampleAnchor: 0,
+        sampleRate: 16000,
+        serviceUsAnchor: origin
+      }),
+      id,
+      observationEndUs: null,
+      closedAt: null,
+      createdAt: new Date(0)
+    })
+  }
+  const plan = await coordinator.preview(request, allowed)
+  expect(plan.groups[0].startSeconds).toBe(0)
+  expect(mockWorker.mock.calls[0][0].turns.at(-1)).toEqual({
+    id: '5',
+    startSeconds: 8,
+    endSeconds: 10
+  })
 })
 
 it('excludes any worship overlap and pre-recording speech, exposes counts and service times, consumes once', async () => {
