@@ -298,6 +298,37 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
             await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(
               duplicate.data!.id
             )
+            if (isPanel) {
+              await page.keyboard.press('Escape')
+              await page.keyboard.press('Escape')
+              const manage = page.getByRole('button', { name: 'Manage people', exact: true })
+              const select = (id: string): import('@playwright/test').Locator =>
+                page.getByTestId('speaker-person-picker-select-' + id)
+              await manage.click()
+              await select(alex.id).click()
+              await page.getByLabel('Display name', { exact: true }).fill('Alex Smith')
+              await page.getByRole('button', { name: 'Save name' }).click()
+              const reviewMerge = async (): Promise<void> => {
+                await manage.click()
+                await select(duplicate.data!.id).click()
+                await page.getByRole('button', { name: 'Merge into another person…' }).click()
+                await select(alex.id).click()
+              }
+              await reviewMerge()
+              await page.screenshot({ path: test.info().outputPath('people-merge.png') })
+              await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+              expect(
+                (await page.evaluate(() => window.api.speakerIdentity.listPersons())).data
+              ).toHaveLength(2)
+              await reviewMerge()
+              await page.getByRole('button', { name: 'Confirm merge' }).click()
+              await expect(page.getByRole('dialog', { name: 'Manage people' })).toBeHidden()
+              await open.click()
+              await link.click()
+              await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(
+                'Alex Smith'
+              )
+            }
             await page.getByTestId('speaker-person-picker-unlink').click()
             await expect(link).toHaveText('Link person')
             await expect(

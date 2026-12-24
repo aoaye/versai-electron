@@ -339,6 +339,8 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('speakerDiarization:getPlaybackUri', serviceRunId)
   },
   speakerIdentity: {
+    changeDirectoryPerson: (input) =>
+      ipcRenderer.invoke('speakerIdentity:changeDirectoryPerson', input),
     reviewClusterIdentity: (input) =>
       ipcRenderer.invoke('speakerIdentity:reviewClusterIdentity', input),
     getReviewBundle: (serviceRunId) =>

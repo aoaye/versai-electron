@@ -18,6 +18,7 @@ import {
   formatReviewChapters,
   reviewMarkersForExport
 } from '../../../../shared/serviceReview/reviewExports'
+import { ManagePeopleDialog } from '../serviceReview/ManagePeopleDialog'
 import { ServiceHeaderBar, type ReviewExport } from './ServiceHeaderBar'
 import { ServiceAudioPlayer } from './ServiceAudioPlayer'
 import { useDetectSpeakers } from './useDetectSpeakers'
@@ -99,6 +100,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const pendingConfirmation = useArchiveStore((s) => s.pendingConfirmation)
   const actionNotice = useArchiveStore((s) => s.actionNotice)
 
+  const [managePeople, setManagePeople] = useState(false)
   const refreshBrowse = useArchiveStore((s) => s.refreshBrowse)
   const selectService = useArchiveStore((s) => s.selectService)
   const setSearchText = useArchiveStore((s) => s.setSearchText)
@@ -955,6 +957,16 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
           />
         </div>
       )}
+      {managePeople && (
+        <ManagePeopleDialog
+          onClose={() => setManagePeople(false)}
+          onSaved={() => {
+            setManagePeople(false)
+            reloadDetail()
+            toast('People updated. Allow time for indexing, then search again.', 'success')
+          }}
+        />
+      )}
       {/* Zone 1: Collapsible Left Sidebar — Past Services */}
       {showList && (
         <aside
@@ -962,10 +974,19 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
           data-testid="archive-sidebar"
         >
           <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle p-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
                 Past Services
               </span>
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-label="Manage people"
+                onClick={() => setManagePeople(true)}
+                className="h-6 px-1.5 text-[11px]"
+              >
+                People
+              </Button>
               <Button
                 type="button"
                 variant="ghost"

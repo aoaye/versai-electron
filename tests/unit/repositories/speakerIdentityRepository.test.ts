@@ -23,6 +23,7 @@ import {
   supersedeCurrentDiarizationRun
 } from '../../../src/db/repositories/diarizationRepository'
 import {
+  changeDirectoryPerson,
   acceptSuggestion,
   appendAssignment,
   correctAssignment,
@@ -128,6 +129,47 @@ describe('speakerIdentityRepository (VRS-277)', () => {
         expectedPersonId: null
       }
     }
+
+    it('refreshes two retained services on rename and merge while keeping local labels', async () => {
+      const { archiveService, finalizeArchive } = await import('../../../src/shared/serviceArchive')
+      const { upsertArchivedService } =
+        await import('../../../src/db/repositories/serviceArchiveRepository')
+      const { findContextMatches } = await import('../../../src/main/knowledgeGraph/archiveSearch')
+      const { projectNext } = await import('../../../src/main/knowledgeGraph/graphRepository')
+      const db = getActiveTestSqlite()!
+      const a = await createPerson({ displayName: 'Red' })
+      const b = await createPerson({ displayName: 'Green' })
+      for (let i = 0; i < 2; i++) {
+        const target = await setup()
+        upsertArchivedService(
+          finalizeArchive(
+            archiveService({ serviceRunId: target.serviceRunId, retentionMode: 'SAVE_LOCAL' })
+          )
+        )
+        await reviewClusterIdentity({ ...target, change: { kind: 'link', personId: a.id } })
+      }
+      const drain = (): void => {
+        while (projectNext(db)) {
+          /* drain */
+        }
+      }
+      drain()
+      expect(findContextMatches(db, 'Red')).toHaveLength(2)
+      await updatePerson(a.id, { displayName: 'Blue' })
+      expect(findContextMatches(db, 'Red')).toEqual([])
+      drain()
+      expect(findContextMatches(db, 'Blue')).toHaveLength(2)
+      await mergePerson(a.id, b.id)
+      expect(findContextMatches(db, 'Blue')).toEqual([])
+      drain()
+      expect(findContextMatches(db, 'Green')).toHaveLength(2)
+      expect(
+        db
+          .prepare('SELECT display_label FROM service_participants WHERE person_id=?')
+          .pluck()
+          .all(b.id)
+      ).toEqual(['Red', 'Red'])
+    })
 
     it('links by ID among duplicates, keeps a service rename and unlinks without changing voice data', async () => {
       const target = await setup()
@@ -396,6 +438,84 @@ describe('speakerIdentityRepository (VRS-277)', () => {
       expect(generation).toBeGreaterThanOrEqual(1)
     })
 
+    it('checks both people before moving archive links without recognition or voice consent', async () => {
+      const { runId, diarizationRunId, clusterId } = await seedRunWithDiarization()
+      const a = await createPerson({ displayName: 'Alex' })
+      const b = await createPerson({ displayName: 'Alex' })
+      const snapshot = ({
+        id,
+        displayName,
+        role,
+        updatedAt,
+        deletionGeneration
+      }: typeof a): import('../../../src/shared/speakerIdentity/directory').DirectoryPerson => ({
+        id,
+        displayName,
+        role,
+        updatedAt,
+        deletionGeneration,
+        status: 'ACTIVE' as const
+      })
+      const participant = await createServiceParticipant({
+        serviceRunId: runId,
+        kind: 'PERSON_LINKED',
+        personId: a.id,
+        displayLabel: 'Local host'
+      })
+      await grantVoiceEnrollmentConsent({
+        personId: a.id,
+        purpose: 'speaker.recognition.local',
+        profileVersion: 'v1'
+      })
+      await createSuggestion({
+        serviceRunId: runId,
+        diarizationRunId,
+        speakerClusterId: clusterId,
+        suggestedPersonId: a.id,
+        origin: 'manual_hint'
+      })
+      const change = {
+        kind: 'merge',
+        source: snapshot(a),
+        keep: snapshot(b),
+        confirmed: true
+      } as const
+      const renamed = await changeDirectoryPerson({
+        kind: 'rename',
+        source: change.keep,
+        name: 'Alex B'
+      })
+      await expect(changeDirectoryPerson(change)).rejects.toThrow(/directory changed/)
+      await expect(
+        changeDirectoryPerson({
+          ...change,
+          keep: snapshot(renamed),
+          source: { ...change.source, displayName: 'Old name' }
+        })
+      ).rejects.toThrow(/directory changed/)
+      await expect(
+        changeDirectoryPerson({ kind: 'rename', source: change.keep, name: 'Overwrite' })
+      ).rejects.toThrow(/directory changed/)
+      expect((await listConsentsForPerson(a.id))[0]?.status).toBe('GRANTED')
+      expect((await getServiceParticipant(participant.id))?.personId).toBe(a.id)
+      await changeDirectoryPerson({ ...change, keep: snapshot(renamed) })
+      expect((await listConsentsForPerson(a.id))[0]?.status).toBe('REVOKED')
+      expect(await listConsentsForPerson(b.id)).toEqual([])
+      expect(
+        getDb()
+          .select()
+          .from(serviceParticipants)
+          .where(eq(serviceParticipants.id, participant.id))
+          .get()
+      ).toMatchObject({ displayLabel: 'Local host', personId: b.id, reviewOnly: true })
+      expect((await listSuggestionsForRun(runId))[0]).toMatchObject({
+        status: 'STALE',
+        suggestedPersonId: a.id
+      })
+      await expect(changeDirectoryPerson({ ...change, keep: snapshot(renamed) })).rejects.toThrow(
+        /non-ACTIVE/
+      )
+    })
     it('merge into self is rejected', async () => {
       const p = await createPerson({ displayName: 'A' })
       await expect(mergePerson(p.id, p.id)).rejects.toThrow(/into itself/)

@@ -10,6 +10,7 @@
  * `wrapHandler` argument validation.
  */
 
+import { directoryChangeSchema } from '../../../shared/speakerIdentity/directory'
 import { mappingsForRecording } from '../../../shared/serviceClockMapping'
 import { isOperatorFrame } from '../../productionSessions'
 import { personDisplayNameSchema } from '../../../shared/speakerIdentity'
@@ -19,6 +20,7 @@ import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
 import {
   reviewClusterIdentity,
+  changeDirectoryPerson,
   acceptSuggestion,
   appendAssignment,
   correctAssignment,
@@ -247,6 +249,10 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
 // -------------------- Registration --------------------
 
 export function registerSpeakerIdentityHandlers(): void {
+  ipcMain.handle('speakerIdentity:changeDirectoryPerson', (event, ...raw) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(changeDirectoryPerson, z.tuple([directoryChangeSchema]))(event, ...raw)
+  })
   ipcMain.handle('speakerIdentity:reviewClusterIdentity', (event, ...raw) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(reviewClusterIdentity, reviewClusterSchema)(event, ...raw)
@@ -561,6 +567,7 @@ export function registerSpeakerIdentityHandlers(): void {
 export const SPEAKER_IDENTITY_IPC_CHANNELS = [
   'speakerIdentity:reviewClusterIdentity',
   'speakerIdentity:getReviewBundle',
+  'speakerIdentity:changeDirectoryPerson',
   'speakerIdentity:listPersons',
   'speakerIdentity:createPerson',
   'speakerIdentity:updatePerson',
