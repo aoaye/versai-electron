@@ -78,6 +78,19 @@ is what keeps tickets from growing during implementation.
 
 - **One ticket, one concern.** If the acceptance criteria split cleanly into two
   unrelated groups, it is two tickets.
+- **Do not split tickets reflexively.** Only split a ticket when it combines
+  independently large or genuinely unrelated concerns that cannot be implemented
+  and reviewed cleanly together. Never split a ticket merely because earlier
+  tickets were split, or to carve out a tiny follow-up, measurement, or single
+  test example into its own ticket. Small closely-related fixes stay in the
+  parent ticket; do not renumber existing ticket IDs when revising scope.
+- **Generalize root causes — never overfit to a single test example.** Specific
+  verses, queries, phrases, speaker names, or replay recordings may be cited in
+  `Background` (or the ticket log) strictly as reproduction evidence. The
+  ticket **title, `Proposal`, and `Acceptance criteria`** must always define the
+  **general defect or capability** (for example, tie-breaking or ranking fairness
+  across a held-out query set), never hardcode or special-case one quoted
+  example as a standalone feature requirement.
 - **Dependencies are declared both ways.** If VRS-095 is blocked by VRS-093, then
   VRS-093 lists VRS-095 under `Blocks`. Both files get updated.
 - **Refactor tickets state the invariant.** A ticket that changes no behaviour must
