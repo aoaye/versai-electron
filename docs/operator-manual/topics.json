@@ -339,7 +339,7 @@
       "path": "Service Review › Transcript › Trim",
       "steps": [
         "Open a finished service with retained audio. Choose Trim and drag Start and End in recording time. Use the arrow keys to move one second. Apply saves the range. Edit trim › Reset › Apply restores the full recording. The audio file stays unchanged.",
-        "The selected start becomes 00:00. LTC and MTC show the original hardware time. Wall UTC uses the computer clock at 30 frames per second when hardware time is unavailable.",
+        "The selected start becomes 00:00. Copy range recap leaves out the full summary and highlights cut by the trim. LTC and MTC show the original hardware time. Wall UTC uses the computer clock at 30 frames per second when hardware time is unavailable.",
         "Highlight transcript passages to create markers. Export uses accepted notes, displayed scriptures and highlighted passages for the Study Guide. Check it before sharing. Marker notes can appear in editor files and chapter titles.",
         "Export YouTube Chapters for three or more chapters at least ten seconds long. Editor Markers use original timecodes. Check the frame rate in your editor. Raw Transcript and Song Report always cover the full service."
       ],

@@ -909,13 +909,60 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(onOpenSettings).toHaveBeenCalledWith('ai')
   })
 
-  it('disables archive downloads and recap on a tombstoned service even with mayExport set', () => {
+  it('limits copied range recaps to complete highlights and rechecks export permission', async () => {
+    const summary = { ...SAMPLE_SERVICE, trimEndMs: 2000 }
+    Object.assign(window.api.serviceNotes, {
+      getCurrent: jest.fn().mockResolvedValue({
+        success: true,
+        data: { document: { sections: [{ title: 'Full recap', blocks: [] }] } }
+      })
+    })
+    const writeClipboardText = jest.fn().mockResolvedValue({ success: true })
+    const getService = jest.fn().mockResolvedValue({ success: true, data: { summary } })
+    Object.assign(window.api, { app: { writeClipboardText }, serviceArchive: { getService } })
+    useArchiveStore.setState({ services: [summary] })
+    useSettingsStore.setState({ reviewMarkers: { 'run-1': ['ok', 'cut'] } })
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 's' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [
+          { id: 'ok', sequence: 1, text: 'Included', startServiceUs: 0, endServiceUs: 1000000 },
+          {
+            id: 'cut',
+            sequence: 2,
+            text: 'Partial',
+            startServiceUs: 1000000,
+            endServiceUs: 3000000
+          }
+        ]
+      })
+    })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await screen.findByText('Included')
+    await userEvent.click(screen.getByTestId('copy-recap-button'))
+    expect(writeClipboardText).toHaveBeenCalledWith(expect.stringContaining('Included'))
+    expect(writeClipboardText.mock.calls[0][0]).not.toMatch(/Partial|Full recap/)
+    getService.mockResolvedValue({
+      success: true,
+      data: { summary: { ...summary, mayExport: false } }
+    })
+    await userEvent.click(screen.getByTestId('copy-recap-button'))
+    expect(writeClipboardText).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables archive downloads and recap on a tombstoned service even with mayExport set', async () => {
     useArchiveStore.setState({ services: [{ ...SAMPLE_SERVICE, lifecycleState: 'TOMBSTONED' }] })
     render(
       <ToastProvider>
         <ArchiveWorkspace />
       </ToastProvider>
     )
+    await act(async () => {})
     expect(screen.getByTestId('service-export-menu-trigger')).toBeDisabled()
     expect(screen.getByTestId('copy-recap-button')).toBeDisabled()
   })

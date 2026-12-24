@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowClockwise,
   CaretDown,
-  Check,
   Copy,
   DotsThree,
   Export,
@@ -22,7 +21,12 @@ const reviewExports = [
   ['markers-csv', 'Editor Markers (CSV)'],
   ['markers-edl', 'Editor Markers (EDL)']
 ] as const
-export type ReviewExport = (typeof reviewExports)[number][0]
+export type ReviewExport =
+  | (typeof reviewExports)[number][0]
+  | 'recap'
+  | 'songs'
+  | 'raw-md'
+  | 'raw-json'
 
 const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Night', 'Special']
 
@@ -42,10 +46,6 @@ export interface ServiceHeaderBarProps {
     series?: string | null
     serviceType?: string | null
   }) => Promise<void>
-  onCopyRecap: () => void
-  onExportSongReportCsv: () => void
-  onExportTranscriptMd: () => void
-  onExportTranscriptJson: () => void
   onRefresh: () => void
   onReindex: () => void
   onDelete: () => void
@@ -76,10 +76,6 @@ export function ServiceHeaderBar({
   onToggleLeft,
   onToggleRight,
   onUpdateMetadata,
-  onCopyRecap,
-  onExportSongReportCsv,
-  onExportTranscriptMd,
-  onExportTranscriptJson,
   onRefresh,
   onReindex,
   onDelete
@@ -91,8 +87,6 @@ export function ServiceHeaderBar({
   const [showTypeMenu, setShowTypeMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
-  const [recapCopied, setRecapCopied] = useState(false)
-  const recapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
@@ -111,12 +105,6 @@ export function ServiceHeaderBar({
     return () => observer.disconnect()
   }, [showExportMenu])
   const headerRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
-    }
-  }, [])
 
   useEffect(() => {
     if (!showTypeMenu && !showExportMenu && !showMoreMenu) return
@@ -335,15 +323,16 @@ export function ServiceHeaderBar({
           data-testid="copy-recap-button"
           disabled={!canExportReview(summary) || previewing}
           onClick={() => {
-            onCopyRecap()
-            setRecapCopied(true)
-            if (recapTimerRef.current) clearTimeout(recapTimerRef.current)
-            recapTimerRef.current = setTimeout(() => setRecapCopied(false), 1500)
+            onReviewExport('recap')
           }}
           className="gap-1.5"
         >
-          {recapCopied ? <Check size={13} /> : <Copy size={13} />}
-          <span>{recapCopied ? 'Recap copied' : 'Copy Recap'}</span>
+          <Copy size={13} />
+          <span>
+            {summary.trimStartMs != null || summary.trimEndMs != null
+              ? 'Copy range recap'
+              : 'Copy Recap'}
+          </span>
         </Button>
 
         {/* Export dropdown */}
@@ -402,7 +391,7 @@ export function ServiceHeaderBar({
                 disabled={!hasSongs}
                 onClick={() => {
                   setShowExportMenu(false)
-                  onExportSongReportCsv()
+                  onReviewExport('songs')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >
@@ -418,7 +407,7 @@ export function ServiceHeaderBar({
                 disabled={!hasTranscript}
                 onClick={() => {
                   setShowExportMenu(false)
-                  onExportTranscriptMd()
+                  onReviewExport('raw-md')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >
@@ -430,7 +419,7 @@ export function ServiceHeaderBar({
                 disabled={!hasTranscript}
                 onClick={() => {
                   setShowExportMenu(false)
-                  onExportTranscriptJson()
+                  onReviewExport('raw-json')
                 }}
                 className="rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary disabled:opacity-50"
               >

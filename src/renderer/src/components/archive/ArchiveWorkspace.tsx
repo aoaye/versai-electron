@@ -760,6 +760,53 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         (summary?.trimEndMs ?? null) !== trimEndMs
       )
         throw new Error('This archive changed or cannot be exported. Refresh Service Review.')
+      const title = archiveServiceTitle(activeSummary)
+      const dateLabel = formatArchiveDate(startedAt)
+      if (format === 'songs')
+        return downloadFile('song-report.csv', formatSongReportCsv(serviceEvents), 'text/csv')
+      if (format === 'raw-md')
+        return downloadFile(
+          'transcript.md',
+          formatRawTranscriptMarkdown({ title, dateLabel, segments, speakerLabelForSegment }),
+          'text/markdown'
+        )
+      if (format === 'raw-json')
+        return downloadFile(
+          'transcript.json',
+          formatRawTranscriptJson({
+            serviceRunId,
+            title,
+            dateLabel,
+            segments,
+            speakerLabelForSegment
+          }),
+          'application/json'
+        )
+      if (format === 'recap') {
+        const trimmed = trimStartMs != null || trimEndMs != null
+        const recap = formatServiceRecap({
+          title,
+          dateLabel,
+          series: activeSummary.series,
+          serviceType: activeSummary.serviceType,
+          summaryText: trimmed ? null : summaryText,
+          liveLog: collapseConsecutiveVerses(liveLogItems),
+          highlightedQuotes: highlightedSegments
+            .filter(
+              (s) =>
+                trimEndMs == null || (s.endServiceUs != null && s.endServiceUs <= trimEndMs * 1000)
+            )
+            .map((s) => s.text)
+        })
+        await copyPlainText(recap)
+        toast(
+          trimmed
+            ? 'Range recap copied without the full service summary.'
+            : 'Recap copied to clipboard',
+          'success'
+        )
+        return
+      }
       if (format === 'guide-pdf' || format === 'guide-md') {
         const text = formatReviewGuide({
           title: archiveServiceTitle(activeSummary),
@@ -807,25 +854,6 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       toast(error instanceof Error ? error.message : 'Could not prepare export.', 'warning')
     }
   }
-
-  const handleCopyRecap = useCallback(async () => {
-    if (!activeSummary) return
-    const recap = formatServiceRecap({
-      title: archiveServiceTitle(activeSummary),
-      dateLabel: formatArchiveDate(activeSummary.startedAt),
-      series: activeSummary.series,
-      serviceType: activeSummary.serviceType,
-      summaryText: summaryText || null,
-      liveLog: collapseConsecutiveVerses(liveLogItems),
-      highlightedQuotes: highlightedSegments.map((s) => s.text)
-    })
-    try {
-      await copyPlainText(recap)
-      toast('Recap copied to clipboard', 'success')
-    } catch {
-      toast('Could not copy recap', 'warning')
-    }
-  }, [activeSummary, summaryText, liveLogItems, highlightedSegments, toast])
 
   const speakerLabelForSegment = useCallback(
     (segmentId: string) => segmentSpeakerLabel(speakers, segmentId),
@@ -1020,35 +1048,6 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
               onToggleLeft={() => setLeftCollapsed((v) => !v)}
               onToggleRight={() => setRightCollapsed((v) => !v)}
               onUpdateMetadata={handleUpdateMetadata}
-              onCopyRecap={() => void handleCopyRecap()}
-              onExportSongReportCsv={() =>
-                downloadFile('song-report.csv', formatSongReportCsv(serviceEvents), 'text/csv')
-              }
-              onExportTranscriptMd={() =>
-                downloadFile(
-                  'transcript.md',
-                  formatRawTranscriptMarkdown({
-                    title: archiveServiceTitle(activeSummary),
-                    dateLabel: formatArchiveDate(activeSummary.startedAt),
-                    segments,
-                    speakerLabelForSegment
-                  }),
-                  'text/markdown'
-                )
-              }
-              onExportTranscriptJson={() =>
-                downloadFile(
-                  'transcript.json',
-                  formatRawTranscriptJson({
-                    serviceRunId: activeSummary.serviceRunId,
-                    title: archiveServiceTitle(activeSummary),
-                    dateLabel: formatArchiveDate(activeSummary.startedAt),
-                    segments,
-                    speakerLabelForSegment
-                  }),
-                  'application/json'
-                )
-              }
               onRefresh={() => {
                 void refreshBrowse()
                 reloadDetail()

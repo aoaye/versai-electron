@@ -11,3 +11,7 @@ persist432 added the atomic trim pair, guide rendering and IPC. clock432 added t
 ## Implementation review 1 — CHANGES_REQUIRED
 
 first432ux and first432sec identified skew and repeats in song takes, missing-media reset, clipped compact exports, deleted archive export permission and highlights crossing the selected end. Prefer canonical starts by item identity, retain legacy display fallback, allow independent reset and retry, size the menu to the dock, check current archive eligibility and omit incomplete highlight text. Added five focused cases and a real compact last-action click. 47 affected tests pass. Initial build, lint, typecheck, 359 focused and six desktop tests passed, with one optional pack test skipped.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+second432ux and second432sec flagged recap scope. Consolidated header exports behind one current archive and permission check. Copy range recap now excludes the full summary and partial highlights. Report clipboard success only after completion. Added coverage for both exclusions and revoked permission. Previous focused tests passed 364, build and typecheck succeeded, lint passed with two existing warnings, six X11 workflows passed and one optional fixture was skipped. Rerun with the speaker fixture.
