@@ -39,6 +39,8 @@ interface DisplayTurn {
 export interface SpeakerDisplay {
   clusters: SpeakerCluster[]
   names: Map<string, string>
+  labels: Map<string, string>
+  identities: Map<string, { assignmentId: string; personId: string | null }>
   turns: DisplayTurn[]
   bySegment: Map<string, DisplayTurn[]>
   hasGroup: boolean
@@ -48,8 +50,7 @@ export function buildSpeakerDisplay(
   bundle:
     | Pick<VersaiSpeakerReviewBundle, 'clusters' | 'turns' | 'participants' | 'assignments'>
     | null
-    | undefined,
-  renames?: ReadonlyMap<string, string>
+    | undefined
 ): SpeakerDisplay {
   const ordered = (bundle?.turns ?? [])
     .filter((t) => !t.stale)
@@ -74,24 +75,53 @@ export function buildSpeakerDisplay(
       turn.transcriptSegmentIds.some((id) => (reviewedUntil.get(id) ?? -Infinity) < end)
     )
   })
-  const clusters = individualClusters(bundle?.clusters ?? [], active)
+  // A manual split can leave a historical cluster with no current turns.
+  // Keep the history in storage, never offer that cluster as a review target.
+  const occupied = new Set(active.map((t) => t.speakerClusterId))
+  const clusters = individualClusters(bundle?.clusters ?? [], active).filter((c) =>
+    occupied.has(c.id)
+  )
   const indices = new Map(clusters.map((c, i) => [c.id, i]))
-  const participants = new Map(bundle?.participants?.map((p) => [p.id, p.displayLabel]))
+  const participants = new Map(bundle?.participants?.map((p) => [p.id, p]))
+  const identities: SpeakerDisplay['identities'] = new Map()
   const names = new Map<string, string>()
   const overrides = new Map<string, string>()
   for (const a of resolveCurrentAssignments(bundle?.assignments ?? [])) {
-    const name = participants.get(a.serviceParticipantId)
+    const participant = participants.get(a.serviceParticipantId)
+    const name = participant?.displayLabel
     if (!name) continue
     if (a.scope === 'TURN' && a.speakerTurnId) overrides.set(a.speakerTurnId, name)
-    if (a.scope === 'CLUSTER' && a.speakerClusterId) names.set(a.speakerClusterId, name)
+    if (a.scope === 'CLUSTER' && a.speakerClusterId) {
+      names.set(a.speakerClusterId, name)
+      identities.set(a.speakerClusterId, {
+        assignmentId: a.id,
+        personId: participant.personId ?? null
+      })
+    }
   }
-  renames?.forEach((name, id) => names.set(id, name))
+
+  // The editable service name stays raw. A stable voice number distinguishes
+  // otherwise identical actions and adjacent transcript attributions.
+  const labels = new Map<string, string>()
+  const counts = new Map<string, number>()
+  for (const cluster of clusters) {
+    const value = names.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
+    labels.set(cluster.id, value)
+    const key = value.trim().toLowerCase()
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  for (const cluster of clusters) {
+    const value = labels.get(cluster.id)!
+    if ((counts.get(value.trim().toLowerCase()) ?? 0) > 1 && names.has(cluster.id)) {
+      labels.set(cluster.id, value + ' · ' + formatSpeakerClusterLabel(cluster.label))
+    }
+  }
 
   const bySegment = new Map<string, DisplayTurn[]>()
   const turns = active.map((turn) => {
     const id = turn.speakerClusterId
     const index = id ? indices.get(id) : undefined
-    const name = overrides.get(turn.id) ?? (id ? names.get(id) : undefined)
+    const name = overrides.get(turn.id) ?? (id && names.has(id) ? labels.get(id) : undefined)
     const display = {
       turn,
       label: turn.overlap
@@ -108,7 +138,15 @@ export function buildSpeakerDisplay(
     }
     return display
   })
-  return { clusters, names, turns, bySegment, hasGroup: active.some((t) => t.overlap) }
+  return {
+    clusters,
+    names,
+    labels,
+    identities,
+    turns,
+    bySegment,
+    hasGroup: active.some((t) => t.overlap)
+  }
 }
 
 // A text segment has no word-level speaker alignment. Keep it intact and list

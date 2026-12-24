@@ -93,6 +93,7 @@ import type {
   SpeakerTurn
 } from '../speakerDiarization'
 import type {
+  ReviewClusterIdentityInput,
   EnrollmentPurpose,
   ParticipantKind,
   Person,
@@ -608,6 +609,7 @@ export interface VersaiGrantConsentInput {
 }
 
 export interface VersaiSpeakerIdentityApi {
+  reviewClusterIdentity(input: ReviewClusterIdentityInput): Promise<IpcResponse<SpeakerAssignment>>
   getReviewBundle: (serviceRunId: string) => Promise<IpcResponse<VersaiSpeakerReviewBundle | null>>
 
   /* -------- Person -------- */

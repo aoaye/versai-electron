@@ -462,58 +462,35 @@ export function ServiceReviewSpeakersPanel({
       {editable && actions ? (
         <>
           <PersonPickerDialog
+            mode="legacy"
             isOpen={personPickerOpen}
             persons={persons}
             busy={busy}
             onClose={() => setPersonPickerOpen(false)}
             onCreatePerson={actions.onCreatePerson}
-            onSelectPerson={async (personId) => {
-              // Turn selection uses turn-effective assignment (TURN override wins
-              // over CLUSTER). Cluster selection stays cluster-scoped.
+            onSelectPerson={async (person) => {
+              // TURN overrides take priority only when reviewing a turn.
+              const effective = selectedTurn
+                ? resolveTurnEffectiveAssignment(assignments, selectedTurn)
+                : selectedCluster && resolveClusterAssignment(assignments, selectedCluster.id)
+              const participant = effective && participantsById.get(effective.serviceParticipantId)
+              if (participant) return actions.onLinkParticipantToPerson(participant.id, person.id)
+              if (!selectedTurn && !selectedCluster) return false
+              const created = await actions.onCreateParticipant({
+                kind: 'PERSON_LINKED',
+                displayLabel: person.displayName,
+                personId: person.id
+              })
+              if (!created) return false
               if (selectedTurn) {
-                const effective = resolveTurnEffectiveAssignment(assignments, selectedTurn)
-                const participant = effective
-                  ? (participantsById.get(effective.serviceParticipantId) ?? null)
-                  : null
-                if (participant) {
-                  await actions.onLinkParticipantToPerson(participant.id, personId)
-                } else {
-                  const created = await actions.onCreateParticipant({
-                    kind: 'PERSON_LINKED',
-                    displayLabel: personsById.get(personId)?.displayName ?? 'Person',
-                    personId
-                  })
-                  if (created) {
-                    await actions.onAssignTurn({
-                      turnId: selectedTurn.id,
-                      participantId: created.id
-                    })
-                  }
-                }
-                return
+                return actions.onAssignTurn({ turnId: selectedTurn.id, participantId: created.id })
               }
-
-              const clusterId = selectedCluster?.id ?? null
-              if (!clusterId) return
-              const effective = resolveClusterAssignment(assignments, clusterId)
-              const participant = effective
-                ? (participantsById.get(effective.serviceParticipantId) ?? null)
-                : null
-              if (participant) {
-                await actions.onLinkParticipantToPerson(participant.id, personId)
-              } else {
-                const created = await actions.onCreateParticipant({
-                  kind: 'PERSON_LINKED',
-                  displayLabel: personsById.get(personId)?.displayName ?? 'Person',
-                  personId
-                })
-                if (created) {
-                  await actions.onAssignCluster({
-                    clusterId,
+              return selectedCluster
+                ? actions.onAssignCluster({
+                    clusterId: selectedCluster.id,
                     participantId: created.id
                   })
-                }
-              }
+                : false
             }}
           />
 

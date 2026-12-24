@@ -10,7 +10,7 @@ import {
   type SpeakerDisplay
 } from '../serviceReview/speakerDisplay'
 import type { VoiceSplitContext } from './VoiceSplitReview'
-import { SpeakersPopover } from './SpeakersPopover'
+import { SpeakersPopover, type SpeakersPopoverProps } from './SpeakersPopover'
 import { copyPlainText } from '../../studio'
 import { replaceWordInText } from '../../../../shared/serviceReview/wordCorrection'
 
@@ -31,7 +31,7 @@ export interface SyncedTranscriptPaneProps {
   onUpdateSegmentText: (segmentId: string, text: string) => Promise<boolean>
   onReplaceWordInService: (wrongWord: string, correctWord: string) => Promise<boolean>
   onRememberHotword: (wrongWord: string, correctWord: string) => Promise<void>
-  onRenameCluster: (clusterId: string, name: string) => Promise<void>
+  onReviewIdentity?: SpeakersPopoverProps['onReviewIdentity']
   onMergeClusters: (sourceClusterId: string, targetClusterId: string) => Promise<void>
   onSplitSpeakerFromTurn: (turnId: string) => Promise<void>
   /** Optional segment ID to scroll & pulse when jumping from Live Log / Markers. */
@@ -64,7 +64,7 @@ export function SyncedTranscriptPane({
   onUpdateSegmentText,
   onReplaceWordInService,
   onRememberHotword,
-  onRenameCluster,
+  onReviewIdentity,
   onMergeClusters,
   onSplitSpeakerFromTurn,
   jumpSegmentId,
@@ -210,7 +210,9 @@ export function SyncedTranscriptPane({
       clusters={voices}
       hasGroup={speakers.hasGroup}
       clusterDisplayNames={speakers.names}
-      onRenameCluster={onRenameCluster}
+      labels={speakers.labels}
+      identities={speakers.identities}
+      onReviewIdentity={onReviewIdentity}
       onMergeClusters={onMergeClusters}
     />
   )

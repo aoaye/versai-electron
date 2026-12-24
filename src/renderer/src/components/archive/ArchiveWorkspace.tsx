@@ -1,3 +1,4 @@
+import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdentity'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Funnel } from '@phosphor-icons/react'
@@ -134,7 +135,6 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     null
   )
 
-  const [clusterNames, setClusterNames] = useState<Map<string, string>>(new Map())
   const [serviceEvents, setServiceEvents] = useState<ServiceEvent[]>([])
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [prevRunId, setPrevRunId] = useState(selectedServiceRunId)
@@ -146,7 +146,6 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     setSummaryText('')
     setSummarySectionId(null)
     setServiceEvents([])
-    setClusterNames(new Map())
     setTranscribeProgress(null)
   }
 
@@ -254,8 +253,8 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   }, [selectedServiceRunId])
 
   const speakers = useMemo(
-    () => buildSpeakerDisplay(detailData?.speakerBundle, clusterNames),
-    [detailData?.speakerBundle, clusterNames]
+    () => buildSpeakerDisplay(detailData?.speakerBundle),
+    [detailData?.speakerBundle]
   )
 
   // Subscribe to offline transcription progress
@@ -590,48 +589,51 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [customHotwords, updateSettings]
   )
 
-  const handleRenameCluster = useCallback(
-    async (clusterId: string, name: string) => {
-      const api = window.api?.speakerIdentity
-      const diarizationRunId = detailData?.speakerBundle?.diarizationRun?.id
-      if (
-        !selectedServiceRunId ||
-        !diarizationRunId ||
-        !api?.createParticipant ||
-        !api?.appendAssignment
-      ) {
-        toast('Speaker naming unavailable', 'warning')
-        return
-      }
-      const pRes = await api.createParticipant({
+  const handleReviewIdentity = async (
+    clusterId: string,
+    change: ReviewClusterIdentityInput['change']
+  ): Promise<boolean> => {
+    if (
+      !speakerRun ||
+      !selectedServiceRunId ||
+      speakerRun.serviceRunId !== selectedServiceRunId ||
+      useArchiveStore.getState().selectedServiceRunId !== selectedServiceRunId
+    )
+      return false
+    const existing = speakers.identities.get(clusterId)
+    try {
+      const response = await window.api.speakerIdentity.reviewClusterIdentity({
+        clusterId,
+        change,
         serviceRunId: selectedServiceRunId,
-        kind: 'ANONYMOUS',
-        displayLabel: name
+        diarizationRunId: speakerRun.id,
+        expectedAssignmentId: existing?.assignmentId ?? null,
+        expectedPersonId: existing?.personId ?? null
       })
-      if (!pRes?.success || !pRes.data) {
-        toast('Could not save speaker name', 'warning')
-        return
+      if (!response?.success || !response.data) throw new Error()
+      if (useArchiveStore.getState().selectedServiceRunId === selectedServiceRunId) {
+        reloadDetail()
+        toast(
+          change.kind === 'name'
+            ? 'Service name saved.'
+            : change.kind === 'unlink'
+              ? 'Person unlinked. Service name retained.'
+              : 'Speaker linked to a person.',
+          'success'
+        )
       }
-      const assignRes = await api.appendAssignment({
-        serviceRunId: selectedServiceRunId,
-        diarizationRunId,
-        serviceParticipantId: pRes.data.id,
-        scope: 'CLUSTER',
-        speakerClusterId: clusterId
-      })
-      if (!assignRes?.success) {
-        toast('Could not assign speaker name', 'warning')
-        return
+      return true
+    } catch {
+      if (useArchiveStore.getState().selectedServiceRunId === selectedServiceRunId) {
+        toast(
+          'Could not update this speaker. Check the latest service details and try again.',
+          'warning'
+        )
+        reloadDetail()
       }
-      setClusterNames((prev) => {
-        const next = new Map(prev)
-        next.set(clusterId, name)
-        return next
-      })
-      toast(`Renamed speaker to ${name}`, 'success')
-    },
-    [selectedServiceRunId, detailData?.speakerBundle?.diarizationRun?.id, toast]
-  )
+      return false
+    }
+  }
 
   const handleMergeClusters = useCallback(
     async (sourceClusterId: string, targetClusterId: string) => {
@@ -1000,7 +1002,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   onUpdateSegmentText={handleUpdateSegmentText}
                   onReplaceWordInService={handleReplaceWordInService}
                   onRememberHotword={handleRememberHotword}
-                  onRenameCluster={handleRenameCluster}
+                  onReviewIdentity={
+                    speakerRun?.status === 'COMPLETE' &&
+                    speakerRun.versionStatus === 'CURRENT' &&
+                    speakerRun.serviceRunId === selectedServiceRunId &&
+                    !transcribingRunId &&
+                    !detectingRunId
+                      ? handleReviewIdentity
+                      : undefined
+                  }
                   onMergeClusters={handleMergeClusters}
                   onSplitSpeakerFromTurn={handleSplitSpeakerFromTurn}
                   jumpSegmentId={jumpSegmentId}

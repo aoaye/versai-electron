@@ -8,7 +8,7 @@
  * - action-less mode disables editing (Archive read-only path)
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import {
   buildSpeakerDisplay,
   segmentSpeakerLabel
@@ -212,6 +212,32 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
     expect(segmentSpeakerLabel(buildSpeakerDisplay(bundle), 'line')).toBeNull()
     bundle.clusters = [makeCluster('cl-1', 'cluster_worship_song')]
     expect(segmentSpeakerLabel(buildSpeakerDisplay(bundle), 'line')).toEqual('Worship / Song')
+  })
+
+  it('keeps different people sharing a service name visible on one transcript line', () => {
+    const display = buildSpeakerDisplay({
+      clusters: [makeCluster('cl-1', 'speaker_1'), makeCluster('cl-2', 'speaker_2')],
+      turns: [
+        makeTurn({ transcriptSegmentIds: ['line'] }),
+        makeTurn({
+          id: 'next',
+          speakerClusterId: 'cl-2',
+          transcriptSegmentIds: ['line'],
+          startServiceUs: 1000000,
+          endServiceUs: 2000000
+        })
+      ],
+      assignments: [
+        makeAssignment({}),
+        makeAssignment({ id: 'a2', speakerClusterId: 'cl-2', serviceParticipantId: 'part-2' })
+      ],
+      participants: [
+        makeParticipant({ displayLabel: 'Alex', personId: 'p1' }),
+        makeParticipant({ id: 'part-2', displayLabel: 'Alex', personId: 'p2' })
+      ]
+    })
+    expect(segmentSpeakerLabel(display, 'line')).toBe('Alex · Speaker 1 → Alex · Speaker 2')
+    expect(display.names.get('cl-1')).toBe('Alex')
   })
 
   it('prefers reviewed intervals without hiding the next speaker on that line', () => {
@@ -677,4 +703,42 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
       useSettingsStore.setState({ advancedMode: prevAdvancedMode })
     }
   })
+})
+
+it('keeps the legacy picker open when linking fails and retries the turn override', async () => {
+  const link = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  render(
+    <ServiceReviewSpeakersPanel
+      actions={{ ...NOOP_ACTIONS, onLinkParticipantToPerson: link }}
+      diarizationRun={makeRun()}
+      diarizationSummary={makeSummary()}
+      clusters={[makeCluster('cl-1', 'speaker_1')]}
+      turns={[makeTurn({})]}
+      participants={[makeParticipant({}), makeParticipant({ id: 'turn-part' })]}
+      assignments={[
+        makeAssignment({}),
+        makeAssignment({
+          id: 'override',
+          scope: 'TURN',
+          speakerClusterId: null,
+          speakerTurnId: 't-1',
+          serviceParticipantId: 'turn-part'
+        })
+      ]}
+      suggestions={[]}
+      persons={[makePerson({ role: 'host' })]}
+      playbackUri={null}
+      selection={{ kind: 'turn', id: 't-1' }}
+      busy={false}
+      error={null}
+      stalePreview={null}
+      canUndo={false}
+    />
+  )
+  fireEvent.click(screen.getByTestId('speaker-open-person-picker'))
+  fireEvent.click(screen.getByTestId('speaker-person-picker-select-per-1'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/try again/)
+  expect(link).toHaveBeenCalledWith('turn-part', 'per-1')
+  fireEvent.click(screen.getByTestId('speaker-person-picker-select-per-1'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })

@@ -35,9 +35,9 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
             join(userDataDir, 'models', 'speaker-detection'),
             { recursive: true }
           )
-        const app = await launchVersai({ userDataDir })
+        let app = await launchVersai({ userDataDir })
         try {
-          const page = await waitForMainWindow(app)
+          let page = await waitForMainWindow(app)
           await setMainWindowSize(page, app, { width: 1200, height: 768 })
           await dismissLaunchOverlay(page)
           expect(
@@ -244,6 +244,70 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               await page.keyboard.press('Escape')
             } else await expect(page.getByText('1 speaker detected')).toBeVisible()
             await page.screenshot({ path: test.info().outputPath(sample + '.png') })
+          }
+          if (isPanel || sample === 'solo') {
+            let open = page.getByTestId('speakers-popover-trigger')
+            await open.click()
+            let link = page.getByTestId('link-speaker-' + first)
+            await link.click()
+            const search = page.getByTestId('speaker-person-picker-search')
+            await expect(search).toBeFocused()
+            await search.press('Escape')
+            await expect(link).toBeFocused()
+            await link.press('Enter')
+            await page.getByTestId('speaker-person-picker-tab-create').click()
+            const name = page.getByTestId('speaker-person-picker-name')
+            await name.fill('Alex Morgan')
+            await name.press('Enter')
+            await expect(page.getByTestId('linked-person-' + first)).toBeVisible()
+            const people = await page.evaluate(() => window.api.speakerIdentity.listPersons())
+            expect(people.data).toHaveLength(1)
+            const alex = people.data![0]!
+            const duplicate = await page.evaluate(() =>
+              window.api.speakerIdentity.createPerson({ displayName: 'Alex Morgan', role: 'host' })
+            )
+            await link.click()
+            await search.fill('Alex')
+            await expect(page.getByTestId('speaker-person-picker-select-' + alex.id)).toBeDisabled()
+            await page.screenshot({
+              animations: 'disabled',
+              path: test.info().outputPath('people-' + sample + '.png')
+            })
+            await page.getByTestId('speaker-person-picker-select-' + duplicate.data!.id).click()
+            await expect(search).toBeHidden()
+            await page.keyboard.press('Escape')
+            await closeRehearsal(app)
+            app = await launchVersai({ userDataDir })
+            page = await waitForMainWindow(app)
+            await setMainWindowSize(page, app, { width: isPanel ? 1440 : 1200, height: 800 })
+            open = page.getByTestId('speakers-popover-trigger')
+            link = page.getByTestId('link-speaker-' + first)
+            await dismissLaunchOverlay(page)
+            const row = page
+              .getByTestId('archive-service-row')
+              .filter({ hasText: 'Speaker rehearsal' })
+            const tools = page.getByRole('button', { name: 'Service tools', exact: true })
+            await expect(open.or(row).or(tools).first()).toBeVisible({ timeout: 15000 })
+            if (!(await open.isVisible()) && !(await row.isVisible())) {
+              await page.getByRole('button', { name: 'Service tools', exact: true }).click()
+              await page.getByRole('menuitem', { name: 'Open Service Review', exact: true }).click()
+            }
+            if (!(await open.isVisible())) await row.click()
+            await open.click()
+            await link.click()
+            await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(
+              duplicate.data!.id
+            )
+            await page.getByTestId('speaker-person-picker-unlink').click()
+            await expect(link).toHaveText('Link person')
+            await expect(
+              page.getByTestId('speakers-popover').getByText('Alex Morgan', { exact: true }).first()
+            ).toBeVisible()
+            for (const personId of [alex.id, duplicate.data!.id]) {
+              expect(
+                await page.evaluate((id) => window.api.speakerIdentity.listConsents(id), personId)
+              ).toMatchObject({ success: true, data: [] })
+            }
           }
           expect(
             await readdir(join(userDataDir, 'diarization', 'centroids')).catch(() => [])

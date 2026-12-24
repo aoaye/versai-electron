@@ -33,7 +33,7 @@ jest.mock('../../src/main/store', () => ({
   updateAppSettings: jest.fn()
 }))
 
-const mockSender = { id: 1, mainFrame: {} }
+const mockSender = { id: 1, mainFrame: {}, isDestroyed: () => false }
 jest.mock('../../src/main/windowManager', () => ({
   getMainWindow: () => ({
     isDestroyed: () => false,
@@ -73,6 +73,38 @@ jest.mock('../../src/main/entitlements/entitlementService', () => {
 describe('IPC Handlers Registration', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+  })
+
+  it('restricts person lookup and cluster review to the operator frame and explicit changes', async () => {
+    registerIpcHandlers()
+    const event = { sender: mockSender, senderFrame: mockSender.mainFrame }
+    const input = {
+      serviceRunId: 'run',
+      diarizationRunId: 'analysis',
+      clusterId: 'one',
+      expectedAssignmentId: null,
+      expectedPersonId: null,
+      change: { kind: 'create', displayName: 'Alex' }
+    }
+    for (const action of ['listPersons', 'reviewClusterIdentity', 'grantConsent']) {
+      const handle = (ipcMain.handle as jest.Mock).mock.calls.find(
+        ([key]) => key === 'speakerIdentity:' + action
+      )![1]
+      expect(await handle({ ...event, senderFrame: {} }, input)).toMatchObject({
+        success: false,
+        error: { message: 'Unauthorized' }
+      })
+      if (action === 'reviewClusterIdentity') {
+        for (const change of [
+          { ...input.change, consent: true },
+          { kind: 'create', displayName: '  ' },
+          { kind: 'link', personId: '' },
+          { kind: 'unlink', personId: 'p' }
+        ]) {
+          expect(await handle(event, { ...input, change })).toMatchObject({ success: false })
+        }
+      }
+    }
   })
 
   it('rejects invalid live preferences and changes from other frames', async () => {

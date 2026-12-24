@@ -2,15 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { assertAnonymousClusterLabel } from '../../shared/speakerDiarization'
 import { getDb } from '../db'
-import {
-  archivedServices,
-  diarizationRuns,
-  serviceRuns,
-  speakerAssignments,
-  speakerClusters,
-  speakerSuggestions,
-  speakerTurns
-} from '../schema'
+import { requireSpeakerReviewContext } from './speakerReviewContext'
+import { speakerAssignments, speakerClusters, speakerSuggestions, speakerTurns } from '../schema'
 
 interface VoiceSplitTarget {
   serviceRunId: string
@@ -47,48 +40,8 @@ function readState(
   clusters: (typeof speakerClusters.$inferSelect)[]
   activeCount: number
 } {
-  const service = tx.select().from(serviceRuns).where(eq(serviceRuns.id, serviceRunId)).get()
-  const archive = tx
-    .select({
-      state: archivedServices.lifecycleState,
-      tombstone: archivedServices.tombstoneJson,
-      visibility: archivedServices.visibilityJson,
-      generation: archivedServices.deletionGeneration
-    })
-    .from(archivedServices)
-    .where(eq(archivedServices.serviceRunId, serviceRunId))
-    .get()
-  if (
-    service?.status !== 'ENDED' ||
-    !service.endedAt ||
-    (archive &&
-      (archive.tombstone !== null ||
-        (JSON.parse(archive.visibility) as { mayListLocally?: unknown } | null)?.mayListLocally !==
-          true ||
-        !['DRAFT', 'FINALIZED', 'REOPENED'].includes(archive.state)))
-  ) {
-    throw new Error('Select an available, ended service to split a voice.')
-  }
-  const current = tx
-    .select()
-    .from(diarizationRuns)
-    .where(
-      and(
-        eq(diarizationRuns.serviceRunId, serviceRunId),
-        eq(diarizationRuns.versionStatus, 'CURRENT')
-      )
-    )
-    .all()
-  const run = current[0]
-  if (
-    current.length !== 1 ||
-    !run ||
-    run.id !== diarizationRunId ||
-    run.status !== 'COMPLETE' ||
-    !run.endedAt ||
-    run.profileId !== 'real_model_shipped' ||
-    !run.recordingId.trim()
-  ) {
+  const { service, archive, run } = requireSpeakerReviewContext(tx, serviceRunId, diarizationRunId)
+  if (run.profileId !== 'real_model_shipped') {
     throw new Error('Refresh the service and select the current completed speaker analysis.')
   }
   const clusters = tx

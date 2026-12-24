@@ -11,11 +11,14 @@
  */
 
 import { mappingsForRecording } from '../../../shared/serviceClockMapping'
+import { isOperatorFrame } from '../../productionSessions'
+import { personDisplayNameSchema } from '../../../shared/speakerIdentity'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
 import {
+  reviewClusterIdentity,
   acceptSuggestion,
   appendAssignment,
   correctAssignment,
@@ -47,10 +50,29 @@ import type { VersaiSpeakerReviewBundle } from '../../../shared/ipc/versaiApi'
 
 const REVIEW_BUNDLE_PERSON_LIMIT = 500
 
-function isOperatorSender(event: { sender: { id: number } }): boolean {
-  const main = getMainWindow()
-  return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
+function isOperatorSender(event: IpcMainInvokeEvent): boolean {
+  return isOperatorFrame(event, getMainWindow())
 }
+
+const id = z.string().min(1).max(128)
+const label = z.string().trim().pipe(personDisplayNameSchema)
+const reviewClusterSchema = z.tuple([
+  z
+    .object({
+      serviceRunId: id,
+      diarizationRunId: id,
+      clusterId: id,
+      expectedAssignmentId: id.nullable(),
+      expectedPersonId: id.nullable(),
+      change: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('name'), displayLabel: label }).strict(),
+        z.object({ kind: z.literal('link'), personId: id }).strict(),
+        z.object({ kind: z.literal('create'), displayName: label }).strict(),
+        z.object({ kind: z.literal('unlink') }).strict()
+      ])
+    })
+    .strict()
+])
 
 function unauthorized(): { success: false; error: { message: string } } {
   return { success: false, error: { message: 'Unauthorized' } }
@@ -225,6 +247,10 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
 // -------------------- Registration --------------------
 
 export function registerSpeakerIdentityHandlers(): void {
+  ipcMain.handle('speakerIdentity:reviewClusterIdentity', (event, ...raw) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(reviewClusterIdentity, reviewClusterSchema)(event, ...raw)
+  })
   ipcMain.handle(
     'speakerIdentity:getReviewBundle',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
@@ -533,6 +559,7 @@ export function registerSpeakerIdentityHandlers(): void {
 
 /** Reviewer identity IPC channel manifest (VRS-278). */
 export const SPEAKER_IDENTITY_IPC_CHANNELS = [
+  'speakerIdentity:reviewClusterIdentity',
   'speakerIdentity:getReviewBundle',
   'speakerIdentity:listPersons',
   'speakerIdentity:createPerson',
