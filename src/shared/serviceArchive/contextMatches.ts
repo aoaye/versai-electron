@@ -4,6 +4,7 @@ export interface ArchiveContextMatch {
   kind: 'series' | 'speaker' | 'scripture' | 'theme' | 'song'
   label: string
   startServiceUs: number | null
+  laterServiceUs?: number[]
 }
 
 export interface ArchiveContextFilters {

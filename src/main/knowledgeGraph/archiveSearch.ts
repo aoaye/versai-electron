@@ -83,14 +83,17 @@ export function findContextMatches(
   const rows = db
     .prepare(
       `WITH terms AS (${arms.join(' UNION ALL ')}),
- matched AS MATERIALIZED (
+ distinct_terms AS (SELECT DISTINCT node_id,ord FROM terms), matched AS MATERIALIZED (
  SELECT n.id,CASE WHEN n.kind IN ('verse','chapter','book') THEN 'scripture' ELSE n.kind END AS kind,
- n.label,t.ord
- FROM terms t JOIN kg_nodes n ON n.id=t.node_id
+ n.label,t.ord,count(*) OVER(PARTITION BY n.id) AS coverage
+ FROM distinct_terms t JOIN kg_nodes n ON n.id=t.node_id
  JOIN kg_local_scope l USING(workspace_id,campus_id,room_id)
+ ), targets AS MATERIALIZED (
+ SELECT DISTINCT e.to_id,e.projection_id AS pid
+ FROM (SELECT DISTINCT id FROM matched) m
+ CROSS JOIN kg_edges e INDEXED BY kg_evidence_times ON e.to_id=m.id AND e.relation='evidence'
  ), evidence AS MATERIALIZED (
- SELECT e.projection_id AS pid,m.label,m.kind,m.ord,e.start_service_us AS us
- FROM matched m JOIN kg_edges e ON e.to_id=m.id AND e.relation='evidence'
+ SELECT t.pid,m.* FROM targets t JOIN matched m ON m.id=t.to_id
  ), complete AS (
  SELECT pid FROM evidence GROUP BY pid HAVING count(DISTINCT ord)=?
  ), services AS (
@@ -101,14 +104,24 @@ export function findContextMatches(
  AND (? IS NULL OR trim(s.series)=?) AND (? IS NULL OR trim(s.service_type)=?)
  AND (? IS NULL OR date(s.started_at,'unixepoch')>=?)
  ORDER BY s.started_at DESC,p.run_id LIMIT 100
- ), ranked AS (
- SELECT s.run_id AS serviceRunId,e.label,e.kind,e.us AS startServiceUs,s.started_at,
- row_number() OVER(PARTITION BY s.id,e.kind,e.ord ORDER BY e.us IS NULL,
- CASE WHEN e.us >= coalesce(s.trim_start_ms,0)*1000 AND (s.trim_end_ms IS NULL OR e.us<s.trim_end_ms*1000) THEN 0 ELSE 1 END,
- e.us,e.label) AS pos
+ ), timed AS MATERIALIZED (
+ SELECT s.run_id,s.started_at,s.trim_start_ms,s.trim_end_ms,e.*,
+ coalesce((SELECT min(start_service_us) FROM kg_edges WHERE relation='evidence' AND to_id=e.id AND projection_id=e.pid
+ AND start_service_us>=coalesce(s.trim_start_ms,0)*1000 AND start_service_us<coalesce(s.trim_end_ms*1000,9223372036854775807)),
+ (SELECT min(start_service_us) FROM kg_edges WHERE relation='evidence' AND to_id=e.id AND projection_id=e.pid)) AS us
  FROM services s JOIN evidence e ON s.id=e.pid
+ ), ranked AS (
+ SELECT *,row_number() OVER(PARTITION BY pid,kind,ord ORDER BY coverage DESC,us IS NULL,
+ CASE WHEN us >= coalesce(trim_start_ms,0)*1000 AND (trim_end_ms IS NULL OR us<trim_end_ms*1000) THEN 0 ELSE 1 END,
+ us,label,id) AS pos FROM timed
+ ), winners AS (
+ SELECT DISTINCT pid,id,run_id AS serviceRunId,label,kind,us AS startServiceUs,started_at
+ FROM ranked WHERE pos=1
  )
- SELECT DISTINCT serviceRunId,label,kind,startServiceUs FROM ranked WHERE pos=1
+ SELECT serviceRunId,label,kind,startServiceUs,
+ (SELECT json_group_array(DISTINCT start_service_us ORDER BY start_service_us)
+ FROM kg_edges WHERE relation='evidence' AND to_id=w.id AND projection_id=w.pid
+ AND start_service_us>w.startServiceUs) AS later FROM winners w
  ORDER BY started_at DESC,serviceRunId,startServiceUs,label`
     )
     .all(
@@ -122,11 +135,15 @@ export function findContextMatches(
     )
   // A range projected from one displayed item has one playback target.
   const seen = new Set<string>()
-  return (rows as ArchiveContextMatch[]).filter((row) => {
-    if (row.kind !== 'scripture' || row.startServiceUs == null) return true
-    const key = JSON.stringify([row.serviceRunId, row.startServiceUs])
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  return (rows as (ArchiveContextMatch & { later: string })[])
+    .map(({ later, ...row }) =>
+      later === '[]' ? row : { ...row, laterServiceUs: JSON.parse(later) as number[] }
+    )
+    .filter((row) => {
+      if (row.kind !== 'scripture' || row.startServiceUs == null) return true
+      const key = JSON.stringify([row.serviceRunId, row.startServiceUs, row.laterServiceUs])
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
 }

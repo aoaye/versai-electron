@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ArchiveContextMatch } from '../../../../shared/serviceArchive/contextMatches'
 import type { ReviewClock } from '../../../../shared/serviceReview/dualClock'
+import { formatElapsedMs } from '../../../../shared/timeFormat'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { useToast } from '../ui'
 
@@ -64,16 +65,23 @@ export function useArchiveMatchJump({
       )
         return
       pendingMatch.current = null
-      const seconds = reviewClock.toSeconds(startServiceUs)
-      if (
-        !Number.isFinite(audio.duration) ||
-        seconds >= audio.duration ||
-        startServiceUs < reviewClock.toServiceUs(0)
-      ) {
+      const origin = reviewClock.toServiceUs(0)
+      const target = [startServiceUs, ...(match.laterServiceUs ?? [])].find(
+        (us) =>
+          us >= origin &&
+          reviewClock.resolve(us).inWindow &&
+          reviewClock.toSeconds(us) < audio.duration
+      )
+      if (!Number.isFinite(audio.duration) || target == null) {
         toast('This match is outside the recording.', 'warning')
         return
       }
-      seekToServiceUs(startServiceUs)
+      if (target !== startServiceUs)
+        toast(
+          `Recording started later. Jumped to the repeat at ${formatElapsedMs(target / 1000)}.`,
+          'info'
+        )
+      seekToServiceUs(target)
     }
     if (Number.isFinite(audio.duration) || audio.readyState > 0) {
       jump()

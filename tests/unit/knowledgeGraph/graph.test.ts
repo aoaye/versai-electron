@@ -228,3 +228,41 @@ test('prefers playable repeats as trim changes without rebuilding', () => {
   expect(search('Romans')[0]?.startServiceUs).toBe(12345000)
   expect(projectNext(db)).toBe(false)
 })
+
+test('prefers a single full name and retrieves repeats across 25,000 turns', () => {
+  const db = getSqlite()
+  db.transaction(() => {
+    for (let i = 0; i < 250; i++) seed('run' + i)
+    while (projectNext(db)) {
+      /* drain */
+    }
+    db.exec(`WITH names(id,label) AS (VALUES ('a','John Doe'),('b','Eve Smith'),('c','John Smith'))
+    INSERT INTO kg_nodes SELECT id,workspace_id,campus_id,room_id,'speaker',id,label FROM names CROSS JOIN kg_local_scope;
+    INSERT INTO kg_tokens VALUES ('john','a'),('doe','a'),('eve','b'),('smith','b'),('john','c'),('smith','c');
+    WITH RECURSIVE turns(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM turns WHERE n<100)
+    INSERT INTO kg_edges SELECT p.id||n,p.workspace_id,p.campus_id,p.room_id,p.id,r.id,
+      CASE n WHEN 1 THEN 'a' WHEN 2 THEN 'b' ELSE 'c' END,'evidence',p.id||n,n*10000000
+      FROM kg_projection p JOIN kg_nodes r ON r.kind='service' AND r.entity_key=p.run_id CROSS JOIN turns`)
+  })()
+  const durations = Array.from({ length: 31 }, () => {
+    const start = performance.now()
+    const hits = search('John Smith')
+    const elapsed = performance.now() - start
+    expect(hits).toHaveLength(100)
+    expect(hits[0]).toMatchObject({ label: 'John Smith', startServiceUs: 30000000 })
+    expect(hits[0]?.laterServiceUs).toHaveLength(97)
+    return elapsed
+  }).sort((a, b) => a - b)
+  process.stderr.write('Linked speaker median ms ' + durations[15] + '\n')
+  expect(durations[15]).toBeLessThan(15)
+})
+
+test.each(['Faith101', 'U2', 'Psalm23'])('finds alphanumeric song %s', (title) => {
+  const db = getSqlite()
+  seed('song')
+  db.prepare(
+    "UPDATE service_events SET payload_json=json_set(payload_json,'$.itemType','song','$.title',?)"
+  ).run(title)
+  projectNext(db)
+  expect(search(title).map((row) => row.label)).toEqual([title])
+})

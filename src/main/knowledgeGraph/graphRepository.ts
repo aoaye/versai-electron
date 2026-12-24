@@ -19,6 +19,7 @@ export function tokens(text: string): string[] {
       text
         .normalize('NFKD')
         .replace(/\p{M}/gu, '')
+        .replace(/(\p{L})(?=\d)/gu, '$1 ')
         .toLowerCase()
         .match(/[\p{L}\p{N}]+/gu) ?? []
     )

@@ -29,6 +29,8 @@ CREATE INDEX kg_edges_to_id ON kg_edges(to_id,workspace_id,campus_id,room_id);
 --> statement-breakpoint
 CREATE INDEX kg_edges_projection_id ON kg_edges(projection_id,workspace_id,campus_id,room_id);
 --> statement-breakpoint
+CREATE INDEX kg_evidence_times ON kg_edges(to_id,projection_id,start_service_us) WHERE relation='evidence';
+--> statement-breakpoint
 CREATE TABLE kg_sync_outbox (
  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, campus_id TEXT NOT NULL, room_id TEXT NOT NULL, projection_id TEXT NOT NULL UNIQUE,
  FOREIGN KEY (workspace_id,campus_id,room_id,projection_id) REFERENCES kg_projection(workspace_id,campus_id,room_id,id) ON DELETE CASCADE

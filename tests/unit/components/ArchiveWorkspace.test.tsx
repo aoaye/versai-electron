@@ -1103,6 +1103,35 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     }
   )
 
+  it('jumps to a repeat when the recording started after the first match', async () => {
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: async (id: string) => ({
+        success: true,
+        data: { playbackUri: id + '.mp3', recordingOriginUs: 14_000_000, clusters: [], turns: [] }
+      })
+    })
+    searchEvidence(
+      jest.fn().mockResolvedValue({
+        success: true,
+        data: [
+          { ...evidence, startServiceUs: 12_345_000, laterServiceUs: [13_000_000, 15_000_000] }
+        ]
+      })
+    )
+    fireEvent.click(await screen.findByTestId('archive-context-jump'))
+    await waitFor(() =>
+      expect(screen.getByTestId('service-audio-player').querySelector('audio')).toHaveAttribute(
+        'src',
+        'run-2.mp3'
+      )
+    )
+    const audio = screen.getByTestId('service-audio-player').querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { value: 80 })
+    fireEvent.loadedMetadata(audio)
+    expect(audio.currentTime).toBe(1)
+    expect(await screen.findByText(/Jumped to the repeat/)).toBeVisible()
+  })
+
   it('reports missing and trimmed evidence without seeking to the nearest boundary', async () => {
     const contextMatches = jest.fn().mockResolvedValue({
       success: true,

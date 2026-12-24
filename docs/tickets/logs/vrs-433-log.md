@@ -27,3 +27,7 @@ third433sec and third433ux found compound reference parsing differences and a mi
 ## Implementation review 4 — CHANGES_REQUIRED
 
 fourth433sec passed all seven dimensions. fourth433ux found that repeated evidence outside trim could obscure an in-range match and compact or ordinal references could be missed. Resolve with the shared splitBookAndNumbers normalizer and prefer the earliest in-range evidence, preserving all timed speaker links so trim remains editable without rebuilding. The existing per-run turn bound applies. All 13 graph tests passed including re-trim and compact/ordinal round trips. Previous revision passed 4242 Jest tests with one integration skip, 274 focused tests, typecheck, lint, build and nine desktop workflows.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+fifth433sec and fifth433ux found a 92 ms repeated-turn query, fragmented full names, mixed alphanumeric titles and inaccessible repeats after a late recording start. Use the covering evidence index to reduce targets before ranking by distinct term coverage. Read later times only for winning entities. The review clock skips unavailable repeats and explains a later jump. Normalize letter-digit boundaries at ingestion too. 59 focused tests passed. A 31-query median on 250 services with 100 synthetic speaking turns each and three overlapping names measured 5.45 ms locally including 100 results and their repeats. Prior revision passed 4243 Jest tests with one skip, 275 focused, build, typecheck, lint and nine X11 workflows.
