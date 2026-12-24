@@ -269,6 +269,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
             app.waitForEvent('close', { timeout: 15000 }),
             app.evaluate(({ app }) => app.quit())
           ])
+          expect(app.process().exitCode).toBe(0)
         })
       } catch (error) {
         if (app.process().exitCode === null) await closeRehearsal(app).catch(() => {})

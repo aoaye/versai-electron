@@ -255,6 +255,7 @@ test('starts and stops the shared input from Transcript without opening Settings
         .click({ timeout: 5000 })
       await row.getByRole('button', { name: `Unpin John 3:${n}`, exact: true }).click()
       await row.getByTestId(`suggestion-dismiss-JHN.3.${n}`).click()
+      await expect(row).toHaveCount(0)
     }
     await suggest(16)
     const active = suggestionCard(16)
