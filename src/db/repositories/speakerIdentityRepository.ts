@@ -584,7 +584,8 @@ export async function createServiceParticipant(
 
 function createServiceParticipantSync(
   db: IdentityDb,
-  input: UpsertParticipantInput
+  input: UpsertParticipantInput,
+  reviewOnly = false
 ): ServiceParticipant {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   assertParticipantDisplayLabel(input.displayLabel)
@@ -601,6 +602,7 @@ function createServiceParticipantSync(
       id,
       serviceRunId: input.serviceRunId,
       kind: input.kind,
+      reviewOnly,
       personId: input.personId ?? null,
       displayLabel: input.displayLabel,
       createdAt: now,
@@ -936,11 +938,15 @@ export async function reviewClusterIdentity(
       ) {
         return current
       }
-      const next = createServiceParticipantSync(tx, {
-        serviceRunId,
-        kind: 'ANONYMOUS',
-        displayLabel
-      })
+      const next = createServiceParticipantSync(
+        tx,
+        {
+          serviceRunId,
+          kind: 'ANONYMOUS',
+          displayLabel
+        },
+        true
+      )
       if (person) linkParticipantToPersonSync(tx, next.id, person.id)
       return current
         ? correctAssignmentSync(tx, {

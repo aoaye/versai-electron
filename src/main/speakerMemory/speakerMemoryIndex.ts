@@ -84,7 +84,7 @@ export function buildSpeakerMemoryIndex(
 
   const activePersons = new Map<string, string>()
   for (const p of db.select().from(persons).all()) {
-    if (p.status !== 'TOMBSTONED') {
+    if (p.status === 'ACTIVE') {
       activePersons.set(p.id, p.displayName)
     }
   }
@@ -141,7 +141,9 @@ export function buildSpeakerMemoryIndex(
     for (const a of allAssignments) {
       if (supersededIds.has(a.id) || a.scope !== 'CLUSTER' || !a.speakerClusterId) continue
       const part = participantById.get(a.serviceParticipantId)
-      if (!part?.personId) continue
+      // Service Review links are display metadata, even on pre-425 recordings
+      // with old centroid files. Never turn a directory choice into recognition.
+      if (!part?.personId || part.reviewOnly) continue
       const displayName = activePersons.get(part.personId)
       if (!displayName) continue
       personByClusterId.set(a.speakerClusterId, { personId: part.personId, displayName })

@@ -1561,6 +1561,8 @@ export const serviceParticipants = sqliteTable(
      * `unknown | speaker_* | cluster_*` so anonymous participants can never
      * masquerade as VRS-276 diarization clusters.
      */
+    /** Archive links are editorial metadata only. Never attribute legacy audio to them. */
+    reviewOnly: integer('review_only', { mode: 'boolean' }).notNull().default(false),
     displayLabel: text('display_label').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()

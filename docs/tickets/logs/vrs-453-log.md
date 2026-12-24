@@ -7,3 +7,7 @@ design453 traced App → ArchiveWorkspace → SyncedTranscriptPane → SpeakersP
 ## Implementation review 1 — CHANGES_REQUIRED
 
 At de4f44d3 both independent reviewers identified duplicate service names could make merge targets indistinguishable and collapse adjacent transcript voices. Render the stable voice number alongside colliding names, including picker context, action labels, timeline and transcript. Keep raw names for editing. Added mounted merge and adjacent transcript tests. Typecheck, lint, build and 426 focused tests passed. The two desktop identity cases timed out looking for Service tools after renderer reload. Verify persistence by relaunching the desktop with the same profile.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+At 742e0573 the desktop relaunch passed for both panel and solo. All six Electron scenarios, typecheck, lint, build and 428 focused tests passed. The security reviewer found old centroid files could be joined to the new links on a recognition index rebuild. Added a private review-only marker for archive participants, excluded these identities from named voice matching and verified a rebuild with two matching legacy files stays anonymous. Added explicit reopen guidance for stale submissions. Superseded the in-progress full suite with the revised gates.

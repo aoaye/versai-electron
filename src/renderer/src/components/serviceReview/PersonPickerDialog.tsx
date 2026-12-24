@@ -135,7 +135,9 @@ function PickerSession(props: PersonPickerDialogProps): React.ReactElement {
       setQuery(created.id)
       setError('Person created. Select them to retry linking.')
     } else {
-      setError('Could not save this change. Check the speaker and try again.')
+      setError(
+        'Could not save this change. Reopen the picker to refresh the speaker and try again.'
+      )
     }
   }
 
