@@ -39,3 +39,7 @@ At 9b4bcbb5, review455h and safety455h independently reproduced a missing initia
 ## Implementation review 9 — CHANGES_REQUIRED
 
 At e71c7485 review455i and safety455i reproduced an older tagged Agenda selection with the right endpoints but a missing middle verse. Compare every normalized segment for parseable slides. Continuous cross-chapter labels can only verify the endpoints and chapter sequence. review455i also identified a synchronous selection using the pre-insert React snapshot for ordinary Add. Read the committed draft and extend the ASV desktop path. Typecheck, lint, build, 446 focused Jest and eight X11 workflows passed. Superseded queued full suite before launch.
+
+## Implementation review 10 — CHANGES_REQUIRED
+
+At 3cc6231d safety455j reproduced reversed saved ranges opening the wrong chapter and review455j found a disjoint speaker-memory hint expanding into an unintended continuous passage. Typecheck, lint, build, 448 focused tests and eight X11 workflows passed. Full Jest pending at verdict. Return normalized tagged ranges, prefer encoded slide translation, reject unsupported memory lists at indexing and injection, and derive actionable memory labels from hydrated coordinates. The memory index only suggests verifiable contiguous same-chapter spans. Ordinary suggestion and Agenda spans still support chapter boundaries.

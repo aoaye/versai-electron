@@ -91,6 +91,23 @@ describe('AI-20 Memory Suggestion card & direct-reference supersession', () => {
     })
   })
 
+  it('keeps a legacy disjoint memory hint out of Add, Live and Recent', async () => {
+    expect(
+      await useLiveSuggestionStore.getState().injectMemorySuggestion({
+        canonicalVerseId: 'JHN.3.16',
+        spanEndVerseId: 'JHN.3.18',
+        referenceLabel: 'John 3:16,18',
+        speakerLabel: 'Reader',
+        phaseLabel: 'prayer',
+        priorServiceCount: 3,
+        similarity: 0.9
+      })
+    ).toBe(false)
+    expect(useLiveSuggestionStore.getState().cards).toEqual([])
+    expect(useLiveSuggestionStore.getState().recentCards).toEqual([])
+    expect(window.api.bible.hydrateCanonicalRefs).not.toHaveBeenCalled()
+  })
+
   it('surfaces a badged Memory Suggestion card and immediately supersedes it on direct spoken reference', async () => {
     const ok = await useLiveSuggestionStore.getState().injectMemorySuggestion({
       canonicalVerseId: '1TI:2:1',

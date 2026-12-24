@@ -39,7 +39,7 @@ export function agendaScriptureSelection(
     const saved = { ...stored, translationId: stored.translationId || primary || '' }
     // Older suggestion inserts sometimes copied the open viewer instead of the card.
     if (!slides[0]?.scripture?.suggestionId) return saved
-    const recovered = selectionFromSlides(slides, books, primary)
+    const recovered = selectionFromSlides(slides, books, saved.translationId)
     if (!recovered?.segments.length) return saved
     const cross = slides[0].scripture.primary?.reference?.match(/:(\d+)\s*[-–—]\s*(\d+):(\d+)$/)
     const ranges = normalizeSegments(stored.segments)
@@ -71,7 +71,7 @@ export function agendaScriptureSelection(
       })
     )
       return recovered
-    return saved
+    return { ...saved, translationId: recovered.translationId, segments: ranges }
   }
   return selectionFromSlides(slides, books, primary)
 }

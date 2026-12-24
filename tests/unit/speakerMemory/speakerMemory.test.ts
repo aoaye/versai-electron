@@ -240,6 +240,22 @@ describe('AI-20 speaker & service-phase scripture memory', () => {
     }
   })
 
+  it('excludes disjoint scripture lists from single-span memory suggestions', async () => {
+    const person = await createPerson({ displayName: 'Reader' })
+    for (const title of ['Week 1', 'Week 2']) {
+      await seedEndedServiceWithScripture({
+        title,
+        centroidsDir,
+        personId: person.id,
+        phase: 'prayer',
+        scriptureLabel: 'John 3:16,18',
+        canonicalIds: ['JHN.3.16', 'JHN.3.18']
+      })
+    }
+    const index = buildSpeakerMemoryIndex({ centroidsDir })
+    expect(index.profiles.get('person:' + person.id)?.scriptures ?? []).toHaveLength(0)
+  })
+
   it('matches live 3s VAD speech via SpeakerEmbeddingManager, skips active songs, and uses enableExternalBuffer=false', async () => {
     const computeFlags: Array<boolean | undefined> = []
     let songActive = false

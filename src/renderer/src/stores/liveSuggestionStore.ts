@@ -27,7 +27,7 @@ import {
 } from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide, ScriptureSelection } from '../../../shared/types'
-import { normalizeSegments } from '../../../shared/scriptureReference'
+import { normalizeSegments, parseReference } from '../../../shared/scriptureReference'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptureSlides'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
@@ -914,6 +914,23 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   injectMemorySuggestion: async (event) => {
     const state = get()
     if (!state.enabled) return false
+    // Older speaker profiles used colons instead of canonical dot separators.
+    event = {
+      ...event,
+      canonicalVerseId: event.canonicalVerseId.replaceAll(':', '.'),
+      spanEndVerseId: event.spanEndVerseId.replaceAll(':', '.')
+    }
+    const start = parseCanonicalVerseId(event.canonicalVerseId)
+    const end = parseCanonicalVerseId(event.spanEndVerseId)
+    if (!start || !end || start.bookId !== end.bookId) return false
+    // Older indexes can collapse a list into a continuous range. Never expose
+    // such a card to Add, promotion or Recent.
+    const segments = parseReference(event.referenceLabel.replace(/[–—]/g, '-'), (bookName) => ({
+      bookName,
+      bookNumber: 1,
+      bookId: start.bookId
+    }))
+    if (segments && segments.length > 1) return false
     // Do not displace an active direct spoken scripture suggestion.
     if (state.cards.some((c) => !c.memoryHint)) return false
 
@@ -942,8 +959,6 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
 
     if (!hydrated) {
-      const parts = event.canonicalVerseId.split(':')
-      const endParts = event.spanEndVerseId.split(':')
       const bookName = event.referenceLabel.replace(/\s+\d+.*$/, '') || 'Scripture'
       hydrated = {
         canonicalVerseId: event.canonicalVerseId,
@@ -952,9 +967,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         bookNumber: 0,
         bookName,
         bookAbbreviation: bookName.slice(0, 4),
-        chapter: Number.parseInt(parts[1] ?? '1', 10) || 1,
-        verseStart: Number.parseInt(parts[2] ?? '1', 10) || 1,
-        verseEnd: Number.parseInt(endParts[2] ?? parts[2] ?? '1', 10) || 1,
+        chapter: start.chapter,
+        verseStart: start.verse,
+        endChapter: end.chapter,
+        verseEnd: end.verse,
         text: snippet,
         score: 0.75,
         sources: ['semantic']
@@ -968,7 +984,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       origin: 'memory-hint',
       canonicalVerseId: event.canonicalVerseId,
       spanEndVerseId: event.spanEndVerseId,
-      referenceLabel: event.referenceLabel,
+      referenceLabel: hydrated.bookNumber ? formatRefLabel(hydrated) : event.referenceLabel,
       snippet,
       score: 0.75,
       visible: true,

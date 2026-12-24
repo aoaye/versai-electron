@@ -108,3 +108,30 @@ it('preserves verified stored chapter lengths on continuous tagged slides', () =
     scriptureSelection
   )
 })
+
+it('opens the first verse even if stored tagged segments arrived in reverse order', () => {
+  const tagged = slide('John 3:36–4:1')
+  tagged.scripture!.suggestionId = 'JHN.3.36'
+  const segments = [
+    { bookName: 'John', bookNumber: 43, chapter: 3, start: 36, end: 36 },
+    { bookName: 'John', bookNumber: 43, chapter: 4, start: 1, end: 1 }
+  ]
+  const scriptureSelection = { translationId: 'WEB', segments: [...segments].reverse() }
+  expect(
+    agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')?.segments
+  ).toEqual(segments)
+})
+
+it('uses the tagged slide translation when stale viewer coordinates happen to match', () => {
+  const tagged = slide('John 3:16')
+  tagged.contentKind = 'scripture'
+  tagged.id = 'scripture-ASV-43-3-16'
+  tagged.scripture!.suggestionId = 'JHN.3.16'
+  const scriptureSelection = {
+    translationId: 'WEB',
+    segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
+  }
+  expect(
+    agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')?.translationId
+  ).toBe('ASV')
+})
