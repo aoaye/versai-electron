@@ -48,3 +48,9 @@ it('keeps unsmoothed labels at boundaries, in gaps, and on legacy overlapping tu
   expect([0, 1, 12, 12.499, 12.5, 23, 300].map(read)).toEqual(['', 'A', 'B', 'B', 'A', '', ''])
   expect(speakerLookup([left, span('B', 11, 15)])(11.9)).toBe('A')
 })
+
+it('groups repeated interruptions using original flanks without cascading', () => {
+  expect(speakerColourRuns([...panel, span('B', 23, 23.5), span('A', 23.5, 35)], 300, 450)).toEqual(
+    [span('A', 1, 35)]
+  )
+})

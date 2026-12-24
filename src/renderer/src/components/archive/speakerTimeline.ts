@@ -35,6 +35,7 @@ export function speakerColourRuns(
   }
   if (!(width > 0 && Number.isFinite(width))) return runs
   const result: TimelineSpeakerSegment[] = []
+  const hidden = new Set<number>()
   let coveredUntil = 0
   for (let i = 0; i < runs.length; i++) {
     const left = runs[i]!
@@ -58,13 +59,16 @@ export function speakerColourRuns(
       mid.endSeconds - mid.startSeconds <= 1 &&
       ((mid.endSeconds - mid.startSeconds) * width) / duration < 2
     ) {
-      result.push({ ...left, endSeconds: right.endSeconds })
-      coveredUntil = right.endSeconds
-      i += 2
-    } else {
-      result.push(left)
-      coveredUntil = Math.max(coveredUntil, left.endSeconds)
+      hidden.add(i + 1)
     }
+    coveredUntil = Math.max(coveredUntil, left.endSeconds)
+  }
+  for (const [index, run] of runs.entries()) {
+    if (hidden.has(index)) continue
+    if (hidden.has(index - 1)) {
+      const previous = result[result.length - 1]!
+      result[result.length - 1] = { ...previous, endSeconds: run.endSeconds }
+    } else result.push(run)
   }
   return result
 }

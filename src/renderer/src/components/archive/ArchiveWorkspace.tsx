@@ -387,6 +387,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       const automaticVoiceId =
         voice &&
         !named &&
+        turn.notes == null &&
         !turn.overlap &&
         turn.source === 'auto' &&
         new Date(voice.createdAt).getTime() === new Date(turn.createdAt).getTime()

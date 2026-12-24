@@ -258,6 +258,32 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByText(/FACTUAL/i)).not.toBeInTheDocument()
   })
 
+  it.each([null, 'Speaker reassigned during review'])(
+    'protects reviewed interruptions on the mounted recording timeline (%s)',
+    async (notes) => {
+      const createdAt = new Date(5000)
+      const { bundle } = renderRecording()
+      Object.assign(bundle, {
+        clusters: ['1', '2'].map((id) => ({ id, label: 'speaker_' + id, createdAt })),
+        turns: [0, 1, 2].map((i) => ({
+          id: String(i),
+          startServiceUs: [0, 10000000, 10500000][i],
+          endServiceUs: [10000000, 10500000, 20000000][i],
+          source: 'auto',
+          speakerClusterId: i === 1 ? '2' : '1',
+          notes: i === 1 ? notes : null,
+          createdAt,
+          transcriptSegmentIds: []
+        }))
+      })
+      const audio = (await screen.findByTestId('service-audio-player')).querySelector('audio')!
+      Object.defineProperty(audio, 'duration', { value: 3600 })
+      fireEvent.loadedMetadata(audio)
+      expect(screen.getAllByTitle('Speaker 1')).toHaveLength(notes ? 2 : 1)
+      expect(screen.queryAllByTitle('Speaker 2')).toHaveLength(notes ? 1 : 0)
+    }
+  )
+
   it('uses the raw voice for seeking while grouping colours and reveals detail on resize', () => {
     const timeline = [
       { startSeconds: 0, endSeconds: 10, automaticVoiceId: '1', label: 'Speaker 1', color: 'blue' },
