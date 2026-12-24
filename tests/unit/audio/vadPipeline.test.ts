@@ -173,7 +173,9 @@ describe('VadPipeline', () => {
       vad.consumeFrame(silence(200))
       expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
 
-      jest.advanceTimersByTime(2000)
+      jest.advanceTimersByTime(2499)
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+      jest.advanceTimersByTime(1)
       expect(coordinator.getSnapshot().tracker?.mode).toBe('INSTRUMENTAL')
 
       vad.consumeFrame(tone(200))

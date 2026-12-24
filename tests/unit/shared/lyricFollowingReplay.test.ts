@@ -1,3 +1,4 @@
+import { createLyricTrackingCoordinator } from '../../../src/shared/lyricTracking/coordinator'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -896,5 +897,48 @@ describe('lyric-following replay v2', () => {
       ]
     }
     expect(() => parseFixtureBundle(broken)).toThrow(FixtureValidationError)
+  })
+})
+
+describe('instrumental grace replay through the bound coordinator', () => {
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+  it.each([
+    [1500, 5, 0],
+    [2000, 4, 0],
+    [2500, 1, 0],
+    [3000, 0, 1],
+    [4000, 0, 2]
+  ])('measures false and missed transitions at %i ms', (delay, falseCount, missedCount) => {
+    jest.useFakeTimers()
+    const replay = (gap: number): boolean => {
+      const session = createLyricTrackingCoordinator({ instrumentalSilenceDelayMs: delay })
+      const bound = session.bindLiveSong({
+        itemId: 'song',
+        songId: 'song',
+        lyrics: 'First line\nSecond line'
+      })
+      session.manualAnchor({ slideId: bound.document!.slides[0]!.slideId })
+      expect(session.getSnapshot().tracker?.mode).toBe('TRACKING')
+      const base = { backend: 'silero' as const, reason: 'vad' as const }
+      session.ingestVadEvent({ ...base, type: 'speechEnd', audioTimeMs: 0, wallTimeMs: Date.now() })
+      jest.advanceTimersByTime(gap)
+      const mode = session.getSnapshot().tracker?.mode
+      session.ingestVadEvent({
+        ...base,
+        type: 'speechStart',
+        audioTimeMs: gap,
+        wallTimeMs: Date.now()
+      })
+      jest.advanceTimersByTime(delay)
+      expect(session.getSnapshot().tracker?.mode).toBe(
+        mode === 'INSTRUMENTAL' ? 'REACQUIRING' : 'TRACKING'
+      )
+      session.stop()
+      return mode === 'INSTRUMENTAL'
+    }
+    expect([250, 1500, 2000, 2112, 2499, 2800].filter(replay)).toHaveLength(falseCount)
+    expect([2500, 3500, 4000, 8000, 16000].filter((ms) => !replay(ms))).toHaveLength(missedCount)
   })
 })

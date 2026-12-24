@@ -595,6 +595,45 @@ describe('live songs outside the agenda', () => {
       expect.objectContaining({ songId: 'b', itemId: 'song:b', initialSlideId: 's1' })
     )
   })
+  it('does not re-anchor or log per-output lyric steps, only real slide changes', async () => {
+    const { facts, bindLiveSong } = setup()
+    const outputs = useSettingsStore.getState().outputs
+    try {
+      useSettingsStore.setState({
+        outputs: {
+          ...outputs,
+          audience: { ...outputs.audience, enabled: true, maxLinesPerSlide: 2 },
+          stage: { ...outputs.stage, enabled: true, maxLinesPerSlide: 4 }
+        }
+      })
+      const deck = [
+        { id: 'one:p0', sourceSlideId: 'one', text: 'Line A\nLine B\nLine C\nLine D' },
+        { id: 'two', text: 'Next' }
+      ]
+      await act(async () => applyAgendaItemLive(deck, 'song-a', false))
+      const steps = (): (string | undefined)[] =>
+        facts()
+          .filter((e) => e.eventType === 'SLIDE_DISPLAYED')
+          .map((e) => e.payload.slideId)
+      const { nextSlide, prevSlide } = usePresentationStore.getState()
+      const initialCount = facts().length
+      await act(async () => nextSlide())
+      expect(usePresentationStore.getState()).toMatchObject({ liveSlideId: 'one:p0', lyricStep: 1 })
+      await act(async () => prevSlide())
+      expect(usePresentationStore.getState()).toMatchObject({ liveSlideId: 'one:p0', lyricStep: 0 })
+      expect(facts()).toHaveLength(initialCount)
+      await act(async () => nextSlide())
+      await act(async () => nextSlide())
+      expect(usePresentationStore.getState()).toMatchObject({ liveSlideId: 'two', lyricStep: 0 })
+      await act(async () => prevSlide())
+      expect(usePresentationStore.getState()).toMatchObject({ liveSlideId: 'one:p0', lyricStep: 1 })
+      expect(steps()).toEqual(['one:p0', 'two', 'one:p0'])
+      expect(bindLiveSong).toHaveBeenCalledTimes(1)
+    } finally {
+      useSettingsStore.setState({ outputs })
+      usePresentationStore.setState({ lyricStep: 0 })
+    }
+  })
   it('binds an inline agenda song using the actual slide text', async () => {
     const { bindLiveSong, getById } = setup()
     await act(async () => applyAgendaItemLive(slides, 'song-a', false))

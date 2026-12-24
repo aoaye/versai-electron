@@ -933,3 +933,36 @@ describe('parseLibrarySongIdFromAgendaItemId', () => {
     expect(parseLibrarySongIdFromAgendaItemId('scripture-1')).toBeNull()
   })
 })
+
+it('does not restart grace for duplicate ends or carry a pending break to another song', () => {
+  jest.useFakeTimers()
+  try {
+    const session = createLyricTrackingCoordinator()
+    const anchor = (id: string): void => {
+      const bound = session.bindLiveSong({ songId: id, itemId: id, lyrics: LYRICS })
+      session.manualAnchor({ slideId: bound.document!.slides[0]!.slideId })
+    }
+    const end = (): void => {
+      session.ingestVadEvent({
+        type: 'speechEnd',
+        backend: 'silero',
+        audioTimeMs: 1000,
+        wallTimeMs: Date.now()
+      })
+    }
+    anchor('a')
+    end()
+    jest.advanceTimersByTime(2000)
+    anchor('b')
+    jest.advanceTimersByTime(2501)
+    expect(session.getSnapshot().tracker?.mode).toBe('TRACKING')
+    end()
+    jest.advanceTimersByTime(2000)
+    end()
+    jest.advanceTimersByTime(500)
+    expect(session.getSnapshot().tracker?.mode).toBe('INSTRUMENTAL')
+    session.stop()
+  } finally {
+    jest.useRealTimers()
+  }
+})
