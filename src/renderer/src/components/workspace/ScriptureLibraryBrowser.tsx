@@ -1,5 +1,9 @@
-import { loadAgendaPassage, passageSegments } from '../../agenda/loadAgendaPassage'
-import { AGENDA_CHANGED, captureAgendaGuard } from '../../agenda/commitAgendaPlan'
+import {
+  captureScriptureAddGuard,
+  loadAgendaPassage,
+  passageSegments
+} from '../../agenda/loadAgendaPassage'
+import { captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -295,17 +299,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   ): Promise<void> => {
     if (!primaryTranslationId) return
-    const currentPlan = action === 'add' ? capturePlanGuard() : undefined
+    const currentPlan =
+      action === 'add' ? captureScriptureAddGuard(capturePlanGuard(), toast) : undefined
     let selection: ScriptureSelection
     let verses
     let navigation = scriptureNavigationVersion()
     const generation = ++previewGenerationRef.current
     if (currentPlan) {
       verses = await loadAgendaPassage(primaryTranslationId, item).catch(() => [])
-      if (!currentPlan()) {
-        toast(AGENDA_CHANGED, 'warning')
-        return
-      }
+      if (!currentPlan()) return
       if (
         generation !== previewGenerationRef.current ||
         navigation !== scriptureNavigationVersion()
@@ -344,10 +346,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           }
         : slide
     )
-    if (currentPlan && !currentPlan()) {
-      toast(AGENDA_CHANGED, 'warning')
-      return
-    }
+    if (currentPlan && !currentPlan()) return
     if (generation !== previewGenerationRef.current || navigation !== scriptureNavigationVersion())
       return
 

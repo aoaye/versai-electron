@@ -1,5 +1,6 @@
+import { captureScriptureAddGuard } from '../../agenda/loadAgendaPassage'
 import { useToast } from '../ui/Toast'
-import { AGENDA_CHANGED, captureAgendaGuard } from '../../agenda/commitAgendaPlan'
+import { captureAgendaGuard } from '../../agenda/commitAgendaPlan'
 import { songActions, type SongAction } from '../../help/operatorManual'
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
@@ -383,17 +384,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
               const referenceLabel = formatReference(selection.segments) || undefined
-              const current = capturePlanGuard()
+              const current = captureScriptureAddGuard(capturePlanGuard(), toast)
               const generation = ++scriptureAddGenerationRef.current
               void (async () => {
                 const slides = await buildScriptureSlidesFromCurrentSettings(
                   loadedVerses,
                   referenceLabel
                 )
-                if (!current()) {
-                  toast(AGENDA_CHANGED, 'warning')
-                  return
-                }
+                if (!current()) return
                 if (
                   generation !== scriptureAddGenerationRef.current ||
                   selection.segments !== useScriptureStore.getState().selection.segments

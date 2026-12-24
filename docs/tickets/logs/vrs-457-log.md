@@ -11,3 +11,7 @@ Before the fix the overlapping song and scripture test returned just Hymn. At 60
 ## Implementation review 2 — CHANGES_REQUIRED
 
 At 376fabdf the insert was rejected but review457b reproduced a pending search Add leaking into Preview and new-plan recents via a mounted viewer. safety457b verified the earlier safeguards. Typecheck, lint, build, 94 focused tests and 15 X11 passed. Superseded queued full Jest. Prepare verses privately with the same validated loader as live suggestions and supply explicit selection at commit. Test mounted viewer, recents and active item during replacement.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+At dcb52740 review457c reproduced a primary translation swap during search Add with empty viewer selection. Secondary metadata could disagree with the fitted slides. safety457c found no privileged boundary problem. Build, typecheck, lint and 274 focused tests passed. Recheck both translation settings after asynchronous work in both entry points. User explicitly approved extra rounds across this queue until each ticket passes.

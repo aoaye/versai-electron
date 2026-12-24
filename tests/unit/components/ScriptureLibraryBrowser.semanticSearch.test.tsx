@@ -120,15 +120,16 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     expect(screen.getByTestId('semantic-search-options-summary')).toHaveTextContent('High')
   })
 
-  it.each([false, true])(
-    'prepares a search Add privately and cancels on plan switch (%s)',
-    async (switchPlan) => {
+  it.each(['unchanged', 'plan', 'primary', 'secondary'])(
+    'prepares a search Add privately and checks for changes (%s)',
+    async (change) => {
+      const switchPlan = change === 'plan'
       const row = {
         bookNumber: 43,
         bookName: 'John',
         bookAbbreviation: 'Jn',
         chapter: 3,
-        text: switchPlan ? 'Pending replacement' : 'Passage to add',
+        text: 'Pending passage ' + change,
         verse: 16,
         id: 'v16',
         translationId: 'kjv'
@@ -183,6 +184,15 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
         rerender(ui('new'))
       }
       const recents = localStorage.getItem('recents-scriptures-new')
+      if (change === 'primary' || change === 'secondary') {
+        act(() =>
+          useSettingsStore.setState(
+            change === 'primary'
+              ? { primaryTranslationId: 'web' }
+              : { secondaryTranslationId: 'web' }
+          )
+        )
+      }
       preview.mockClear()
       const previous = useScriptureStore.getState().selection
       await act(async () => {
@@ -195,6 +205,11 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
         expect(localStorage.getItem('recents-scriptures-new')).toBe(recents)
         expect(add).not.toHaveBeenCalled()
         expect(await screen.findByText(/Pending additions were canceled/)).toBeTruthy()
+        return
+      }
+      if (change !== 'unchanged') {
+        expect(add).not.toHaveBeenCalled()
+        expect(await screen.findByText(/Bible translation changed/)).toBeTruthy()
         return
       }
       await waitFor(() => expect(add).toHaveBeenCalledTimes(1))

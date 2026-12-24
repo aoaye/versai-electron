@@ -1,3 +1,5 @@
+import { useSettingsStore } from '../stores/settingsStore'
+import { AGENDA_CHANGED } from './commitAgendaPlan'
 import type { HydratedCanonicalRef, ScriptureVerseInfo, VerseSegment } from '../../../shared/types'
 import { hasCompleteChapterRange } from '../../../shared/retrieval/canonicalRef'
 import { normalizeSegments } from '../../../shared/scriptureReference'
@@ -46,4 +48,29 @@ export function passageSegments(
       end: v.verse
     }))
   )
+}
+
+export function captureScriptureAddGuard(
+  currentPlan: () => boolean,
+  warn: (message: string, type: 'warning') => void
+): () => boolean {
+  const { primaryTranslationId, secondaryTranslationId } = useSettingsStore.getState()
+  return () => {
+    if (!currentPlan()) {
+      warn(AGENDA_CHANGED, 'warning')
+      return false
+    }
+    const now = useSettingsStore.getState()
+    if (
+      primaryTranslationId !== now.primaryTranslationId ||
+      secondaryTranslationId !== now.secondaryTranslationId
+    ) {
+      warn(
+        'Bible translation changed. Select the passage again to add it to the Agenda.',
+        'warning'
+      )
+      return false
+    }
+    return true
+  }
 }
