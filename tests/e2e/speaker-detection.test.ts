@@ -190,6 +190,10 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               const x = (box!.width * middle) / Number(await slider.getAttribute('max'))
               await slider.hover({ position: { x, y: box!.height / 2 } })
               await expect(slider).toHaveAttribute('title', 'Multiple speakers')
+              await slider.press('Home')
+              await slider.press('ArrowRight')
+              await expect(slider).toHaveAttribute('aria-valuetext', /Speaker 1/)
+              await expect(slider).toHaveValue('0.1')
             } else await expect(page.getByText('1 speaker detected')).toBeVisible()
             await page.screenshot({ path: test.info().outputPath(sample + '.png') })
           }

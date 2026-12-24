@@ -258,6 +258,48 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByText(/FACTUAL/i)).not.toBeInTheDocument()
   })
 
+  it('uses the raw voice for seeking while grouping colours and reveals detail on resize', () => {
+    const timeline = [
+      { startSeconds: 0, endSeconds: 10, automaticVoiceId: '1', label: 'Speaker 1', color: 'blue' },
+      {
+        startSeconds: 10,
+        endSeconds: 10.5,
+        automaticVoiceId: '2',
+        label: 'Speaker 2',
+        color: 'orange'
+      },
+      {
+        startSeconds: 10.5,
+        endSeconds: 20,
+        automaticVoiceId: '1',
+        label: 'Speaker 1',
+        color: 'blue'
+      }
+    ]
+    const view = (): React.JSX.Element => (
+      <ServiceAudioPlayer
+        playbackUri="test.mp3"
+        seekSeconds={null}
+        seekRequestId={0}
+        speakerSegments={timeline}
+      />
+    )
+    jest.mocked(useElementWidth).mockReturnValue(450)
+    const { container, rerender } = render(view())
+    const audio = container.querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { value: 300 })
+    fireEvent.loadedMetadata(audio)
+    expect(screen.queryByTitle('Speaker 2')).toBeNull()
+    const slider = screen.getByRole('slider', { name: 'Audio timeline' })
+    fireEvent.change(slider, { target: { value: '10.2' } })
+    expect(audio.currentTime).toBe(10.2)
+    expect(slider).toHaveAttribute('aria-valuetext', '0:10 · Speaker 2')
+    jest.mocked(useElementWidth).mockReturnValue(1300)
+    rerender(view())
+    expect(screen.getByTitle('Speaker 2')).toBeInTheDocument()
+    expect(audio.currentTime).toBe(10.2)
+  })
+
   it('pauses hidden review audio without resetting its position', () => {
     const player = (hidden: boolean): React.JSX.Element => (
       <ServiceAudioPlayer
