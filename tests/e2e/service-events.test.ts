@@ -176,6 +176,19 @@ test('unplanned songs from Library, Search and saved editor reach tracking and t
         .toBe(count)
     }
     await assertSong('Amazing Grace', 1)
+    const tracked = page.locator('[data-lyric-highlight="tracked"]')
+    await expect(tracked).toContainText('Tracked')
+    await expect(tracked).toContainText('LIVE')
+    await page.screenshot({ path: test.info().outputPath('tracked.png'), animations: 'disabled' })
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
+    await expect(tracked).toBeVisible()
+    await page.screenshot({
+      path: test.info().outputPath('tracked-compact.png'),
+      animations: 'disabled'
+    })
+    await setMainWindowSize(page, app, { width: 1440, height: 800 })
+    await page.evaluate(() => window.api.lyricTracking.unbindLiveSong('review'))
+    await expect(tracked).toHaveCount(0)
     await page.keyboard.press('Control+k')
     const input = page.getByLabel('Search workspace', { exact: true })
     await input.fill('song: Be Thou')

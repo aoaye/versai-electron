@@ -1,3 +1,4 @@
+import { resolveLiveSongIdentity } from './live/liveSongIdentity'
 import { flushSync } from 'react-dom'
 import { Recovery } from './components/workspace/Recovery'
 import { usePublicControls } from './components/workspace/publicControls'
@@ -443,6 +444,9 @@ function App(): React.JSX.Element {
   const mostUsedSongs = useSongStore((s) => s.mostUsedSongs)
   const {
     transientPreviewSlides,
+    previewSource,
+    liveTakenFrom,
+    liveSlides,
     activeSlideId,
     liveSlideId,
     setLoop,
@@ -880,6 +884,43 @@ function App(): React.JSX.Element {
     () => selectPreviewSlides(transientPreviewSlides, activeServiceId, slidesByItemId),
     [transientPreviewSlides, activeServiceId, slidesByItemId]
   )
+
+  const lyricBinding = useMemo(() => {
+    if (serviceOpenRun?.status !== 'ACTIVE' || !previewSlides.length || !liveSlides.length) return
+    const preview = resolveLiveSongIdentity(
+      transientPreviewSlides.length ? undefined : items.find((i) => i.id === activeServiceId),
+      previewSlides.find((s) => s.id === activeSlideId) ?? previewSlides[0],
+      previewSource
+    )
+    const live = resolveLiveSongIdentity(
+      items.find((i) => i.id === liveId),
+      liveSlides.find((s) => s.id === liveSlideId),
+      liveId ? null : liveTakenFrom?.takenFrom
+    )
+    if (!preview || preview.id !== live?.id) return
+    // A newer revision can reuse every slide ID while the previous take remains live.
+    if (
+      previewSlides !== liveSlides &&
+      (previewSlides.length !== liveSlides.length ||
+        previewSlides.some(
+          (slide, i) => slide.id !== liveSlides[i]?.id || slide.text !== liveSlides[i]?.text
+        ))
+    )
+      return
+    return { itemId: preview.id, serviceRunId: serviceOpenRun.id }
+  }, [
+    serviceOpenRun,
+    items,
+    activeServiceId,
+    previewSlides,
+    transientPreviewSlides,
+    activeSlideId,
+    previewSource,
+    liveId,
+    liveSlides,
+    liveSlideId,
+    liveTakenFrom
+  ])
 
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
@@ -2962,6 +3003,7 @@ function App(): React.JSX.Element {
                           />
                         ) : isSongActive || previewSong || previewSlideDeck ? (
                           <SlideEditor
+                            lyricBinding={lyricBinding}
                             slides={previewSlides}
                             activeSlideId={activeSlideId}
                             liveSlideId={liveSlideId}
