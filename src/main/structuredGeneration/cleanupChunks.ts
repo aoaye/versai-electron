@@ -81,7 +81,13 @@ function mention(words: string[]): { count: number; formatted?: string } {
     if (end > i + 1) i = end
   }
   const count = i
-  if (!book || !hasChapter || (!chapter && !verse) || (!verse && count > addressEnd))
+  if (!book || !hasChapter || !chapter) return { count }
+  // The search parser tolerates conversational "to" and punctuation as
+  // range delimiters. Only abbreviate explicitly announced verse ranges.
+  if (
+    count > addressEnd &&
+    (!/^verses$/i.test(words[chapterEnd]) || !/^through$/i.test(words[addressEnd]))
+  )
     return { count }
   const phrase = words.slice(0, count).join(' ')
   // The shared number parser may stop at “hundred” before “and five”.
@@ -108,6 +114,11 @@ function mention(words: string[]): { count: number; formatted?: string } {
     // A second token may start another book or instruction (“one more time”).
     if (to !== from + 1) return undefined
     const tokens = words.slice(from, to).map((w) => w.replace(/[,.:;!?]+$/, ''))
+    if (
+      !/^(?:[1-9]\d{0,2}|[a-z]+)$/i.test(tokens[0]) ||
+      /(?:th|first|second|third)$/i.test(tokens[0])
+    )
+      return undefined
     const number = parseEnglishNumberAt(tokens, 0)
     return number?.consumed === tokens.length ? number.value : undefined
   }
@@ -122,6 +133,8 @@ function mention(words: string[]): { count: number; formatted?: string } {
       : count > addressEnd
         ? value(addressEnd + 1, count)
         : first
+    if ((compactRange || count > addressEnd) && (first == null || last == null || last <= first))
+      return { count }
     if (first !== segment.start || last !== (segment.end ?? segment.start)) return { count }
   }
   return { count, formatted: match[1] + formatReference(parsed.value.segments) + (match[3] ?? '') }

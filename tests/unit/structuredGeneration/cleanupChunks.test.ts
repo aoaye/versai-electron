@@ -230,3 +230,14 @@ it('bypasses long quote runs without scanning backwards at each character', asyn
   expect(await cleanupSegment(text, complete)).toEqual({ text, chunks: 1, rejected: 1 })
   expect(complete).not.toHaveBeenCalled()
 })
+
+it.each([
+  'Read John chapter three verse one to one another',
+  'Read John chapter three verse two to three more times',
+  'Read John chapter three verse fourth-fifth',
+  'Read John chapter three verses 14-14',
+  'Read John chapter three verses sixteen through sixteen',
+  'Read John chapter three verse ten : twelve'
+])('does not infer ranges or compound values from %s', async (raw) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})
