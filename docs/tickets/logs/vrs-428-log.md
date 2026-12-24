@@ -13,3 +13,11 @@ review428a found the filtered follow-along label promised manual-only operation 
 review428b passed all dimensions including 1024×768 evidence. safety428b reproduced voice activation after a rejected profile read and microphone enable. Full Jest 3,978 passed and one skipped, typecheck, lint (two unrelated warnings), build, 284 focused tests and seven X11 passed. Main now owns the new-profile default. The renderer waits for confirmation and ignores stale reads after a newer action. Added tests for refused and disconnected reads.
 
 Scripture automation uses VRS-216 calibration. Both automatic choices remain unavailable with the reason shown. Existing blocked scripture choices can be reset to Suggestions only. Enabling either automatic action would require consented field evidence and wiring the presentation handler. Voice commands during Live are separate.
+
+## Implementation review 3 — PASS
+
+review428c and safety428c independently passed UX, correctness, edge cases, performance, testing, architecture including IPC security and consistency on d6c2313c. Both verified 1024×768 hotwords and tracking screens. Typecheck and lint passed (existing formatting warnings in schema.ts and serviceRecording.ts), 3,980 Jest passed, one skipped, 286 focused passed, production build and seven Linux X11 workflows passed. Store refusal and disconnection tests, operator frame guard, pause and resume with speaker suppression, restart persistence and spoken navigation with queued Preview covered.
+
+## Completion summary
+
+Settings now has removable vocabulary entries, four tier hints with pack sizes, independent live lyric tracking and a calibration-aware scripture selector. Voice cues are enabled for new profiles after successful load and remain separately configurable. Automatic staging and projection remain blocked under VRS-216. Tests use controlled hypotheses and do not establish live recognition accuracy.
