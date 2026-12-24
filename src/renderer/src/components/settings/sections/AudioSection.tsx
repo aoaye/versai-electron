@@ -135,6 +135,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
   const [recordingsRefreshKey, setRecordingsRefreshKey] = React.useState(0)
   const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
   const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
+  const [voiceError, setVoiceError] = useState('')
+  const [savingVoice, setSavingVoice] = useState(false)
   const [assistanceError, setAssistanceError] = useState('')
   const saveAssistance = (patch: Parameters<typeof updateSettings>[0]): void => {
     setAssistanceError('')
@@ -577,7 +579,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="off">Off — Manual advance only</SelectItem>
+              <SelectItem value="off">Off — No verse follow-along</SelectItem>
               <SelectItem value="pre-stage">Pre-stage — Queue next verse in Preview</SelectItem>
               <SelectItem value="auto-advance">Auto-advance — Move Live to next verse</SelectItem>
             </SelectContent>
@@ -592,10 +594,26 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           tooltip='Allows spoken commands such as "next verse", "previous verse", "go back", "jump to verse 14", and "beginning/end of the chapter" only while a scripture slide is live. Short cues ("next", "move on") also require a speech pause (or recent verse reading when Follow-Along is enabled).'
           checked={voiceNavigationCuesEnabled === true}
           onCheckedChange={(checked) => {
-            saveAssistance({ voiceNavigationCuesEnabled: checked })
+            setVoiceError('')
+            setSavingVoice(true)
+            void updateSettings({ voiceNavigationCuesEnabled: checked })
+              .catch(() =>
+                setVoiceError(
+                  checked
+                    ? 'Could not enable voice navigation. Try again.'
+                    : 'Voice navigation is off for this session. Could not save the change. It may turn back on after restart.'
+                )
+              )
+              .finally(() => setSavingVoice(false))
           }}
+          disabled={savingVoice}
           testId="voice-navigation-cues-toggle"
         />
+        {voiceError && (
+          <p role="alert" className="text-xs text-status-danger">
+            {voiceError}
+          </p>
+        )}
         {show('voice-navigation-cues') && (
           <p className="text-xs text-text-secondary">
             When enabled, spoken commands can change live scripture even in Suggestions only or

@@ -276,6 +276,7 @@ const DEFAULT_OUTPUTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = 
   }
 }
 
+let voicePreferenceRequest = 0
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
   operatorAppearance: DEFAULT_APPEARANCE,
@@ -692,6 +693,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   updateSettings: async (settings) => {
+    // Never arm spoken Live actions before persistence or re-arm them after
+    // an operator's stop, even if a pending enable finishes afterwards.
+    if (settings.voiceNavigationCuesEnabled !== undefined) {
+      const { voiceNavigationCuesEnabled, ...rest } = settings
+      const request = ++voicePreferenceRequest
+      if (!voiceNavigationCuesEnabled) set({ voiceNavigationCuesEnabled: false })
+      const saved = await window.api.settings.update({ voiceNavigationCuesEnabled })
+      if (!saved?.success) throw Error('Could not save live assistance settings')
+      if (request === voicePreferenceRequest) set({ voiceNavigationCuesEnabled })
+      if (!Object.keys(rest).length) return
+      settings = rest
+    }
     // Only reflect speaker detection consent after main confirms persistence.
     if (settings.speakerDetectionEnabled !== undefined) {
       const { speakerDetectionEnabled, ...otherSettings } = settings
@@ -772,12 +785,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
     const previous = get()
     const liveKeys = (
-      [
-        'customHotwords',
-        'voiceNavigationCuesEnabled',
-        'lyricTrackingEnabled',
-        'automationLevel'
-      ] as const
+      ['customHotwords', 'lyricTrackingEnabled', 'automationLevel'] as const
     ).filter((key) => Object.hasOwn(settings, key))
     const previousVenues = previous.venues
     set(next)

@@ -711,7 +711,7 @@ describe('AudioSection', () => {
     Element.prototype.scrollIntoView ??= jest.fn()
     render(<AudioSection matchingIds={new Set(['scripture-follow-along-mode'])} />)
     const trigger = screen.getByTestId('scripture-follow-along-mode-select')
-    expect(trigger).toHaveTextContent(/Off/i)
+    expect(trigger).toHaveTextContent('Off — No verse follow-along')
 
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     const preStageOption = await screen.findByRole('option', { name: /Pre-stage/i })
@@ -719,12 +719,20 @@ describe('AudioSection', () => {
     expect(updateSettings).toHaveBeenCalledWith({ scriptureFollowAlongMode: 'pre-stage' })
   })
 
-  it('renders voice navigation cues toggle defaulting to on and updates settings', () => {
+  it('warns that a failed voice stop may not survive restart', async () => {
+    updateSettings.mockRejectedValueOnce(new Error('disk'))
+    render(<AudioSection matchingIds={new Set(['voice-navigation-cues'])} />)
+    fireEvent.click(screen.getByTestId('voice-navigation-cues-toggle'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/may turn back on after restart/)
+  })
+
+  it('renders voice navigation cues toggle defaulting to on and updates settings', async () => {
     render(<AudioSection matchingIds={new Set(['voice-navigation-cues'])} />)
     const toggle = screen.getByTestId('voice-navigation-cues-toggle')
     expect(toggle).toHaveAttribute('data-state', 'checked')
     fireEvent.click(toggle)
     expect(updateSettings).toHaveBeenCalledWith({ voiceNavigationCuesEnabled: false })
+    await waitFor(() => expect(toggle).not.toBeDisabled())
   })
 
   it('renders inference acceleration selector defaulting to auto and persists cpu override', async () => {

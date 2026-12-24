@@ -30,3 +30,28 @@ it('restores live assistance choices if the operator settings write is refused',
     lyricTrackingEnabled: true
   })
 })
+
+it('stops voice cues immediately on a failed write and ignores an older pending enable', async () => {
+  let resolveEnable!: (r: { success: boolean }) => void
+  const update = jest
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolveEnable = r
+        })
+    )
+    .mockResolvedValue({ success: false })
+  Object.defineProperty(window, 'api', { configurable: true, value: { settings: { update } } })
+  useSettingsStore.setState({ voiceNavigationCuesEnabled: false })
+  const store = useSettingsStore.getState()
+  const pending = store.updateSettings({ voiceNavigationCuesEnabled: true })
+  expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
+  useSettingsStore.setState({ voiceNavigationCuesEnabled: true })
+  const stop = store.updateSettings({ voiceNavigationCuesEnabled: false })
+  expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
+  await expect(stop).rejects.toThrow()
+  resolveEnable({ success: true })
+  await pending
+  expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
+})
