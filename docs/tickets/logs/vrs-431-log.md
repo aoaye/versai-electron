@@ -37,3 +37,11 @@ seven431sec also found singular and phonetic variants outside the alias list. Av
 ## Implementation review 8 — CHANGES_REQUIRED
 
 eight431ux reproduced an address split across ASR deltas being abbreviated before its continuation. eight431sec reported no security blocker. Preserve incomplete numbered rows and likely book boundaries when another delta follows. This trades punctuation coverage for fidelity while keeping timestamps, edits and row identities intact. Added production orchestrator cases for split verse numbers, ranges, aliases and numbered titles. 94 cleanup tests passed. Previous revision passed 433 focused, typecheck, lint, build and five desktop workflows. The superseded full run was stopped for a clean run.
+
+## Implementation review 9 — PASS
+
+nine431ux and nine431sec independently passed all seven dimensions at 3eb31727. They verified the operator frame checks, download hash, original export and stale-write protections, preemption, bounded prompts, split citations, read-only view and operator guidance. Typecheck, lint (two existing formatting warnings), build and full Jest passed with 4,188 passing and one skipped. 438 focused tests and five Linux X11 workflows passed, including real Q8_0 cleanup of 1 Kings 8:28, Original and Cleaned through relaunch at 1200×768.
+
+## Completion summary
+
+Service Review offers an explicit verified 610 MiB installation and separate cleanup action for a closed local transcript. The cleaned copy never replaces the editable source or raw export. Archive work yields to live workloads. Numbered or incomplete speech may retain original wording by design. The pinned published Q8_0 is used in place of the proposed Q4. The real model smoke covers function, not field quality or every language.
