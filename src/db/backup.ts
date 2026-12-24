@@ -59,7 +59,7 @@ function verifyArchiveTriggers(
   migrationsFolder: string,
   beforeMigration: boolean
 ): void {
-  const objects = (source: Database.Database) =>
+  const objects = (source: Database.Database): unknown[] =>
     source
       .prepare(
         "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE type IN ('trigger','view') ORDER BY type,name"
