@@ -1,0 +1,9 @@
+# VRS-432
+
+## Design Review
+
+design432 traced the single ArchiveWorkspace, speaker bundle mappings, updateMetadata, scrubber, secondary audition, log, transcript and placeholder exports. Use a single shared clock in original service coordinates with explicit wall fallback, map recording samples both ways and persist a validated nullable trim pair. Keep original media and transcripts. Produce deterministic chapters, markers and a guide from reviewed material, leaving generation to VRS-434. Gate PDF rendering in a sandboxed main-process window. Test persistence, rollback, clocks, serialization, real PDF and trim/relaunch, run all gates and independent security and UX reviews. Native editor import remains a separate qualification.
+
+## Implementation
+
+persist432 added the atomic trim pair, guide rendering and IPC. clock432 added the mapping and serializers. player432 implemented bounded playback and accessible sliders. Integrated all three into Service Review, replaced placeholder actions, paged event reads, exposed absolute time on rows and kept raw downloads separate. Manual edition 1.9 links to the pane. The first desktop run stalled at Welcome. After relaunch at 1024px the test had to use More header actions. The next screenshot exposed the transcript overlapping trim controls, so preview now takes the material area exclusively. The corrected X11 test exported PDF, Markdown, chapter text, CSV and EDL, restored the trim after relaunch and reset with identical WAV bytes. Real Premiere and Resolve imports are unverified. Wall UTC uses 30 fps non-drop as a fallback convention. Chapter spacing follows https://support.google.com/youtube/answer/9884579.

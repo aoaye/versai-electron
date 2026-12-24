@@ -3,7 +3,7 @@
  * deletion cascade for searchable derivatives (VRS-269).
  */
 
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, max, ne } from 'drizzle-orm'
 import { createHash, randomUUID } from 'node:crypto'
 import { getDb, getSqlite } from '../db'
 import {
@@ -17,6 +17,8 @@ import {
   archiveIndexGenerations,
   archiveIngestJobs,
   archivedServices,
+  clockMappingSegments,
+  serviceEvents,
   serviceRuns
 } from '../schema'
 import {
@@ -203,19 +205,22 @@ function summariseArchiveRow(
     endedAt: run?.endedAt ? new Date(run.endedAt).toISOString() : null,
     runStatus: (run?.status as ServiceRun['status'] | undefined) ?? null,
     series: run?.series ?? null,
-    serviceType: run?.serviceType ?? null
+    serviceType: run?.serviceType ?? null,
+    trimStartMs: run?.trimStartMs ?? null,
+    trimEndMs: run?.trimEndMs ?? null
   }
 }
 
 function loadServiceRunsByIds(ids: readonly string[]): Map<string, ServiceRun> {
   if (ids.length === 0) return new Map()
   const db = getDb()
-  const set = new Set(ids)
-  const rows = db
-    .select()
-    .from(serviceRuns)
-    .all()
-    .filter((row) => set.has(row.id))
+  const query = db.select().from(serviceRuns)
+  // Keep the common detail/edit path indexed without a large IN clause on catalogue loads.
+  const idsToLoad = new Set(ids)
+  const rows =
+    ids.length === 1
+      ? query.where(eq(serviceRuns.id, ids[0]!)).all()
+      : query.all().filter((row) => idsToLoad.has(row.id))
   const out = new Map<string, ServiceRun>()
   for (const row of rows) {
     out.set(row.id, {
@@ -229,7 +234,9 @@ function loadServiceRunsByIds(ids: readonly string[]): Map<string, ServiceRun> {
       createdAt: row.createdAt,
       capabilitySnapshot: null,
       series: row.series ?? null,
-      serviceType: row.serviceType ?? null
+      serviceType: row.serviceType ?? null,
+      trimStartMs: row.trimStartMs,
+      trimEndMs: row.trimEndMs
     })
   }
   return out
@@ -279,11 +286,52 @@ export function renameArchivedService(id: string, title: string): boolean {
 
 export function updateArchivedServiceMetadata(
   id: string,
-  patch: { title?: string; series?: string | null; serviceType?: string | null }
+  patch: {
+    title?: string
+    series?: string | null
+    serviceType?: string | null
+    trim?: { startMs: number | null; endMs: number | null }
+  }
 ): boolean {
   const run = getArchivedServiceSummary(id)?.summary
   if (!run?.endedAt || run.tombstonedAt || run.lifecycleState === 'DELETED') return false
   const updates: Partial<typeof serviceRuns.$inferInsert> = {}
+  if (patch.trim !== undefined) {
+    if (run.runStatus !== 'ENDED' || !run.startedAt || run.lifecycleState === 'TOMBSTONED')
+      return false
+    const { startMs, endMs } = patch.trim
+    if (startMs !== null || endMs !== null) {
+      const db = getDb()
+      const lastEvent =
+        db
+          .select({ ms: max(serviceEvents.startMs) })
+          .from(serviceEvents)
+          .where(eq(serviceEvents.serviceRunId, id))
+          .get()?.ms ?? 0
+      const lastMapping =
+        db
+          .select({ us: max(clockMappingSegments.observationEndUs) })
+          .from(clockMappingSegments)
+          .where(eq(clockMappingSegments.serviceRunId, id))
+          .get()?.us ?? 0
+      // Run dates use whole seconds. Allow one second for rounding and codec padding.
+      const duration = Math.max(
+        lastEvent,
+        Math.ceil(lastMapping / 1000),
+        Date.parse(run.endedAt) - Date.parse(run.startedAt)
+      )
+      const limit = duration + 1000
+      if (startMs !== null && (!Number.isSafeInteger(startMs) || startMs < 0 || startMs >= limit))
+        return false
+      if (
+        endMs !== null &&
+        (!Number.isSafeInteger(endMs) || endMs <= (startMs ?? 0) || endMs > limit)
+      )
+        return false
+    }
+    updates.trimStartMs = startMs
+    updates.trimEndMs = endMs
+  }
   if (patch.title !== undefined) {
     const trimmed = patch.title.trim()
     if (!trimmed) return false

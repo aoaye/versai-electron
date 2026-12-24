@@ -14,6 +14,15 @@ import { Button, Input } from '../ui'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 import { archiveServiceTitle, formatArchiveDate, formatServiceDuration } from './labels'
 
+const reviewExports = [
+  ['guide-pdf', 'Study Guide (PDF)'],
+  ['guide-md', 'Study Guide (Markdown)'],
+  ['chapters', 'YouTube Chapters'],
+  ['markers-csv', 'Editor Markers (CSV)'],
+  ['markers-edl', 'Editor Markers (EDL)']
+] as const
+export type ReviewExport = (typeof reviewExports)[number][0]
+
 const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Night', 'Special']
 
 export interface ServiceHeaderBarProps {
@@ -21,7 +30,8 @@ export interface ServiceHeaderBarProps {
   compact?: boolean
   leftCollapsed: boolean
   rightCollapsed: boolean
-  slmConnected: boolean
+  previewing?: boolean
+  onReviewExport: (format: ReviewExport) => void
   hasSongs: boolean
   hasTranscript: boolean
   onToggleLeft: () => void
@@ -35,7 +45,6 @@ export interface ServiceHeaderBarProps {
   onExportSongReportCsv: () => void
   onExportTranscriptMd: () => void
   onExportTranscriptJson: () => void
-  onOpenAiSettings: () => void
   onRefresh: () => void
   onReindex: () => void
   onDelete: () => void
@@ -59,7 +68,8 @@ export function ServiceHeaderBar({
   compact,
   leftCollapsed,
   rightCollapsed,
-  slmConnected,
+  previewing,
+  onReviewExport,
   hasSongs,
   hasTranscript,
   onToggleLeft,
@@ -69,7 +79,6 @@ export function ServiceHeaderBar({
   onExportSongReportCsv,
   onExportTranscriptMd,
   onExportTranscriptJson,
-  onOpenAiSettings,
   onRefresh,
   onReindex,
   onDelete
@@ -307,6 +316,7 @@ export function ServiceHeaderBar({
           variant="primary"
           size="xs"
           data-testid="copy-recap-button"
+          disabled={!summary.mayExport || previewing}
           onClick={() => {
             onCopyRecap()
             setRecapCopied(true)
@@ -326,6 +336,14 @@ export function ServiceHeaderBar({
             variant="secondary"
             size="xs"
             data-testid="service-export-menu-trigger"
+            disabled={!summary.mayExport || previewing}
+            title={
+              previewing
+                ? 'Apply or cancel the trim before exporting'
+                : !summary.mayExport
+                  ? 'Export is disabled for this archive'
+                  : undefined
+            }
             onClick={() => {
               setShowExportMenu((v) => !v)
               setShowMoreMenu(false)
@@ -338,49 +356,28 @@ export function ServiceHeaderBar({
           </Button>
           {showExportMenu && (
             <div
-              className="absolute right-0 top-full z-30 mt-1 flex w-60 flex-col rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              className="absolute right-0 top-full z-30 mt-1 flex max-h-[55vh] w-60 flex-col overflow-y-auto [&>*]:shrink-0 rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
               data-testid="service-export-menu"
             >
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
-              <button
-                type="button"
-                disabled={slmConnected}
-                onClick={() => {
-                  setShowExportMenu(false)
-                  if (!slmConnected) onOpenAiSettings()
-                }}
-                title={
-                  slmConnected
-                    ? 'Full SLM generation lands in VRS-434'
-                    : 'Connect a local AI model in Settings → AI & intelligence'
-                }
-                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
-              >
-                <span className="font-medium">Sermon Notes / Study Guide</span>
-                <span className="text-[9px]">
-                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
-                </span>
-              </button>
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
-              <button
-                type="button"
-                disabled={slmConnected}
-                onClick={() => {
-                  setShowExportMenu(false)
-                  if (!slmConnected) onOpenAiSettings()
-                }}
-                title={
-                  slmConnected
-                    ? 'Full SLM generation lands in VRS-434'
-                    : 'Connect a local AI model in Settings → AI & intelligence'
-                }
-                className="flex flex-col rounded px-2.5 py-1.5 text-left text-[11px] text-text-muted hover:bg-background-secondary disabled:opacity-60 disabled:hover:bg-transparent"
-              >
-                <span className="font-medium">YouTube Chapters</span>
-                <span className="text-[9px]">
-                  {slmConnected ? 'Planned (VRS-434)' : 'Requires local SLM — open Settings'}
-                </span>
-              </button>
+              <span className="px-2.5 py-1 text-[11px] text-text-muted">Selected range</span>
+              {reviewExports.map(([format, label]) => (
+                <Button
+                  key={format}
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="justify-start"
+                  onClick={() => {
+                    setShowExportMenu(false)
+                    onReviewExport(format)
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+              <span className="mt-1 border-t border-border-subtle px-2.5 py-1 text-[11px] text-text-muted">
+                Full service
+              </span>
               {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
               <button
                 type="button"

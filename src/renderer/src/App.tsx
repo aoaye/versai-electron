@@ -2537,7 +2537,12 @@ function App(): React.JSX.Element {
       setIsSettingsModalOpen(true)
       return
     }
-    if (action === 'media-browser' || action === 'output-preview' || action === 'live-transcript') {
+    if (
+      action === 'service-review' ||
+      action === 'media-browser' ||
+      action === 'output-preview' ||
+      action === 'live-transcript'
+    ) {
       handleSelectWorkspacePanel(action)
       return
     }

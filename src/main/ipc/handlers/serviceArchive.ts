@@ -1,5 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
+import { operatorFrame } from '../operatorFrame'
+import { printGuide, printGuideSchema } from '../../serviceArchive/printGuide'
 import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
 import { ARCHIVE_SOURCE_KEYS } from '../../../shared/serviceArchive/ingestTypes'
@@ -236,19 +238,10 @@ export function registerServiceArchiveHandlers(): void {
   ipcMain.handle(
     'serviceArchive:updateMetadata',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
-      if (!isOperatorSender(event)) return unauthorized()
+      if (!operatorFrame(event)) return unauthorized()
       return wrapHandler(
-        async (input: {
-          serviceRunId: string
-          title?: string
-          series?: string | null
-          serviceType?: string | null
-        }) => ({
-          updated: updateArchivedServiceMetadata(input.serviceRunId, {
-            title: input.title,
-            series: input.series,
-            serviceType: input.serviceType
-          })
+        ({ serviceRunId, ...patch }) => ({
+          updated: updateArchivedServiceMetadata(serviceRunId, patch)
         }),
         z.tuple([
           z
@@ -256,11 +249,40 @@ export function registerServiceArchiveHandlers(): void {
               serviceRunId: z.string().min(1).max(128),
               title: z.string().trim().min(1).max(200).optional(),
               series: z.string().max(80).nullable().optional(),
-              serviceType: z.string().max(80).nullable().optional()
+              serviceType: z.string().max(80).nullable().optional(),
+              trim: z
+                .object({
+                  startMs: z.number().int().nonnegative().nullable(),
+                  endMs: z.number().int().positive().nullable()
+                })
+                .strict()
+                .optional()
             })
             .strict()
         ])
       )(event, ...raw)
+    }
+  )
+  ipcMain.handle(
+    'serviceArchive:printGuide',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(async ({ serviceRunId, text }) => {
+        const detail = getArchivedServiceSummary(serviceRunId)
+        if (
+          !detail ||
+          !detail.archive.visibility.mayExport ||
+          !detail.summary.mayExport ||
+          detail.summary.runStatus !== 'ENDED' ||
+          !detail.summary.endedAt ||
+          detail.summary.tombstonedAt ||
+          detail.summary.lifecycleState === 'TOMBSTONED' ||
+          detail.summary.lifecycleState === 'DELETED'
+        ) {
+          throw new Error('This archive is unavailable for export.')
+        }
+        return { pdf: await printGuide(text) }
+      }, printGuideSchema)(event, ...raw)
     }
   )
   ipcMain.handle(
@@ -505,6 +527,8 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:cancelSearch',
   'serviceArchive:rename',
   'serviceArchive:listServices',
+  'serviceArchive:updateMetadata',
+  'serviceArchive:printGuide',
   'serviceArchive:getService',
   'serviceArchive:listSavedQueries',
   'serviceArchive:getSavedQuery',

@@ -8,7 +8,7 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.8</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.9</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
@@ -96,6 +96,12 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <li>Live lyric tracking suggests slides while a song is live. Switch it off for regular transcription. You still control the slides.</li>
 <li>Review scripture search quality and decide whether accepted suggestions should enter the Agenda. Automatic staging and projection of detected passages are unavailable.</li>
 <li>Voice navigation is on for new profiles. With transcription running and scripture live, commands such as “next verse” can change the audience screen even in Suggestions only. Turn off Voice navigation cues and set Scripture verse follow-along to Off for manual navigation.</li></ol></article>
+<article id="service-review" data-terms="study guide PDF trim timecode EDL markers YouTube chapters recording">
+<h2>Trim a recording and export a study guide or markers</h2><p>Service Review › Transcript › Trim</p>
+<ol><li>Open a finished service with retained audio. Choose Trim and drag Start and End in recording time. Use the arrow keys to move one second. Apply saves the range. Edit trim › Reset › Apply restores the full recording. The audio file stays unchanged.</li>
+<li>The selected start becomes 00:00. LTC and MTC show the original hardware time. Wall UTC uses the computer clock at 30 frames per second when hardware time is unavailable.</li>
+<li>Highlight transcript passages to create markers. Export uses accepted notes, displayed scriptures and highlighted passages for the Study Guide. Check it before sharing. Marker notes can appear in editor files and chapter titles.</li>
+<li>Export YouTube Chapters for three or more chapters at least ten seconds long. Editor Markers use original timecodes. Check the frame rate in your editor. Raw Transcript and Song Report always cover the full service.</li></ol></article>
 <article id="branding" data-terms="logo branding template">
 <h2>Change the church logo</h2><p>Settings › Branding &amp; templates</p>
 <ol><li>Choose Upload or Replace and check the logo preview. Choose Remove to restore the VersAI logo.</li>

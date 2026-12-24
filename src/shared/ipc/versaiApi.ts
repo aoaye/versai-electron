@@ -722,7 +722,12 @@ export interface VersaiServiceArchiveApi {
     title?: string
     series?: string | null
     serviceType?: string | null
+    trim?: { startMs: number | null; endMs: number | null }
   }) => Promise<IpcResponse<{ updated: boolean }>>
+  printGuide: (input: {
+    serviceRunId: string
+    text: string
+  }) => Promise<IpcResponse<{ pdf: Uint8Array }>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>

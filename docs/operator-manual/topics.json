@@ -1,5 +1,5 @@
 {
-  "edition": "1.8",
+  "edition": "1.9",
   "topics": [
     {
       "id": "new-song",
@@ -330,6 +330,21 @@
       ],
       "action": "ai",
       "actionLabel": "Open AI settings"
+    },
+    {
+      "id": "service-review",
+      "title": "Trim a recording and export a study guide or markers",
+      "contexts": ["service-review"],
+      "keywords": ["study guide", "PDF", "trim", "timecode", "EDL", "markers", "YouTube chapters", "recording"],
+      "path": "Service Review › Transcript › Trim",
+      "steps": [
+        "Open a finished service with retained audio. Choose Trim and drag Start and End in recording time. Use the arrow keys to move one second. Apply saves the range. Edit trim › Reset › Apply restores the full recording. The audio file stays unchanged.",
+        "The selected start becomes 00:00. LTC and MTC show the original hardware time. Wall UTC uses the computer clock at 30 frames per second when hardware time is unavailable.",
+        "Highlight transcript passages to create markers. Export uses accepted notes, displayed scriptures and highlighted passages for the Study Guide. Check it before sharing. Marker notes can appear in editor files and chapter titles.",
+        "Export YouTube Chapters for three or more chapters at least ten seconds long. Editor Markers use original timecodes. Check the frame rate in your editor. Raw Transcript and Song Report always cover the full service."
+      ],
+      "action": "service-review",
+      "actionLabel": "Open Service Review"
     },
     {
       "id": "branding",

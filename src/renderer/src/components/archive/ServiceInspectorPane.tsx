@@ -1,3 +1,5 @@
+import { ReviewStamp } from './ReviewStamp'
+import type { ReviewClock } from '../../../../shared/serviceReview/dualClock'
 import React, { useMemo, useRef, useState } from 'react'
 import {
   ArrowClockwise,
@@ -11,7 +13,6 @@ import {
 } from '@phosphor-icons/react'
 import { Button, Input, Textarea, useToast } from '../ui'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
-import { formatElapsedMs } from '../../../../shared/timeFormat'
 import {
   collapseConsecutiveVerses,
   filterLiveLog,
@@ -26,6 +27,7 @@ import { copyPlainText } from '../../studio'
 export type InspectorTabId = 'live_log' | 'summary' | 'markers'
 
 export interface ServiceInspectorPaneProps {
+  clock?: ReviewClock
   canSeekAudio: boolean
   liveLogItems: readonly LiveLogItem[]
   hasAgenda: boolean
@@ -63,6 +65,7 @@ const TYPE_LABELS: Record<LiveLogContentType, string> = {
 }
 
 export function ServiceInspectorPane({
+  clock,
   canSeekAudio,
   liveLogItems,
   hasAgenda,
@@ -322,9 +325,9 @@ export function ServiceInspectorPane({
                   const isRange = entry.members.length > 1
                   const isExpanded = expandedRanges.has(entry.id)
                   const ts =
-                    entry.startMs != null
-                      ? formatElapsedMs(entry.startMs, { padMinutes: true })
-                      : null
+                    entry.startMs != null ? (
+                      <ReviewStamp clock={clock} us={entry.startMs * 1000} />
+                    ) : null
                   return (
                     <li
                       key={entry.id}
@@ -386,9 +389,11 @@ export function ServiceInspectorPane({
                                 className="flex w-full items-center gap-2 py-0.5 text-left text-[11px] text-text-secondary hover:text-text-primary"
                               >
                                 <span className="font-mono text-[10px] tabular-nums text-text-muted">
-                                  {m.startMs != null
-                                    ? formatElapsedMs(m.startMs, { padMinutes: true })
-                                    : '—'}
+                                  {m.startMs != null ? (
+                                    <ReviewStamp clock={clock} us={m.startMs * 1000} />
+                                  ) : (
+                                    '—'
+                                  )}
                                 </span>
                                 <span className="truncate">{m.title}</span>
                               </button>
@@ -512,7 +517,7 @@ export function ServiceInspectorPane({
             <ul className="flex flex-col gap-2">
               {highlightedSegments.map((seg) => {
                 const ms = Math.round((seg.startServiceUs ?? 0) / 1000)
-                const ts = formatElapsedMs(ms, { padMinutes: true })
+                const ts = <ReviewStamp clock={clock} us={seg.startServiceUs} />
                 const note = markerNotes[seg.id] ?? ''
                 return (
                   <li

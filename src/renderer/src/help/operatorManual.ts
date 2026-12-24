@@ -21,6 +21,7 @@ export type HelpAction =
   | 'notices'
   | 'output-preview'
   | 'live-transcript'
+  | 'service-review'
 export const songActions = {
   'new-song': 'New Song',
   'import-song': 'Import Song'
@@ -37,6 +38,7 @@ const actions: readonly HelpAction[] = [
   'camera',
   'notices',
   'output-preview',
+  'service-review',
   'live-transcript'
 ]
 export function isHelpAction(id: string): id is HelpAction {
