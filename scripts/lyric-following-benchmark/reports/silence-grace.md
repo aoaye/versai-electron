@@ -16,7 +16,7 @@ The fake clock in `tests/unit/shared/lyricFollowingReplay.test.ts` starts each c
 
 ## Audio diagnostic
 
-Run from the root with an authorized local corpus containing bootstrap/labels.draft.json and audio under bootstrap/ and loveworld/.
+Run from the root with a trusted, authorized local corpus of small regular files (no symlinks) containing bootstrap/labels.draft.json and audio under bootstrap/ and loveworld/.
 
 ```sh
 node_modules/.bin/tsx scripts/lyric-field-benchmark/silenceGrace.ts /path/to/local
