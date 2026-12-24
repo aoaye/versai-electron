@@ -23,3 +23,11 @@ At 56fbb9f5 typecheck, lint, build, 405 focused tests and six desktop flows pass
 ## Implementation review 5 — CHANGES_REQUIRED
 
 At 04375df9 typecheck, lint, build, 406 focused tests and six desktop flows passed. Both reviewers found the full suite failed three global IPC registration tests because their Electron mock omitted app.once. Added only that mock method and included registration in the focused set. Production code unchanged.
+
+## Implementation review 6 — PASS
+
+Independent UX and security reviewers passed all seven dimensions at e04d0dc1. Verified the mounted audio-only player, keyboard focus and emergency handling, strict operator IPC, isolated worker membership, stale evidence, clock selection and transactional rollback. Both inspected compact desktop evidence. npm run typecheck and npm run lint exited 0 (two existing formatting warnings). 409 focused Jest tests passed. npm test -- --runInBand --coverage=false passed 4051 tests, one skipped. Production build and six Linux X11 scenarios passed including saved audio, cancellation and corrected panel membership. No source or E2E changes since 04375df9.
+
+## Completion summary
+
+Service Review offers an explicit split for eligible anonymous model speakers. The verified local pack compares 4–128 clean turns, at least two per group. Only IDs leave the utility. A disposable panel with two speakers deliberately combined restored their original membership and left the third speaker untouched. The solo control returned no split. Thresholds remain provisional pending field audio. Memory for decoding scales with recording duration. Examples stop on player time updates near the turn end or five seconds.
