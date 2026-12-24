@@ -7,7 +7,7 @@ import { validateDisplayPolishDiff } from '../../shared/transcription/transcript
 
 const MAX_WORDS = 55
 const MAX_BYTES = 384
-const sentenceEnd = /[.!?。！？]["”’')]*$/u
+const sentenceEnd = /[\p{Sentence_Terminal}]["'\p{Pe}\p{Pf}]*$/u
 const books = new Map<string, number>(DEFAULT_BOOK_NAMES.map((name, i) => [name.toLowerCase(), i]))
 books.set('psalm', books.get('psalms')!)
 const resolveBook: BookResolver = (name) => {
@@ -168,7 +168,9 @@ interface Chunk {
 function* splitChunks(text: string): Generator<Chunk> {
   // Speech engines can omit spaces after a sentence break.
   const tokens = [
-    ...text.matchAll(/(?:[^\s.!?。！？]+(?:[.!?。！？]+["”’')]*)?|[.!?。！？]+["”’')]*)/gu)
+    ...text.matchAll(
+      /(?:[^\s\p{Sentence_Terminal}]+(?:[\p{Sentence_Terminal}]+["'\p{Pe}\p{Pf}]*)?|[\p{Sentence_Terminal}]+["'\p{Pe}\p{Pf}]*)/gu
+    )
   ]
   let chunk: Chunk | undefined
   let sentences = 0
@@ -214,7 +216,7 @@ function addressSyntax(text: string): string {
     !lower.match(/[a-z]+/g)?.some((word) => parseEnglishNumberAt([word], 0))
   )
     return ''
-  return lower.trim().replace(/[.!?。！？]$/u, '')
+  return lower.trim().replace(/[\p{Sentence_Terminal}]$/u, '')
 }
 
 function safeCleanup(source: string, candidate: string): boolean {

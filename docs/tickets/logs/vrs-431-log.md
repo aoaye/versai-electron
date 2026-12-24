@@ -27,3 +27,7 @@ five431ux reproduced an ambiguous “to one another” continuation and a malfor
 ## Implementation review 6 — CHANGES_REQUIRED
 
 six431sec found a range endpoint that could consume “two” in “through two Corinthians”. six431ux checked the desktop view and all 66 canonical names. Guard ambiguous endings with numbered titles from the shipped alias list, including short forms, and add cross-book tests. All 77 chunk tests passed. Previous revision passed typecheck, lint, 421 focused and five X11 tests. Stopped the superseded full run to keep memory available for verification of the corrected revision.
+
+## Implementation review 7 — CHANGES_REQUIRED
+
+seven431ux found Arabic questions and Hindi sentences bypassing the three-sentence limit. Use Unicode sentence terminals and closing punctuation for forward scanning, sentence counts and terminal punctuation checks. Arabic, Hindi and compact Japanese tests bring the chunk suite to 80 passing tests. Previous revision passed typecheck, lint, 427 focused and five X11 tests. Stopped the superseded full run for a fresh pass.

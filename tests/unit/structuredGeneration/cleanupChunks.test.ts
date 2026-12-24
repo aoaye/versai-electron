@@ -249,3 +249,11 @@ it.each(['two Corinthians', 'two Timothy', 'two Cor', 'two Tim', '2 Cor', 'three
     expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
   }
 )
+
+it.each([
+  'من هنا؟ من هناك؟ من أنت؟ من معي؟',
+  'हम आए। हम बैठे। हम बोले। हम गए।',
+  '「一。」「二。」「三。」「四。」'
+])('limits prompts to three sentences across scripts in %s', async (raw) => {
+  expect(await cleanupSegment(raw, async (t) => t)).toEqual({ text: raw, chunks: 2, rejected: 0 })
+})
