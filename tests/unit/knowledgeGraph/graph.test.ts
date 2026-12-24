@@ -188,13 +188,27 @@ test('supports scripture ranges and titles that look like references', () => {
  UPDATE service_events SET payload_json=json_set(payload_json,'$.itemType','song','$.title','Psalm 23 (I Am Not Alone)') WHERE id='b'`)
   projectNext(db)
   projectNext(db)
-  expect(search('John 3:16–18').map((x) => x.label)).toEqual([
-    'John 3:16',
-    'John 3:17',
-    'John 3:18'
-  ])
+  expect(search('John 3:16–18').map((x) => x.label)).toEqual(['John 3:16'])
   expect(search('John 3:16-19')).toEqual([])
   expect(search('Romans 8 John 3').map((x) => x.kind)).toEqual(['series', 'scripture'])
   expect(search('Psalm 23 (I Am Not Alone)').map((x) => x.kind)).toEqual(['song'])
   expect(search('Psalm 23').map((x) => x.kind)).toEqual(['song'])
+})
+
+test('round-trips compound displayed titles to one jump per original time', () => {
+  createTestDatabase()
+  const db = getSqlite()
+  for (const title of [
+    'Jn 3:36-4:2',
+    'John 3:16,18',
+    'Song of Solomon 2:1,3; 3:2',
+    '1 John 1:9–10 (NIV)'
+  ]) {
+    seed(title)
+    db.prepare(
+      "UPDATE service_events SET payload_json=json_set(payload_json,'$.title',?) WHERE id=?"
+    ).run(title, title)
+    projectNext(db)
+    expect(search(title).map((x) => x.serviceRunId)).toEqual([title])
+  }
 })

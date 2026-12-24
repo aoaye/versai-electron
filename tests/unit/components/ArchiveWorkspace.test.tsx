@@ -1174,6 +1174,16 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(audio.currentTime).toBe(0)
   })
 
+  it('keeps contextual matches and indicates when text search failed', async () => {
+    useArchiveStore.setState({ runSearch: useArchiveStore.getInitialState().runSearch })
+    searchEvidence(jest.fn().mockResolvedValue({ success: true, data: [evidence] }))
+    Object.assign(window.api.serviceArchive, {
+      search: jest.fn().mockResolvedValue({ success: false, error: { message: 'unavailable' } })
+    })
+    await screen.findByText('Text search unavailable.')
+    expect(screen.getByTestId('archive-context-match')).toHaveTextContent('Romans 12:2')
+  })
+
   it('combines transcript hits with context and immediately hides both when the query changes', async () => {
     useArchiveStore.setState({ runSearch: useArchiveStore.getInitialState().runSearch })
     const contextMatches = jest.fn().mockResolvedValue({ success: true, data: [evidence] })

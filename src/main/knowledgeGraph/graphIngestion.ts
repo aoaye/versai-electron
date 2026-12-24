@@ -48,7 +48,7 @@ export function bookResolver(db: Database): BookResolver {
   return resolve
 }
 
-function scriptureReader(db: Database) {
+export function scriptureReader(db: Database) {
   const resolve = bookResolver(db)
   const lastVerse = db.prepare<[number, number], { verse: number }>(`
     SELECT v.verse FROM canon_books b JOIN canonical_verses v ON v.book_id = b.book_id

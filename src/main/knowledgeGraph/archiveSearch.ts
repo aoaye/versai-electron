@@ -3,8 +3,7 @@ import type {
   ArchiveContextMatch,
   ArchiveContextFilters
 } from '../../shared/serviceArchive/contextMatches'
-import { parseReference } from '../../shared/scriptureReference'
-import { bookResolver } from './graphIngestion'
+import { bookResolver, scriptureReader } from './graphIngestion'
 import { eligible, tokens, version } from './graphRepository'
 
 // Treat a citation as one exact term. The same resolver handles display labels,
@@ -12,9 +11,12 @@ import { eligible, tokens, version } from './graphRepository'
 function queryTerms(db: Database, text: string): string[][] {
   const parts =
     text
-      .replace(/\s*:\s*/g, ':')
-      .replace(/\s*[–—-]\s*/g, '-')
-      .match(/\d+:\d+(?:-\d+)?|[\p{L}\p{M}\p{N}]+/gu) ?? []
+      .replace(/(\d)\s*\([\p{L}\p{N}-]{2,12}\)\s*$/u, '$1')
+      .replace(
+        /(\d)\s*([:;,–—-])\s*(?=\d)/g,
+        (_, n, separator) => n + separator.replace(/[–—]/g, '-')
+      )
+      .match(/\d+(?:[:,;-]\d+)+|[\p{L}\p{M}\p{N}]+/gu) ?? []
   if (!parts.length || parts.length > 16) return []
   const resolve = bookResolver(db)
   const terms: string[][] = []
@@ -26,22 +28,12 @@ function queryTerms(db: Database, text: string): string[][] {
       const book = resolve(phrase)
       if (!book) continue
       const address = parts[i + count]
-      if (address && /^\d+(:\d+(-\d+)?)?$/.test(address)) {
-        const seg = parseReference(book.bookName + ' ' + address, resolve)?.[0]
-        if (!seg) return []
-        const literal = tokens(phrase + ' ' + address).join(' ')
-        const marker = '@' + book.bookName + ' ' + seg.chapter
-        if (seg.start != null && seg.end != null && seg.end !== seg.start) {
-          if (
-            !Number.isSafeInteger(seg.start) ||
-            !Number.isSafeInteger(seg.end) ||
-            seg.end > 176 ||
-            terms.length + seg.end - seg.start >= 176
-          )
-            return []
-          for (let verse = seg.start; verse <= seg.end; verse++)
-            terms.push([marker + ':' + verse, '=' + literal])
-        } else terms.push([marker + (seg.start == null ? '' : ':' + seg.start), '=' + literal])
+      if (address && /^\d+(?:[:,;-]\d+)*$/.test(address)) {
+        const label = phrase + ' ' + address
+        const literal = '=' + tokens(label).join(' ')
+        const references = scriptureReader(db)(label, 'query', 0, 176 - terms.length)
+        if (!references.length) terms.push([literal])
+        for (const ref of references) terms.push(['@' + ref.label, literal])
         i++
       } else {
         // A name can refer to a book or a person. Keep both meanings for an
@@ -121,5 +113,13 @@ export function findContextMatches(
         v || null
       ])
     )
-  return rows as ArchiveContextMatch[]
+  // A range projected from one displayed item has one playback target.
+  const seen = new Set<string>()
+  return (rows as ArchiveContextMatch[]).filter((row) => {
+    if (row.kind !== 'scripture' || row.startServiceUs == null) return true
+    const key = JSON.stringify([row.serviceRunId, row.startServiceUs])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }

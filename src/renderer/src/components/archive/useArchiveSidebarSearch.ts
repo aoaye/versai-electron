@@ -27,6 +27,7 @@ export function useArchiveSidebarSearch(
     [query, services, revision, series, serviceType, dateFrom]
   )
   const [completedSearch, setCompletedSearch] = useState<typeof request | null>(null)
+  const searchError = useArchiveStore((s) => s.searchError)
   const searchHits = useArchiveStore((s) => (s.searchError ? noHits : s.searchHits))
   // The general archive API also ranks unfiltered browse rows and hashed
   // vector neighbours. Neither establishes that the typed words were found.
@@ -93,7 +94,7 @@ export function useArchiveSidebarSearch(
     status:
       query.trim() && (!current || completedSearch !== request)
         ? 'Searching services…'
-        : (current?.status ?? null),
+        : (current?.status ?? (current && searchError ? 'Text search unavailable.' : null)),
     invalidate
   }
 }
