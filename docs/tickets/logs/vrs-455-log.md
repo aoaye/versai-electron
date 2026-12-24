@@ -47,3 +47,11 @@ At 3cc6231d safety455j reproduced reversed saved ranges opening the wrong chapte
 ## Implementation review 11 — CHANGES_REQUIRED
 
 At 6c6b1449 safety455k reproduced missing reference metadata on application of text-only custom templates. review455k verified the X11 viewer selection screenshots. Typecheck, lint, build, 455 focused tests and eight X11 workflows passed, full Jest pending at finding. Preserve resolved scripture selection when creating and expanding custom templates. Recover known-book citations from older generated text headers without interpreting arbitrary placeholders. Legacy display labels can be names, so use the primary Bible for lookup when the translation ID was lost. Keep the saved slide text intact.
+
+## Implementation review 12 — PASS
+
+review455l and safety455l independently passed UX, correctness, edge cases, performance, testing, architecture and consistency at a47eadaf. No new privileged bridge. Shared repository validation uses typed predicates. Typecheck, lint (two unrelated existing warnings), build and full Jest passed with 3,945 passing and one skipped. Focused Jest 464/464 and X11 8/8. Both reviewers checked the Ephesians 6 desktop screenshots. Extra review rounds authorized by the user.
+
+## Completion summary
+
+Promotion and Agenda selection show the requested passage in both modes. Add from Suggestions leaves the current viewer alone. Reject shifted ranges, superseded actions and incomplete results. Preserve drafts and saved slides. Custom templates retain selections. The Linux Electron tests use synthetic KJV and ASV data and injected speaker-memory suggestions, not speech accuracy tests. Legacy continuous cross-chapter labels without saved lengths can only restore the first verified verse. Global Search can cue a later slide while the viewer still opens the range at its start. Delayed song or document insertion is tracked in VRS-457.
