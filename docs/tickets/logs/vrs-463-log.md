@@ -11,3 +11,11 @@ first463sec identified an active matcher retaining the retired record after SQL 
 ## Implementation review 2 — CHANGES_REQUIRED
 
 second463ux reproduced a double-click on Review hitting the new Confirm merge button as the dialog recenters. Keep confirmation disabled for the first 500 ms after selecting a destination and ignore repeated click events. Exercise double-click on desktop plus delayed repeat and keyboard confirmation in the component. The earlier evidence passed typecheck, lint (two unrelated warnings), build, 403 focused tests, 4252 Jest tests with one skip and nine desktop workflows. The superseded first full Jest run was stopped to conserve memory. Removing an indexed legacy voice releases the native search cache and uses the existing cosine path for remaining profiles until restart.
+
+## Implementation review 3 — PASS
+
+third463ux and third463sec independently passed all seven dimensions at 17fd5d37. The second-round security verdict was also PASS. The operator-only bridge checks explicit directory edits and the transaction validates both records. Repository tests cover two retained archives, unchanged local labels and no consent transfer. Component tests verify stale selection, reserved names and keyboard confirmation. Queued work loses the retired profile. The panel test covers duplicate names, double-click, cancel and confirm. Typecheck, lint (two unrelated warnings), production build, 403 focused tests, 4252 Jest tests with one skip and nine X11 desktop workflows passed.
+
+## Completion summary
+
+Service Review › Past Services › People supports search by name or ID, rename and merge. Manual edition 1.11. Service labels and historical assignments stay unchanged. Archive search updates after reindexing. A retired legacy profile switches surviving searches to cosine matching until restart.
