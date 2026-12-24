@@ -1,5 +1,8 @@
 import { act } from 'react'
-import { commitAgendaPlan } from '../../../src/renderer/src/agenda/commitAgendaPlan'
+import {
+  captureAgendaGuard,
+  commitAgendaPlan
+} from '../../../src/renderer/src/agenda/commitAgendaPlan'
 import {
   buildBlankAgendaItem,
   buildScriptureAgendaItem
@@ -41,8 +44,7 @@ describe('commitAgendaPlan', () => {
 
     act(() => {
       commitAgendaPlan(plan, {
-        items: existing,
-        activeId: 'a',
+        isCurrent: captureAgendaGuard(),
         markDirty: () => dirty.push(true),
         selectItem: (id) => selected.push(id)
       })
@@ -72,8 +74,7 @@ describe('commitAgendaPlan', () => {
 
     act(() => {
       commitAgendaPlan(plan, {
-        items: existing,
-        activeId: 'a',
+        isCurrent: captureAgendaGuard(),
         markDirty: () => undefined,
         selectItem: (id) => selected.push(id)
       })
@@ -85,12 +86,12 @@ describe('commitAgendaPlan', () => {
 
   it('if-empty selects when the agenda is empty', () => {
     const selected: string[] = []
+    useServiceFlowStore.setState({ items: [], activeId: '' })
     const plan = buildBlankAgendaItem({ now: 5, type: 'song', count: 1 })
 
     act(() => {
       commitAgendaPlan(plan, {
-        items: [],
-        activeId: '',
+        isCurrent: captureAgendaGuard(),
         markDirty: () => undefined,
         selectItem: (id) => selected.push(id)
       })
@@ -107,7 +108,7 @@ it.each([false, true])('adds a card without selecting it (empty=%s)', (empty) =>
   useServiceFlowStore.setState({ items, activeId })
   const selectItem = jest.fn()
   const plan = buildScriptureAgendaItem({ now: 33, title: 'John', slides: [], select: 'never' })
-  commitAgendaPlan(plan, { items, activeId, markDirty: jest.fn(), selectItem })
+  commitAgendaPlan(plan, { isCurrent: captureAgendaGuard(), markDirty: jest.fn(), selectItem })
   expect(useServiceFlowStore.getState().items).toContain(plan.item)
   expect(useServiceFlowStore.getState().activeId).toBe(activeId)
   expect(selectItem).not.toHaveBeenCalled()
@@ -118,14 +119,26 @@ it('keeps pending suggestion actions valid across independent inserts but not pl
   const pending = (): boolean => useServiceFlowStore.getState().planEpoch === epoch
   for (const now of [42, 43]) {
     expect(pending()).toBe(true)
-    const { items, activeId } = useServiceFlowStore.getState()
     commitAgendaPlan(
       buildScriptureAgendaItem({ now, title: 'Reference ' + now, slides: [], select: 'never' }),
-      { items, activeId, markDirty: jest.fn(), selectItem: jest.fn() }
+      { isCurrent: captureAgendaGuard(), markDirty: jest.fn(), selectItem: jest.fn() }
     )
   }
   expect(pending()).toBe(true)
   expect(useServiceFlowStore.getState().items).toHaveLength(existing.length + 2)
   useServiceFlowStore.getState().loadDraft({ items: [], slidesByItemId: {}, activeId: '' })
   expect(pending()).toBe(false)
+})
+
+it('rejects completions captured before undo even after redo restores the same rows', () => {
+  const flow = useServiceFlowStore.getState()
+  flow.setItems([...existing].reverse())
+  const deps = { isCurrent: captureAgendaGuard(), markDirty: jest.fn(), selectItem: jest.fn() }
+  flow.undo()
+  useServiceFlowStore.getState().redo()
+  const plan = buildBlankAgendaItem({ now: 4, type: 'presentation', count: 3 })
+  expect(commitAgendaPlan(plan, deps)).toBe(false)
+  expect(useServiceFlowStore.getState().items).toEqual([...existing].reverse())
+  expect(deps.markDirty).not.toHaveBeenCalled()
+  expect(deps.selectItem).not.toHaveBeenCalled()
 })

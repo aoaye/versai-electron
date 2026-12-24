@@ -19,7 +19,12 @@ import {
   buildScriptureAgendaItem,
   buildSongAgendaItem
 } from './addToAgendaBuilders'
-import { commitAgendaPlan, type CommitAgendaPlanDeps } from './commitAgendaPlan'
+import {
+  captureAgendaGuard,
+  nextAgendaStamp,
+  commitAgendaPlan,
+  type CommitAgendaPlanDeps
+} from './commitAgendaPlan'
 import { importDocumentToAgenda } from './importDocumentToAgenda'
 import { lyricsToSlidesWithDisplayFit } from '../utils/lyricsSlidesWithDisplayFit'
 import { fitGeneratedPlainTextSlidesWithDisplayFit } from '../utils/generatedPlainTextSlidesWithDisplayFit'
@@ -38,6 +43,7 @@ export type AgendaToolbarType =
   | 'document-file'
 
 export interface UseAddToAgendaDeps {
+  captureGuard?: () => () => boolean
   markDirty: () => void
   selectItem: (id: string) => void
 }
@@ -70,12 +76,21 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   addFromToolbar: (type: AgendaToolbarType) => void
 } {
   const { toast, updateToast } = useToast()
-  const { markDirty, selectItem } = deps
+  const { markDirty, selectItem, captureGuard = captureAgendaGuard } = deps
 
   const captureCommitDeps = useCallback((): CommitAgendaPlanDeps => {
-    const { items, activeId } = useServiceFlowStore.getState()
-    return { items, activeId, markDirty, selectItem }
-  }, [markDirty, selectItem])
+    return { isCurrent: captureGuard(), markDirty, selectItem }
+  }, [captureGuard, markDirty, selectItem])
+
+  const cancel = useCallback(
+    (toastId?: string): void => {
+      const message =
+        'Agenda changed. Pending additions were canceled. Try again in the current Agenda.'
+      if (toastId) updateToast(toastId, { message, type: 'warning', duration: 5000 })
+      else toast(message, 'warning')
+    },
+    [toast, updateToast]
+  )
 
   const addScripture = useCallback(
     (
@@ -87,8 +102,9 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
       const scriptureStore = useScriptureStore.getState()
       const settings = useSettingsStore.getState()
       const commit = captureCommitDeps()
-      let now = Date.now()
-      while (commit.items.some((item) => item.id === 'scripture-' + now)) now++
+      let now = nextAgendaStamp()
+      while (useServiceFlowStore.getState().items.some((item) => item.id === 'scripture-' + now))
+        now = nextAgendaStamp()
       const plan = buildScriptureAgendaItem({
         now,
         title,
@@ -105,18 +121,19 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
               }
             : undefined)
       })
-      commitAgendaPlan(plan, commit)
+      if (!commitAgendaPlan(plan, commit)) return cancel()
       toast(`Added "${title}" to Agenda`, 'success')
     },
-    [captureCommitDeps, toast]
+    [cancel, captureCommitDeps, toast]
   )
 
   const addSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
       const commitDeps = captureCommitDeps()
       const full = await hydrateSong(song)
+      if (!commitDeps.isCurrent()) return cancel()
       const settings = useSettingsStore.getState()
-      const plan = buildSongAgendaItem({ now: Date.now(), song: full })
+      const plan = buildSongAgendaItem({ now: nextAgendaStamp(), song: full })
       plan.slides = await lyricsToSlidesWithDisplayFit(full.lyrics, plan.item.id, {
         templates: settings.displayTemplates,
         assignments: settings.displayTemplateAssignments,
@@ -126,7 +143,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         versionId: full.latestVersionId,
         songUpdatedAt: full.updatedAt
       })
-      commitAgendaPlan(plan, commitDeps)
+      if (!commitAgendaPlan(plan, commitDeps)) return cancel()
       window.api.songs.logRecentUsage(full.id).then((res) => {
         if (!res.success) {
           console.error('Failed to log song usage:', res.error)
@@ -134,39 +151,39 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
       })
       toast(`Added "${full.title}" to Agenda`, 'success')
     },
-    [captureCommitDeps, toast]
+    [cancel, captureCommitDeps, toast]
   )
 
   const addDeck = useCallback(
     (deck: SlideInfo): void => {
       const plan = buildDeckAgendaItem({
-        now: Date.now(),
+        now: nextAgendaStamp(),
         title: deck.title,
         content: deck.content,
         librarySlideId: deck.id
       })
-      commitAgendaPlan(plan, captureCommitDeps())
+      if (!commitAgendaPlan(plan, captureCommitDeps())) return cancel()
       toast(`Added "${deck.title}" to Agenda`, 'success')
     },
-    [captureCommitDeps, toast]
+    [cancel, captureCommitDeps, toast]
   )
 
   const addMedia = useCallback(
     (media: MediaInfo): void => {
-      const plan = buildMediaAgendaItem({ now: Date.now(), media })
-      commitAgendaPlan(plan, captureCommitDeps())
+      const plan = buildMediaAgendaItem({ now: nextAgendaStamp(), media })
+      if (!commitAgendaPlan(plan, captureCommitDeps())) return cancel()
       toast(`Added "${media.title}" to Agenda`, 'success')
     },
-    [captureCommitDeps, toast]
+    [cancel, captureCommitDeps, toast]
   )
 
   const addBlank = useCallback(
     async (type: 'song' | 'scripture' | 'presentation' | 'other'): Promise<void> => {
       const commitDeps = captureCommitDeps()
       const plan = buildBlankAgendaItem({
-        now: Date.now(),
+        now: nextAgendaStamp(),
         type,
-        count: commitDeps.items.length + 1
+        count: useServiceFlowStore.getState().items.length + 1
       })
       // Generated plain-text cues (not scripture placeholders, not authored decks)
       // get VRS-121 fit + pagination against their assignment-matrix row.
@@ -179,26 +196,29 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
           contentType: type
         })
       }
-      commitAgendaPlan(plan, commitDeps)
+      if (!commitAgendaPlan(plan, commitDeps)) return cancel()
       toast(`Added new ${type} item to Agenda`, 'success')
     },
-    [captureCommitDeps, toast]
+    [cancel, captureCommitDeps, toast]
   )
 
   const addPickedMedia = useCallback(
     (filePath: string, commitDeps: CommitAgendaPlanDeps): void => {
-      const plan = buildPickedMediaAgendaItem({ now: Date.now(), filePath })
-      commitAgendaPlan(plan, commitDeps)
+      const plan = buildPickedMediaAgendaItem({ now: nextAgendaStamp(), filePath })
+      if (!commitAgendaPlan(plan, commitDeps)) return cancel()
       toast(`Added media "${plan.item.title}" to Agenda`, 'success')
     },
-    [toast]
+    [cancel, toast]
   )
 
   const addImportedDocument = useCallback(
     async (filePath: string, commitDeps: CommitAgendaPlanDeps): Promise<void> => {
       const result = await importDocumentToAgenda(filePath, { toast, updateToast })
-      if (!result.ok) return
-      commitAgendaPlan(result.plan, commitDeps)
+      if (!result.ok) {
+        if (!commitDeps.isCurrent()) cancel()
+        return
+      }
+      if (!commitAgendaPlan(result.plan, commitDeps)) return cancel(result.toastId)
       if (result.toastId) {
         updateToast(result.toastId, {
           message: result.successMessage,
@@ -209,18 +229,24 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         toast(result.successMessage, result.successType)
       }
     },
-    [toast, updateToast]
+    [cancel, toast, updateToast]
   )
 
-  const addDroppedFiles = useCallback(
-    async (filePaths: string[]): Promise<void> => {
+  const addFiles = useCallback(
+    async (
+      filePaths: string[],
+      commit: CommitAgendaPlanDeps,
+      kindOverride?: 'media' | 'document'
+    ): Promise<void> => {
       const unsupportedNames: string[] = []
       for (const filePath of filePaths) {
-        const kind = classifyAgendaFile(filePath)
+        if (!commit.isCurrent()) return cancel()
+        const kind = kindOverride ?? classifyAgendaFile(filePath)
         if (kind === 'media') {
-          addPickedMedia(filePath, captureCommitDeps())
+          addPickedMedia(filePath, commit)
         } else if (kind === 'document') {
-          await addImportedDocument(filePath, captureCommitDeps())
+          await addImportedDocument(filePath, commit)
+          if (!commit.isCurrent()) return
         } else {
           const name = filePath.replace(/\\/g, '/').split('/').pop() || filePath
           unsupportedNames.push(name)
@@ -233,34 +259,30 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         )
       }
     },
-    [addImportedDocument, addPickedMedia, captureCommitDeps, toast]
+    [addImportedDocument, addPickedMedia, cancel, toast]
+  )
+  const addDroppedFiles = useCallback(
+    (filePaths: string[]) => addFiles(filePaths, captureCommitDeps()),
+    [addFiles, captureCommitDeps]
   )
 
   const addFromToolbar = useCallback(
     (type: AgendaToolbarType): void => {
-      if (type === 'media-file') {
+      if (type === 'media-file' || type === 'document-file') {
+        const commit = captureCommitDeps()
+        const media = type === 'media-file'
         void (async () => {
-          const res = await window.api.fs.selectFiles(AGENDA_MEDIA_FILTERS)
-          if (!res.success || !res.data || res.data.length === 0) return
-          for (const filePath of res.data) {
-            addPickedMedia(filePath, captureCommitDeps())
-          }
-        })()
-        return
-      }
-      if (type === 'document-file') {
-        void (async () => {
-          const res = await window.api.fs.selectFiles(AGENDA_DOCUMENT_FILTERS)
-          if (!res.success || !res.data || res.data.length === 0) return
-          for (const filePath of res.data) {
-            await addImportedDocument(filePath, captureCommitDeps())
-          }
+          const res = await window.api.fs.selectFiles(
+            media ? AGENDA_MEDIA_FILTERS : AGENDA_DOCUMENT_FILTERS
+          )
+          if (!res.success || !res.data?.length) return
+          await addFiles(res.data, commit, media ? 'media' : 'document')
         })()
         return
       }
       void addBlank(type)
     },
-    [addBlank, addImportedDocument, addPickedMedia, captureCommitDeps]
+    [addBlank, addFiles, captureCommitDeps]
   )
 
   return {
