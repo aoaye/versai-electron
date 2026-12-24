@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   personSchema,
+  participantDisplayLabelSchema,
   type Person,
   type ReviewClusterIdentityInput
 } from '../../../../shared/speakerIdentity'
@@ -102,6 +103,16 @@ function PickerSession(props: PersonPickerDialogProps): React.ReactElement {
 
   async function submit(change: Change): Promise<void> {
     if (locked.current || busy || !people) return
+    if (props.mode === 'archive' && (change.kind === 'create' || change.kind === 'link')) {
+      const label =
+        change.kind === 'create'
+          ? change.displayName
+          : active.find((p) => p.id === change.personId)?.displayName
+      if (!participantDisplayLabelSchema.safeParse(label).success) {
+        setError('That name is reserved for automatic labels. Choose a different name.')
+        return
+      }
+    }
     locked.current = true
     dialog.current?.focus()
     setSaving(true)

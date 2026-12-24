@@ -149,3 +149,12 @@ it('bounds large lists while searching the full directory', async () => {
   expect(screen.getByTestId('speaker-person-picker-select-42')).toBeVisible()
   expect(onReview).not.toHaveBeenCalled()
 })
+
+it('explains reserved service names without attempting a write', async () => {
+  render(picker())
+  await screen.findByTestId('speaker-person-picker-select-one')
+  await userEvent.click(screen.getByTestId('speaker-person-picker-tab-create'))
+  await userEvent.type(screen.getByTestId('speaker-person-picker-name'), 'speaker_1{Enter}')
+  expect(screen.getByRole('alert')).toHaveTextContent(/reserved/)
+  expect(onReview).not.toHaveBeenCalled()
+})

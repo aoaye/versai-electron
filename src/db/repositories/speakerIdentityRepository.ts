@@ -945,7 +945,9 @@ export async function reviewClusterIdentity(
           kind: 'ANONYMOUS',
           displayLabel
         },
-        true
+        // Preserve the existing classification only for a service-label edit.
+        // Linking a directory entry never opts that person into recognition.
+        change.kind === 'name' && participant?.personId ? participant.reviewOnly : true
       )
       if (person) linkParticipantToPersonSync(tx, next.id, person.id)
       return current

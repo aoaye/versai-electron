@@ -19,6 +19,7 @@ import {
   serviceFactVersions,
   serviceTimelineSegments,
   serviceTimelineVersions,
+  speakerAssignments,
   speakerClusters
 } from '../../../src/db/schema'
 import {
@@ -261,6 +262,21 @@ describe('AI-20 speaker & service-phase scripture memory', () => {
       expect(profile!.scriptures).toHaveLength(1)
       expect(profile!.scriptures[0]!.referenceLabel).toBe('1 Timothy 2:1-4')
       expect(profile!.scriptures[0]!.priorServiceCount).toBe(2)
+
+      const prior = getDb()
+        .select()
+        .from(speakerAssignments)
+        .where(eq(speakerAssignments.diarizationRunId, d1))
+        .get()!
+      await reviewClusterIdentity({
+        serviceRunId: prior.serviceRunId,
+        diarizationRunId: d1,
+        clusterId: prior.speakerClusterId!,
+        expectedAssignmentId: prior.id,
+        expectedPersonId: person.id,
+        change: { kind: 'name', displayLabel: 'Guest preacher' }
+      })
+      expect(buildSpeakerMemoryIndex({ centroidsDir }).profiles.get(key)).toEqual(profile)
 
       const ranked = rankMemoryScriptures({ index, speakerKey: key, currentPhase: 'prayer' })
       expect(ranked[0]!.canonicalVerseId).toBe('1TI:2:1')

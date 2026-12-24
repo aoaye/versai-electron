@@ -15,3 +15,7 @@ At 742e0573 the desktop relaunch passed for both panel and solo. All six Electro
 ## Implementation review 3 — CHANGES_REQUIRED
 
 At 428b3d85 a reviewer identified a manual split could empty a cluster but leave impossible identity actions. Exclude historical empty clusters from the archive display model after resolving active turns. Assert the displayed count, picker and merge targets omit a stale-only voice. Typecheck, lint, build, 429 focused tests and all six desktop scenarios passed. The user authorized additional reviews until all gates pass.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+At 846e29b0 the independent review identified a service-only label edit would remove legacy recognition eligibility. Preserve the prior classification on a label edit only. Explicit archive links still receive the review-only marker. Verify before and after legacy profile rebuilds. Added local reserved-label feedback. Six desktop scenarios, build, typecheck, lint and 430 focused tests passed. Superseded full suite for the revised gates.

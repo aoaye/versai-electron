@@ -1,3 +1,4 @@
+import { participantDisplayLabelSchema } from '../../../../shared/speakerIdentity'
 import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdentity'
 import { PersonPickerDialog } from '../serviceReview/PersonPickerDialog'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -111,9 +112,11 @@ export function SpeakersPopover({
     setDraftName(clusterDisplayNames.get(cluster.id) ?? '')
   }
 
+  const invalidName =
+    !!draftName.trim() && !participantDisplayLabelSchema.safeParse(draftName.trim()).success
   const commitRename = async (clusterId: string): Promise<void> => {
     const trimmed = draftName.trim()
-    if (!trimmed || busyId || !onReviewIdentity) return
+    if (invalidName || !trimmed || busyId || !onReviewIdentity) return
     setBusyId(clusterId)
     try {
       if (await onReviewIdentity(clusterId, { kind: 'name', displayLabel: trimmed })) {
@@ -229,7 +232,7 @@ export function SpeakersPopover({
                               type="button"
                               variant="ghost"
                               size="xs"
-                              disabled={!!busyId || !draftName.trim()}
+                              disabled={!!busyId || invalidName || !draftName.trim()}
                               aria-label="Save speaker name"
                               onClick={() => void commitRename(cluster.id)}
                               className="h-6 w-6 p-0"
@@ -306,6 +309,11 @@ export function SpeakersPopover({
                             </Button>
                           )}
                         </div>
+                      )}
+                      {isEditing && invalidName && (
+                        <p role="alert" className="text-xs text-action-danger">
+                          That name is reserved for automatic labels. Choose a different name.
+                        </p>
                       )}
                       {isEditing && (
                         <p className="text-xs text-text-secondary">
