@@ -241,6 +241,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       previewLoadGeneration++
       bookLoadGeneration += 1
       set({
+        loading: false,
         activeBook: null,
         chaptersCount: 0,
         activeChapter: null,
@@ -261,6 +262,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       const count = res.success ? (res.data ?? 0) : 0
       bookLoadGeneration += 1
       set({
+        loading: false,
         activeBook: book,
         chaptersCount: count,
         activeChapter: null,
@@ -283,6 +285,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     if (!activeBook || !chapter) {
       previewLoadGeneration++
       set({
+        loading: false,
         activeChapter: null,
         versesCount: 0,
         chapterVerses: [],
@@ -296,6 +299,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     if (cached.length > 0) {
       previewLoadGeneration++
       set({
+        loading: false,
         activeChapter: chapter,
         versesCount: cached.length,
         chapterVerses: cached,
@@ -316,6 +320,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       const count = res.success ? (res.data ?? 0) : 0
       set({
         activeChapter: chapter,
+        loading: false,
         versesCount: count,
         chapterVerses: [],
         pendingBrowseChapter: chapter,
@@ -374,9 +379,20 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     previewLoadGeneration++
     const first = selection.segments[0]
     const state = get()
+    // A repeat visit to the same Agenda item must also reveal its first verse.
+    if (preservePreview) selection = { ...selection, segments: [...selection.segments] }
     const externalPreviewSegments = preservePreview ? selection.segments : null
     if (!first) {
+      bookLoadGeneration++
       set({
+        activeBook: null,
+        activeChapter: null,
+        chaptersCount: 0,
+        versesCount: 0,
+        chapterVerses: [],
+        bookVerses: [],
+        bookVersesLoading: false,
+        pendingBrowseChapter: null,
         ...selectionReset(selection.translationId),
         selection,
         externalPreviewSegments,
@@ -393,7 +409,10 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       state.activeBook?.bookNumber === book.bookNumber &&
       state.selection.translationId === selection.translationId
     if (!sameBook) bookLoadGeneration++
-    const cached = sameBook ? state.bookVerses : []
+    const cached =
+      sameBook && state.bookVerses[0]?.translationId === selection.translationId
+        ? state.bookVerses
+        : []
     const chapterVerses = versesInChapter(cached, book.bookNumber, first.chapter)
     const count =
       chapterVerses.length ||
@@ -675,7 +694,17 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         }
         set({
           chapterVerses,
-          selectionVerses: loadedVerses,
+          // resolveSelectionVerses returns only the highlight. Keep neighbours selectable too.
+          selectionVerses: chapterVerses.length
+            ? [
+                ...loadedVerses.filter(
+                  (v) => v.bookNumber !== currentBook.bookNumber || v.chapter !== currentChapter
+                ),
+                ...chapterVerses
+              ].sort(
+                (a, b) => a.bookNumber - b.bookNumber || a.chapter - b.chapter || a.verse - b.verse
+              )
+            : loadedVerses,
           loadedVerses,
           loadedSecondaryVerses,
           selection: {

@@ -90,6 +90,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           async ({ mode, promotion }) => {
             const result = await window.api.settings.update({
               primaryTranslationId: 'KJV',
+              scriptureBrowseMode: mode === 'direct-live' ? 'continuous' : 'chapter',
               presentationMode: promotion ? mode : 'preview-live',
               voiceNavigationCuesEnabled: mode === 'off',
               scriptureFollowAlongMode: promotion ? 'off' : mode,
@@ -121,40 +122,59 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
             BrowserWindow.getAllWindows()
               .find((w) => w.isVisible())!
               .webContents.send('speakerMemory:suggestion', {
-                canonicalVerseId: 'EPH.5.1',
-                spanEndVerseId: 'EPH.5.1',
-                referenceLabel: 'Ephesians 5:1',
+                canonicalVerseId: 'EPH.6.13',
+                spanEndVerseId: 'EPH.6.13',
+                referenceLabel: 'Ephesians 6:13',
                 speakerLabel: 'Fixture',
                 priorServiceCount: 3,
                 similarity: 0.92
               })
           })
-          const card = page.getByTestId('suggestion-card-EPH.5.1')
+          const card = page.getByTestId('suggestion-card-EPH.6.13')
           await card.hover({ timeout: 10000 })
-          await card.getByTestId('suggestion-add-agenda-EPH.5.1').click()
-          const row = page.locator('span[title^="Ephesians 5:1"][title*="Double-click"]')
+          await card.getByTestId('suggestion-add-agenda-EPH.6.13').click()
+          const row = page.locator('span[title^="Ephesians 6:13"][title*="Double-click"]')
           await expect(row).toBeVisible()
           await expect(input).toHaveValue('Ephesians 2:1')
           await expect(live).toHaveText(before)
           await page.getByRole('tab', { name: 'Songs', exact: true }).click()
-          await card.getByText('Ephesians 5:1', { exact: true }).click()
+          await card.getByText('Ephesians 6:13', { exact: true }).click()
           if (mode === 'direct-live') {
             await page
               .getByRole('dialog', { name: 'Start service?' })
               .getByRole('button', { name: 'Cancel' })
               .click({ timeout: 8000 })
-            await expect(live).toContainText('KJV wording 5')
+            await expect(live).toContainText('Wherefore take unto')
           } else await expect(live).toHaveText(before)
-          await expect(viewer).toContainText('KJV wording 5')
-          await expect(input).toHaveValue('Ephesians 5:1')
+          await expect(
+            viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
+          ).toBeInViewport()
+          await expect(input).toHaveValue('Ephesians 6:13')
           if (mode === 'preview-live')
-            await expect(page.getByTestId('preview-monitor-box')).toContainText('KJV wording 5')
+            await expect(page.getByTestId('preview-monitor-box')).toContainText(
+              'Wherefore take unto'
+            )
           await input.fill('Ephesians 3:1')
           await expect(viewer).toContainText('KJV wording 3')
           await row.first().click()
-          await expect(input).toHaveValue('Ephesians 5:1')
-          await expect(viewer).toContainText('KJV wording 5')
+          await expect(input).toHaveValue('Ephesians 6:13')
+          await expect(
+            viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
+          ).toBeInViewport()
           await page.screenshot({ path: test.info().outputPath('agenda.png') })
+          await viewer.getByText('Stand therefore', { exact: false }).first().click()
+          await expect(
+            mode === 'direct-live' ? live : page.getByTestId('preview-monitor-box')
+          ).toContainText('Stand therefore')
+          if (mode === 'direct-live')
+            await page
+              .getByRole('dialog', { name: 'Start service?' })
+              .getByRole('button', { name: 'Cancel' })
+              .click({ timeout: 8000 })
+          await row.first().click()
+          await expect(
+            viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
+          ).toBeInViewport()
           return
         }
         if (mode !== 'off') {

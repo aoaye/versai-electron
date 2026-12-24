@@ -114,6 +114,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     activeChapter,
     selection,
     chapterVerses,
+    externalPreviewSegments,
     loadedVerses,
     favorites,
     toggleFavorite,
@@ -323,6 +324,22 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     if (browse.isContinuous) return
     verseGridRef.current?.scrollTo?.(0, 0)
   }, [activeChapter, browse.isContinuous])
+
+  const revealed = useRef<typeof externalPreviewSegments>(null)
+  useEffect(() => {
+    const target = externalPreviewSegments?.[0]
+    if (
+      !target ||
+      externalPreviewSegments !== selection.segments ||
+      revealed.current === externalPreviewSegments
+    )
+      return
+    if (browse.isContinuous) return
+    const selected = verseGridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!selected) return
+    selected.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    revealed.current = externalPreviewSegments
+  }, [browse.isContinuous, chapterVerses, externalPreviewSegments, selection.segments])
 
   const referenceTitle = verseSelection.formattedReference
 
@@ -568,6 +585,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     return (
       <div
         key={v.id}
+        data-passage={v.chapter + '-' + v.verse}
         role="button"
         tabIndex={-1}
         aria-pressed={isRangeSelected}

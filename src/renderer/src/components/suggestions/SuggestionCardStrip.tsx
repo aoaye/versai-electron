@@ -39,6 +39,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const frozen = useOutputStore((s) => s.isFrozen)
   const sendsLive = direct && !frozen
   const enabled = useLiveSuggestionStore((s) => s.enabled)
+  const lastError = useLiveSuggestionStore((s) => s.lastError)
   const cards = useLiveSuggestionStore((s) => s.cards)
   const recentCards = useLiveSuggestionStore((s) => s.recentCards)
   const frozenRefId = useLiveSuggestionStore((s) => s.frozenRefId)
@@ -290,7 +291,11 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               Select a verse to go live
             </span>
           )}
-          {semanticCue ? (
+          {lastError ? (
+            <span role="status" className="text-xs text-status-danger">
+              {lastError}
+            </span>
+          ) : semanticCue ? (
             <span
               data-testid="suggestion-semantic-status-cue"
               title={semanticCue}
