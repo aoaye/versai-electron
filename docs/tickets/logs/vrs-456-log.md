@@ -65,3 +65,31 @@ Reproducible benchmark and baseline. No runtime change. Retest passage retrieval
 Upstream f7791825 revised the ticket before merge. The prior completion summary applies only to the initial measurement. Draft #370 stays gated. ranking456 recommends an independent frozen multi-topic set, persistence of semantic, fusion, span and hydration order, separate exact and near gaps, repeated replays and deterministic FTS ordering before LIMIT. Review live ordering independently of retrieval because promotion and dwell state can change the visible leader. Keep thresholds, model and UI unchanged. Test production ranking, scorer, broad SQL queries, negative exposure and X11.
 
 Predeclared adjacent gaps on descending scores. Exact means numeric equality. Near means positive and at most .01 for semantic cosine or .0003 for RRF (roughly one top-rank step at k=60). These are descriptive bins only. Use separate fixture runs to avoid mixing speaker context.
+
+## Revised ranking evaluation
+
+Run the earlier commands with an additional final argument `ranking` on topical-replay.mjs and a fresh output filename. The frozen operator-ranking.v1.json (89dc0c14) adds 13 queries, six negatives, parallel accounts from different books, paraphrases and a spoken reference. The report includes contributing ranks, pre-expansion fusion and post-expansion scores, span ends, hydrated order, current-card transitions and timings. Use the same Bible, model and index when comparing. The historical table above used the original ordinal ranking. An exploratory replay exposed a single-verse-only assertion in the typed smoke test. The assertion now includes the end of each passage.
+
+### Ordering policy
+
+1. Preserve explicit citation resolution. For FTS, sort ascending BM25 then canonical ID, source and chunk ID before the per-translation cutoff. For vectors, retain descending quantized dot product and stable index order on a cutoff tie. Budgets still bound the number of results. Assign identical raw scores in each returned source list the same competition rank (1, 1, 3). Distinct scores stay distinct.
+2. Sum reciprocal ranks with k=60 and the existing agreement cap. Spans take their strongest score. Order exact fusion ties by reference evidence then ASCII canonical ID, consistently in diagnostics and after expansion. A stable ID is only a fallback, never confidence. Do not equate tiny RRF gaps with equal wording or equal cosine.
+3. For visible live cards, current evidence precedes retained history. Anchor each band to its highest smoothed score, grouping scores strictly less than .05 below that anchor by default. Within a band prefer earlier promotion, then higher score, wording evidence, raw RRF and stable ID. This removes a nontransitive pairwise comparison when newer scores rise in small steps. Single queries keep the existing two-card cap and alternative gates. Multi-query triggers can show more. No automated output or threshold change.
+
+### Measurements at cb900bb9
+
+Both fresh ranking profiles produced identical manual and live retrieval JSON per row excluding time, and identical end-of-window current verse order. Leading verse recall at five was 6/7 on each surface and 4/7 for new visible cards. The first span for the enemies prompt already contained Matthew 5:44 but began at 5:43, so the first credited lead was Luke 6:27 at rank 2. The golden rule paraphrase missed its labels. Negative exposure was 0/6 for either isolated retrieval surface and 0/6 newly visible IDs. Prior cards can remain or reorder on subsequent context, including a change of leader on the side entrance prompt. This is a limitation of the new-ID metric. No inference about general service accuracy from these samples.
+
+| Query cue | Leading post-expansion RRF scores on both surfaces | Fresh current cards in first appearance order |
+| --- | --- | --- |
+| Ask and seek | MAT.7.7 .0327869, LUK.11.9 .0322581 | Both, same order |
+| Love enemies | MAT.5.43 .0163934, LUK.6.27 .0161290 | None |
+| Voice in the wilderness | MRK.1.3 .0327869, JHN.1.23 .0322581, LUK.3.4 and MAT.3.3 tied .0314980 | None |
+| Save life | LUK.9.24 .0163934, LUK.17.33 .0161290, MAT.16.25 .0158730 | LUK.9.24, MAT.16.25 |
+| Heaven and earth | MRK.13.31 .0327869, MAT.24.35 .0325225, LUK.21.33 .0322665 | MAT.24.35, MRK.13.31, LUK.21.33 |
+| Treat others | LUK.11.4 .0163934, EXO.18.22 .0161290 | None |
+| Spoken citation | PSA.23.1 .0163934 | PSA.23.1 |
+
+The wilderness tie swaps lexical/semantic ranks 3 and 4. In the heaven and earth example KJV BM25 was identical at −46.624036. With deterministic SQL alone, alphabetical position still gave unequal lexical ranks and a misleading Luke/Mark fusion tie at .0322665. Sharing lexical rank 1 lets semantic similarity (.903962, .902288, .886354 respectively) distinguish all three. No change in labelled hit counts from that intermediate run. Actual cards use cumulative context and separate promotion logic, so a different visible leader is possible. Across all adjacent pairs, both surfaces had 56 near and zero exact cosine gaps. Post-expansion RRF had one exact pair each and 60 manual vs 24 live near pairs, reflecting limits of 20 vs 8.
+
+First and second p50/p95 milliseconds were 48.0/85.9 and 46.6/80.1 manual, 40.1/67.2 and 38.1/64.4 live retrieval, 104.9/166.1 and 114.7/139.6 for four successful fresh cards. Typed smoke took 76 and 66 ms. A separate read-only SQLite probe on this KJV profile (eight warm/repeated queries per variant, median, limit 50) showed a temporary sort for secondary keys. “love” rose from 0.59 to 0.80 ms, “peace” 0.55 to 0.77, “for” 8.95 to 14.43, “the” 36.24 to 48.22. Broad prefix queries cost more, especially across translations. Timings are local observations during tests.
