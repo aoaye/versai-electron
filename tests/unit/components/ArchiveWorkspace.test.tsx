@@ -321,6 +321,67 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       return { ...api, getReviewBundle, unmount: view.unmount }
     }
 
+    it('links only the chosen duplicate through the focused picker and reloads the assignment', async () => {
+      const { getReviewBundle } = await openSpeakers()
+      const reviewClusterIdentity = jest
+        .fn()
+        .mockResolvedValue({ success: true, data: { id: 'updated' } })
+      const listPersons = jest.fn().mockResolvedValue({
+        success: true,
+        data: ['first', 'second'].map((id) => ({
+          id,
+          displayName: 'Alex',
+          status: 'ACTIVE',
+          role: 'host'
+        }))
+      })
+      const grantConsent = jest.fn()
+      Object.assign(window.api.speakerIdentity, {
+        listPersons,
+        reviewClusterIdentity,
+        grantConsent
+      })
+      const trigger = screen.getByTestId('link-speaker-one')
+      await userEvent.click(trigger)
+      const query = await screen.findByTestId('speaker-person-picker-search')
+      expect(query).toHaveFocus()
+      await userEvent.type(query, 'Alex')
+      expect(reviewClusterIdentity).not.toHaveBeenCalled()
+      await userEvent.click(await screen.findByTestId('speaker-person-picker-select-second'))
+      expect(reviewClusterIdentity).toHaveBeenCalledWith({
+        clusterId: 'one',
+        serviceRunId: 'run-1',
+        diarizationRunId: 'd1',
+        expectedAssignmentId: null,
+        expectedPersonId: null,
+        change: { kind: 'link', personId: 'second' }
+      })
+      await waitFor(() => expect(trigger).toHaveFocus())
+      expect(getReviewBundle).toHaveBeenCalledTimes(2)
+      expect(grantConsent).not.toHaveBeenCalled()
+    })
+
+    it('keeps naming scoped to this service and uses the reviewed assignment when correcting', async () => {
+      await openSpeakers()
+      const reviewClusterIdentity = jest
+        .fn()
+        .mockResolvedValue({ success: true, data: { id: 'next' } })
+      const listPersons = jest.fn()
+      Object.assign(window.api.speakerIdentity, { reviewClusterIdentity, listPersons })
+      await userEvent.click(screen.getByTestId('name-speaker-three'))
+      const label = screen.getByLabelText('Name for this service')
+      await userEvent.clear(label)
+      await userEvent.type(label, 'Guest{Enter}')
+      expect(reviewClusterIdentity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clusterId: 'three',
+          expectedAssignmentId: 'link',
+          change: { kind: 'name', displayLabel: 'Guest' }
+        })
+      )
+      expect(listPersons).not.toHaveBeenCalled()
+    })
+
     it('plays both groups on the existing audio-only player and commits only on explicit confirmation', async () => {
       const api = await openSpeakers()
       expect(screen.getByTestId('preview-voice-split-two')).toBeDisabled()

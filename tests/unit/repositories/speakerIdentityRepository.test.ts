@@ -5,8 +5,16 @@
  * cascade off serviceRun, and `purgeSpeakerIdentityForRun` wiring.
  */
 
+import type {
+  ReviewClusterIdentityInput,
+  SpeakerAssignment
+} from '../../../src/shared/speakerIdentity'
 import { eq } from 'drizzle-orm'
-import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
+import {
+  closeActiveTestDatabase,
+  createTestDatabase,
+  getActiveTestSqlite
+} from '../db/testDatabase'
 import { getDb } from '../../../src/db/db'
 import { discardRun, endRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
 import {
@@ -22,6 +30,7 @@ import {
   createServiceParticipant,
   createSuggestion,
   currentDeletionGeneration,
+  getServiceParticipant,
   grantVoiceEnrollmentConsent,
   hardDeletePerson,
   linkParticipantToPerson,
@@ -29,11 +38,13 @@ import {
   listConsentsForPerson,
   listDeletionGenerations,
   listParticipantsForRun,
+  listPersons,
   listSuggestionsForRun,
   markSuggestionsStaleForDiarizationRun,
   mergePerson,
   purgeSpeakerIdentityForRun,
   rejectSuggestion,
+  reviewClusterIdentity,
   revokeVoiceEnrollmentConsent,
   splitPerson,
   tombstonePerson,
@@ -46,6 +57,7 @@ import {
   speakerAssignments,
   speakerClusters,
   speakerSuggestions,
+  speakerTurns,
   voiceEnrollmentConsents
 } from '../../../src/db/schema'
 
@@ -53,7 +65,7 @@ async function openRun(): Promise<Awaited<ReturnType<typeof startRun>>> {
   return startRun({ title: 'Speaker identity repo', startSource: 'EXPLICIT' })
 }
 
-async function seedRunWithDiarization(): Promise<{
+async function seedRunWithDiarization(label = 'unknown'): Promise<{
   runId: string
   diarizationRunId: string
   clusterId: string
@@ -68,7 +80,7 @@ async function seedRunWithDiarization(): Promise<{
   })
   await completeDiarizationRun(diarization.id, {
     status: 'COMPLETE',
-    clusters: [{ label: 'unknown', anonymous: true, sourceTurnCount: 1 }],
+    clusters: [{ label, anonymous: true, sourceTurnCount: 1 }],
     turns: [
       {
         speakerClusterIndex: 0,
@@ -102,6 +114,199 @@ describe('speakerIdentityRepository (VRS-277)', () => {
   })
   afterEach(() => {
     closeActiveTestDatabase()
+  })
+
+  describe('reviewClusterIdentity (VRS-453)', () => {
+    async function setup(): Promise<Omit<ReviewClusterIdentityInput, 'change'>> {
+      const { runId, diarizationRunId, clusterId } = await seedRunWithDiarization('speaker_1')
+      await endRun(runId)
+      return {
+        serviceRunId: runId,
+        diarizationRunId,
+        clusterId,
+        expectedAssignmentId: null,
+        expectedPersonId: null
+      }
+    }
+
+    it('links by ID among duplicates, keeps a service rename and unlinks without changing voice data', async () => {
+      const target = await setup()
+      const db = getDb()
+      const turns = db.select().from(speakerTurns).all()
+      await createPerson({ displayName: 'Alex' })
+      const chosen = await createPerson({ displayName: 'Alex' })
+      const linked = await reviewClusterIdentity({
+        ...target,
+        change: { kind: 'link', personId: chosen.id }
+      })
+      expect(await getServiceParticipant(linked.serviceParticipantId)).toMatchObject({
+        kind: 'PERSON_LINKED',
+        personId: chosen.id,
+        displayLabel: 'Alex'
+      })
+      const renamed = await reviewClusterIdentity({
+        ...target,
+        expectedAssignmentId: linked.id,
+        expectedPersonId: chosen.id,
+        change: { kind: 'name', displayLabel: ' Guest ' }
+      })
+      expect(renamed.supersedesAssignmentId).toBe(linked.id)
+      expect(await getServiceParticipant(renamed.serviceParticipantId)).toMatchObject({
+        displayLabel: 'Guest',
+        personId: chosen.id
+      })
+      const unlinked = await reviewClusterIdentity({
+        ...target,
+        expectedAssignmentId: renamed.id,
+        expectedPersonId: chosen.id,
+        change: { kind: 'unlink' }
+      })
+      expect(unlinked.supersedesAssignmentId).toBe(renamed.id)
+      expect(await getServiceParticipant(unlinked.serviceParticipantId)).toMatchObject({
+        kind: 'ANONYMOUS',
+        displayLabel: 'Guest',
+        personId: null
+      })
+      expect((await listPersons()).map((p) => p.displayName)).toEqual(['Alex', 'Alex'])
+      expect(db.select().from(speakerTurns).all()).toEqual(turns)
+      expect(db.select().from(voiceEnrollmentConsents).all()).toEqual([])
+      expect(db.select().from(speakerSuggestions).all()).toEqual([])
+      expect(await listDeletionGenerations()).toEqual([])
+    })
+
+    it('keeps distinct same-name people on successive assignments and skips unchanged reviews', async () => {
+      const target = await setup()
+      const change = { kind: 'create', displayName: 'Alex' } as const
+      const first = await reviewClusterIdentity({ ...target, change })
+      const original = await getServiceParticipant(first.serviceParticipantId)
+      const second = await reviewClusterIdentity({
+        ...target,
+        change,
+        expectedAssignmentId: first.id,
+        expectedPersonId: original!.personId
+      })
+      const current = await getServiceParticipant(second.serviceParticipantId)
+      expect(current!.personId).not.toBe(original!.personId)
+      expect(current!.displayLabel).toBe(original!.displayLabel)
+      expect(await getServiceParticipant(first.serviceParticipantId)).toEqual(original)
+      expect(
+        await reviewClusterIdentity({
+          ...target,
+          expectedAssignmentId: second.id,
+          expectedPersonId: current!.personId,
+          change: { kind: 'link', personId: current!.personId! }
+        })
+      ).toEqual(second)
+      expect(await listParticipantsForRun(target.serviceRunId)).toHaveLength(2)
+      expect(await listAssignmentsForRun(target.serviceRunId)).toEqual([first, second])
+    })
+
+    it('creates a person and corrects only the cluster, preserving a shared turn participant', async () => {
+      const target = await setup()
+      const original = await reviewClusterIdentity({
+        ...target,
+        change: { kind: 'name', displayLabel: 'Reader' }
+      })
+      expect(await listPersons()).toEqual([])
+      const turn = getDb().select().from(speakerTurns).get()!
+      const override = await appendAssignment({
+        serviceRunId: target.serviceRunId,
+        diarizationRunId: target.diarizationRunId,
+        scope: 'TURN',
+        speakerTurnId: turn.id,
+        serviceParticipantId: original.serviceParticipantId
+      })
+      const corrected = await reviewClusterIdentity({
+        ...target,
+        expectedAssignmentId: original.id,
+        change: { kind: 'create', displayName: 'Jordan' }
+      })
+      const [person] = await listPersons()
+      expect(corrected.supersedesAssignmentId).toBe(original.id)
+      expect(corrected.serviceParticipantId).not.toBe(original.serviceParticipantId)
+      expect(await getServiceParticipant(corrected.serviceParticipantId)).toMatchObject({
+        personId: person!.id,
+        displayLabel: 'Jordan'
+      })
+      expect(await getServiceParticipant(override.serviceParticipantId)).toMatchObject({
+        personId: null,
+        displayLabel: 'Reader'
+      })
+      expect(await listAssignmentsForRun(target.serviceRunId)).toEqual([
+        original,
+        override,
+        corrected
+      ])
+      expect(await listConsentsForPerson(person!.id)).toEqual([])
+      expect(await listSuggestionsForRun(target.serviceRunId)).toEqual([])
+    })
+
+    it('rolls back both new rows if writing the assignment fails', async () => {
+      const target = await setup()
+      getActiveTestSqlite()!.exec(
+        "CREATE TRIGGER fail_assignment BEFORE INSERT ON speaker_assignments BEGIN SELECT RAISE(ABORT, 'assignment failed'); END"
+      )
+      await expect(
+        reviewClusterIdentity({ ...target, change: { kind: 'create', displayName: 'New' } })
+      ).rejects.toThrow(/assignment failed/)
+      expect(await listPersons()).toEqual([])
+      expect(await listParticipantsForRun(target.serviceRunId)).toEqual([])
+      expect(await listAssignmentsForRun(target.serviceRunId)).toEqual([])
+    })
+
+    it('rejects stale assignment and person snapshots even when the link changed in place', async () => {
+      const target = await setup()
+      const assignment = await reviewClusterIdentity({
+        ...target,
+        change: { kind: 'name', displayLabel: 'Local' }
+      })
+      const change = { kind: 'create', displayName: 'New' } as const
+      await expect(reviewClusterIdentity({ ...target, change })).rejects.toThrow(
+        /assignment changed/
+      )
+      const person = await createPerson({ displayName: 'Other' })
+      await linkParticipantToPerson(assignment.serviceParticipantId, person.id)
+      await expect(
+        reviewClusterIdentity({ ...target, expectedAssignmentId: assignment.id, change })
+      ).rejects.toThrow(/person changed/)
+      expect(await listPersons()).toEqual([person])
+      expect(await listAssignmentsForRun(target.serviceRunId)).toEqual([assignment])
+    })
+
+    it('rejects missing, tombstoned and deleted people', async () => {
+      const target = await setup()
+      const person = await createPerson({ displayName: 'Old' })
+      const link = (personId: string): Promise<SpeakerAssignment> =>
+        reviewClusterIdentity({ ...target, change: { kind: 'link', personId } })
+      await expect(link('missing')).rejects.toThrow(/active person/)
+      await tombstonePerson(person.id)
+      await expect(link(person.id)).rejects.toThrow(/active person/)
+      await hardDeletePerson(person.id)
+      await expect(link(person.id)).rejects.toThrow(/active person/)
+      expect(await listParticipantsForRun(target.serviceRunId)).toEqual([])
+    })
+
+    it('refuses live services, unknown or overlapping speakers and outdated analyses', async () => {
+      const { runId, diarizationRunId, clusterId } = await seedRunWithDiarization()
+      const review = (): Promise<SpeakerAssignment> =>
+        reviewClusterIdentity({
+          serviceRunId: runId,
+          diarizationRunId,
+          clusterId,
+          expectedAssignmentId: null,
+          expectedPersonId: null,
+          change: { kind: 'create', displayName: 'New' }
+        })
+      await expect(review()).rejects.toThrow(/ended service/)
+      await endRun(runId)
+      await expect(review()).rejects.toThrow(/individual speaker/)
+      getDb().update(speakerClusters).set({ label: 'speaker_1' }).run()
+      getDb().update(speakerTurns).set({ overlap: true }).run()
+      await expect(review()).rejects.toThrow(/individual speaker/)
+      await supersedeCurrentDiarizationRun(runId)
+      await expect(review()).rejects.toThrow(/current completed/)
+      expect(await listPersons()).toEqual([])
+    })
   })
 
   // ---------- Person CRUD ----------

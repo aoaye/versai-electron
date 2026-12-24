@@ -1568,7 +1568,8 @@ export const serviceParticipants = sqliteTable(
   (table) => ({
     runIdx: index('service_participants_run_idx').on(table.serviceRunId),
     personIdx: index('service_participants_person_idx').on(table.personId),
-    runLabelUnique: uniqueIndex('service_participants_run_label_unique').on(
+    // Corrections preserve historical participants and may keep the same service label.
+    runLabelIdx: index('service_participants_run_label_idx').on(
       table.serviceRunId,
       table.displayLabel
     )

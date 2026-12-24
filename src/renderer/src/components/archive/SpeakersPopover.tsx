@@ -1,3 +1,5 @@
+import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdentity'
+import { PersonPickerDialog } from '../serviceReview/PersonPickerDialog'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Users, X } from '@phosphor-icons/react'
 import { VoiceSplitReview, type VoiceSplitContext } from './VoiceSplitReview'
@@ -17,7 +19,11 @@ export interface SpeakersPopoverProps {
   clusters: readonly SpeakerCluster[]
   /** Resolved display name per clusterId (from speakerIdentity participants). */
   clusterDisplayNames: ReadonlyMap<string, string>
-  onRenameCluster: (clusterId: string, name: string) => Promise<void>
+  identities: SpeakerDisplay['identities']
+  onReviewIdentity?: (
+    clusterId: string,
+    change: ReviewClusterIdentityInput['change']
+  ) => Promise<boolean>
   onMergeClusters: (sourceClusterId: string, targetClusterId: string) => Promise<void>
 }
 
@@ -32,10 +38,17 @@ export function SpeakersPopover({
   hasGroup,
   clusters,
   clusterDisplayNames,
-  onRenameCluster,
+  identities,
+  onReviewIdentity,
   onMergeClusters
 }: SpeakersPopoverProps): React.ReactElement | null {
   const [open, setOpen] = useState(false)
+  const [picker, setPicker] = useState<{
+    id: string
+    label: string
+    personId: string | null
+    review: NonNullable<SpeakersPopoverProps['onReviewIdentity']>
+  } | null>(null)
   const [splitId, setSplitId] = useState<string | null>(null)
   const eligible = useMemo(() => {
     const counts = new Map<string, number>()
@@ -62,6 +75,7 @@ export function SpeakersPopover({
   const close = (): void => {
     trigger.current?.focus({ preventScroll: true })
     setSplitId(null)
+    setEditingId(null)
     setOpen(false)
   }
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -70,7 +84,7 @@ export function SpeakersPopover({
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open || picker) return
     const onPointerDown = (e: MouseEvent): void => {
       if (!containerRef.current?.contains(e.target as Node)) close()
     }
@@ -86,7 +100,7 @@ export function SpeakersPopover({
       document.removeEventListener('mousedown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, picker])
 
   if (!hasGroup && clusters.length === 0) return null
 
@@ -97,14 +111,13 @@ export function SpeakersPopover({
 
   const commitRename = async (clusterId: string): Promise<void> => {
     const trimmed = draftName.trim()
-    if (!trimmed) {
-      setEditingId(null)
-      return
-    }
+    if (!trimmed || busyId || !onReviewIdentity) return
     setBusyId(clusterId)
     try {
-      await onRenameCluster(clusterId, trimmed)
-      setEditingId(null)
+      if (await onReviewIdentity(clusterId, { kind: 'name', displayLabel: trimmed })) {
+        closeControl.current?.focus({ preventScroll: true })
+        setEditingId(null)
+      }
     } finally {
       setBusyId(null)
     }
@@ -126,6 +139,17 @@ export function SpeakersPopover({
         <span>{clusters.length ? `Speakers (${clusters.length})` : 'Multiple speakers'}</span>
       </Button>
 
+      {picker && (
+        <PersonPickerDialog
+          mode="archive"
+          key={picker.id}
+          isOpen
+          speakerLabel={picker.label}
+          linkedPersonId={picker.personId}
+          onReview={(change) => picker.review(picker.id, change)}
+          onClose={() => setPicker(null)}
+        />
+      )}
       {open && (
         <div
           className="absolute right-0 top-full z-30 mt-1.5 max-h-[45vh] w-72 overflow-y-auto rounded-lg border border-border-subtle bg-background-elevated p-sm shadow-lg"
@@ -170,6 +194,7 @@ export function SpeakersPopover({
                 {clusters.map((cluster, idx) => {
                   const display =
                     clusterDisplayNames.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
+                  const personId = identities.get(cluster.id)?.personId ?? null
                   const isEditing = editingId === cluster.id
                   const otherClusters = clusters.filter((c) => c.id !== cluster.id)
                   return (
@@ -185,12 +210,16 @@ export function SpeakersPopover({
                         {isEditing ? (
                           <div className="flex flex-1 items-center gap-1">
                             <Input
+                              aria-label="Name for this service"
+                              maxLength={120}
+                              disabled={!!busyId}
                               value={draftName}
                               autoFocus
                               placeholder="e.g. Pastor Chris"
                               onChange={(e) => setDraftName(e.target.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter') void commitRename(cluster.id)
+                                if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.repeat)
+                                  void commitRename(cluster.id)
                                 if (e.key === 'Escape') setEditingId(null)
                               }}
                               className="h-6 flex-1 text-[11px]"
@@ -199,7 +228,7 @@ export function SpeakersPopover({
                               type="button"
                               variant="ghost"
                               size="xs"
-                              disabled={busyId === cluster.id}
+                              disabled={!!busyId || !draftName.trim()}
                               aria-label="Save speaker name"
                               onClick={() => void commitRename(cluster.id)}
                               className="h-6 w-6 p-0"
@@ -209,44 +238,76 @@ export function SpeakersPopover({
                           </div>
                         ) : (
                           <>
-                            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
-                            <button
-                              type="button"
-                              onClick={() => startEdit(cluster)}
-                              className="min-w-0 flex-1 truncate text-left text-[11px] font-medium text-text-primary hover:underline"
-                              title="Click to rename all segments for this speaker"
+                            <span
+                              title={display}
+                              className="min-w-0 flex-1 text-xs font-medium text-text-primary [overflow-wrap:anywhere]"
                             >
                               {display}
-                            </button>
-                            {voiceSplit && !clusterDisplayNames.has(cluster.id) && (
-                              <Button
-                                type="button"
-                                size="xs"
-                                variant="ghost"
-                                data-testid={`preview-voice-split-${cluster.id}`}
-                                aria-label={`Preview split for ${display}`}
-                                disabled={!!busyId || (eligible.get(cluster.id) ?? 0) < 4}
-                                onClick={() => {
-                                  setEditingId(null)
-                                  setSplitId(cluster.id)
-                                }}
-                                className="h-5 px-1.5 text-[10px]"
+                            </span>
+                            {personId && (
+                              <span
+                                className="text-[11px] text-text-secondary"
+                                data-testid={'linked-person-' + cluster.id}
                               >
-                                Preview split
-                              </Button>
+                                Linked
+                              </span>
                             )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => startEdit(cluster)}
-                              className="h-5 px-1.5 text-[10px]"
-                            >
-                              Rename
-                            </Button>
                           </>
                         )}
                       </div>
+                      {!isEditing && onReviewIdentity && (
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            disabled={!!busyId}
+                            data-testid={'name-speaker-' + cluster.id}
+                            onClick={() => startEdit(cluster)}
+                          >
+                            Service name
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            disabled={!!busyId}
+                            data-testid={'link-speaker-' + cluster.id}
+                            onClick={() =>
+                              setPicker({
+                                id: cluster.id,
+                                label: display,
+                                personId,
+                                review: onReviewIdentity
+                              })
+                            }
+                          >
+                            {personId ? 'Manage link' : 'Link person'}
+                          </Button>
+                          {voiceSplit && !clusterDisplayNames.has(cluster.id) && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              data-testid={'preview-voice-split-' + cluster.id}
+                              aria-label={'Preview split for ' + display}
+                              disabled={!!busyId || (eligible.get(cluster.id) ?? 0) < 4}
+                              onClick={() => {
+                                setEditingId(null)
+                                setSplitId(cluster.id)
+                              }}
+                            >
+                              Preview split
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      {isEditing && (
+                        <p className="text-xs text-text-secondary">
+                          Only this service name changes.
+                          {personId ? ' The person stays linked.' : ''}
+                        </p>
+                      )}
                       {otherClusters.length > 0 && !isEditing && (
                         <div className="flex flex-wrap items-center gap-1 pl-4">
                           <span className="text-[9px] text-text-muted">Merge into:</span>
@@ -259,14 +320,14 @@ export function SpeakersPopover({
                               <button
                                 key={target.id}
                                 type="button"
-                                disabled={busyId === cluster.id}
+                                disabled={!!busyId}
                                 onClick={() => {
                                   setBusyId(cluster.id)
                                   void onMergeClusters(cluster.id, target.id).finally(() =>
                                     setBusyId(null)
                                   )
                                 }}
-                                className="rounded border border-border-subtle px-1.5 py-[1px] text-[9px] text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                                className="max-w-full [overflow-wrap:anywhere] rounded border border-border-subtle px-1.5 py-[1px] text-[11px] text-text-secondary hover:bg-background-secondary hover:text-text-primary"
                               >
                                 {targetLabel}
                               </button>

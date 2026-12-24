@@ -23,12 +23,15 @@
 import { randomUUID } from 'crypto'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
+import { requireSpeakerReviewContext } from './speakerReviewContext'
 import {
   diarizationRuns,
   identityDeletionGenerations,
   persons,
   serviceParticipants,
   speakerAssignments,
+  speakerClusters,
+  speakerTurns,
   speakerSuggestions,
   voiceEnrollmentConsents
 } from '../schema'
@@ -40,6 +43,8 @@ import {
   nextIdentityDeletionGeneration,
   personDisplayNameSchema,
   personRoleSchema,
+  resolveClusterAssignment,
+  type ReviewClusterIdentityInput,
   type AssignmentScope,
   type AssignmentSource,
   type ConsentStatus,
@@ -170,6 +175,8 @@ function mapDeletionGeneration(
 
 type IdentityTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
 
+type IdentityDb = Pick<IdentityTx, 'select' | 'insert' | 'update'>
+
 function currentGenerationForScope(tx: IdentityTx, scope: DeletionScope, scopeId: string): number {
   const row = tx
     .select({ generation: identityDeletionGenerations.generation })
@@ -241,12 +248,15 @@ function normalizeDisplayName(raw: string): string {
  * merge is a distinct explicit action.
  */
 export async function createPerson(input: CreatePersonInput): Promise<Person> {
+  return createPersonSync(getDb(), input)
+}
+
+function createPersonSync(db: IdentityDb, input: CreatePersonInput): Person {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   const displayName = normalizeDisplayName(input.displayName)
   const role = personRoleSchema.parse(input.role ?? 'unspecified')
   const id = randomUUID()
   const now = new Date()
-  const db = getDb()
   db.insert(persons)
     .values({
       id,
@@ -569,6 +579,13 @@ export interface UpsertParticipantInput {
 export async function createServiceParticipant(
   input: UpsertParticipantInput
 ): Promise<ServiceParticipant> {
+  return createServiceParticipantSync(getDb(), input)
+}
+
+function createServiceParticipantSync(
+  db: IdentityDb,
+  input: UpsertParticipantInput
+): ServiceParticipant {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   assertParticipantDisplayLabel(input.displayLabel)
   if (input.kind === 'PERSON_LINKED' && !input.personId) {
@@ -577,7 +594,6 @@ export async function createServiceParticipant(
   if (input.kind === 'ANONYMOUS' && input.personId) {
     throw new Error('ANONYMOUS participant must not have a personId')
   }
-  const db = getDb()
   const now = new Date()
   const id = randomUUID()
   db.insert(serviceParticipants)
@@ -618,32 +634,37 @@ export async function linkParticipantToPerson(
   participantId: string,
   personId: string | null
 ): Promise<ServiceParticipant> {
-  const db = getDb()
+  return getDb().transaction((tx) => linkParticipantToPersonSync(tx, participantId, personId))
+}
+
+function linkParticipantToPersonSync(
+  tx: IdentityTx,
+  participantId: string,
+  personId: string | null
+): ServiceParticipant {
   const now = new Date()
-  db.transaction((tx) => {
-    const existing = tx
-      .select()
-      .from(serviceParticipants)
-      .where(eq(serviceParticipants.id, participantId))
-      .get()
-    if (!existing) throw new Error(`Participant not found: ${participantId}`)
-    if (personId !== null) {
-      const person = tx.select().from(persons).where(eq(persons.id, personId)).get()
-      if (!person) throw new Error(`Person not found: ${personId}`)
-      if (person.status === 'DELETED') {
-        throw new Error(`Cannot link participant to DELETED person`)
-      }
+  const existing = tx
+    .select()
+    .from(serviceParticipants)
+    .where(eq(serviceParticipants.id, participantId))
+    .get()
+  if (!existing) throw new Error(`Participant not found: ${participantId}`)
+  if (personId !== null) {
+    const person = tx.select().from(persons).where(eq(persons.id, personId)).get()
+    if (!person) throw new Error(`Person not found: ${personId}`)
+    if (person.status === 'DELETED') {
+      throw new Error(`Cannot link participant to DELETED person`)
     }
-    tx.update(serviceParticipants)
-      .set({
-        personId,
-        kind: personId === null ? 'ANONYMOUS' : 'PERSON_LINKED',
-        updatedAt: now
-      })
-      .where(eq(serviceParticipants.id, participantId))
-      .run()
-  })
-  const row = db
+  }
+  tx.update(serviceParticipants)
+    .set({
+      personId,
+      kind: personId === null ? 'ANONYMOUS' : 'PERSON_LINKED',
+      updatedAt: now
+    })
+    .where(eq(serviceParticipants.id, participantId))
+    .run()
+  const row = tx
     .select()
     .from(serviceParticipants)
     .where(eq(serviceParticipants.id, participantId))
@@ -674,6 +695,10 @@ export interface AppendAssignmentInput {
  * so model output cannot become identity without the accept transaction.
  */
 export async function appendAssignment(input: AppendAssignmentInput): Promise<SpeakerAssignment> {
+  return appendAssignmentSync(getDb(), input)
+}
+
+function appendAssignmentSync(db: IdentityDb, input: AppendAssignmentInput): SpeakerAssignment {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   validateAssignmentScope(input.scope, input.speakerClusterId, input.speakerTurnId)
   // Narrowed type is reviewer-only; still reject forged payloads at runtime.
@@ -686,7 +711,6 @@ export async function appendAssignment(input: AppendAssignmentInput): Promise<Sp
   if (input.acceptedFromSuggestionId) {
     throw new Error('reviewer-source assignments must not carry acceptedFromSuggestionId')
   }
-  const db = getDb()
 
   const participant = db
     .select()
@@ -735,17 +759,22 @@ export async function appendAssignment(input: AppendAssignmentInput): Promise<Sp
   return mapAssignment(row)
 }
 
+interface CorrectAssignmentInput {
+  supersedesAssignmentId: string
+  serviceParticipantId?: string
+  reviewerNoteExcerpt?: string | null
+}
+
 /**
  * Append a correction that supersedes an existing assignment. The prior row
  * is never mutated — a new row is inserted with `supersedesAssignmentId`
  * pointing at it.
  */
-export async function correctAssignment(input: {
-  supersedesAssignmentId: string
-  serviceParticipantId?: string
-  reviewerNoteExcerpt?: string | null
-}): Promise<SpeakerAssignment> {
-  const db = getDb()
+export async function correctAssignment(input: CorrectAssignmentInput): Promise<SpeakerAssignment> {
+  return correctAssignmentSync(getDb(), input)
+}
+
+function correctAssignmentSync(db: IdentityDb, input: CorrectAssignmentInput): SpeakerAssignment {
   const now = new Date()
   const prior = db
     .select()
@@ -792,7 +821,10 @@ export async function correctAssignment(input: {
 }
 
 export async function listAssignmentsForRun(serviceRunId: string): Promise<SpeakerAssignment[]> {
-  const db = getDb()
+  return listAssignmentsForRunSync(getDb(), serviceRunId)
+}
+
+function listAssignmentsForRunSync(db: IdentityDb, serviceRunId: string): SpeakerAssignment[] {
   return db
     .select()
     .from(speakerAssignments)
@@ -800,6 +832,131 @@ export async function listAssignmentsForRun(serviceRunId: string): Promise<Speak
     .orderBy(asc(speakerAssignments.createdAt))
     .all()
     .map(mapAssignment)
+}
+
+function currentClusterReview(
+  tx: IdentityTx,
+  input: ReviewClusterIdentityInput
+): {
+  current: SpeakerAssignment | null
+  participant: typeof serviceParticipants.$inferSelect | null
+} {
+  const { serviceRunId, diarizationRunId, clusterId } = input
+  const { run } = requireSpeakerReviewContext(tx, serviceRunId, diarizationRunId)
+  const solo = tx
+    .select({ label: speakerClusters.label })
+    .from(speakerClusters)
+    .innerJoin(speakerTurns, eq(speakerTurns.speakerClusterId, speakerClusters.id))
+    .where(
+      and(
+        eq(speakerClusters.id, clusterId),
+        eq(speakerClusters.diarizationRunId, diarizationRunId),
+        eq(speakerClusters.anonymous, true),
+        eq(speakerTurns.serviceRunId, serviceRunId),
+        eq(speakerTurns.diarizationRunId, diarizationRunId),
+        eq(speakerTurns.recordingId, run.recordingId),
+        eq(speakerTurns.stale, false),
+        eq(speakerTurns.overlap, false)
+      )
+    )
+    .get()
+  if (!solo || solo.label === 'unknown' || solo.label === 'cluster_worship_song') {
+    throw new Error('Select an individual speaker in this analysis.')
+  }
+
+  const current = resolveClusterAssignment(listAssignmentsForRunSync(tx, serviceRunId), clusterId)
+  if (
+    (current?.id ?? null) !== input.expectedAssignmentId ||
+    (current && current.diarizationRunId !== diarizationRunId)
+  ) {
+    throw new Error('The speaker assignment changed. Refresh the service and try again.')
+  }
+  const participant = current
+    ? tx
+        .select()
+        .from(serviceParticipants)
+        .where(
+          and(
+            eq(serviceParticipants.id, current.serviceParticipantId),
+            eq(serviceParticipants.serviceRunId, serviceRunId)
+          )
+        )
+        .get()
+    : null
+  if ((current && !participant) || (participant?.personId ?? null) !== input.expectedPersonId) {
+    throw new Error('The linked person changed. Refresh the service and try again.')
+  }
+  return { current, participant: participant ?? null }
+}
+
+function activePerson(tx: IdentityTx, id: string): Person {
+  const person = tx.select().from(persons).where(eq(persons.id, id)).get()
+  if (person?.status !== 'ACTIVE')
+    throw new Error('This person is no longer available. Choose an active person.')
+  return mapPerson(person)
+}
+
+/** A participant may also identify other speakers or individual turns. Keep their history intact. */
+export async function reviewClusterIdentity(
+  input: ReviewClusterIdentityInput
+): Promise<SpeakerAssignment> {
+  assertNoForbiddenIdentityField(input)
+  assertNoForbiddenIdentityField(input.change)
+  const { serviceRunId, diarizationRunId, clusterId, change } = input
+  return getDb().transaction(
+    (tx) => {
+      const { current, participant } = currentClusterReview(tx, input)
+      let person: Person | null = null
+      let displayLabel: string
+      switch (change.kind) {
+        case 'name':
+          displayLabel = change.displayLabel.trim()
+          if (participant?.personId) person = activePerson(tx, participant.personId)
+          break
+        case 'unlink':
+          if (!participant?.personId) throw new Error('This speaker has no linked person.')
+          displayLabel = participant.displayLabel
+          break
+        case 'link':
+          person = activePerson(tx, change.personId)
+          displayLabel = person.displayName
+          break
+        case 'create':
+          person = createPersonSync(tx, { displayName: change.displayName })
+          displayLabel = person.displayName
+          break
+        default:
+          throw new Error('Invalid speaker review action.')
+      }
+
+      if (
+        current &&
+        participant?.displayLabel === displayLabel &&
+        participant.personId === (person?.id ?? null)
+      ) {
+        return current
+      }
+      const next = createServiceParticipantSync(tx, {
+        serviceRunId,
+        kind: 'ANONYMOUS',
+        displayLabel
+      })
+      if (person) linkParticipantToPersonSync(tx, next.id, person.id)
+      return current
+        ? correctAssignmentSync(tx, {
+            supersedesAssignmentId: current.id,
+            serviceParticipantId: next.id
+          })
+        : appendAssignmentSync(tx, {
+            serviceRunId,
+            diarizationRunId,
+            serviceParticipantId: next.id,
+            scope: 'CLUSTER',
+            speakerClusterId: clusterId
+          })
+    },
+    { behavior: 'immediate' }
+  )
 }
 
 function validateAssignmentScope(

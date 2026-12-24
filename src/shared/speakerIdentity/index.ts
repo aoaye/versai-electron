@@ -99,3 +99,16 @@ export {
   resolveTurnAssignment,
   resolveTurnEffectiveAssignment
 } from './currentAssignments'
+
+export interface ReviewClusterIdentityInput {
+  serviceRunId: string
+  diarizationRunId: string
+  clusterId: string
+  expectedAssignmentId: string | null
+  expectedPersonId: string | null
+  change:
+    | { kind: 'name'; displayLabel: string }
+    | { kind: 'link'; personId: string }
+    | { kind: 'create'; displayName: string }
+    | { kind: 'unlink' }
+}
