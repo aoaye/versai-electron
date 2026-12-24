@@ -157,3 +157,16 @@ it.each([null, 'missing.wav'])(
     expect(onTrim).toHaveBeenLastCalledWith({ startMs: null, endMs: null })
   }
 )
+
+it('retains the first millisecond adjustment from the end of the recording', async () => {
+  const onTrim = jest.fn().mockResolvedValue(true)
+  render(player({ onTrim }))
+  loadAudio()
+  click('Trim')
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Trim end' }), {
+    key: 'ArrowLeft',
+    altKey: true
+  })
+  click('Apply')
+  await waitFor(() => expect(onTrim).toHaveBeenCalledWith({ startMs: null, endMs: 124999 }))
+})

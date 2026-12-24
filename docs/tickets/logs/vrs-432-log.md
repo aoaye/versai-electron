@@ -23,3 +23,7 @@ third432ux reproduced Space taking Preview live from a review button and arrows 
 ## Implementation review 4 — CHANGES_REQUIRED
 
 fourth432ux reproduced Escape dismissing Export and also clearing or resuming Live. Consume Escape locally, cancel trim preview, and focus editing controls on entry and their triggers on keyboard dismissal. Added checks against the real global handler in both Live and Clear states. All 34 workspace tests passed. Previous revision passed 366 focused tests and nine X11 workflows, typecheck, lint and build. Repeat all checks at the new revision.
+
+## Implementation review 5 — precision follow-up
+
+five432ux found that a first 1 ms backward step on the end handle normalized to full duration. Compare at whole-millisecond resolution and handle Alt+Arrow explicitly. Player tests passed 7/7 including a recording with delayed start and saved end at 124999 ms. Previous revision passed 366 focused tests and nine X11 workflows. Both reviewers found no other blocker before this adjustment. Repeat the checks independently.

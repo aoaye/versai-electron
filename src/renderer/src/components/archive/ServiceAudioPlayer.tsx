@@ -254,7 +254,10 @@ function RecordingPlayer({
     if (edge === 'start') {
       setDraft({ ...draft, startMs: seconds <= 0 ? null : ms })
     } else {
-      setDraft({ ...draft, endMs: seconds >= duration - 0.001 ? null : ms })
+      setDraft({
+        ...draft,
+        endMs: Math.round(seconds * 1000) >= Math.round(duration * 1000) ? null : ms
+      })
     }
   }
 

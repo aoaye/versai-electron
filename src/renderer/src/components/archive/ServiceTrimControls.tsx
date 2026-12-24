@@ -73,17 +73,19 @@ export function ServiceTrimControls({
               value={value}
               title="Arrow keys adjust by a second, Shift by 10 seconds, Alt by a millisecond"
               onKeyDown={(event) => {
-                if (
-                  event.altKey ||
-                  !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-                )
-                  return
+                if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
                 event.preventDefault()
                 const direction = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1
                 setStatus('idle')
                 onMove(
                   edge,
-                  Math.max(0, Math.min(duration, value + direction * (event.shiftKey ? 10 : 1)))
+                  Math.max(
+                    0,
+                    Math.min(
+                      duration,
+                      value + direction * (event.altKey ? 0.001 : event.shiftKey ? 10 : 1)
+                    )
+                  )
                 )
               }}
               onChange={(event) => {
