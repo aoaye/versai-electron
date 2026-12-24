@@ -160,3 +160,22 @@ it.each([
 ])('does not silently reinterpret %s', async (raw) => {
   expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
 })
+
+it.each([
+  'Psalm chapter one oh three verse one',
+  'Psalm chapter one zero three',
+  'Psalm chapter one 0 three',
+  'read Psalm chapter twenty, one moment please',
+  'read Jude chapter one',
+  'Philemon chapter 1',
+  'read 2 John chapter 3'
+])('retains the original when chapter semantics could change in %s', async (raw) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})
+it.each([
+  ['read John 3:16 through 18', 'Read John 3:16. Through 18.'],
+  ['read John 3:16 18', 'Read John 3:16‑18.'],
+  ['read John 3:16 18', 'Read John 3:16&18.']
+])('rejects altered range punctuation in %s', async (raw, proposal) => {
+  expect((await cleanupSegment(raw, async () => proposal)).rejected).toBe(1)
+})

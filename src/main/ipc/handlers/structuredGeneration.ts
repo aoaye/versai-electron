@@ -1,6 +1,6 @@
 import { interruptCleanup } from '../../structuredGeneration/cleanupJob'
 import { CLEANUP_MODEL_ID } from '../../structuredGeneration/modelManifest'
-import { getMainWindow } from '../../windowManager'
+import { operatorFrame } from '../operatorFrame'
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { anomalyCandidatesSchema } from '../../structuredGeneration/inputParser'
@@ -71,18 +71,17 @@ export function registerStructuredGenerationHandlers(): void {
     )
   )
 
-  ipcMain.handle(
-    'structuredGeneration:cancel',
-    wrapHandler(
+  ipcMain.handle('structuredGeneration:cancel', async (event, ...args: unknown[]) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(
       async (runId: string) => ({ cancelled: cancelStructuredGenerationRun(runId) }),
       cancelSchema
-    )
-  )
-
-  ipcMain.handle(
-    'structuredGeneration:getStatus',
-    wrapHandler(async () => (await getStructuredGenerationEngine()).getStatus())
-  )
+    )(event, ...args)
+  })
+  ipcMain.handle('structuredGeneration:getStatus', async (event) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(async () => (await getStructuredGenerationEngine()).getStatus())(event)
+  })
 
   ipcMain.handle(
     'structuredGeneration:listModels',
@@ -90,16 +89,8 @@ export function registerStructuredGenerationHandlers(): void {
   )
 
   ipcMain.handle('structuredGeneration:installModel', async (event, ...args: unknown[]) => {
-    if (args[0] === CLEANUP_MODEL_ID) {
-      const main = getMainWindow()
-      if (
-        !main ||
-        main.isDestroyed() ||
-        event.sender !== main.webContents ||
-        event.senderFrame !== main.webContents.mainFrame
-      )
-        return { success: false, error: { message: 'Unauthorized' } }
-    }
+    if (args[0] === CLEANUP_MODEL_ID && !operatorFrame(event))
+      return { success: false, error: { message: 'Unauthorized' } }
     return wrapHandler(
       async (modelId: string) => installStructuredGenerationModel(modelId),
       modelIdSchema

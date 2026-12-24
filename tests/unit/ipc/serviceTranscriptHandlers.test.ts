@@ -133,3 +133,14 @@ it('rejects cleanup and cancellation outside the operator main frame', async () 
     }
   }
 })
+
+it('denies generic status, cancellation and cleanup installation to other windows', async () => {
+  const { registerStructuredGenerationHandlers } =
+    await import('../../../src/main/ipc/handlers/structuredGeneration')
+  registerStructuredGenerationHandlers()
+  for (const method of ['getStatus', 'cancel', 'installModel']) {
+    await expect(
+      registeredHandle('structuredGeneration:' + method)(unauthorizedEvent, 'spokenly-cleanup-1')
+    ).resolves.toMatchObject({ success: false, error: { message: 'Unauthorized' } })
+  }
+})

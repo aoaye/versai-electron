@@ -1,3 +1,4 @@
+import { operatorFrame } from '../operatorFrame'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
@@ -55,16 +56,6 @@ const pruneSchema = z.tuple([
 ])
 
 export function registerServiceTranscriptHandlers(): void {
-  const operatorFrame = (event: IpcMainInvokeEvent): boolean => {
-    const main = getMainWindow()
-    return Boolean(
-      main &&
-      !main.isDestroyed() &&
-      event.sender === main.webContents &&
-      event.senderFrame &&
-      event.senderFrame === main.webContents.mainFrame
-    )
-  }
   ipcMain.handle(
     'serviceTranscript:cleanUp',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {

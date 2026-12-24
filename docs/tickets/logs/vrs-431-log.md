@@ -7,3 +7,7 @@ design431 traced ArchiveWorkspace → SyncedTranscriptPane, the existing service
 ## Implementation review 1 — CHANGES_REQUIRED
 
 review431sec and review431ux reproduced an edit race during automatic view switching. The cleaned array could become the source of a correction. Read originals directly for corrections and prevent both edit paths while cleaning. They also reproduced partial hundreds, swallowing adjacent numbered book ordinals and exceeding three sentences for unspaced quoted or digit-led text. Preserve ambiguous numbers, delimit next books and handle compact boundaries. Added deferred editor and identity-completion regressions. Real Q8 utility smoke found a dynamic module relative-path error before review. Resolve the utility from the driver. Original and Cleaned now both survive relaunch in the Linux desktop test.
+
+## Implementation review 2 — CHANGES_REQUIRED
+
+second431ux and second431sec found that zero continuations, punctuation, and the search parser’s single-chapter inference could alter meaning. Check explicit roles and values and preserve syntax between numbers, including range connectors and non-ASCII punctuation. The shared governor’s generic cancellation and status channels also need the operator main frame check, now shared with the dedicated handlers. Added guard and unauthorized-call regressions. Rebuilt manual edition 1.8 after the full Jest sync test caught a stale generated file. Round 2 focused 383 and 5 X11 passed. Repeat full gates at the corrected commit.

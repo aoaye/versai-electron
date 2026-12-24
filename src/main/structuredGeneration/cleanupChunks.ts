@@ -58,6 +58,7 @@ function mention(words: string[]): { count: number; formatted?: string } {
   if (chapter) i++
   const start = i
   i = numberEnd(words, i)
+  const chapterEnd = i
   const hasChapter = i > start
   const verse = /^verses?$/i.test(words[i])
   if (verse) {
@@ -89,13 +90,39 @@ function mention(words: string[]): { count: number; formatted?: string } {
   if (/\b(?:hundred|thousand|million)\b/i.test(phrase + ' ' + (words[count] ?? '')))
     return { count }
   // Avoid turning a prefix of a digit sequence into a definite address.
+  if (
+    /^(?:oh|zero|\d)/i.test(words[count] ?? '') &&
+    !bookStart.test(words.slice(count, count + 3).join(' '))
+  )
+    return { count }
   if (numberEnd(words, count) > count) return { count }
   const match = /^(["“'(]*)(.*?)([.,!?;”"')]+)?$/.exec(phrase)
-  if (!match || /[.!?;]/.test(match[2])) return { count }
+  if (!match || /[,.!?;]/.test(match[2])) return { count }
   if (/\b(?:first|second|third)\b/i.test(words.slice(book.split(' ').length, count).join(' ')))
     return { count }
   const parsed = parseSpokenReference(match[2], resolveBook)
   if (!parsed.ok || parsed.value.segments.length !== 1) return { count }
+  const segment = parsed.value.segments[0]!
+  // The search parser accepts shorthand and single-chapter inference.
+  // Formatting may only retain explicitly supplied roles and values.
+  const value = (from: number, to: number): number | undefined => {
+    const tokens = words.slice(from, to).map((w) => w.replace(/[,.:;!?]+$/, ''))
+    const number = parseEnglishNumberAt(tokens, 0)
+    return number?.consumed === tokens.length ? number.value : undefined
+  }
+  if (verse !== (segment.start != null) || segment.chapter !== value(start, chapterEnd))
+    return { count }
+  if (verse) {
+    const from = chapterEnd + 1
+    const compactRange = /^(\d+)[–—-](\d+)[,.;!?]*$/.exec(words[from])
+    const first = compactRange ? Number(compactRange[1]) : value(from, addressEnd)
+    const last = compactRange
+      ? Number(compactRange[2])
+      : count > addressEnd
+        ? value(addressEnd + 1, count)
+        : first
+    if (first !== segment.start || last !== (segment.end ?? segment.start)) return { count }
+  }
   return { count, formatted: match[1] + formatReference(parsed.value.segments) + (match[3] ?? '') }
 }
 
@@ -147,7 +174,16 @@ function* splitChunks(text: string): Generator<Chunk> {
 // joining spaced numbers into a new reference (e.g. “3 16” → “3 : 16”).
 function addressSyntax(text: string): string {
   const prefixes = text.match(addressPrefix)?.map((p) => p.trim().replace(/\s+/g, ' ')) ?? []
-  const separators = text.match(/(?<=\p{N})\s*[:;,./–—-]\s*(?=\p{N})/gu) ?? []
+  // Compare exact intervening syntax, including non-ASCII dashes and
+  // punctuation beside spoken range connectors. Preserve each pair's order.
+  const numbers = [...text.matchAll(/\p{N}+/gu)]
+  const separators = numbers.slice(1).map((token, index) => {
+    const previous = numbers[index]
+    const between = text
+      .slice(previous.index! + previous[0].length, token.index)
+      .replace(/\s+/gu, ' ')
+    return between
+  })
   return JSON.stringify([prefixes, separators])
 }
 
