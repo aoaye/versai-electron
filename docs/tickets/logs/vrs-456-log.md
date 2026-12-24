@@ -101,3 +101,7 @@ review456s and safety456s verified all seven dimensions at b9393e28, including S
 ## Revised completion summary
 
 Equal raw evidence now shares rank. Secondary sort keys and anchored live score bands stabilize competing passages. Limits, latency and retained-context caveats above still apply.
+
+## Revised implementation review 2 — PASS
+
+Intel Mac packaged smoke twice hit the Welcome overlay at the workspace menu. The optional helper could silently skip dismissal. Packaged smoke now requires the Continue action and verifies overlay removal on both launches. This does not establish a production reopen. Fresh reviews review456p and safety456p passed all dimensions at 41286373. Typecheck and lint passed, two existing warnings. Rebuilt Linux package passed all phases in 9.5 seconds. Production and Jest unchanged from the revised full gates.
