@@ -35,3 +35,7 @@ c875935d fixed background invalidation, stale source and overlap. Typecheck, lin
 ## Implementation review 8 — CHANGES_REQUIRED
 
 At 9b4bcbb5, review455h and safety455h independently reproduced a missing initial chapter shifting the start into the following chapter for both Add and direct Live. Typecheck, lint, build, 443 focused tests and eight X11 workflows passed. Full Jest was still running when the defect was reproduced. Validate every chapter at hydration and action time and compare against canonical endpoints before either callback. Include a sparse SQLite fixture and a shifted-card regression.
+
+## Implementation review 9 — CHANGES_REQUIRED
+
+At e71c7485 review455i and safety455i reproduced an older tagged Agenda selection with the right endpoints but a missing middle verse. Compare every normalized segment for parseable slides. Continuous cross-chapter labels can only verify the endpoints and chapter sequence. review455i also identified a synchronous selection using the pre-insert React snapshot for ordinary Add. Read the committed draft and extend the ASV desktop path. Typecheck, lint, build, 446 focused Jest and eight X11 workflows passed. Superseded queued full suite before launch.

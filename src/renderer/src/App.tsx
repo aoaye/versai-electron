@@ -958,7 +958,8 @@ function App(): React.JSX.Element {
   const handleSelectService = useCallback(
     (id: string): void => {
       revealViewerTab()
-      const item = items.find((it) => it.id === id)
+      // An Add can select the new row synchronously, before React renders the committed draft.
+      const item = useServiceFlowStore.getState().items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
           setPreviewBackgroundMedia(item.filePath)
@@ -1009,7 +1010,6 @@ function App(): React.JSX.Element {
     },
     [
       openAgendaScripture,
-      items,
       setActiveLibraryTab,
       setCenterPaneTab,
       setPreviewSong,

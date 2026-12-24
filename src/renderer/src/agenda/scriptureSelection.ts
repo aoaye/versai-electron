@@ -40,18 +40,35 @@ export function agendaScriptureSelection(
     // Older suggestion inserts sometimes copied the open viewer instead of the card.
     if (!slides[0]?.scripture?.suggestionId) return saved
     const recovered = selectionFromSlides(slides, books, primary)
-    const first = recovered?.segments[0]
-    const start = stored.segments[0]
-    if (!first || !recovered) return saved
-    const cross = slides[0].scripture.primary?.reference?.match(/:\d+\s*[-–—]\s*(\d+):(\d+)$/)
-    const end = stored.segments.at(-1)!
-    const last = recovered.segments.at(-1)!
-    if (
-      first.bookNumber !== start.bookNumber ||
-      first.chapter !== start.chapter ||
-      first.start !== start.start ||
-      end.chapter !== (cross ? Number(cross[1]) : last.chapter) ||
-      end.end !== (cross ? Number(cross[2]) : last.end)
+    if (!recovered?.segments.length) return saved
+    const cross = slides[0].scripture.primary?.reference?.match(/:(\d+)\s*[-–—]\s*(\d+):(\d+)$/)
+    const ranges = normalizeSegments(stored.segments)
+    const first = recovered.segments[0]!
+    // Only the endpoints are available for a continuous cross-chapter label.
+    // Keep saved chapter lengths when the ranges form one uninterrupted span.
+    if (cross) {
+      if (
+        ranges.length !== Number(cross[2]) - first.chapter + 1 ||
+        ranges.some(
+          (range, i) =>
+            range.bookNumber !== first.bookNumber ||
+            range.chapter !== first.chapter + i ||
+            range.start !== (i ? 1 : first.start)
+        ) ||
+        ranges.at(-1)?.end !== Number(cross[3])
+      )
+        return recovered
+    } else if (
+      ranges.length !== recovered.segments.length ||
+      ranges.some((range, i) => {
+        const expected = recovered.segments[i]!
+        return (
+          range.bookNumber !== expected.bookNumber ||
+          range.chapter !== expected.chapter ||
+          range.start !== expected.start ||
+          range.end !== expected.end
+        )
+      })
     )
       return recovered
     return saved

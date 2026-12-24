@@ -206,6 +206,9 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
               'Alternate wording 13'
             )
             await expect(live).toHaveText(before)
+            await viewer.getByRole('button', { name: 'Add to Agenda' }).click()
+            await expect(viewer).toContainText('Alternate wording 13')
+            await expect(live).toHaveText(before)
           }
           return
         }

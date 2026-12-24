@@ -75,3 +75,36 @@ it('recovers tagged suggestions saved with an unrelated viewer chapter', () => {
     agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')?.segments
   ).toEqual([{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }])
 })
+
+it('recovers missing middle verses even when both saved endpoints match', () => {
+  const slides = [16, 17, 18].map((v) => slide('John 3:' + v))
+  slides[0]!.scripture!.suggestionId = 'JHN.3.16'
+  const scriptureSelection = {
+    translationId: 'WEB',
+    segments: [16, 18].map((v) => ({
+      bookName: 'John',
+      bookNumber: 43,
+      chapter: 3,
+      start: v,
+      end: v
+    }))
+  }
+  expect(
+    agendaScriptureSelection({ ...item, scriptureSelection }, slides, [], 'WEB')?.segments
+  ).toEqual([{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 18 }])
+})
+
+it('preserves verified stored chapter lengths on continuous tagged slides', () => {
+  const tagged = slide('John 3:35–4:2')
+  tagged.scripture!.suggestionId = 'JHN.3.35'
+  const scriptureSelection = {
+    translationId: 'WEB',
+    segments: [
+      { bookName: 'John', bookNumber: 43, chapter: 3, start: 35, end: 36 },
+      { bookName: 'John', bookNumber: 43, chapter: 4, start: 1, end: 2 }
+    ]
+  }
+  expect(agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')).toEqual(
+    scriptureSelection
+  )
+})
