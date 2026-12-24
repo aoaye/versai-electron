@@ -186,6 +186,15 @@ export function ManagePeopleDialog({
                   <p role="status">No people found.</p>
                 )}
               </>
+            ) : keep && !participantDisplayLabelSchema.safeParse(keep.displayName).success ? (
+              <>
+                <Identity person={keep} label="Unavailable destination" />
+                <p role="alert">
+                  This name is reserved for automatic labels. Rename the destination in People or
+                  choose a different person.
+                </p>
+                <Button onClick={() => setKeep(undefined)}>Choose another person</Button>
+              </>
             ) : keep ? (
               <>
                 <Identity person={keep} label="Keep this person" />

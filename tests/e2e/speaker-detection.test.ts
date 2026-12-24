@@ -300,7 +300,12 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
             )
             if (isPanel) {
               await page.keyboard.press('Escape')
+              await expect(page.getByTestId('speaker-person-picker-linked')).toBeHidden()
               await page.keyboard.press('Escape')
+              await expect(page.getByTestId('speakers-popover')).toBeHidden()
+              const panes = page.getByLabel('Review pane', { exact: true })
+              if (await panes.isVisible())
+                await panes.getByLabel('Past services', { exact: true }).click()
               const manage = page.getByRole('button', { name: 'Manage people', exact: true })
               const select = (id: string): import('@playwright/test').Locator =>
                 page.getByTestId('speaker-person-picker-select-' + id)
@@ -323,6 +328,8 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               await reviewMerge()
               await page.getByRole('button', { name: 'Confirm merge' }).click()
               await expect(page.getByRole('dialog', { name: 'Manage people' })).toBeHidden()
+              if (await panes.isVisible())
+                await panes.getByLabel('Transcript', { exact: true }).click()
               await open.click()
               await link.click()
               await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(

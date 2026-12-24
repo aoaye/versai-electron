@@ -10,7 +10,11 @@
  * `wrapHandler` argument validation.
  */
 
-import { directoryChangeSchema } from '../../../shared/speakerIdentity/directory'
+import { updateSpeakerMemoryPerson } from '../../speakerMemory/speakerMemoryHost'
+import {
+  directoryChangeSchema,
+  type DirectoryChange
+} from '../../../shared/speakerIdentity/directory'
 import { mappingsForRecording } from '../../../shared/serviceClockMapping'
 import { isOperatorFrame } from '../../productionSessions'
 import { personDisplayNameSchema } from '../../../shared/speakerIdentity'
@@ -251,7 +255,14 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
 export function registerSpeakerIdentityHandlers(): void {
   ipcMain.handle('speakerIdentity:changeDirectoryPerson', (event, ...raw) => {
     if (!isOperatorSender(event)) return unauthorized()
-    return wrapHandler(changeDirectoryPerson, z.tuple([directoryChangeSchema]))(event, ...raw)
+    return wrapHandler(
+      async (input: DirectoryChange) => {
+        const result = await changeDirectoryPerson(input)
+        updateSpeakerMemoryPerson(result.id, result.status === 'ACTIVE' ? result.displayName : null)
+        return result
+      },
+      z.tuple([directoryChangeSchema])
+    )(event, ...raw)
   })
   ipcMain.handle('speakerIdentity:reviewClusterIdentity', (event, ...raw) => {
     if (!isOperatorSender(event)) return unauthorized()

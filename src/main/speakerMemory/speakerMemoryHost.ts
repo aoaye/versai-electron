@@ -13,6 +13,11 @@ import {
 } from './liveSpeakerTurnMatcher'
 import { buildSpeakerMemoryIndex } from './speakerMemoryIndex'
 
+let activeMatcher: LiveSpeakerTurnMatcher | null = null
+export function updateSpeakerMemoryPerson(id: string, label: string | null): void {
+  activeMatcher?.updateDirectoryProfile(id, label)
+}
+
 let activeUnsubEvent: (() => void) | null = null
 let activeUnsubPcm: (() => void) | null = null
 
@@ -92,6 +97,7 @@ export function installSpeakerMemoryBridge(): void {
     return
   }
 
+  activeMatcher = matcher
   const vad = getVadPipeline()
   activeUnsubEvent = vad.subscribeEvents((event) => {
     if (event.type === 'speechStart') matcher?.onSpeechStart()
@@ -103,6 +109,7 @@ export function installSpeakerMemoryBridge(): void {
 }
 
 export function resetSpeakerMemoryBridgeForTests(): void {
+  activeMatcher = null
   activeUnsubEvent?.()
   activeUnsubPcm?.()
   activeUnsubEvent = null

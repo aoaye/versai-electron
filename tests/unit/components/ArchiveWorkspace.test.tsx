@@ -438,9 +438,9 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       const changeDirectoryPerson = jest.fn().mockResolvedValue({ success: false })
       const listPersons = jest.fn().mockResolvedValue({
         success: true,
-        data: ['source', 'keep'].map((id) => ({
+        data: ['source', 'keep', 'legacy'].map((id) => ({
           id,
-          displayName: 'Alex',
+          displayName: id === 'legacy' ? 'speaker_1' : 'Alex',
           status: 'ACTIVE',
           role: 'host',
           updatedAt: new Date(),
@@ -453,6 +453,10 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await userEvent.click(await screen.findByTestId('speaker-person-picker-select-source'))
       await userEvent.click(screen.getByText('Merge into another person…'))
       expect(screen.queryByTestId('speaker-person-picker-select-source')).toBeNull()
+      await userEvent.click(screen.getByTestId('speaker-person-picker-select-legacy'))
+      expect(screen.queryByText('Confirm merge')).toBeNull()
+      expect(screen.getByRole('alert')).toHaveTextContent('reserved')
+      await userEvent.click(screen.getByText('Choose another person'))
       await userEvent.click(screen.getByTestId('speaker-person-picker-select-keep'))
       expect(changeDirectoryPerson).not.toHaveBeenCalled()
       await userEvent.click(screen.getByText('Confirm merge'))
