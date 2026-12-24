@@ -1,3 +1,4 @@
+import { GROUP_LABEL, individualClusters } from './speakerDisplay'
 import React, { useCallback, useMemo, useState } from 'react'
 import type {
   DiarizationRun,
@@ -95,7 +96,7 @@ export function ServiceReviewSpeakersPanel({
   actions,
   diarizationRun,
   diarizationSummary,
-  clusters,
+  clusters: allClusters,
   turns,
   participants,
   assignments,
@@ -121,6 +122,10 @@ export function ServiceReviewSpeakersPanel({
   const editable = !hideEditing && !!actions
   const showAdvancedEditor = advancedEditorOverride ?? advancedMode
 
+  const clusters = useMemo(() => individualClusters(allClusters, turns), [allClusters, turns])
+  const voiceCount = clusters.filter(
+    (c) => c.label !== 'cluster_worship_song' && c.label !== 'unknown'
+  ).length
   const clustersById = useMemo(() => new Map(clusters.map((c) => [c.id, c])), [clusters])
   const turnsById = useMemo(() => new Map(turns.map((t) => [t.id, t])), [turns])
   const participantsById = useMemo(
@@ -129,7 +134,8 @@ export function ServiceReviewSpeakersPanel({
   )
   const personsById = useMemo(() => new Map(persons.map((p) => [p.id, p])), [persons])
 
-  const selectedTurn = selection?.kind === 'turn' ? (turnsById.get(selection.id) ?? null) : null
+  const playbackTurn = selection?.kind === 'turn' ? (turnsById.get(selection.id) ?? null) : null
+  const selectedTurn = playbackTurn?.overlap ? null : playbackTurn
   const selectedCluster =
     selection?.kind === 'cluster'
       ? (clustersById.get(selection.id) ?? null)
@@ -138,8 +144,8 @@ export function ServiceReviewSpeakersPanel({
         : null
 
   const pendingSuggestions = useMemo(
-    () => suggestions.filter((s) => s.status === 'PENDING'),
-    [suggestions]
+    () => suggestions.filter((s) => s.status === 'PENDING' && clustersById.has(s.speakerClusterId)),
+    [suggestions, clustersById]
   )
   const staleSuggestions = useMemo(
     () => suggestions.filter((s) => s.status === 'STALE'),
@@ -236,7 +242,7 @@ export function ServiceReviewSpeakersPanel({
               {diarizationRun
                 ? showAdvancedEditor
                   ? `${diarizationSummary?.clusterCount ?? clusters.length} clusters · ${diarizationSummary?.turnCount ?? turns.length} turns · v${diarizationRun.version} · ${diarizationRun.profileId}`
-                  : `${diarizationSummary?.clusterCount ?? clusters.length} ${(diarizationSummary?.clusterCount ?? clusters.length) === 1 ? 'speaker' : 'speakers'} · ${diarizationSummary?.turnCount ?? turns.length} speaking ${(diarizationSummary?.turnCount ?? turns.length) === 1 ? 'segment' : 'segments'}`
+                  : `${voiceCount} ${voiceCount === 1 ? 'speaker' : 'speakers'} · ${diarizationSummary?.turnCount ?? turns.length} speaking ${(diarizationSummary?.turnCount ?? turns.length) === 1 ? 'segment' : 'segments'}`
                 : 'No speaker breakdown recorded for this service.'}
             </p>
           </div>
@@ -292,24 +298,28 @@ export function ServiceReviewSpeakersPanel({
         onSelectCluster={actions ? handleSelectCluster : undefined}
       />
 
-      <SpeakerAssignmentBar
-        cluster={selectedCluster}
-        turn={selectedTurn}
-        participants={participants}
-        persons={persons}
-        assignments={assignments}
-        busy={busy}
-        canUndo={canUndo}
-        onAssignParticipant={editable ? handleAssignParticipant : undefined}
-        onCreateAnonymousParticipant={
-          editable && actions
-            ? async (label) =>
-                actions.onCreateParticipant({ kind: 'ANONYMOUS', displayLabel: label })
-            : undefined
-        }
-        onOpenPersonPicker={editable ? () => setPersonPickerOpen(true) : undefined}
-        onUndo={editable && actions ? () => void actions.onUndo() : undefined}
-      />
+      {playbackTurn?.overlap ? (
+        <p className="p-xs text-xs text-text-secondary">{GROUP_LABEL} · Listen only</p>
+      ) : (
+        <SpeakerAssignmentBar
+          cluster={selectedCluster}
+          turn={selectedTurn}
+          participants={participants}
+          persons={persons}
+          assignments={assignments}
+          busy={busy}
+          canUndo={canUndo}
+          onAssignParticipant={editable ? handleAssignParticipant : undefined}
+          onCreateAnonymousParticipant={
+            editable && actions
+              ? async (label) =>
+                  actions.onCreateParticipant({ kind: 'ANONYMOUS', displayLabel: label })
+              : undefined
+          }
+          onOpenPersonPicker={editable ? () => setPersonPickerOpen(true) : undefined}
+          onUndo={editable && actions ? () => void actions.onUndo() : undefined}
+        />
+      )}
 
       <SpeakerTurnList
         turns={turns}
@@ -383,7 +393,7 @@ export function ServiceReviewSpeakersPanel({
         </section>
       ) : null}
 
-      {editable && actions && showAdvancedEditor ? (
+      {editable && actions && !playbackTurn?.overlap && showAdvancedEditor ? (
         <div className="shrink-0 space-y-2xs border-b border-border-subtle px-xs py-2xs">
           <div className="flex flex-wrap items-center gap-2xs text-[9px] text-text-muted">
             <span className="uppercase tracking-wide">Multi-select</span>
@@ -444,7 +454,7 @@ export function ServiceReviewSpeakersPanel({
       <div className="shrink-0 px-xs py-2xs">
         <SpeakerAudioStrip
           playbackUri={playbackUri}
-          selectedTurn={selectedTurn}
+          selectedTurn={playbackTurn}
           recordingOriginUs={recordingOriginUs}
           recordingSampleRate={recordingSampleRate}
           clockMappingSegments={clockMappingSegments}

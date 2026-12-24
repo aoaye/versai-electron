@@ -38,6 +38,7 @@ async function seedEndedServiceWithScripture(params: {
   personId: string
   phase: string
   scriptureLabel: string
+  overlap?: boolean
   canonicalIds: string[]
 }): Promise<string> {
   const db = getDb()
@@ -65,7 +66,7 @@ async function seedEndedServiceWithScripture(params: {
         transcriptSegmentIds: [],
         startServiceUs: 0,
         endServiceUs: 30_000_000,
-        overlap: false,
+        overlap: params.overlap ?? false,
         gapAfterUs: null,
         confidence: 0.9,
         notes: null
@@ -238,6 +239,23 @@ describe('AI-20 speaker & service-phase scripture memory', () => {
       purgeRunClusterCentroids(d2, centroidsDir)
       purgeRunClusterCentroids(d3, centroidsDir)
     }
+  })
+
+  it('does not learn a personal habit from legacy group turns with one named cluster', async () => {
+    const person = await createPerson({ displayName: 'Reader' })
+    for (const title of ['Week 1', 'Week 2']) {
+      await seedEndedServiceWithScripture({
+        title,
+        centroidsDir,
+        personId: person.id,
+        phase: 'prayer',
+        scriptureLabel: 'John 11:35',
+        canonicalIds: ['JHN:11:35'],
+        overlap: true
+      })
+    }
+    const index = buildSpeakerMemoryIndex({ centroidsDir })
+    expect(index.profiles.get('person:' + person.id)?.scriptures ?? []).toEqual([])
   })
 
   it('excludes disjoint scripture lists from single-span memory suggestions', async () => {

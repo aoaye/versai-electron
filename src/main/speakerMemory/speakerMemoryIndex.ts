@@ -214,7 +214,7 @@ export function buildSpeakerMemoryIndex(
       .from(speakerTurns)
       .where(eq(speakerTurns.diarizationRunId, diarRun.id))
       .all()
-      .filter((t) => !t.stale && t.speakerClusterId != null)
+      .filter((t) => !t.stale)
 
     const usedAtMs = (run.endedAt ?? run.startedAt).getTime()
 
@@ -261,14 +261,20 @@ export function buildSpeakerMemoryIndex(
 
       // Identify speakers active around this scripture display.
       const matchedSpeakers = new Set<string>()
+      let groupSpeech = false
       for (const turn of turns) {
-        if (turn.startServiceUs == null || turn.endServiceUs == null || !turn.speakerClusterId) {
+        if (turn.startServiceUs == null || turn.endServiceUs == null) {
           continue
         }
         const overlapsWindow =
           turn.startServiceUs <= occ.endServiceUs + 5_000_000 &&
           turn.endServiceUs >= occ.startServiceUs - 15_000_000
         if (!overlapsWindow) continue
+        if (turn.overlap) {
+          groupSpeech = true
+          continue
+        }
+        if (!turn.speakerClusterId) continue
         const key = speakerKeyByClusterId.get(turn.speakerClusterId)
         if (key) matchedSpeakers.add(key)
         else {
@@ -279,7 +285,7 @@ export function buildSpeakerMemoryIndex(
           }
         }
       }
-      if (matchedSpeakers.size === 0 && speakerKeysInRun.size === 1) {
+      if (!groupSpeech && matchedSpeakers.size === 0 && speakerKeysInRun.size === 1) {
         for (const k of speakerKeysInRun) matchedSpeakers.add(k)
       }
 

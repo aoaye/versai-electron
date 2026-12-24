@@ -55,3 +55,24 @@ cd scripts/diarization-benchmark && npm install
 `npm test` covers adapters + gate evaluation + profile invariants + privacy via
 `tests/unit/speakerDiarization/*.test.ts`. CI never downloads models and never
 claims packaged OS PASS.
+
+## Local speaker pack check (VRS-459)
+
+The selection table above records the original VRS-275 decision. The optional
+post-service pack now runs Reverb v1 and CAMPPlus locally. To check the actual
+pack, point VERSAI_SPEAKER_FIXTURE at a disposable directory containing the
+installed models/speaker-detection folder and sherpa-onnx's
+1-two-speakers-en.wav as 1.wav. The helper requires Python 3 and creates
+panel.wav and solo.wav exclusively. No recordings are uploaded.
+
+```bash
+python3 scripts/diarization-benchmark/prepare-panel.py "$VERSAI_SPEAKER_FIXTURE"
+VERSAI_SPEAKER_PANEL=1 npm run test:e2e -- tests/e2e/speaker-detection.test.ts --workers=1
+```
+
+The panel alternates two excerpts from that recording and the repository's
+Concord speech clip, with six 1.2-second overlaps. The solo
+control repeats the first excerpt four times. The desktop check verifies
+counts, presence or absence of overlap, null attribution for simultaneous
+speech and no archived centroids. These controlled inputs measure regressions.
+A real panel with human turn labels is still needed for diarization error rate.

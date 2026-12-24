@@ -31,9 +31,8 @@ import { copyPlainText } from '../../studio'
 import type { ServiceEvent } from '../../../../shared/serviceEvents'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
-import type { SpeakerTurn } from '../../../../shared/speakerDiarization'
 import type { TranscribeRecordingProgress } from '../../../../shared/serviceRecording'
-import { speakerClusterColour } from '../serviceReview/speakerClusterColour'
+import { buildSpeakerDisplay, segmentSpeakerLabel } from '../serviceReview/speakerDisplay'
 
 export interface ArchiveWorkspaceProps {
   /** Legacy optional prop retained for API compatibility. */
@@ -163,7 +162,9 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     )
       return null
     const assigned = new Set(
-      bundle.turns.filter((t) => !t.stale && t.speakerClusterId).map((t) => t.speakerClusterId)
+      bundle.turns
+        .filter((t) => !t.stale && !t.overlap && t.speakerClusterId)
+        .map((t) => t.speakerClusterId)
     )
     return bundle.clusters.filter(
       (c) => assigned.has(c.id) && c.label !== 'cluster_worship_song' && c.label !== 'unknown'
@@ -249,51 +250,10 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     }
   }, [selectedServiceRunId])
 
-  const effectiveClusterNames = useMemo(
-    () => (detailData?.speakerBundle ? clusterNames : new Map<string, string>()),
+  const speakers = useMemo(
+    () => buildSpeakerDisplay(detailData?.speakerBundle, clusterNames),
     [detailData?.speakerBundle, clusterNames]
   )
-  useEffect(() => {
-    let active = true
-    const api = window.api?.speakerIdentity
-    if (
-      !selectedServiceRunId ||
-      !detailData?.speakerBundle ||
-      !api?.listParticipants ||
-      !api?.listAssignments
-    ) {
-      return () => {
-        active = false
-      }
-    }
-    void Promise.all([
-      api.listParticipants(selectedServiceRunId),
-      api.listAssignments(selectedServiceRunId)
-    ])
-      .then(([pRes, aRes]) => {
-        if (!active) return
-        if (!pRes?.success || !aRes?.success) {
-          setClusterNames(new Map())
-          return
-        }
-        const names = new Map<string, string>()
-        const byId = new Map<string, string>()
-        for (const p of pRes.data ?? []) byId.set(p.id, p.displayLabel)
-        for (const a of aRes.data ?? []) {
-          if (a.scope === 'CLUSTER' && a.speakerClusterId && a.serviceParticipantId) {
-            const label = byId.get(a.serviceParticipantId)
-            if (label) names.set(a.speakerClusterId, label)
-          }
-        }
-        setClusterNames(names)
-      })
-      .catch(() => {
-        if (active) setClusterNames(new Map())
-      })
-    return () => {
-      active = false
-    }
-  }, [selectedServiceRunId, detailData?.speakerBundle])
 
   // Subscribe to offline transcription progress
   useEffect(() => {
@@ -408,41 +368,25 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     [reviewMarkerNotes, selectedServiceRunId]
   )
 
-  const turnsBySegmentId = useMemo(() => {
-    const map = new Map<string, SpeakerTurn>()
-    for (const turn of detailData?.speakerBundle?.turns ?? []) {
-      if (turn.stale) continue
-      for (const segId of turn.transcriptSegmentIds) {
-        map.set(segId, turn)
-      }
-    }
-    return map
-  }, [detailData?.speakerBundle?.turns])
-
-  const clusters = useMemo(
-    () => detailData?.speakerBundle?.clusters ?? [],
-    [detailData?.speakerBundle?.clusters]
-  )
-
   const speakerSegments = useMemo(() => {
-    if (clusters.length <= 1) return undefined
-    const turns = (detailData?.speakerBundle?.turns ?? []).filter((t) => !t.stale)
-    if (turns.length === 0) return undefined
-    const maxUs = Math.max(...turns.map((t) => t.endServiceUs ?? t.startServiceUs ?? 0), 1)
-    const idxByCluster = new Map<string, number>()
-    clusters.forEach((c, i) => idxByCluster.set(c.id, i))
-    return turns
-      .filter((t) => t.speakerClusterId)
-      .map((t) => {
-        const startUs = t.startServiceUs ?? 0
-        const endUs = t.endServiceUs ?? startUs
-        return {
-          startRatio: Math.max(0, Math.min(1, startUs / maxUs)),
-          endRatio: Math.max(0, Math.min(1, endUs / maxUs)),
-          color: speakerClusterColour(idxByCluster.get(t.speakerClusterId!) ?? 0)
-        }
+    if (speakers.clusters.length <= 1 && !speakers.hasGroup) return undefined
+    const bundle = detailData?.speakerBundle
+    const toSeconds = (targetServiceUs: number | null): number | null =>
+      resolveAudioSeekSeconds({
+        targetServiceUs,
+        serviceTimeOriginUs: bundle?.recordingOriginUs,
+        sampleRate: bundle?.recordingSampleRate,
+        clockMappingSegments: bundle?.clockMappingSegments
       })
-  }, [clusters, detailData?.speakerBundle?.turns])
+    return speakers.turns.flatMap(({ turn, label, color }) => {
+      if (!turn.overlap && !turn.speakerClusterId) return []
+      const startSeconds = toSeconds(turn.startServiceUs)
+      const endSeconds = toSeconds(turn.endServiceUs)
+      return startSeconds != null && endSeconds != null && endSeconds > startSeconds
+        ? [{ startSeconds, endSeconds, label, color }]
+        : []
+    })
+  }, [speakers, detailData?.speakerBundle])
 
   const liveLogItems = useMemo(
     () =>
@@ -696,12 +640,8 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   }, [activeSummary, summaryText, liveLogItems, highlightedSegments, toast])
 
   const speakerLabelForSegment = useCallback(
-    (segmentId: string): string | null => {
-      const turn = turnsBySegmentId.get(segmentId)
-      if (!turn?.speakerClusterId) return null
-      return effectiveClusterNames.get(turn.speakerClusterId) ?? null
-    },
-    [turnsBySegmentId, effectiveClusterNames]
+    (segmentId: string) => segmentSpeakerLabel(speakers, segmentId),
+    [speakers]
   )
 
   const handleTranscribeRecording = useCallback(async () => {
@@ -953,13 +893,18 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                 {playbackUri && detectedSpeakerCount !== null && (
                   <p role="status" className="shrink-0 px-md py-xs text-xs text-text-secondary">
                     {detectedSpeakerCount === 0
-                      ? 'No speakers identified.'
+                      ? speakers.hasGroup
+                        ? 'Multiple speakers detected together.'
+                        : 'No speakers identified.'
                       : detectedSpeakerCount === 1
                         ? '1 speaker detected'
                         : detectedSpeakerCount + ' speakers detected'}
+                    {detectedSpeakerCount > 0 &&
+                      speakers.hasGroup &&
+                      ' · Multiple speakers overlap'}
                   </p>
                 )}
-                {playbackUri && !detectedSpeakerCount && (
+                {playbackUri && !detectedSpeakerCount && !speakers.hasGroup && (
                   <SpeakerDetectionPrompt
                     hasRecording
                     manual={speakerRun?.profileId === 'manual_baseline'}
@@ -974,9 +919,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   hasAudio={Boolean(playbackUri)}
                   activeTimeSec={activeTimeSec}
                   highlightedIds={highlightedIds}
-                  clusters={clusters}
-                  turnsBySegmentId={turnsBySegmentId}
-                  clusterDisplayNames={effectiveClusterNames}
+                  speakers={speakers}
                   detectingSpeakers={Boolean(detectingRunId)}
                   transcribing={transcribing}
                   transcribeMessage={transcribeProgress?.message ?? null}

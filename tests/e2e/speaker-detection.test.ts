@@ -16,10 +16,13 @@ import {
 // sherpa-onnx 1-two-speakers-en.wav as 1.wav. No network or personal recordings.
 const fixture = process.env.VERSAI_SPEAKER_FIXTURE
 
-for (const installed of [false, true]) {
+const panel = process.env.VERSAI_SPEAKER_PANEL
+for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
+  const installed = sample !== 'missing'
+  const isPanel = sample === 'panel'
   test(
     installed
-      ? 'local speaker detection persists anonymous turns without a transcript'
+      ? 'local speaker detection persists anonymous turns without a transcript ' + sample
       : 'review opens speaker settings for an audio-only service without a pack',
     async () => {
       test.skip(installed && !fixture, 'Requires the pinned speaker pack and two-speaker fixture')
@@ -61,7 +64,11 @@ for (const installed of [false, true]) {
           const dir = join(userDataDir, 'recordings')
           await mkdir(dir, { recursive: true })
           const fileName = 'speakers.wav'
-          if (installed) await cp(join(fixture!, '1.wav'), join(dir, fileName))
+          if (installed)
+            await cp(
+              join(fixture!, sample === 'pair' ? '1.wav' : sample + '.wav'),
+              join(dir, fileName)
+            )
           else await writeFile(join(dir, fileName), Buffer.alloc(32044))
           const { size } = await stat(join(dir, fileName))
           const topology = createAudioTopology({
@@ -139,16 +146,36 @@ for (const installed of [false, true]) {
               success: true,
               data: { status: 'COMPLETE', profileId: 'real_model_shipped' }
             })
-          const id = result.data!.id
+          const current = await page.evaluate(
+            (id) => window.api.speakerDiarization.getCurrent(id),
+            serviceRunId
+          )
+          const id = current.data!.id
           const clusters = await page.evaluate(
             (id) => window.api.speakerDiarization.listClusters(id),
             id
           )
-          expect(clusters.data).toHaveLength(2)
+          expect(clusters.data).toHaveLength(isPanel ? 3 : sample === 'solo' ? 1 : 2)
           const turns = await page.evaluate((id) => window.api.speakerDiarization.listTurns(id), id)
-          expect(new Set(turns.data?.map((turn) => turn.speakerClusterId))).toEqual(
-            new Set(clusters.data?.map((c) => c.id))
+          expect(turns.data?.some((turn) => turn.overlap)).toBe(isPanel)
+          expect(turns.data?.every((turn) => !turn.overlap || turn.speakerClusterId === null)).toBe(
+            true
           )
+          expect(
+            new Set(
+              turns.data?.filter((turn) => !turn.overlap).map((turn) => turn.speakerClusterId)
+            )
+          ).toEqual(new Set(clusters.data?.map((c) => c.id)))
+          if (isPanel || sample === 'solo') {
+            await page.getByRole('button', { name: 'Service tools', exact: true }).click()
+            await page.getByRole('menuitem', { name: 'Open Service Review', exact: true }).click()
+            await page
+              .getByTestId('archive-service-row')
+              .filter({ hasText: 'Speaker rehearsal' })
+              .click()
+            if (isPanel) await expect(page.getByTitle('Multiple speakers').first()).toBeAttached()
+            await page.screenshot({ path: test.info().outputPath(sample + '.png') })
+          }
           expect(
             await readdir(join(userDataDir, 'diarization', 'centroids')).catch(() => [])
           ).toEqual([])

@@ -161,7 +161,7 @@ describe('AI-08 speakerDiarizationHost provenance & centroid purge paths', () =>
     closeActiveTestDatabase()
   })
 
-  it('honors custom adapter profileId and assigns diarization-sherpa-v1 configVersion', async () => {
+  it('honors custom adapter profileId and assigns diarization-sherpa-v2 configVersion', async () => {
     const serviceRunId = await seedEndedRun(recordingsDir)
     const customAdapter: DiarizationAdapter = {
       profileId: 'real_model_shipped',

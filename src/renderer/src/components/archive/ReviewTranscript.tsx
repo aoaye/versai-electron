@@ -1,6 +1,7 @@
 import { usage } from '../../../../shared/libraryReview'
 import { useStudio, copyStudio, exportStudio } from '../../studio'
-import { useEffect, useState } from 'react'
+import { buildSpeakerDisplay } from '../serviceReview/speakerDisplay'
+import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, useToast } from '../ui'
 import { SpeakerAudioStrip } from '../serviceReview/SpeakerAudioStrip'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -151,9 +152,7 @@ export function ReviewTranscript({
     }
   }
   const transcript = data.transcriptSegments
-  const turns = new Map(
-    audio?.turns.flatMap((t) => t.transcriptSegmentIds.map((id) => [id, t] as const))
-  )
+  const speakers = useMemo(() => buildSpeakerDisplay(audio), [audio])
   const clips = transcript.filter((s) => times.includes(s.id))
   const studio = useStudio()
   function session(): import('../../../../shared/studio').StudioSession {
@@ -254,8 +253,7 @@ export function ReviewTranscript({
           {transcript
             .filter((s) => s.text.toLowerCase().includes(query.toLowerCase()))
             .map((s) => {
-              const t = turns.get(s.id)
-              const label = audio?.clusters.find((c) => c.id === t?.speakerClusterId)?.label
+              const parts = speakers.bySegment.get(s.id)
               const marked = times.includes(s.id)
               return (
                 <div key={s.id} className="border-b border-border-subtle py-1 text-xs">
@@ -278,14 +276,22 @@ export function ReviewTranscript({
                       Copy quote
                     </Button>
                   )}
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={!t || !audio?.playbackUri}
-                    onClick={() => seek(t ?? null)}
-                  >
-                    {formatElapsedMs((s.startServiceUs ?? 0) / 1000)} {label ?? 'Speaker'}
-                  </Button>
+                  {parts ? (
+                    parts.map(({ turn: part, label }) => (
+                      <Button
+                        key={part.id}
+                        size="xs"
+                        variant="ghost"
+                        disabled={!audio?.playbackUri}
+                        onClick={() => seek(part)}
+                      >
+                        {formatElapsedMs((part.startServiceUs ?? s.startServiceUs ?? 0) / 1000)}{' '}
+                        {label}
+                      </Button>
+                    ))
+                  ) : (
+                    <span>{formatElapsedMs((s.startServiceUs ?? 0) / 1000)} Speaker</span>
+                  )}
                   <Button
                     size="xs"
                     variant="ghost"
@@ -304,7 +310,7 @@ export function ReviewTranscript({
                   <p
                     className="select-text break-words"
                     onClick={() => {
-                      if (t) seek(t)
+                      if (parts?.[0]) seek(parts[0].turn)
                     }}
                   >
                     {s.text}
