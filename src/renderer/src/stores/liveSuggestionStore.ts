@@ -1,3 +1,7 @@
+import {
+  hasCompleteChapterRange,
+  parseCanonicalVerseId
+} from '../../../shared/retrieval/canonicalRef'
 import { create } from 'zustand'
 import {
   computePromotionScore,
@@ -88,17 +92,10 @@ async function loadVersesForHydrated(
       start,
       end
     )
-    if (!res.success || !res.data?.length) return []
-    // A translation may omit a verse. Never label partial results as the full passage.
     if (
-      res.data.some(
-        (v, i) =>
-          v.chapter !== chapter ||
-          v.bookNumber !== ref.bookNumber ||
-          v.verse !== start + i ||
-          (v.translationId && v.translationId !== translationId)
-      ) ||
-      (chapter === endChapter && res.data.at(-1)?.verse !== end)
+      !res.success ||
+      !res.data ||
+      !hasCompleteChapterRange(res.data, translationId, ref.bookNumber, chapter, start, end)
     )
       return []
     verses.push(...res.data)
@@ -584,7 +581,22 @@ async function resolveCardSlides(
   const translationId = settings.primaryTranslationId
   if (!translationId || !card.hydrated.bookNumber) return null
 
-  const verses = await loadVersesForHydrated(translationId, card.hydrated)
+  const start = parseCanonicalVerseId(card.canonicalVerseId)
+  const end = parseCanonicalVerseId(card.spanEndVerseId || card.canonicalVerseId)
+  const ref = card.hydrated
+  if (
+    !start ||
+    !end ||
+    start.bookId !== end.bookId ||
+    ref.canonicalVerseId !== card.canonicalVerseId ||
+    start.chapter !== ref.chapter ||
+    start.verse !== ref.verseStart ||
+    end.chapter !== (ref.endChapter ?? ref.chapter) ||
+    end.verse !== ref.verseEnd
+  )
+    return null
+
+  const verses = await loadVersesForHydrated(translationId, ref)
   if (verses.length === 0) {
     return null
   }

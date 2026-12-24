@@ -1,3 +1,5 @@
+import type { ScriptureVerseInfo } from '../types'
+
 const CANONICAL_VERSE_PATTERN = /^[A-Z0-9]{2,3}\.\d+\.\d+$/
 
 export function isCanonicalVerseId(value: string): boolean {
@@ -27,4 +29,26 @@ export function parseCanonicalVerseId(
 
 export function formatCanonicalVerseId(bookId: string, chapter: number, verse: number): string {
   return `${bookId}.${chapter}.${verse}`
+}
+
+/** An omitted verse must not silently shift or shorten a labelled passage. */
+export function hasCompleteChapterRange(
+  rows: readonly ScriptureVerseInfo[],
+  translationId: string,
+  bookNumber: number,
+  chapter: number,
+  start: number,
+  end: number
+): boolean {
+  return (
+    rows.length > 0 &&
+    (end === Number.MAX_SAFE_INTEGER || rows.at(-1)?.verse === end) &&
+    rows.every(
+      (v, i) =>
+        v.chapter === chapter &&
+        v.bookNumber === bookNumber &&
+        v.verse === start + i &&
+        (!v.translationId || v.translationId === translationId)
+    )
+  )
 }

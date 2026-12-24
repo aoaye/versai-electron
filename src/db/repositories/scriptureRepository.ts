@@ -2,7 +2,7 @@ import { eq, and, asc, sql, gte, lte, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
 import { bibleTranslations, bibleVerses, favoriteScriptures } from '../schema'
 import { mapBibleVerse } from '../mapBibleVerse'
-import { parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
+import { hasCompleteChapterRange, parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
 import {
   getBookAbbreviationForNumber,
   getBookDisplayNameForNumber,
@@ -395,7 +395,7 @@ export async function hydrateCanonicalRefs(
   }[]
 ): Promise<HydratedCanonicalRef[]> {
   const hydrated: HydratedCanonicalRef[] = []
-  for (const ref of refs) {
+  candidates: for (const ref of refs) {
     const start = parseCanonicalVerseId(ref.canonicalVerseId)
     const end = parseCanonicalVerseId(ref.spanEndVerseId || ref.canonicalVerseId)
     if (!start || !end || start.bookId !== end.bookId) continue
@@ -405,13 +405,11 @@ export async function hydrateCanonicalRefs(
 
     const verses: ScriptureVerseInfo[] = []
     for (let chapter = start.chapter; chapter <= end.chapter; chapter += 1) {
-      const chapterVerses = await getVersesByRange(
-        translationId,
-        bookNumber,
-        chapter,
-        chapter === start.chapter ? start.verse : 1,
-        chapter === end.chapter ? end.verse : Number.MAX_SAFE_INTEGER
-      )
+      const from = chapter === start.chapter ? start.verse : 1
+      const to = chapter === end.chapter ? end.verse : Number.MAX_SAFE_INTEGER
+      const chapterVerses = await getVersesByRange(translationId, bookNumber, chapter, from, to)
+      if (!hasCompleteChapterRange(chapterVerses, translationId, bookNumber, chapter, from, to))
+        continue candidates
       verses.push(...chapterVerses)
     }
     const first = verses[0]

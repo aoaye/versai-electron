@@ -31,3 +31,7 @@ c875935d fixed background invalidation, stale source and overlap. Typecheck, lin
 ## Implementation review 7 — CHANGES_REQUIRED
 
 7e58c4d4 passed 440 focused tests, eight X11, typecheck, lint and build. review455g reproduced an incomplete translation returning a shorter passage with a misleading label. safety455g noted pending takes after Dismiss. Reject partial ranges, cancel matching pending promotion on explicit dismissal and bound the translation preview cache.
+
+## Implementation review 8 — CHANGES_REQUIRED
+
+At 9b4bcbb5, review455h and safety455h independently reproduced a missing initial chapter shifting the start into the following chapter for both Add and direct Live. Typecheck, lint, build, 443 focused tests and eight X11 workflows passed. Full Jest was still running when the defect was reproduced. Validate every chapter at hydration and action time and compare against canonical endpoints before either callback. Include a sparse SQLite fixture and a shifted-card regression.

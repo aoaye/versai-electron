@@ -287,7 +287,13 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     'refuses partial passages ending in chapter %i before Add or promotion',
     async (endChapter) => {
       const card = makeCard('JHN.3.16', 'John 3:16-17')
-      card.hydrated = { ...card.hydrated, endChapter, verseEnd: endChapter === 3 ? 17 : 1 }
+      card.spanEndVerseId = endChapter === 3 ? 'JHN.3.17' : 'JHN.4.1'
+      card.hydrated = {
+        ...card.hydrated,
+        spanEndVerseId: card.spanEndVerseId,
+        endChapter,
+        verseEnd: endChapter === 3 ? 17 : 1
+      }
       const getVersesByRange = jest.fn().mockResolvedValue({
         success: true,
         data: [
@@ -326,6 +332,34 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     expect(add).not.toHaveBeenCalled()
   })
 
+  it('rejects hydration shifted to the next chapter before Add or direct Live', async () => {
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+    const card = makeCard('JHN.3.2', 'John 3:2–4:3')
+    card.spanEndVerseId = 'JHN.4.3'
+    card.hydrated = {
+      ...card.hydrated,
+      spanEndVerseId: card.spanEndVerseId,
+      chapter: 4,
+      verseStart: 2,
+      endChapter: 4,
+      verseEnd: 3
+    }
+    const getVersesByRange = jest.fn().mockResolvedValue({
+      success: true,
+      data: [2, 3].map((verse) => ({ bookNumber: 43, chapter: 4, verse, text: 'Text' }))
+    })
+    ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+    const { acceptCard, addCardToAgenda } = useLiveSuggestionStore.getState()
+    const live = jest.fn(),
+      add = jest.fn()
+    expect(await addCardToAgenda(card, add)).toBe(false)
+    expect(await acceptCard(card, live, add)).toBe(false)
+    expect(getVersesByRange).not.toHaveBeenCalled()
+    expect(live).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+    expect(useLiveSuggestionStore.getState().lastError).toContain('full passage')
+  })
+
   it('requires all chapters and carries the selected verse ranges across the boundary', async () => {
     const chapter = (n: number, v: number): unknown => ({
       success: true,
@@ -339,7 +373,14 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
       .mockResolvedValueOnce(chapter(4, 1))
     ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
     const card = makeCard('JHN.3.36', 'John 3:36–4:1')
-    card.hydrated = { ...card.hydrated, verseStart: 36, endChapter: 4, verseEnd: 1 }
+    card.spanEndVerseId = 'JHN.4.1'
+    card.hydrated = {
+      ...card.hydrated,
+      spanEndVerseId: card.spanEndVerseId,
+      verseStart: 36,
+      endChapter: 4,
+      verseEnd: 1
+    }
     const add = jest.fn()
     const { addCardToAgenda } = useLiveSuggestionStore.getState()
     expect(await addCardToAgenda(card, add)).toBe(false)
