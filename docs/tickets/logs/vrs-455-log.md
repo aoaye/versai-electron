@@ -23,3 +23,7 @@ Baseline reproduction in /tmp/vr455-red showed an undefined Agenda selection. Li
 ## Implementation review 5 — CHANGES_REQUIRED
 
 c875935d fixed background invalidation, stale source and overlap. Typecheck, lint, build, 420 focused tests and eight X11 workflows passed. review455e reproduced an empty continuous list when reselecting a book then opening an Agenda scripture. safety455e identified older tagged cards with incorrect saved selections. Preserve current book cache and reconcile tagged slide references.
+
+## Implementation review 6 — CHANGES_REQUIRED
+
+6c6448ca retains whole-book data but the remounted list starts with a null element. X11 passed 7/8 and diagnostics showed scrollTop 0 of 826px at the repeated selection. Typecheck, lint, build and 421 focused tests passed. review455f and safety455f independently reproduced stale translation snippet ranges for suggestions sharing a starting verse. Retry initial list attachment within the bounded reveal and scope translation previews to both endpoints.

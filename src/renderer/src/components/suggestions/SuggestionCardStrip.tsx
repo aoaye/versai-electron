@@ -29,6 +29,10 @@ interface CardTranslationPreview {
   hydrated: HydratedSuggestion['hydrated']
 }
 
+function passageKey(card: HydratedSuggestion): string {
+  return card.canonicalVerseId + '..' + (card.spanEndVerseId || card.canonicalVerseId)
+}
+
 export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   recentHost,
   mentionedTranslation,
@@ -123,7 +127,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
 
   const resolveEffectiveCard = useCallback(
     (card: HydratedSuggestion): HydratedSuggestion => {
-      const preview = previewsByRef[card.canonicalVerseId]
+      const preview = previewsByRef[passageKey(card)]
       if (!preview) return card
       return {
         ...card,
@@ -137,8 +141,8 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   const handleSelectTranslation = useCallback((card: HydratedSuggestion, translationId: string) => {
     const hydrateFn = window.api?.bible?.hydrateCanonicalRefs
     if (!hydrateFn) return
-    const nextSeq = (requestSeqRef.current[card.canonicalVerseId] ?? 0) + 1
-    requestSeqRef.current[card.canonicalVerseId] = nextSeq
+    const nextSeq = (requestSeqRef.current[passageKey(card)] ?? 0) + 1
+    requestSeqRef.current[passageKey(card)] = nextSeq
     void hydrateFn(translationId, [
       {
         canonicalVerseId: card.canonicalVerseId,
@@ -148,12 +152,12 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
       }
     ])
       .then((res) => {
-        if (requestSeqRef.current[card.canonicalVerseId] !== nextSeq) return
+        if (requestSeqRef.current[passageKey(card)] !== nextSeq) return
         const ref = res.success && res.data?.[0] ? res.data[0] : null
         if (!ref) return
         setPreviewsByRef((prev) => ({
           ...prev,
-          [card.canonicalVerseId]: {
+          [passageKey(card)]: {
             translationId,
             snippet: ref.text.slice(0, 160),
             hydrated: ref
@@ -382,7 +386,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
           {cards.map((card, index) => {
             const effectiveCard = resolveEffectiveCard(card)
             const activeTranslationId =
-              previewsByRef[card.canonicalVerseId]?.translationId ?? primaryTranslationId
+              previewsByRef[passageKey(card)]?.translationId ?? primaryTranslationId
             const isPast = card.cardState === 'past'
             const isAlternative = !isPast && card.groupRole === 'alternative'
             const showGroupEyebrow =

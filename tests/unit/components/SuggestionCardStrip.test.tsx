@@ -125,6 +125,58 @@ describe('SuggestionCardStrip (AI-04)', () => {
     expect(onAccept.mock.calls[0]?.[0]?.hydrated?.translationId).toBe('kjv')
   })
 
+  it.each([true, false])(
+    'keeps a replacement range when a translation preview resolves (late=%s)',
+    async (late) => {
+      const original = useLiveSuggestionStore.getState().cards[0]!
+      let finish!: () => void
+      const hydrateCanonicalRefs = jest.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({
+                success: true,
+                data: [{ ...original.hydrated, text: 'Only verse sixteen' }]
+              })
+          })
+      )
+      ;(window as unknown as { api: unknown }).api = { bible: { hydrateCanonicalRefs } }
+      const onAccept = jest.fn(),
+        onAddToAgenda = jest.fn()
+      render(
+        <SuggestionCardStrip
+          mentionedTranslation="KJV"
+          onAccept={onAccept}
+          onAddToAgenda={onAddToAgenda}
+        />
+      )
+      fireEvent.click(screen.getByTestId('suggestion-pill-JHN.3.16-KJV'))
+      if (!late)
+        await act(async () => {
+          finish()
+        })
+      const expanded = {
+        ...original,
+        referenceLabel: 'John 3:16-18',
+        spanEndVerseId: 'JHN.3.18',
+        snippet: 'Three verses',
+        hydrated: { ...original.hydrated, spanEndVerseId: 'JHN.3.18', verseEnd: 18 }
+      }
+      act(() => {
+        useLiveSuggestionStore.setState({ cards: [expanded] })
+      })
+      if (late)
+        await act(async () => {
+          finish()
+        })
+      expect(screen.getByText('Three verses')).toBeVisible()
+      fireEvent.click(screen.getByTestId('suggestion-add-agenda-JHN.3.16'))
+      fireEvent.click(screen.getByTestId('suggestion-card-JHN.3.16'))
+      expect(onAddToAgenda).toHaveBeenCalledWith(expanded)
+      expect(onAccept).toHaveBeenCalledWith(expanded)
+    }
+  )
+
   it('keeps existing snippet gracefully when hydrateCanonicalRefs fails', async () => {
     const hydrateCanonicalRefs = jest.fn(async () => {
       throw new Error('ipc down')

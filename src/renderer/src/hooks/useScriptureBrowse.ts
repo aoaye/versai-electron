@@ -92,14 +92,24 @@ export function useScriptureBrowse(listWidthPx = 0): {
   // Correct the estimated position only during the initial reveal.
   useEffect(() => {
     const target = external?.[0]
-    const list = listRef.current?.element
-    if (!isContinuous || !target || !list || !rows.length) return
+    let list: HTMLElement | null = null
+    if (!isContinuous || !target || !rows.length) return
     const index = browseRowIndexForVerse(rows, target.chapter, target.start ?? 1)
     if (index < 0) return
     let frame = 0
     let attempts = 0
     let stable = 0
     const reveal = (): void => {
+      // react-window attaches its element after remounting with cached rows.
+      if (!list) {
+        list = listRef.current?.element ?? null
+        if (!list) {
+          if (++attempts < 12) frame = requestAnimationFrame(reveal)
+          return
+        }
+        list.addEventListener('wheel', cancel, { passive: true })
+        list.addEventListener('touchmove', cancel, { passive: true })
+      }
       const row = list.querySelector<HTMLElement>(
         '[data-passage="' + target.chapter + '-' + (target.start ?? 1) + '"]'
       )
@@ -119,12 +129,10 @@ export function useScriptureBrowse(listWidthPx = 0): {
     }
     const cancel = (): void => cancelAnimationFrame(frame)
     frame = requestAnimationFrame(reveal)
-    list.addEventListener('wheel', cancel, { passive: true })
-    list.addEventListener('touchmove', cancel, { passive: true })
     return () => {
       cancel()
-      list.removeEventListener('wheel', cancel)
-      list.removeEventListener('touchmove', cancel)
+      list?.removeEventListener('wheel', cancel)
+      list?.removeEventListener('touchmove', cancel)
     }
   }, [isContinuous, external, rows])
 
