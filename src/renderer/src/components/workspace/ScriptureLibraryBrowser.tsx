@@ -1,3 +1,4 @@
+import { scriptureNavigationVersion } from '../../stores/scriptureStore'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -417,7 +418,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
 
   const handleRefInputBlur = (): void => {
-    void applyTypedReference(refSearchValue || verseSelection.formattedReference)
+    // Each edit already submits. A blur submission could overtake the Agenda click.
     setRefInputFocused(false)
   }
 
@@ -547,12 +548,20 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     setSubTab('lookup')
   }
 
+  const parseRequest = useRef(0)
   const applyTypedReference = async (raw: string): Promise<void> => {
     if (!primaryTranslationId) return
+    const request = ++parseRequest.current
+    const navigation = scriptureNavigationVersion()
+    const current = (): boolean =>
+      request === parseRequest.current &&
+      navigation === scriptureNavigationVersion() &&
+      useSettingsStore.getState().primaryTranslationId === primaryTranslationId
     const trimmed = raw.trim()
     if (!trimmed) return
 
     const res = await window.api.bible.parseReference(trimmed, null, 'typed')
+    if (!current()) return
     if (res.success && res.data?.ok) {
       const segments = res.data.value.segments
       if (isChapterOnlyReference(trimmed)) {
@@ -576,6 +585,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     const { bookPart, numbersPart } = splitBookAndNumbers(trimmed)
     if (!numbersPart && bookPart) {
       const probe = await window.api.bible.parseReference(`${bookPart} 1`, null, 'typed')
+      if (!current()) return
       if (probe.success && probe.data?.ok) {
         const first = probe.data.value.segments[0]
         const book = books.find((entry) => entry.bookNumber === first.bookNumber) || {

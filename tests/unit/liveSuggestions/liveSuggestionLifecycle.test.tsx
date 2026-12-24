@@ -205,12 +205,74 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     await useLiveSuggestionStore.getState().addCardToAgenda(card, onAddToAgenda)
     expect(onAddToAgenda).toHaveBeenCalledTimes(1)
     expect(onPreview).not.toHaveBeenCalled()
+    const selection = {
+      translationId: 'WEB',
+      segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
+    }
+    expect(onAddToAgenda.mock.calls[0][2]).toMatchObject(selection)
 
     onAddToAgenda.mockClear()
     useSettingsStore.setState({ autoAddLiveSuggestionsToAgenda: true })
     await useLiveSuggestionStore.getState().acceptCard(card, onPreview, onAddToAgenda)
     expect(onPreview).toHaveBeenCalledTimes(1)
+    expect(onPreview.mock.calls[0][2]).toMatchObject(selection)
+    expect(onAddToAgenda.mock.calls[0][2]).toEqual(onPreview.mock.calls[0][2])
     expect(onAddToAgenda).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a superseded promotion before preview and automatic insert', async () => {
+    useSettingsStore.setState({ autoAddLiveSuggestionsToAgenda: true })
+    let finish!: () => void
+    const response = {
+      success: true,
+      data: [{ bookName: 'John', bookNumber: 43, chapter: 3, verse: 16, text: 'Text' }]
+    }
+    const getVersesByRange = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(response)
+          })
+      )
+      .mockResolvedValue(response)
+    ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+    const card = makeCard('JHN.3.16', 'John 3:16')
+    const preview = jest.fn(),
+      add = jest.fn()
+    const { acceptCard } = useLiveSuggestionStore.getState()
+    const first = acceptCard(card, preview, add)
+    expect(await acceptCard(card, preview, add)).toBe(true)
+    finish()
+    expect(await first).toBe(false)
+    expect(preview).toHaveBeenCalledTimes(1)
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(await acceptCard(card, preview, add, () => false)).toBe(false)
+    expect(add).toHaveBeenCalledTimes(1)
+  })
+  it('requires all chapters and carries the selected verse ranges across the boundary', async () => {
+    const chapter = (n: number, v: number): unknown => ({
+      success: true,
+      data: [{ bookName: 'John', bookNumber: 43, chapter: n, verse: v, text: 'Text' }]
+    })
+    const getVersesByRange = jest
+      .fn()
+      .mockResolvedValueOnce(chapter(3, 36))
+      .mockResolvedValueOnce({ success: false })
+      .mockResolvedValueOnce(chapter(3, 36))
+      .mockResolvedValueOnce(chapter(4, 1))
+    ;(window as unknown as { api: unknown }).api = { bible: { getVersesByRange } }
+    const card = makeCard('JHN.3.36', 'John 3:36–4:1')
+    card.hydrated = { ...card.hydrated, verseStart: 36, endChapter: 4, verseEnd: 1 }
+    const add = jest.fn()
+    const { addCardToAgenda } = useLiveSuggestionStore.getState()
+    expect(await addCardToAgenda(card, add)).toBe(false)
+    expect(add).not.toHaveBeenCalled()
+    expect(await addCardToAgenda(card, add)).toBe(true)
+    expect(add.mock.calls[0][2].segments).toMatchObject([
+      { chapter: 3, start: 36, end: 36 },
+      { chapter: 4, start: 1, end: 1 }
+    ])
   })
 
   it('allows acceptCard to update liveSlideId in direct-live mode while still guarding preview-live mode', async () => {

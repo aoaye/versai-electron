@@ -1350,7 +1350,15 @@ describe('VRS-358 & VRS-359 past card stack and scored multi-card groups', () =>
     // Accept past card MAT.7.7 re-promotes it to current
     mockGetVersesByRange.mockResolvedValue({
       success: true,
-      data: [hydratedRef('MAT.7.7', 'Ask and it shall be given')]
+      data: [
+        {
+          ...hydratedRef('MAT.7.7', 'Ask and it shall be given'),
+          bookNumber: 40,
+          bookName: 'Matthew',
+          chapter: 7,
+          verse: 7
+        }
+      ]
     })
     await store.acceptCard(cards[1]!, jest.fn())
     expect(useLiveSuggestionStore.getState().cards[0]!.canonicalVerseId).toBe('MAT.7.7')

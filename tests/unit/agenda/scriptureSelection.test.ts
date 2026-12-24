@@ -1,0 +1,38 @@
+import { agendaScriptureSelection } from '../../../src/renderer/src/agenda/scriptureSelection'
+import type { ProjectItem, ProjectSlide } from '../../../src/shared/types'
+const item: ProjectItem = { id: 'a', type: 'scripture', title: 'Saved passage' }
+function slide(reference: string): ProjectSlide {
+  return {
+    id: 'old',
+    text: '',
+    scripture: { arrangement: 'stacked', primary: { reference, label: 'WEB', text: '' } }
+  }
+}
+it('recovers all pages before the book catalog loads and collapses repeats', () => {
+  expect(
+    agendaScriptureSelection(
+      item,
+      [slide('John 3:16'), slide('John 3:16'), slide('John 3:17'), slide('John 4:1')],
+      [],
+      'WEB'
+    )
+  ).toEqual({
+    translationId: 'WEB',
+    segments: [
+      { bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 17 },
+      { bookName: 'John', bookNumber: 43, chapter: 4, start: 1, end: 1 }
+    ]
+  })
+})
+it('prefers a saved selection and refuses an incomplete slide fallback', () => {
+  const scriptureSelection = {
+    translationId: 'ASV',
+    segments: [{ bookName: 'John', bookNumber: 43, chapter: 3 }]
+  }
+  expect(
+    agendaScriptureSelection({ ...item, scriptureSelection }, [slide('Genesis 1:1')], [], 'WEB')
+  ).toEqual(scriptureSelection)
+  expect(
+    agendaScriptureSelection(item, [slide('John 3:16'), slide('unknown')], [], 'WEB')
+  ).toBeNull()
+})

@@ -10,11 +10,14 @@ import {
   setMainWindowSize
 } from './helpers/launchElectron'
 
-for (const mode of ['off', 'pre-stage', 'auto-advance'] as const) {
+for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-live'] as const) {
+  const promotion = mode === 'direct-live' || mode === 'preview-live'
   test(
-    mode === 'off'
-      ? 'spoken navigation updates live scripture without taking the queued preview'
-      : 'Ephesians 6 follow-along ' + mode,
+    promotion
+      ? 'suggestion promotion and Agenda selection ' + mode
+      : mode === 'off'
+        ? 'spoken navigation updates live scripture without taking the queued preview'
+        : 'Ephesians 6 follow-along ' + mode,
     async () => {
       test.setTimeout(90000)
       const app = await launchVersai({
@@ -83,16 +86,19 @@ for (const mode of ['off', 'pre-stage', 'auto-advance'] as const) {
             .toBe(id + ' wording 6')
         }
         await page.keyboard.press('Escape')
-        await page.evaluate(async (mode) => {
-          const result = await window.api.settings.update({
-            primaryTranslationId: 'KJV',
-            presentationMode: 'preview-live',
-            voiceNavigationCuesEnabled: mode === 'off',
-            scriptureFollowAlongMode: mode,
-            audioCaptureEnabled: true
-          })
-          if (!result.success) throw Error(result.error?.message)
-        }, mode)
+        await page.evaluate(
+          async ({ mode, promotion }) => {
+            const result = await window.api.settings.update({
+              primaryTranslationId: 'KJV',
+              presentationMode: promotion ? mode : 'preview-live',
+              voiceNavigationCuesEnabled: mode === 'off',
+              scriptureFollowAlongMode: promotion ? 'off' : mode,
+              audioCaptureEnabled: true
+            })
+            if (!result.success) throw Error(result.error?.message)
+          },
+          { mode, promotion }
+        )
         await page.reload()
         const discard = page.getByRole('button', { name: 'Discard', exact: true })
         await discard
@@ -102,6 +108,55 @@ for (const mode of ['off', 'pre-stage', 'auto-advance'] as const) {
         if (await discard.isVisible()) await discard.click()
         await dismissLaunchOverlay(page)
         await page.getByTestId('library-tab-scriptures').click()
+        if (promotion) {
+          const viewer = page.getByTestId('scripture-viewer')
+          const input = page.getByLabel('Composed scripture reference')
+          await input.fill('Ephesians 2:1')
+          await expect(viewer).toContainText('KJV wording 2')
+          await page.getByRole('button', { name: 'Show Live', exact: true }).click()
+          await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
+          const live = page.getByTestId('live-monitor-box')
+          const before = await live.innerText()
+          await app.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()
+              .find((w) => w.isVisible())!
+              .webContents.send('speakerMemory:suggestion', {
+                canonicalVerseId: 'EPH.5.1',
+                spanEndVerseId: 'EPH.5.1',
+                referenceLabel: 'Ephesians 5:1',
+                speakerLabel: 'Fixture',
+                priorServiceCount: 3,
+                similarity: 0.92
+              })
+          })
+          const card = page.getByTestId('suggestion-card-EPH.5.1')
+          await card.hover({ timeout: 10000 })
+          await card.getByTestId('suggestion-add-agenda-EPH.5.1').click()
+          const row = page.locator('span[title^="Ephesians 5:1"][title*="Double-click"]')
+          await expect(row).toBeVisible()
+          await expect(input).toHaveValue('Ephesians 2:1')
+          await expect(live).toHaveText(before)
+          await page.getByRole('tab', { name: 'Songs', exact: true }).click()
+          await card.getByText('Ephesians 5:1', { exact: true }).click()
+          if (mode === 'direct-live') {
+            await page
+              .getByRole('dialog', { name: 'Start service?' })
+              .getByRole('button', { name: 'Cancel' })
+              .click({ timeout: 8000 })
+            await expect(live).toContainText('KJV wording 5')
+          } else await expect(live).toHaveText(before)
+          await expect(viewer).toContainText('KJV wording 5')
+          await expect(input).toHaveValue('Ephesians 5:1')
+          if (mode === 'preview-live')
+            await expect(page.getByTestId('preview-monitor-box')).toContainText('KJV wording 5')
+          await input.fill('Ephesians 3:1')
+          await expect(viewer).toContainText('KJV wording 3')
+          await row.first().click()
+          await expect(input).toHaveValue('Ephesians 5:1')
+          await expect(viewer).toContainText('KJV wording 5')
+          await page.screenshot({ path: test.info().outputPath('agenda.png') })
+          return
+        }
         if (mode !== 'off') {
           await page.getByLabel('Composed scripture reference').fill('Ephesians 6:13')
           await page

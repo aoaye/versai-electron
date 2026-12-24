@@ -22,7 +22,8 @@ import {
   type SemanticReadiness
 } from '../../../shared/retrieval/semanticReadiness'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
-import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
+import type { HydratedCanonicalRef, ProjectSlide, ScriptureSelection } from '../../../shared/types'
+import { normalizeSegments } from '../../../shared/scriptureReference'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptureSlides'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
@@ -86,9 +87,8 @@ async function loadVersesForHydrated(
       start,
       end
     )
-    if (res.success && res.data) {
-      verses.push(...res.data)
-    }
+    if (!res.success || !res.data?.length) return []
+    verses.push(...res.data)
   }
   return verses
 }
@@ -531,12 +531,44 @@ function mergeCardsForSearchResult(
   }
 }
 
+let promotionGeneration = 0
+let sessionGeneration = 0
+type CardAction = (title: string, slides: ProjectSlide[], selection: ScriptureSelection) => void
+
+async function resolveAction(
+  card: HydratedSuggestion,
+  set: (state: Partial<LiveSuggestionState>) => void,
+  isCurrent?: () => boolean
+): Promise<Awaited<ReturnType<typeof resolveCardSlides>> | false> {
+  const session = sessionGeneration
+  const before = useSettingsStore.getState()
+  const resolved = await resolveCardSlides(card).catch(() => null)
+  const after = useSettingsStore.getState()
+  if (
+    session !== sessionGeneration ||
+    before.primaryTranslationId !== after.primaryTranslationId ||
+    before.secondaryTranslationId !== after.secondaryTranslationId
+  )
+    return false
+  if (isCurrent?.() === false) return false
+  if (!resolved) {
+    set({
+      lastError: after.primaryTranslationId
+        ? 'Could not load verses for the selected suggestion.'
+        : 'Select a Bible translation first.'
+    })
+    return false
+  }
+  set({ lastError: null })
+  return resolved
+}
+
 async function resolveCardSlides(
   card: HydratedSuggestion
-): Promise<{ title: string; slides: ProjectSlide[] } | null> {
+): Promise<{ title: string; slides: ProjectSlide[]; selection: ScriptureSelection } | null> {
   const settings = useSettingsStore.getState()
   const translationId = settings.primaryTranslationId
-  if (!translationId) return null
+  if (!translationId || !card.hydrated.bookNumber) return null
 
   const verses = await loadVersesForHydrated(translationId, card.hydrated)
   if (verses.length === 0) {
@@ -586,7 +618,22 @@ async function resolveCardSlides(
         }
       : slide
   )
-  return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides }
+  if (!taggedSlides.length) return null
+  const selection: ScriptureSelection = {
+    translationId,
+    secondaryTranslationId: secondaryTranslationId ?? null,
+    segments: normalizeSegments(
+      verses.map((v) => ({
+        bookName: v.bookName || card.hydrated.bookName,
+        bookNumber: v.bookNumber,
+        chapter: v.chapter,
+        start: v.verse,
+        end: v.verse
+      }))
+    )
+  }
+  if (!selection.segments.length) return null
+  return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides, selection }
 }
 
 const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
@@ -621,13 +668,11 @@ export interface LiveSuggestionState {
   reanchor: () => void
   acceptCard: (
     card: HydratedSuggestion,
-    onPreview: (title: string, slides: ProjectSlide[]) => void,
-    onAddToAgenda?: (title: string, slides: ProjectSlide[]) => void
+    onPreview: CardAction,
+    onAddToAgenda?: CardAction,
+    isCurrent?: () => boolean
   ) => Promise<boolean>
-  addCardToAgenda: (
-    card: HydratedSuggestion,
-    onAddToAgenda: (title: string, slides: ProjectSlide[]) => void
-  ) => Promise<boolean>
+  addCardToAgenda: (card: HydratedSuggestion, onAddToAgenda: CardAction) => Promise<boolean>
   dismissCard: (canonicalVerseId: string) => void
   refreshSemanticStatus: () => Promise<void>
   expireHeldCards: (nowMs?: number) => void
@@ -656,6 +701,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
 
   setEnabled: (enabled) => {
     if (!enabled) {
+      sessionGeneration++
       precedingPassage = null
       answeredPartial = null
       assembler.reset()
@@ -680,6 +726,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   reset: () => {
+    sessionGeneration++
     precedingPassage = null
     answeredPartial = null
     assembler.reset()
@@ -867,7 +914,8 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       hydrated = {
         canonicalVerseId: event.canonicalVerseId,
         spanEndVerseId: event.spanEndVerseId,
-        bookNumber: 1,
+        // Metadata-only cards have no verified passage. Never substitute Genesis.
+        bookNumber: 0,
         bookName,
         bookAbbreviation: bookName.slice(0, 4),
         chapter: Number.parseInt(parts[1] ?? '1', 10) || 1,
@@ -1023,18 +1071,17 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       })
   },
 
-  acceptCard: async (card, onPreview, onAddToAgenda) => {
-    const resolved = await resolveCardSlides(card)
-    if (!resolved) {
-      if (useSettingsStore.getState().primaryTranslationId) {
-        set({ lastError: 'Could not load verses for the selected suggestion.' })
-      }
-      return false
-    }
-
+  acceptCard: async (card, onPreview, onAddToAgenda, isCurrent) => {
+    const promotion = ++promotionGeneration
+    const resolved = await resolveAction(
+      card,
+      set,
+      () => promotion === promotionGeneration && (isCurrent?.() ?? true)
+    )
+    if (!resolved) return false
     const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
-    onPreview(resolved.title, resolved.slides)
+    onPreview(resolved.title, resolved.slides, resolved.selection)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
     if (!isDirectLive && liveSlideIdBefore !== liveSlideIdAfter) {
       set({ lastError: 'Accept must not change the live slide.' })
@@ -1042,7 +1089,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
 
     if (useSettingsStore.getState().autoAddLiveSuggestionsToAgenda === true && onAddToAgenda) {
-      onAddToAgenda(resolved.title, resolved.slides)
+      onAddToAgenda(resolved.title, resolved.slides, resolved.selection)
     }
 
     invalidateSearch()
@@ -1093,15 +1140,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     return true
   },
 
-  addCardToAgenda: async (card, onAddToAgenda) => {
-    const resolved = await resolveCardSlides(card)
-    if (!resolved) {
-      if (useSettingsStore.getState().primaryTranslationId) {
-        set({ lastError: 'Could not load verses for the selected suggestion.' })
-      }
-      return false
-    }
-    onAddToAgenda(resolved.title, resolved.slides)
+  addCardToAgenda: async (card, onAddToAgenda, isCurrent) => {
+    const resolved = await resolveAction(card, set, isCurrent)
+    if (!resolved) return false
+    onAddToAgenda(resolved.title, resolved.slides, resolved.selection)
     return true
   },
 

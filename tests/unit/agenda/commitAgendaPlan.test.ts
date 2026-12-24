@@ -100,3 +100,15 @@ describe('commitAgendaPlan', () => {
     expect(selected).toEqual(['song-5'])
   })
 })
+
+it.each([false, true])('adds a card without selecting it (empty=%s)', (empty) => {
+  const items = empty ? [] : existing
+  const activeId = empty ? '' : 'a'
+  useServiceFlowStore.setState({ items, activeId })
+  const selectItem = jest.fn()
+  const plan = buildScriptureAgendaItem({ now: 33, title: 'John', slides: [], select: 'never' })
+  commitAgendaPlan(plan, { items, activeId, markDirty: jest.fn(), selectItem })
+  expect(useServiceFlowStore.getState().items).toContain(plan.item)
+  expect(useServiceFlowStore.getState().activeId).toBe(activeId)
+  expect(selectItem).not.toHaveBeenCalled()
+})
