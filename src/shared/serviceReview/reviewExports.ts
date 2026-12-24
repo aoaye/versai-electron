@@ -13,16 +13,25 @@ export function reviewMarkersForExport(
   events: ServiceEvent[],
   items: LiveLogItem[],
   highlights: TranscriptSegment[],
-  notes: Record<string, string>
+  notes: Record<string, string>,
+  trimEndMs?: number | null
 ): ReviewMarker[] {
   const markers: ReviewMarker[] = []
   const replaced = new Set(events.map((e) => e.supersedesEventId))
   const songStarts = new Set<string>()
+  const displayedSongs = new Map<string, string>()
   for (const e of events) {
-    if (replaced.has(e.id) || (e.eventType !== 'SONG_STARTED' && e.eventType !== 'SONG_ENDED'))
-      continue
+    if (replaced.has(e.id)) continue
+    if (
+      e.eventType === 'AGENDA_ITEM_DISPLAYED' &&
+      'itemType' in e.payload &&
+      e.payload.itemType === 'song'
+    )
+      displayedSongs.set(e.id, e.payload.itemId)
+    if (e.eventType !== 'SONG_STARTED' && e.eventType !== 'SONG_ENDED') continue
     const title = ('title' in e.payload && e.payload.title) || 'Song'
-    if (e.eventType === 'SONG_STARTED') songStarts.add(e.startMs + '|' + title)
+    if (e.eventType === 'SONG_STARTED')
+      songStarts.add(('itemId' in e.payload && e.payload.itemId) || e.startMs + '|' + title)
     markers.push({
       serviceUs: e.startMs * 1000,
       title,
@@ -32,7 +41,11 @@ export function reviewMarkersForExport(
   for (const item of items) {
     if (item.status !== 'displayed' || item.startMs == null || item.contentType === 'slides_media')
       continue
-    if (item.contentType === 'songs' && songStarts.has(item.startMs + '|' + item.title)) continue
+    if (
+      item.contentType === 'songs' &&
+      songStarts.has(displayedSongs.get(item.id) ?? item.startMs + '|' + item.title)
+    )
+      continue
     markers.push({
       serviceUs: item.startMs * 1000,
       title: item.title,
@@ -40,7 +53,11 @@ export function reviewMarkersForExport(
     })
   }
   for (const seg of highlights) {
-    if (seg.startServiceUs == null) continue
+    if (
+      seg.startServiceUs == null ||
+      (trimEndMs != null && (seg.endServiceUs == null || seg.endServiceUs > trimEndMs * 1000))
+    )
+      continue
     const note = notes[seg.id]?.trim()
     markers.push({
       serviceUs: seg.startServiceUs,

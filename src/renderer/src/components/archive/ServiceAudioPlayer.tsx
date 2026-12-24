@@ -169,13 +169,39 @@ function RecordingPlayer({
     return () => clearTimeout(timer)
   }, [audioRef, playing, end, duration, currentTime, speed, valid])
 
-  if (!playbackUri) {
+  const [resetState, setResetState] = useState<'ready' | 'busy' | 'failed'>('ready')
+  const [failed, setFailed] = useState(false)
+  const reset = onTrim && (trimStartMs != null || trimEndMs != null) && (!duration || failed) && (
+    <>
+      <Button
+        size="xs"
+        variant="secondary"
+        disabled={resetState === 'busy'}
+        onClick={async () => {
+          setResetState('busy')
+          try {
+            const saved = await onTrim({ startMs: null, endMs: null })
+            setResetState(saved ? 'ready' : 'failed')
+          } catch {
+            setResetState('failed')
+          }
+        }}
+      >
+        Reset trim
+      </Button>
+      {resetState === 'failed' && <span role="alert">Could not reset trim. Try again.</span>}
+    </>
+  )
+  if (!playbackUri || failed) {
     return (
       <div
         className="flex shrink-0 items-center justify-center border-t border-border-subtle bg-background-secondary/40 px-md py-xs text-[11px] text-text-muted"
         data-testid="service-audio-player-empty"
       >
-        No audio recording retained for this service.
+        {failed
+          ? 'Could not load this recording.'
+          : 'No audio recording retained for this service.'}
+        {reset}
       </div>
     )
   }
@@ -244,7 +270,12 @@ function RecordingPlayer({
       className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle bg-background-elevated/95 px-md py-xs"
       data-testid="service-audio-player"
     >
+      {reset}
       <audio
+        onError={() => {
+          setDraft(null)
+          setFailed(true)
+        }}
         ref={audioRef}
         src={playbackUri}
         preload="metadata"

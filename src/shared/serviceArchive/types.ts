@@ -224,3 +224,15 @@ export interface ArchivedServiceSummary {
   trimStartMs?: number | null
   trimEndMs?: number | null
 }
+
+/** Shared by the archive header and main-process handout renderer. */
+export function canExportReview(summary: ArchivedServiceSummary | null | undefined): boolean {
+  return Boolean(
+    summary?.mayExport &&
+    summary.runStatus === 'ENDED' &&
+    summary.endedAt &&
+    !summary.tombstonedAt &&
+    summary.lifecycleState !== 'TOMBSTONED' &&
+    summary.lifecycleState !== 'DELETED'
+  )
+}

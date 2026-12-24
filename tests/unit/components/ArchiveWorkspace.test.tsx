@@ -909,6 +909,17 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(onOpenSettings).toHaveBeenCalledWith('ai')
   })
 
+  it('disables archive downloads and recap on a tombstoned service even with mayExport set', () => {
+    useArchiveStore.setState({ services: [{ ...SAMPLE_SERVICE, lifecycleState: 'TOMBSTONED' }] })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    expect(screen.getByTestId('service-export-menu-trigger')).toBeDisabled()
+    expect(screen.getByTestId('copy-recap-button')).toBeDisabled()
+  })
+
   it('closes Export menu on Escape and disables raw transcript exports when empty', async () => {
     const user = userEvent.setup()
     render(

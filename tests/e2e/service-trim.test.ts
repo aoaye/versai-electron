@@ -175,6 +175,9 @@ test('trim is reversible after relaunch and exports a real guide without rewriti
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
     await page.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(page.getByTestId('transcript-segment-row')).toHaveCount(5)
+    await page.getByTestId('service-export-menu-trigger').click()
+    await page.getByRole('button', { name: 'Raw Transcript (JSON)' }).click({ timeout: 5000 })
+    await expect(page.getByTestId('service-export-menu')).toBeHidden()
     expect((await readFile(join(dir, fileName))).equals(wav)).toBe(true)
   } finally {
     await closeRehearsal(app)

@@ -1,3 +1,4 @@
+import { canExportReview } from '../../../../shared/serviceArchive/types'
 import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdentity'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -742,13 +743,23 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   )
 
   const exportReview = async (format: ReviewExport): Promise<void> => {
-    if (!activeSummary?.mayExport) return
+    if (!activeSummary || !canExportReview(activeSummary) || trimPreview) return
     if (!detailData || !eventsReady) {
       toast('Wait for the transcript and service log to load.', 'warning')
       return
     }
     const { serviceRunId, startedAt, endedAt } = activeSummary
     try {
+      const latest = await window.api.serviceArchive.getService(serviceRunId)
+      if (useArchiveStore.getState().selectedServiceRunId !== serviceRunId) return
+      const summary = latest.data?.summary
+      if (
+        !latest.success ||
+        !canExportReview(summary) ||
+        (summary?.trimStartMs ?? null) !== trimStartMs ||
+        (summary?.trimEndMs ?? null) !== trimEndMs
+      )
+        throw new Error('This archive changed or cannot be exported. Refresh Service Review.')
       if (format === 'guide-pdf' || format === 'guide-md') {
         const text = formatReviewGuide({
           title: archiveServiceTitle(activeSummary),
@@ -772,7 +783,8 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         serviceEvents,
         liveLogItems,
         highlightedSegments,
-        markerNotes
+        markerNotes,
+        trimEndMs
       )
       if (format === 'chapters') {
         const end =

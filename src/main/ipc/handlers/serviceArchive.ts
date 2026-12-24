@@ -1,3 +1,4 @@
+import { canExportReview } from '../../../shared/serviceArchive/types'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { operatorFrame } from '../operatorFrame'
@@ -269,16 +270,7 @@ export function registerServiceArchiveHandlers(): void {
       if (!operatorFrame(event)) return unauthorized()
       return wrapHandler(async ({ serviceRunId, text }) => {
         const detail = getArchivedServiceSummary(serviceRunId)
-        if (
-          !detail ||
-          !detail.archive.visibility.mayExport ||
-          !detail.summary.mayExport ||
-          detail.summary.runStatus !== 'ENDED' ||
-          !detail.summary.endedAt ||
-          detail.summary.tombstonedAt ||
-          detail.summary.lifecycleState === 'TOMBSTONED' ||
-          detail.summary.lifecycleState === 'DELETED'
-        ) {
+        if (!detail || !detail.archive.visibility.mayExport || !canExportReview(detail.summary)) {
           throw new Error('This archive is unavailable for export.')
         }
         return { pdf: await printGuide(text) }

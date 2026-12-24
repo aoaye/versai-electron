@@ -142,3 +142,18 @@ describe('Service Review trim', () => {
     expect(onTrim).toHaveBeenCalledWith({ startMs: null, endMs: null })
   })
 })
+
+it.each([null, 'missing.wav'])(
+  'can reset a saved trim without playable audio (%s)',
+  async (playbackUri) => {
+    const onTrim = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    render(player({ playbackUri, trimStartMs: 5000, onTrim }))
+    if (playbackUri)
+      fireEvent.error(screen.getByTestId('service-audio-player').querySelector('audio')!)
+    click('Reset trim')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reset')
+    click('Reset trim')
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(onTrim).toHaveBeenLastCalledWith({ startMs: null, endMs: null })
+  }
+)

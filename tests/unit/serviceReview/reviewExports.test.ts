@@ -68,3 +68,36 @@ it('exports accepted sections, scripture and escaped highlights, excluding draft
   )
   expect(() => formatReviewGuide({ ...input, items: [], highlights: [] })).toThrow(/No reviewed/)
 })
+
+it('uses actual song boundaries despite display skew and retakes, preserving separate items with the same title', () => {
+  const displays = ['a', 'a', 'b'].map((itemId, i) => ({
+    id: String(i),
+    eventType: 'AGENDA_ITEM_DISPLAYED',
+    startMs: 5001 + i * 10000,
+    payload: { itemId, itemType: 'song', title: 'Prayer' }
+  })) as ServiceEvent[]
+  const log = displays.map((e) => ({
+    id: e.id,
+    title: 'Prayer',
+    startMs: e.startMs,
+    status: 'displayed',
+    contentType: 'songs'
+  })) as LiveLogItem[]
+  const started = {
+    id: 'start',
+    eventType: 'SONG_STARTED',
+    startMs: 5000,
+    payload: { itemId: 'a', title: 'Prayer' }
+  } as ServiceEvent
+  expect(
+    reviewMarkersForExport([started, ...displays], log, [], {}).map((m) => m.serviceUs)
+  ).toEqual([5000000, 25001000])
+})
+
+it('omits cut-off and unbounded highlights from chapter and marker material', () => {
+  const segments = [
+    { ...highlights[0], endServiceUs: null },
+    { ...highlights[0], endServiceUs: 56000000 }
+  ]
+  expect(reviewMarkersForExport([], [], segments, { m: 'private' }, 55000)).toEqual([])
+})

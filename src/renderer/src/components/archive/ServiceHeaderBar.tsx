@@ -1,3 +1,4 @@
+import { canExportReview } from '../../../../shared/serviceArchive/types'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowClockwise,
@@ -93,6 +94,22 @@ export function ServiceHeaderBar({
   const [recapCopied, setRecapCopied] = useState(false)
   const recapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const menu = menuRef.current
+    const parent = headerRef.current?.parentElement
+    if (!showExportMenu || !menu || !parent) return
+    const fit = (): void => {
+      const space = parent.getBoundingClientRect().bottom - menu.getBoundingClientRect().top - 6
+      if (space > 0) menu.style.maxHeight = space + 'px'
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(parent)
+    if (headerRef.current) observer.observe(headerRef.current)
+    return () => observer.disconnect()
+  }, [showExportMenu])
   const headerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -316,7 +333,7 @@ export function ServiceHeaderBar({
           variant="primary"
           size="xs"
           data-testid="copy-recap-button"
-          disabled={!summary.mayExport || previewing}
+          disabled={!canExportReview(summary) || previewing}
           onClick={() => {
             onCopyRecap()
             setRecapCopied(true)
@@ -336,11 +353,11 @@ export function ServiceHeaderBar({
             variant="secondary"
             size="xs"
             data-testid="service-export-menu-trigger"
-            disabled={!summary.mayExport || previewing}
+            disabled={!canExportReview(summary) || previewing}
             title={
               previewing
                 ? 'Apply or cancel the trim before exporting'
-                : !summary.mayExport
+                : !canExportReview(summary)
                   ? 'Export is disabled for this archive'
                   : undefined
             }
@@ -354,9 +371,10 @@ export function ServiceHeaderBar({
             <span>Export</span>
             <CaretDown size={11} />
           </Button>
-          {showExportMenu && (
+          {showExportMenu && canExportReview(summary) && !previewing && (
             <div
               className="absolute right-0 top-full z-30 mt-1 flex max-h-[55vh] w-60 flex-col overflow-y-auto [&>*]:shrink-0 rounded-md border border-border-subtle bg-background-elevated p-1 shadow-lg"
+              ref={menuRef}
               data-testid="service-export-menu"
             >
               <span className="px-2.5 py-1 text-[11px] text-text-muted">Selected range</span>
