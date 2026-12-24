@@ -179,3 +179,25 @@ it.each([
 ])('rejects altered range punctuation in %s', async (raw, proposal) => {
   expect((await cleanupSegment(raw, async () => proposal)).rejected).toBe(1)
 })
+it.each([
+  ['Read John 3:16 through eighteen', 'Read John 3:16. Through eighteen.'],
+  ['Read first John three sixteen', 'Read first. John three sixteen.'],
+  ['I read John three sixteen through eighteen', 'I read John three sixteen, through eighteen.']
+])('keeps spoken address boundaries intact in %s', async (raw, candidate) => {
+  expect((await cleanupSegment(raw, async () => candidate)).rejected).toBe(1)
+})
+it.each([
+  'Read John chapter three verse twenty oh Lord',
+  'Read John chapter three verse twenty zero'
+])('keeps adjacent zero wording in %s', async (raw) => {
+  expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+})
+it.each(['to 3:18', 'through verse 18', 'through eighteen'])(
+  'protects ranges across a prompt boundary before %s',
+  async (end) => {
+    const text = 'go '.repeat(53) + 'John 3:16 ' + end
+    const result = await cleanupSegment(text, async (prompt) => prompt.replace('3:16', '3:16.'))
+    expect(result.text).toBe(text)
+    expect(result.rejected).toBeGreaterThan(0)
+  }
+)

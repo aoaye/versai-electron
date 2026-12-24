@@ -11,3 +11,7 @@ review431sec and review431ux reproduced an edit race during automatic view switc
 ## Implementation review 2 — CHANGES_REQUIRED
 
 second431ux and second431sec found that zero continuations, punctuation, and the search parser’s single-chapter inference could alter meaning. Check explicit roles and values and preserve syntax between numbers, including range connectors and non-ASCII punctuation. The shared governor’s generic cancellation and status channels also need the operator main frame check, now shared with the dedicated handlers. Added guard and unauthorized-call regressions. Rebuilt manual edition 1.8 after the full Jest sync test caught a stale generated file. Round 2 focused 383 and 5 X11 passed. Repeat full gates at the corrected commit.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+third431sec reproduced punctuation changes between spoken addresses and across bounded prompts, plus a dropped “oh” following twenty. third431ux verified the cleaned desktop view. Check connectors between numeric and spoken address tokens both within and across prompts, and preserve ambiguous zero words. The user explicitly authorized further independent review cycles until passing for this queue.

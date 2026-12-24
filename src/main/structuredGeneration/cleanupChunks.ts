@@ -26,7 +26,7 @@ const bookNames = [...books.keys()]
   )
   .join('|')
 const bookStart = new RegExp(`^(?:${bookNames})(?= |,|$)`, 'i')
-const addressPrefix = new RegExp(`\\b(?:${bookNames}|chapters?|verses?)\\s+(?=\\d)`, 'gi')
+const bookWords = new Set([...books.keys()].flatMap((name) => name.split(' ')))
 const numberPart = /^(?:\d{1,3}|[a-z]+(?:-[a-z]+)?)$/i
 
 function numberEnd(words: string[], start: number): number {
@@ -87,7 +87,7 @@ function mention(words: string[]): { count: number; formatted?: string } {
   const phrase = words.slice(0, count).join(' ')
   // The shared number parser may stop at “hundred” before “and five”.
   // Keep the entire spoken wording when we cannot prove the address is complete.
-  if (/\b(?:hundred|thousand|million)\b/i.test(phrase + ' ' + (words[count] ?? '')))
+  if (/\b(?:oh|zero|hundred|thousand|million)\b/i.test(phrase + ' ' + (words[count] ?? '')))
     return { count }
   // Avoid turning a prefix of a digit sequence into a definite address.
   if (
@@ -169,22 +169,28 @@ function* splitChunks(text: string): Generator<Chunk> {
   if (chunk) yield chunk
 }
 
-// The shared guard already preserves every lexical and numeric token in
-// order. Also disallow punctuation separating a book from its address or
-// joining spaced numbers into a new reference (e.g. “3 16” → “3 : 16”).
+// Record separators and connectors between address tokens. Recheck the
+// assembled text too, since an address can straddle two bounded prompts.
 function addressSyntax(text: string): string {
-  const prefixes = text.match(addressPrefix)?.map((p) => p.trim().replace(/\s+/g, ' ')) ?? []
-  // Compare exact intervening syntax, including non-ASCII dashes and
-  // punctuation beside spoken range connectors. Preserve each pair's order.
-  const numbers = [...text.matchAll(/\p{N}+/gu)]
-  const separators = numbers.slice(1).map((token, index) => {
-    const previous = numbers[index]
-    const between = text
-      .slice(previous.index! + previous[0].length, token.index)
-      .replace(/\s+/gu, ' ')
-    return between
-  })
-  return JSON.stringify([prefixes, separators])
+  text = text.toLowerCase()
+  const links: string[] = []
+  let previous: RegExpMatchArray | undefined
+  for (const match of text.matchAll(/\p{N}+|[\p{L}\p{M}]+/gu)) {
+    const word = match[0]
+    if (
+      !bookWords.has(word) &&
+      !/^([iv]+|chapters?|verses?|hundred|thousand|million|\p{N}+)$/u.test(word) &&
+      !parseEnglishNumberAt([word], 0)
+    ) {
+      if (!/^(through|thru|to|until|unto|and|or|from|v|vs|ch|of|st|nd|rd|th)$/u.test(word))
+        previous = undefined
+      continue
+    }
+    if (previous)
+      links.push(text.slice(previous.index!, match.index! + word.length).replace(/\s+/gu, ' '))
+    previous = match
+  }
+  return JSON.stringify(links)
 }
 
 function safeCleanup(source: string, candidate: string): boolean {
@@ -210,17 +216,25 @@ export async function cleanupSegment(
   let rejected = 0
   let offset = 0
   let result = ''
+  let expected = ''
   for (const { start, end, formatted } of splitChunks(text)) {
     chunks++
-    result += text.slice(offset, start)
+    const gap = text.slice(offset, start)
+    result += gap
+    expected += gap
     const candidate =
       Buffer.byteLength(formatted) <= MAX_BYTES ? (await complete(formatted)).trim() : ''
-    if (safeCleanup(formatted, candidate)) result += candidate
-    else {
+    if (safeCleanup(formatted, candidate)) {
+      result += candidate
+      expected += formatted
+    } else {
       result += text.slice(start, end)
+      expected += text.slice(start, end)
       rejected++
     }
     offset = end
   }
+  if (chunks > 1 && addressSyntax(expected) !== addressSyntax(result))
+    return { text, rejected: chunks, chunks }
   return { text: result + text.slice(offset), rejected, chunks }
 }
