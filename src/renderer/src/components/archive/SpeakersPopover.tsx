@@ -19,6 +19,7 @@ export interface SpeakersPopoverProps {
   clusters: readonly SpeakerCluster[]
   /** Resolved display name per clusterId (from speakerIdentity participants). */
   clusterDisplayNames: ReadonlyMap<string, string>
+  labels: SpeakerDisplay['labels']
   identities: SpeakerDisplay['identities']
   onReviewIdentity?: (
     clusterId: string,
@@ -38,6 +39,7 @@ export function SpeakersPopover({
   hasGroup,
   clusters,
   clusterDisplayNames,
+  labels,
   identities,
   onReviewIdentity,
   onMergeClusters
@@ -192,8 +194,7 @@ export function SpeakersPopover({
                   </li>
                 )}
                 {clusters.map((cluster, idx) => {
-                  const display =
-                    clusterDisplayNames.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
+                  const display = labels.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
                   const personId = identities.get(cluster.id)?.personId ?? null
                   const isEditing = editingId === cluster.id
                   const otherClusters = clusters.filter((c) => c.id !== cluster.id)
@@ -262,6 +263,7 @@ export function SpeakersPopover({
                             size="xs"
                             variant="ghost"
                             disabled={!!busyId}
+                            aria-label={'Service name for ' + display}
                             data-testid={'name-speaker-' + cluster.id}
                             onClick={() => startEdit(cluster)}
                           >
@@ -272,6 +274,9 @@ export function SpeakersPopover({
                             size="xs"
                             variant="ghost"
                             disabled={!!busyId}
+                            aria-label={
+                              (personId ? 'Manage link for ' : 'Link person to ') + display
+                            }
                             data-testid={'link-speaker-' + cluster.id}
                             onClick={() =>
                               setPicker({
@@ -313,12 +318,12 @@ export function SpeakersPopover({
                           <span className="text-[9px] text-text-muted">Merge into:</span>
                           {otherClusters.map((target) => {
                             const targetLabel =
-                              clusterDisplayNames.get(target.id) ??
-                              formatSpeakerClusterLabel(target.label)
+                              labels.get(target.id) ?? formatSpeakerClusterLabel(target.label)
                             return (
                               // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
                               <button
                                 key={target.id}
+                                aria-label={'Merge ' + display + ' into ' + targetLabel}
                                 type="button"
                                 disabled={!!busyId}
                                 onClick={() => {

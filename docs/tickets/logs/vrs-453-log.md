@@ -3,3 +3,7 @@
 ## Design Review
 
 design453 traced App → ArchiveWorkspace → SyncedTranscriptPane → SpeakersPopover. Reuse PersonPickerDialog with the legacy panel. Load the full active directory on demand, separate service labels and identity, identify duplicates and preserve focus and retry. Use a single main-process transaction for the mounted workflow, reusing existing identity operations to avoid partial creation, stale assignment or shared-participant mutation. Test the mounted keyboard workflow, inactive/duplicate/corrected identities, persisted mapping and zero voice side effects. Run full gates and two fresh reviews including security.
+
+## Implementation review 1 — CHANGES_REQUIRED
+
+At de4f44d3 both independent reviewers identified duplicate service names could make merge targets indistinguishable and collapse adjacent transcript voices. Render the stable voice number alongside colliding names, including picker context, action labels, timeline and transcript. Keep raw names for editing. Added mounted merge and adjacent transcript tests. Typecheck, lint, build and 426 focused tests passed. The two desktop identity cases timed out looking for Service tools after renderer reload. Verify persistence by relaunching the desktop with the same profile.

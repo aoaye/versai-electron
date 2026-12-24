@@ -254,7 +254,7 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       }
     }
 
-    async function openSpeakers(): Promise<{
+    async function openSpeakers(duplicates = false): Promise<{
       getReviewBundle: jest.Mock
       previewVoiceSplit: jest.Mock
       applyVoiceSplit: jest.Mock
@@ -299,8 +299,32 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
               notes: i === 1 ? 'reviewed' : null
             }))
           ],
-          participants: [{ id: 'p', displayLabel: 'Host' }],
+          participants: [
+            { id: 'p', displayLabel: 'Host' },
+            ...(duplicates
+              ? [
+                  { id: 'p1', displayLabel: 'Alex', personId: 'a1' },
+                  { id: 'p2', displayLabel: 'Alex', personId: 'a2' }
+                ]
+              : [])
+          ],
           assignments: [
+            ...(duplicates
+              ? [
+                  {
+                    id: 'as1',
+                    scope: 'CLUSTER',
+                    speakerClusterId: 'one',
+                    serviceParticipantId: 'p1'
+                  },
+                  {
+                    id: 'as2',
+                    scope: 'CLUSTER',
+                    speakerClusterId: 'two',
+                    serviceParticipantId: 'p2'
+                  }
+                ]
+              : []),
             { id: 'link', scope: 'CLUSTER', speakerClusterId: 'three', serviceParticipantId: 'p' }
           ]
         }
@@ -320,6 +344,23 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await userEvent.click(await screen.findByTestId('speakers-popover-trigger'))
       return { ...api, getReviewBundle, unmount: view.unmount }
     }
+
+    it('disambiguates two linked people for the picker, service name and merge targets', async () => {
+      await openSpeakers(true)
+      const mergeClusters = jest.fn().mockResolvedValue({ success: true })
+      Object.assign(window.api.speakerDiarization, { mergeClusters })
+      expect(screen.getByRole('button', { name: 'Manage link for Alex · Speaker 1' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Merge Host into Alex · Speaker 1' })).toBeVisible()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Merge Host into Alex · Speaker 2' })
+      )
+      expect(mergeClusters).toHaveBeenCalledWith({
+        sourceClusterId: 'three',
+        targetClusterId: 'two'
+      })
+      await userEvent.click(screen.getByTestId('name-speaker-two'))
+      expect(screen.getByLabelText('Name for this service')).toHaveValue('Alex')
+    })
 
     it('links only the chosen duplicate through the focused picker and reloads the assignment', async () => {
       const { getReviewBundle } = await openSpeakers()

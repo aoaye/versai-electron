@@ -210,6 +210,7 @@ export function SyncedTranscriptPane({
       clusters={voices}
       hasGroup={speakers.hasGroup}
       clusterDisplayNames={speakers.names}
+      labels={speakers.labels}
       identities={speakers.identities}
       onReviewIdentity={onReviewIdentity}
       onMergeClusters={onMergeClusters}

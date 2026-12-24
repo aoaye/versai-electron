@@ -39,6 +39,7 @@ interface DisplayTurn {
 export interface SpeakerDisplay {
   clusters: SpeakerCluster[]
   names: Map<string, string>
+  labels: Map<string, string>
   identities: Map<string, { assignmentId: string; personId: string | null }>
   turns: DisplayTurn[]
   bySegment: Map<string, DisplayTurn[]>
@@ -94,11 +95,28 @@ export function buildSpeakerDisplay(
     }
   }
 
+  // The editable service name stays raw. A stable voice number distinguishes
+  // otherwise identical actions and adjacent transcript attributions.
+  const labels = new Map<string, string>()
+  const counts = new Map<string, number>()
+  for (const cluster of clusters) {
+    const value = names.get(cluster.id) ?? formatSpeakerClusterLabel(cluster.label)
+    labels.set(cluster.id, value)
+    const key = value.trim().toLowerCase()
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  for (const cluster of clusters) {
+    const value = labels.get(cluster.id)!
+    if ((counts.get(value.trim().toLowerCase()) ?? 0) > 1 && names.has(cluster.id)) {
+      labels.set(cluster.id, value + ' · ' + formatSpeakerClusterLabel(cluster.label))
+    }
+  }
+
   const bySegment = new Map<string, DisplayTurn[]>()
   const turns = active.map((turn) => {
     const id = turn.speakerClusterId
     const index = id ? indices.get(id) : undefined
-    const name = overrides.get(turn.id) ?? (id ? names.get(id) : undefined)
+    const name = overrides.get(turn.id) ?? (id && names.has(id) ? labels.get(id) : undefined)
     const display = {
       turn,
       label: turn.overlap
@@ -115,7 +133,15 @@ export function buildSpeakerDisplay(
     }
     return display
   })
-  return { clusters, names, identities, turns, bySegment, hasGroup: active.some((t) => t.overlap) }
+  return {
+    clusters,
+    names,
+    labels,
+    identities,
+    turns,
+    bySegment,
+    hasGroup: active.some((t) => t.overlap)
+  }
 }
 
 // A text segment has no word-level speaker alignment. Keep it intact and list

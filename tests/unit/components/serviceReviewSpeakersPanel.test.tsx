@@ -214,6 +214,32 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
     expect(segmentSpeakerLabel(buildSpeakerDisplay(bundle), 'line')).toEqual('Worship / Song')
   })
 
+  it('keeps different people sharing a service name visible on one transcript line', () => {
+    const display = buildSpeakerDisplay({
+      clusters: [makeCluster('cl-1', 'speaker_1'), makeCluster('cl-2', 'speaker_2')],
+      turns: [
+        makeTurn({ transcriptSegmentIds: ['line'] }),
+        makeTurn({
+          id: 'next',
+          speakerClusterId: 'cl-2',
+          transcriptSegmentIds: ['line'],
+          startServiceUs: 1000000,
+          endServiceUs: 2000000
+        })
+      ],
+      assignments: [
+        makeAssignment({}),
+        makeAssignment({ id: 'a2', speakerClusterId: 'cl-2', serviceParticipantId: 'part-2' })
+      ],
+      participants: [
+        makeParticipant({ displayLabel: 'Alex', personId: 'p1' }),
+        makeParticipant({ id: 'part-2', displayLabel: 'Alex', personId: 'p2' })
+      ]
+    })
+    expect(segmentSpeakerLabel(display, 'line')).toBe('Alex · Speaker 1 → Alex · Speaker 2')
+    expect(display.names.get('cl-1')).toBe('Alex')
+  })
+
   it('prefers reviewed intervals without hiding the next speaker on that line', () => {
     const display = buildSpeakerDisplay({
       clusters: [makeCluster('cl-1', 'speaker_1'), makeCluster('cl-2', 'speaker_2')],
