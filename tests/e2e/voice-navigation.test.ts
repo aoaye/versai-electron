@@ -231,7 +231,7 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await expect(viewer).toContainText('Verse 2')
           if (mode === 'preview-live')
             await expect(page.getByTestId('preview-monitor-box')).toContainText('KJV wording 6')
-          await expect(live).toHaveText(priorLive)
+          await expect(live).toHaveText(priorLive, { useInnerText: true })
           await expect(page.getByRole('dialog', { name: 'Start service?' })).toHaveCount(0)
           await page.screenshot({ path: test.info().outputPath('chapter.png') })
           await row.first().click()
