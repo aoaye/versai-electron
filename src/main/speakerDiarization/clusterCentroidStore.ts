@@ -44,6 +44,10 @@ function centroidFilePath(diarizationRunId: string, customDir?: string): string 
   return path.join(dir, `${safeRunId(diarizationRunId)}.json`)
 }
 
+export function hasClusterCentroidFile(runId: string): boolean {
+  return !!fs.lstatSync(centroidFilePath(runId), { throwIfNoEntry: false })
+}
+
 /**
  * Averages same-dimension segment vectors into an L2-normalized unit centroid.
  * Returns `null` when no valid non-zero vectors exist.

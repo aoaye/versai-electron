@@ -7,6 +7,7 @@
  * to Live via `shouldYieldArchiveIngest`.
  */
 
+import { VoiceSplitCoordinator } from './voiceSplitCoordinator'
 import { app } from 'electron'
 import { getAppSettings } from '../store'
 import { resolveVerifiedSpeakerPack } from './speakerPack'
@@ -260,17 +261,29 @@ async function listAllServiceEventsForRun(
   return all
 }
 
-async function loadWorshipSpansForRun(serviceRunId: string): Promise<WorshipTimeSpan[]> {
+async function loadWorshipSpansForRun(
+  serviceRunId: string,
+  strict = false
+): Promise<WorshipTimeSpan[]> {
   try {
     const [events, timeline] = await Promise.all([
-      listAllServiceEventsForRun(serviceRunId).catch(() => []),
-      serviceTimelineRepository.getCurrentTimeline(serviceRunId).catch(() => null)
+      strict
+        ? listAllServiceEventsForRun(serviceRunId)
+        : listAllServiceEventsForRun(serviceRunId).catch(() => []),
+      strict
+        ? serviceTimelineRepository.getCurrentTimeline(serviceRunId)
+        : serviceTimelineRepository.getCurrentTimeline(serviceRunId).catch(() => null)
     ])
     return extractActiveSongSpans(events, timeline?.segments ?? [])
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 }
+
+export const voiceSplits = new VoiceSplitCoordinator(findFinalizedRecordingForRun, (id) =>
+  loadWorshipSpansForRun(id, true)
+)
 
 async function runDiarizationOnce(
   serviceRunId: string,
@@ -443,6 +456,7 @@ export function beginPostServiceDetection(serviceRunId: string): Promise<void> {
 }
 
 export function cancelAllSpeakerDetection(): void {
+  voiceSplits.invalidate()
   for (const controller of controllersByRun.values()) controller.abort()
 }
 
@@ -464,14 +478,16 @@ export async function regenerateDiarizationForRun(
   serviceRunId: string,
   options: { adapter?: DiarizationAdapter } = {}
 ): Promise<DiarizationRunOutcome> {
+  voiceSplits.invalidate(serviceRunId)
   const outcome = await runDiarizationOnce(serviceRunId, { ...options, regenerate: true })
   return outcome
 }
 
 /** Cancel in-flight diarization for a run. */
 export function cancelDiarizationForRun(serviceRunId: string): boolean {
+  const cancelled = voiceSplits.invalidate(serviceRunId)
   const controller = controllersByRun.get(serviceRunId)
-  if (!controller) return false
+  if (!controller) return cancelled
   controller.abort()
   controllersByRun.delete(serviceRunId)
   return true
@@ -524,6 +540,7 @@ export async function flushDiarization(): Promise<void> {
 }
 
 export function resetDiarizationHostForTests(): void {
+  voiceSplits.invalidate()
   for (const controller of controllersByRun.values()) {
     controller.abort()
   }

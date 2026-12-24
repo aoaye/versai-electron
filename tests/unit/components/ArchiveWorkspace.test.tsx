@@ -237,6 +237,170 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(getReviewBundle).toHaveBeenCalledTimes(2)
   })
 
+  describe('Voice split preview', () => {
+    const preview = {
+      success: true,
+      data: {
+        previewId: 'plan',
+        groups: [
+          { count: 2, startSeconds: 2.5, endSeconds: 4.5 },
+          { count: 3, startSeconds: 8, endSeconds: 11 }
+        ],
+        excludedCount: 2
+      }
+    }
+
+    async function openSpeakers(): Promise<{
+      getReviewBundle: jest.Mock
+      previewVoiceSplit: jest.Mock
+      applyVoiceSplit: jest.Mock
+      cancelVoiceSplit: jest.Mock
+      unmount: () => void
+    }> {
+      const turns = Array.from({ length: 5 }, (_, i) => ({
+        id: 'turn-' + i,
+        speakerClusterId: 'one',
+        startServiceUs: i * 2_000_000,
+        endServiceUs: i * 2_000_000 + 1_500_000,
+        transcriptSegmentIds: [],
+        source: 'auto',
+        stale: false,
+        notes: null,
+        overlap: false
+      }))
+      const getReviewBundle = jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          playbackUri: 'test.mp3',
+          diarizationRun: {
+            id: 'd1',
+            status: 'COMPLETE',
+            versionStatus: 'CURRENT',
+            serviceRunId: 'run-1',
+            profileId: 'real_model_shipped'
+          },
+          clusters: [
+            { id: 'one', label: 'speaker_1' },
+            { id: 'two', label: 'speaker_2' },
+            { id: 'three', label: 'speaker_3' },
+            { id: 'song', label: 'cluster_worship_song' }
+          ],
+          turns: [
+            ...turns,
+            ...turns.map((t, i) => ({
+              ...t,
+              id: 'other-' + i,
+              speakerClusterId: 'two',
+              overlap: i === 0,
+              notes: i === 1 ? 'reviewed' : null
+            }))
+          ],
+          participants: [{ id: 'p', displayLabel: 'Host' }],
+          assignments: [
+            { id: 'link', scope: 'CLUSTER', speakerClusterId: 'three', serviceParticipantId: 'p' }
+          ]
+        }
+      })
+      const api = {
+        previewVoiceSplit: jest.fn().mockResolvedValue(preview),
+        applyVoiceSplit: jest.fn().mockResolvedValue({ success: true, data: true }),
+        cancelVoiceSplit: jest.fn().mockResolvedValue({ success: true, data: true })
+      }
+      Object.assign(window.api, { speakerIdentity: { getReviewBundle }, speakerDiarization: api })
+      useSettingsStore.setState({ speakerDetectionEnabled: true })
+      const view = render(
+        <ToastProvider>
+          <ArchiveWorkspace />
+        </ToastProvider>
+      )
+      await userEvent.click(await screen.findByTestId('speakers-popover-trigger'))
+      return { ...api, getReviewBundle, unmount: view.unmount }
+    }
+
+    it('plays both groups on the existing audio-only player and commits only on explicit confirmation', async () => {
+      const api = await openSpeakers()
+      expect(screen.getByTestId('preview-voice-split-two')).toBeDisabled()
+      expect(screen.queryByTestId('preview-voice-split-three')).toBeNull()
+      expect(screen.queryByTestId('preview-voice-split-song')).toBeNull()
+      const audio = document.querySelector('audio')!
+      Object.defineProperty(audio, 'readyState', { value: 4 })
+      audio.play = jest.fn().mockResolvedValue(undefined)
+      audio.pause = jest.fn()
+      await userEvent.click(screen.getByTestId('preview-voice-split-one'))
+      expect(api.previewVoiceSplit).toHaveBeenCalledWith({
+        requestId: expect.any(String),
+        clusterId: 'one',
+        serviceRunId: 'run-1',
+        diarizationRunId: 'd1'
+      })
+      expect(screen.getByText(/2 turns excluded/)).toBeVisible()
+      await userEvent.click(screen.getByTestId('voice-split-example-1'))
+      expect(audio.currentTime).toBe(2.5)
+      audio.currentTime = 4.5
+      fireEvent.timeUpdate(audio)
+      expect(audio.pause).toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('voice-split-example-2'))
+      expect(audio.currentTime).toBe(8)
+      expect(audio.play).toHaveBeenCalledTimes(2)
+      expect(api.applyVoiceSplit).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('confirm-voice-split'))
+      expect(api.applyVoiceSplit).toHaveBeenCalledWith({ previewId: 'plan' })
+      expect(api.getReviewBundle).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('confirm-voice-split')).toBeNull()
+      expect(audio.pause).toHaveBeenCalled()
+    })
+
+    it.each(['cancel', 'escape', 'switch', 'unmount'])(
+      'discards late results after %s',
+      async (action) => {
+        const api = await openSpeakers()
+        let finish!: () => void
+        api.previewVoiceSplit.mockReturnValue(
+          new Promise((resolve) => {
+            finish = () => resolve(preview)
+          })
+        )
+        await userEvent.click(screen.getByTestId('preview-voice-split-one'))
+        if (action === 'cancel') await userEvent.click(screen.getByTestId('cancel-voice-split'))
+        if (action === 'escape') expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false)
+        if (action === 'unmount') api.unmount()
+        if (action === 'switch')
+          act(() =>
+            useArchiveStore.setState({
+              selectedServiceRunId: 'run-2',
+              services: [{ ...SAMPLE_SERVICE, serviceRunId: 'run-2' }]
+            })
+          )
+        await act(async () => finish())
+        expect(api.cancelVoiceSplit).toHaveBeenCalledWith({
+          requestId: api.previewVoiceSplit.mock.calls[0][0].requestId
+        })
+        expect(screen.queryByTestId('confirm-voice-split')).toBeNull()
+        expect(api.applyVoiceSplit).not.toHaveBeenCalled()
+      }
+    )
+
+    it('rejects malformed groups and refuses to reuse a stale preview', async () => {
+      const api = await openSpeakers()
+      api.previewVoiceSplit.mockResolvedValueOnce({
+        success: true,
+        data: { ...preview.data, groups: [] }
+      })
+      await userEvent.click(screen.getByTestId('preview-voice-split-one'))
+      expect(screen.queryByTestId('confirm-voice-split')).toBeNull()
+      await userEvent.click(screen.getByTestId('cancel-voice-split'))
+      api.applyVoiceSplit.mockResolvedValue({
+        success: false,
+        error: { message: 'Preview expired.' }
+      })
+      await userEvent.click(screen.getByTestId('preview-voice-split-one'))
+      await userEvent.click(screen.getByTestId('confirm-voice-split'))
+      expect(await screen.findByText('Preview expired.')).toBeVisible()
+      expect(screen.queryByTestId('confirm-voice-split')).toBeNull()
+      expect(api.getReviewBundle).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it('renders unified 3-zone layout without removed legacy chrome or epistemic badges', () => {
     render(
       <ToastProvider>

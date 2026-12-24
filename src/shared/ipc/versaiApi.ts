@@ -462,7 +462,23 @@ export interface SpeakerPackStatus {
   installed: boolean
 }
 
+export interface VoiceSplitPreview {
+  previewId: string
+  groups: { count: number; startSeconds: number; endSeconds: number }[]
+  excludedCount: number
+}
+
+export interface VoiceSplitRequest {
+  requestId: string
+  serviceRunId: string
+  diarizationRunId: string
+  clusterId: string
+}
+
 export interface VersaiSpeakerDiarizationApi {
+  previewVoiceSplit(input: VoiceSplitRequest): Promise<IpcResponse<VoiceSplitPreview>>
+  applyVoiceSplit(input: { previewId: string }): Promise<IpcResponse<boolean>>
+  cancelVoiceSplit(input: { requestId: string }): Promise<IpcResponse<boolean>>
   getPackStatus: () => Promise<IpcResponse<SpeakerPackStatus>>
   installPack: () => Promise<IpcResponse<SpeakerPackStatus>>
   getCurrent: (serviceRunId: string) => Promise<IpcResponse<DiarizationRun | null>>

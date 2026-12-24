@@ -277,6 +277,41 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
+export async function loadDiarizationAudio(
+  audioPath: string,
+  signal?: AbortSignal
+): Promise<{ samples: Float32Array; sampleRate: number } | null> {
+  return (await decodeAudioMono16k(audioPath, signal)) ?? readWavMono16k(audioPath)
+}
+
+export function createSpeakerEmbeddingReader(
+  embeddingModelPath: string,
+  sherpa: SherpaDiarizationModule = loadSherpaModule()
+): (samples: Float32Array, sampleRate: number) => Float32Array | null {
+  const { SpeakerEmbeddingExtractor } = sherpa
+  if (!SpeakerEmbeddingExtractor) throw new Error('Speaker embedding model unavailable')
+  const extractor = createSherpaModel(
+    'Speaker archive embeddings',
+    (provider) =>
+      new SpeakerEmbeddingExtractor({
+        model: embeddingModelPath,
+        numThreads: 2,
+        provider,
+        debug: 0
+      })
+  )
+
+  return (samples, sampleRate) =>
+    extractor.run((model) => {
+      const stream = model.createStream()
+      stream.acceptWaveform({ sampleRate, samples })
+      stream.inputFinished()
+      if (!model.isReady(stream)) return null
+      // enableExternalBuffer=false avoids shared ArrayBuffer crashes in Electron.
+      return model.compute(stream, false)
+    })
+}
+
 function extractClusterCentroids(
   sherpa: SherpaDiarizationModule,
   embeddingModelPath: string,
@@ -290,17 +325,7 @@ function extractClusterCentroids(
     return []
   }
   try {
-    const extractor = createSherpaModel(
-      'Speaker archive embeddings',
-      (provider) =>
-        new SpeakerEmbeddingExtractor({
-          model: embeddingModelPath,
-          numThreads: 2,
-          provider,
-          debug: 0
-        })
-    )
-
+    const readEmbedding = createSpeakerEmbeddingReader(embeddingModelPath, sherpa)
     const vectorsByLabel = new Map<string, Float32Array[]>()
     for (const seg of segments) {
       const label = labelBySpeaker.get(seg.speaker)
@@ -309,14 +334,7 @@ function extractClusterCentroids(
       const endSample = Math.min(samples.length, Math.ceil(seg.end * sampleRate))
       if (endSample - startSample < Math.floor(sampleRate * 0.25)) continue
 
-      const vec = extractor.run((model) => {
-        const stream = model.createStream()
-        stream.acceptWaveform({ sampleRate, samples: samples.subarray(startSample, endSample) })
-        stream.inputFinished()
-        if (!model.isReady(stream)) return null
-        // enableExternalBuffer=false avoids shared ArrayBuffer crashes in Electron.
-        return model.compute(stream, false)
-      })
+      const vec = readEmbedding(samples.subarray(startSample, endSample), sampleRate)
       if (!vec?.length) continue
 
       const bucket = vectorsByLabel.get(label) ?? []
@@ -367,7 +385,7 @@ export async function runSherpaDiarizationInProcess(
   const audioPath = path.join(options.recordingsDir, input.recording.fileName)
   const audio = options.audioLoader
     ? options.audioLoader(audioPath)
-    : ((await decodeAudioMono16k(audioPath, input.signal)) ?? readWavMono16k(audioPath))
+    : await loadDiarizationAudio(audioPath, input.signal)
   if (!audio || audio.samples.length === 0) {
     return {
       output: await manualBaselineAdapter.run(input),

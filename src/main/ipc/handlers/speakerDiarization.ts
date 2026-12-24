@@ -7,6 +7,7 @@ import {
   cancelDiarizationForRun,
   deleteDiarizationForRun,
   getCurrentDiarizationRun,
+  voiceSplits,
   getDiarizationSummary,
   getRecordingPlaybackUri,
   listDiarizationClusters,
@@ -100,6 +101,7 @@ const assignTurnClusterSchema = z.tuple([
 ])
 
 export function registerSpeakerDiarizationHandlers(): void {
+  app.once('will-quit', () => voiceSplits.invalidate())
   for (const [channel, operation] of [
     ['speakerDiarization:getPackStatus', getSpeakerPackStatus],
     ['speakerDiarization:installPack', installSpeakerPack]
@@ -318,10 +320,40 @@ export function registerSpeakerDiarizationHandlers(): void {
       )(event, ...raw)
     }
   )
+  const id = z.string().min(1).max(128)
+  const uuid = z.string().uuid()
+  ipcMain.handle('speakerDiarization:previewVoiceSplit', (event, ...raw) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      (input) => voiceSplits.preview(input, () => isOperatorSender(event)),
+      z.tuple([
+        z
+          .object({ requestId: uuid, serviceRunId: id, diarizationRunId: id, clusterId: id })
+          .strict()
+      ])
+    )(event, ...raw)
+  })
+  ipcMain.handle('speakerDiarization:applyVoiceSplit', (event, ...raw) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      ({ previewId }) => voiceSplits.apply(previewId, () => isOperatorSender(event)),
+      z.tuple([z.object({ previewId: uuid }).strict()])
+    )(event, ...raw)
+  })
+  ipcMain.handle('speakerDiarization:cancelVoiceSplit', (event, ...raw) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      ({ requestId }) => voiceSplits.cancel(requestId),
+      z.tuple([z.object({ requestId: uuid }).strict()])
+    )(event, ...raw)
+  })
 }
 
 /** IPC channel manifest exposed for Live-mutation invariant tests. */
 export const SPEAKER_DIARIZATION_IPC_CHANNELS = [
+  'speakerDiarization:previewVoiceSplit',
+  'speakerDiarization:applyVoiceSplit',
+  'speakerDiarization:cancelVoiceSplit',
   'speakerDiarization:getCurrent',
   'speakerDiarization:getSummary',
   'speakerDiarization:list',

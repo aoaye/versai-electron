@@ -117,6 +117,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const [filterType, setFilterType] = useState('')
   const [filterDateFrom, setFilterDateFrom] = useState('')
 
+  const playerRef = useRef<HTMLAudioElement | null>(null)
   const [seekSeconds, setSeekSeconds] = useState<number | null>(null)
   const [seekRequestId, setSeekRequestId] = useState(0)
   const [activeTimeSec, setActiveTimeSec] = useState(0)
@@ -434,6 +435,36 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     },
     [playbackUri, detailData?.speakerBundle]
   )
+
+  const playVoiceExample = (startSeconds: number, endSeconds: number): (() => void) => {
+    const player = playerRef.current
+    if (!player) {
+      toast('This recording is unavailable.', 'warning')
+      return () => undefined
+    }
+    let stopped = false
+    const pauseAtEnd = (): void => {
+      if (player.currentTime >= endSeconds) stop()
+    }
+    function stop(): void {
+      if (stopped) return
+      stopped = true
+      player?.removeEventListener('timeupdate', pauseAtEnd)
+      player?.pause()
+    }
+    const failed = (): void => {
+      if (!stopped) toast('Could not play this example. Check the recording.', 'warning')
+      stop()
+    }
+    try {
+      player.currentTime = startSeconds
+      player.addEventListener('timeupdate', pauseAtEnd)
+      void player.play().catch(failed)
+    } catch {
+      failed()
+    }
+    return stop
+  }
 
   const handleSeekSegment = useCallback(
     (seg: TranscriptSegment) => {
@@ -934,6 +965,29 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   activeTimeSec={activeTimeSec}
                   highlightedIds={highlightedIds}
                   speakers={speakers}
+                  voiceSplit={
+                    playbackUri &&
+                    speakerRun?.status === 'COMPLETE' &&
+                    speakerRun.profileId === 'real_model_shipped' &&
+                    speakerRun.versionStatus === 'CURRENT' &&
+                    speakerRun.serviceRunId === selectedServiceRunId &&
+                    !transcribingRunId &&
+                    !detectingRunId &&
+                    (!compact || visiblePane === 'transcript')
+                      ? {
+                          serviceRunId: speakerRun.serviceRunId,
+                          diarizationRunId: speakerRun.id,
+                          playExample: playVoiceExample,
+                          refresh: () => {
+                            if (
+                              useArchiveStore.getState().selectedServiceRunId ===
+                              speakerRun.serviceRunId
+                            )
+                              reloadDetail()
+                          }
+                        }
+                      : undefined
+                  }
                   detectingSpeakers={Boolean(detectingRunId)}
                   transcribing={transcribing}
                   transcribeMessage={transcribeProgress?.message ?? null}
@@ -956,6 +1010,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   key={`audio-${activeSummary.serviceRunId}`}
                   hidden={compact && visiblePane !== 'transcript'}
                   playbackUri={playbackUri}
+                  playerRef={playerRef}
                   seekSeconds={seekSeconds}
                   seekRequestId={seekRequestId}
                   onTimeUpdate={setActiveTimeSec}
