@@ -8,7 +8,7 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.6</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.7</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
@@ -88,10 +88,13 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <h2>Install a Bible translation</h2><p>Settings › Scripture</p>
 <ol><li>Choose Install Translation and select an OpenSong, Zefania, OSIS, USX or USFM file.</li>
 <li>If the translation is already installed, check which version will be replaced before confirming. Open Scripture in the workspace and choose a passage to verify the text.</li></ol></article>
-<article id="ai" data-terms="language transcription quality scripture search ai models lyrics recognition">
+<article id="ai" data-terms="language transcription quality voice navigation hotwords lyric tracking scripture search ai models lyrics recognition">
 <h2>Adjust transcription and scripture suggestions</h2><p>Settings › AI &amp; intelligence</p>
 <ol><li>Choose the transcription quality and spoken language for the service. Check the input under Audio &amp; recording if the transcript stays empty.</li>
-<li>Review scripture search quality and decide whether accepted suggestions should enter the Agenda.</li></ol></article>
+<li>Press comma or Enter after each custom name. To add several spoken forms at once, paste a line such as Assembly = a sembly, ass embly.</li>
+<li>Live lyric tracking suggests slides while a song is live. Switch it off for regular transcription. You still control the slides.</li>
+<li>Review scripture search quality and decide whether accepted suggestions should enter the Agenda. Automatic staging and projection of detected passages are unavailable.</li>
+<li>Voice navigation is on for new profiles. With transcription running and scripture live, commands such as “next verse” can change the audience screen even in Suggestions only. Turn off Voice navigation cues and set Scripture verse follow-along to Off for manual navigation.</li></ol></article>
 <article id="branding" data-terms="logo branding template">
 <h2>Change the church logo</h2><p>Settings › Branding &amp; templates</p>
 <ol><li>Choose Upload or Replace and check the logo preview. Choose Remove to restore the VersAI logo.</li>

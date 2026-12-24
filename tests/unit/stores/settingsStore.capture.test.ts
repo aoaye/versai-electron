@@ -15,3 +15,18 @@ it.each([true, false])('leaves the mic off if saving capture=%s fails', async (e
     expect(useSettingsStore.getState().audioCaptureEnabled).toBe(false)
   }
 })
+it('restores live assistance choices if the operator settings write is refused', async () => {
+  const update = jest.fn().mockResolvedValue({ success: false })
+  Object.defineProperty(window, 'api', { configurable: true, value: { settings: { update } } })
+  expect(useSettingsStore.getInitialState().voiceNavigationCuesEnabled).toBe(true)
+  useSettingsStore.setState({ voiceNavigationCuesEnabled: false, lyricTrackingEnabled: true })
+  await expect(
+    useSettingsStore
+      .getState()
+      .updateSettings({ voiceNavigationCuesEnabled: true, lyricTrackingEnabled: false })
+  ).rejects.toThrow('live assistance')
+  expect(useSettingsStore.getState()).toMatchObject({
+    voiceNavigationCuesEnabled: false,
+    lyricTrackingEnabled: true
+  })
+})

@@ -26,10 +26,10 @@ import {
 import { SettingsFieldLabel } from './SettingsSectionChrome'
 
 const TIER_LABELS: Record<SystemPerformanceMode, string> = {
-  basic: 'Built-in streaming',
-  standard: 'Streaming',
-  high: 'Phrase by phrase',
-  ultra: 'Streaming + second pass'
+  basic: 'Basic',
+  standard: 'Standard',
+  high: 'High',
+  ultra: 'Ultra'
 }
 
 function displayTier(plan: ReturnType<typeof resolveTranscriptionTierPlan>): SystemPerformanceMode {
@@ -356,6 +356,21 @@ export function AsrModelControl({
       : activePlan.languageCategory === 'en-zh-mixed'
         ? ['standard', 'high']
         : ['standard']
+  const modeHint = (mode: SystemPerformanceMode): string => {
+    const plan = resolveTranscriptionTierPlan(mode, activeLanguage)
+    const description = {
+      basic: 'built in',
+      standard: 'streaming',
+      high: 'phrase by phrase',
+      ultra: 'two passes'
+    }[mode]
+    const missing = missingForPlan(plan)
+    const size =
+      packsLoaded && missing.missingBytes > 0
+        ? ', ' + Math.ceil(missing.missingBytes / 1048576) + ' MiB download'
+        : ''
+    return description + size
+  }
   const visibleMode = displayTier(activePlan)
 
   return (
@@ -384,7 +399,7 @@ export function AsrModelControl({
           <SelectContent>
             {availableModes.map((mode) => (
               <SelectItem key={mode} value={mode}>
-                {TIER_LABELS[mode]}
+                {TIER_LABELS[mode]} ({modeHint(mode)})
               </SelectItem>
             ))}
           </SelectContent>

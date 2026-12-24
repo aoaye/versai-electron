@@ -15,6 +15,11 @@ jest.mock('electron', () => ({
 }))
 
 import {
+  bindTrackingSong,
+  isLiveSongActive,
+  setLyricTrackingEnabled,
+  stopLyricTracking,
+  feedLyricTrackingFactual,
   feedLyricTrackingTranscript,
   getLyricTrackingCoordinator,
   installVadLyricTrackingBridge,
@@ -39,6 +44,42 @@ describe('WorshipFollowHost & mode-scoped vocabulary swap', () => {
     setLyricTrackingCoordinatorForTests(null)
     setTranscriptionHostForTests(null)
     if (tempDir) rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('pauses and resumes only the current song, preserving speaker suppression until unbind', () => {
+    const song = {
+      serviceRunId: 'run',
+      itemId: 'first',
+      songId: 'first',
+      lyrics: '[Verse]\nFirst line\nSecond line'
+    }
+    const tracker = getLyricTrackingCoordinator()
+    expect(bindTrackingSong(song, false).health).toBe('OFF')
+    expect(isLiveSongActive()).toBe(true)
+    setLyricTrackingEnabled(true)
+    expect(tracker.getSnapshot().itemId).toBe('first')
+    setLyricTrackingEnabled(false)
+    expect(tracker.getSnapshot().health).toBe('OFF')
+    expect(isLiveSongActive()).toBe(true)
+    bindTrackingSong({ ...song, itemId: 'second', songId: 'second' }, false)
+    const ended = {
+      serviceRunId: 'run',
+      dataLevel: 'FACTUAL',
+      eventType: 'SONG_ENDED',
+      payload: { itemId: 'first' }
+    } as import('../../../src/shared/serviceEvents').ServiceEvent
+    feedLyricTrackingFactual([ended])
+    setLyricTrackingEnabled(true)
+    expect(tracker.getSnapshot().itemId).toBe('second')
+    setLyricTrackingEnabled(false)
+    feedLyricTrackingFactual([{ ...ended, payload: { itemId: 'second', payloadVersion: 1 } }])
+    setLyricTrackingEnabled(true)
+    expect(tracker.getSnapshot().health).toBe('OFF')
+    expect(isLiveSongActive()).toBe(false)
+    bindTrackingSong(song, false)
+    stopLyricTracking('service_ended')
+    setLyricTrackingEnabled(true)
+    expect(isLiveSongActive()).toBe(false)
   })
 
   it('suppresses Bible hotwords while a Song is live and restores them when it ends', async () => {
@@ -98,7 +139,7 @@ describe('WorshipFollowHost & mode-scoped vocabulary swap', () => {
     expect(getTranscriptionHost().getContext().vocabulary).not.toContain('Genesis')
 
     // Unbind -> restores scripture Bible hotwords and resumes regular ASR capture
-    coordinator.unbindLiveSong('song_ended')
+    setLyricTrackingEnabled(false)
     await Promise.resolve()
     const restoredCtx = getTranscriptionHost().getContext()
     expect(restoredCtx.mode).toBe('scripture')

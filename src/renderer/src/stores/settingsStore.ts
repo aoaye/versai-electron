@@ -175,6 +175,7 @@ export interface SettingsState {
   autoAddLiveSuggestionsToAgenda: boolean
   scriptureFollowAlongMode: ScriptureFollowAlongMode
   voiceNavigationCuesEnabled: boolean
+  lyricTrackingEnabled: boolean
   inferenceDevicePreference: InferenceDevicePreference
   lyricTrackingDiagnosticsEnabled: boolean
   ltcEnabled: boolean
@@ -336,7 +337,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
   scriptureFollowAlongMode: 'off',
-  voiceNavigationCuesEnabled: false,
+  voiceNavigationCuesEnabled: true,
+  lyricTrackingEnabled: true,
   inferenceDevicePreference: 'auto',
   lyricTrackingDiagnosticsEnabled: false,
   ltcEnabled: false,
@@ -638,6 +640,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.scriptureFollowAlongMode
         ),
         voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true,
+        lyricTrackingEnabled: res.data.lyricTrackingEnabled !== false,
         inferenceDevicePreference: normalizeInferenceDevicePreference(
           res.data.inferenceDevicePreference
         ),
@@ -767,16 +770,30 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         void _drop
       }
     }
-    const previousVenues = get().venues
+    const previous = get()
+    const liveKeys = (
+      [
+        'customHotwords',
+        'voiceNavigationCuesEnabled',
+        'lyricTrackingEnabled',
+        'automationLevel'
+      ] as const
+    ).filter((key) => Object.hasOwn(settings, key))
+    const previousVenues = previous.venues
     set(next)
     try {
       const result = await window.api.settings.update(settings)
+      if (liveKeys.length && !result?.success)
+        throw Error('Could not save live assistance settings')
       if ((settings.venues || settings.outputs) && result?.success === false)
         throw new Error('Could not save display settings')
       if (settings.audioCaptureEnabled !== undefined && result?.success === false) {
         throw new Error(result.error?.message ?? 'Could not save microphone settings')
       }
     } catch (error) {
+      for (const key of liveKeys) {
+        if (get()[key] === settings[key]) set({ [key]: previous[key] })
+      }
       if (settings.venues && get().venues === settings.venues) set({ venues: previousVenues })
       // A failed start must not leave the microphone running. Never restart a
       // microphone the operator stopped just because persistence failed.

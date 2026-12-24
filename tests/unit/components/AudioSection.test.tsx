@@ -13,6 +13,10 @@ describe('AudioSection', () => {
     updateSettings.mockReset()
     updateSettings.mockResolvedValue(undefined)
     useSettingsStore.setState({
+      customHotwords: '',
+      voiceNavigationCuesEnabled: true,
+      lyricTrackingEnabled: true,
+      automationLevel: 'suggestions_only',
       advancedMode: false,
       audioCaptureEnabled: false,
       audioInputDeviceId: '',
@@ -103,7 +107,7 @@ describe('AudioSection', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
     const select = screen.getByTestId('live-transcription-backend-select')
-    expect(select).toHaveTextContent('Built-in streaming')
+    expect(select).toHaveTextContent('Basic (built in)')
     expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
     expect(select).not.toHaveTextContent(/Whisper|Zipformer|Moonshine|Nemotron|Parakeet|Qwen/i)
     expect(screen.getByText(/Zipformer English/)).not.toBeVisible()
@@ -137,7 +141,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'Streaming' })
+      const option = await screen.findByRole('option', { name: /^Standard / })
       fireEvent.keyDown(option, { key: 'Enter' })
 
       // Consent modal opens with exact MiB size; cancelling leaves tier unchanged with 0 downloads
@@ -152,7 +156,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      fireEvent.keyDown(await screen.findByRole('option', { name: 'Streaming' }), {
+      fireEvent.keyDown(await screen.findByRole('option', { name: /^Standard / }), {
         key: 'Enter'
       })
       const download = await screen.findByRole('button', { name: 'Download & Enable (632 MiB)' })
@@ -205,7 +209,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Streaming + second pass'
+        name: /^Ultra /
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       expect(await screen.findByText(/CC-BY-4\.0/i)).toBeInTheDocument()
@@ -243,7 +247,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('live-transcription-backend-select'), {
         key: 'ArrowDown'
       })
-      const option = await screen.findByRole('option', { name: 'Phrase by phrase' })
+      const option = await screen.findByRole('option', { name: /^High / })
       fireEvent.keyDown(option, { key: 'Enter' })
       await waitFor(() =>
         expect(screen.getByText('Pack index unreachable')).toHaveAttribute('role', 'alert')
@@ -281,7 +285,7 @@ describe('AudioSection', () => {
       fireEvent.keyDown(screen.getByTestId('spoken-language-select'), { key: 'ArrowDown' })
       const spanish = await screen.findByRole('option', { name: 'Spanish' })
       fireEvent.keyDown(spanish, { key: 'Enter' })
-      expect(await screen.findByText('Enable Streaming')).toBeInTheDocument()
+      expect(await screen.findByText('Enable Standard')).toBeInTheDocument()
       expect(
         await screen.findByRole('button', { name: 'Download & Enable (651 MiB)' })
       ).toBeInTheDocument()
@@ -345,7 +349,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Streaming + second pass'
+        name: /^Ultra /
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -401,7 +405,7 @@ describe('AudioSection', () => {
         key: 'ArrowDown'
       })
       const option = await screen.findByRole('option', {
-        name: 'Streaming + second pass'
+        name: /^Ultra /
       })
       fireEvent.keyDown(option, { key: 'Enter' })
       fireEvent.click(await screen.findByRole('button', { name: 'Download & Enable (1262 MiB)' }))
@@ -490,9 +494,7 @@ describe('AudioSection', () => {
       await waitFor(() =>
         expect(screen.getByTestId('spoken-language-select')).toHaveTextContent('English')
       )
-      expect(
-        await screen.findByText('Fallback — Phrase by phrase (Parakeet TDT English).')
-      ).toBeInTheDocument()
+      expect(await screen.findByText('Fallback — High (Parakeet TDT English).')).toBeInTheDocument()
     } finally {
       useSettingsStore.setState({
         performanceMode: 'basic',
@@ -632,6 +634,41 @@ describe('AudioSection', () => {
     expect(screen.queryByTestId('live-audio-capture-toggle')).toBeNull()
   })
 
+  it('accepts chips, keeps multiple aliases and respects composition', () => {
+    updateSettings.mockImplementation(async (patch) => {
+      useSettingsStore.setState(patch)
+    })
+    render(<AudioSection matchingIds={new Set(['live-custom-hotwords'])} />)
+    const input = screen.getByTestId('live-custom-hotwords-input')
+    fireEvent.change(input, { target: { value: 'Pastor Chris' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(updateSettings).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: ',' })
+    fireEvent.change(input, { target: { value: 'Assembly = a sembly, ass embly' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      customHotwords: 'Pastor Chris\nAssembly = a sembly, ass embly'
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Pastor Chris' }))
+    expect(updateSettings).toHaveBeenLastCalledWith({
+      customHotwords: 'Assembly = a sembly, ass embly'
+    })
+  })
+  it('shows tracking independently from diagnostics and protects blocked automation choices', async () => {
+    Element.prototype.scrollIntoView ??= jest.fn()
+    useSettingsStore.setState({ automationLevel: 'auto_display_scripture' })
+    render(<AudioSection matchingIds={new Set(['live-lyric-tracking', 'scripture-automation'])} />)
+    fireEvent.click(screen.getByTestId('live-lyric-tracking-toggle'))
+    expect(updateSettings).toHaveBeenCalledWith({ lyricTrackingEnabled: false })
+    fireEvent.keyDown(screen.getByTestId('scripture-automation-select'), { key: 'ArrowDown' })
+    for (const name of ['Auto-stage to Preview', 'Auto-Live'])
+      expect(await screen.findByRole('option', { name })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.keyDown(await screen.findByRole('option', { name: 'Suggestions only' }), {
+      key: 'Enter'
+    })
+    expect(updateSettings).toHaveBeenCalledWith({ automationLevel: 'suggestions_only' })
+  })
+
   it('edits, saves, counts, and clears custom hotwords in the AI section', () => {
     render(<AudioSection matchingIds={new Set(['live-custom-hotwords'])} />)
     const input = screen.getByTestId('live-custom-hotwords-input') as HTMLTextAreaElement
@@ -656,7 +693,7 @@ describe('AudioSection', () => {
     expect(updateSettings).toHaveBeenCalledWith({ customHotwords: '' })
   })
 
-  it('commits custom hotwords on blur and displays truncation warning above 100 entries', () => {
+  it('protects unsaved custom hotwords above the limit, then commits corrected input on blur', () => {
     updateSettings.mockClear()
     const overLimit = Array.from({ length: 103 }, (_, i) => `Term ${i + 1}`).join('\n')
     render(<AudioSection matchingIds={new Set(['live-custom-hotwords'])} />)
@@ -664,7 +701,10 @@ describe('AudioSection', () => {
     fireEvent.change(input, { target: { value: overLimit } })
     expect(screen.getByText(/3 extra entries over the 100-entry limit/i)).toBeInTheDocument()
     fireEvent.blur(input)
-    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updateSettings).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: 'Choir' } })
+    fireEvent.blur(input)
+    expect(updateSettings).toHaveBeenCalledWith({ customHotwords: 'Choir' })
   })
 
   it('renders scripture verse follow-along mode selector defaulting to off and persists changes', async () => {
@@ -679,12 +719,12 @@ describe('AudioSection', () => {
     expect(updateSettings).toHaveBeenCalledWith({ scriptureFollowAlongMode: 'pre-stage' })
   })
 
-  it('renders voice navigation cues toggle defaulting to off and updates settings', () => {
+  it('renders voice navigation cues toggle defaulting to on and updates settings', () => {
     render(<AudioSection matchingIds={new Set(['voice-navigation-cues'])} />)
     const toggle = screen.getByTestId('voice-navigation-cues-toggle')
-    expect(toggle).toHaveAttribute('data-state', 'unchecked')
+    expect(toggle).toHaveAttribute('data-state', 'checked')
     fireEvent.click(toggle)
-    expect(updateSettings).toHaveBeenCalledWith({ voiceNavigationCuesEnabled: true })
+    expect(updateSettings).toHaveBeenCalledWith({ voiceNavigationCuesEnabled: false })
   })
 
   it('renders inference acceleration selector defaulting to auto and persists cpu override', async () => {

@@ -58,7 +58,12 @@ export function isAutomationEnabled(
   const effective = level ?? DEFAULT_AUTOMATION_LEVEL
 
   if (capability === 'suggestions') {
-    return ENABLED_IN_V1.has('suggestions') && effective === 'suggestions_only'
+    return (
+      ENABLED_IN_V1.has('suggestions') &&
+      (effective === 'suggestions_only' ||
+        effective === 'auto_select_scripture' ||
+        effective === 'auto_display_scripture')
+    )
   }
 
   if (capability === 'auto_select_slides') {
