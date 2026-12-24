@@ -75,7 +75,12 @@ export function buildSpeakerDisplay(
       turn.transcriptSegmentIds.some((id) => (reviewedUntil.get(id) ?? -Infinity) < end)
     )
   })
-  const clusters = individualClusters(bundle?.clusters ?? [], active)
+  // A manual split can leave a historical cluster with no current turns.
+  // Keep the history in storage, never offer that cluster as a review target.
+  const occupied = new Set(active.map((t) => t.speakerClusterId))
+  const clusters = individualClusters(bundle?.clusters ?? [], active).filter((c) =>
+    occupied.has(c.id)
+  )
   const indices = new Map(clusters.map((c, i) => [c.id, i]))
   const participants = new Map(bundle?.participants?.map((p) => [p.id, p]))
   const identities: SpeakerDisplay['identities'] = new Map()

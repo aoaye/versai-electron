@@ -287,10 +287,19 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
             { id: 'one', label: 'speaker_1' },
             { id: 'two', label: 'speaker_2' },
             { id: 'three', label: 'speaker_3' },
+            { id: 'empty', label: 'speaker_4', sourceTurnCount: 0 },
             { id: 'song', label: 'cluster_worship_song' }
           ],
           turns: [
             ...turns,
+            {
+              ...turns[0],
+              id: 'host',
+              speakerClusterId: 'three',
+              startServiceUs: 12e6,
+              endServiceUs: 14e6
+            },
+            { ...turns[0], id: 'obsolete', speakerClusterId: 'empty', stale: true },
             ...turns.map((t, i) => ({
               ...t,
               id: 'other-' + i,
@@ -344,6 +353,13 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await userEvent.click(await screen.findByTestId('speakers-popover-trigger'))
       return { ...api, getReviewBundle, unmount: view.unmount }
     }
+
+    it('hides empty historical speakers after moving their final turn', async () => {
+      await openSpeakers()
+      expect(screen.queryByTestId('link-speaker-empty')).toBeNull()
+      expect(screen.queryByRole('button', { name: /into Speaker 4/ })).toBeNull()
+      expect(screen.getByTestId('speakers-popover-trigger')).toHaveTextContent('Speakers (3)')
+    })
 
     it('disambiguates two linked people for the picker, service name and merge targets', async () => {
       await openSpeakers(true)

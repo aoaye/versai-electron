@@ -11,3 +11,7 @@ At de4f44d3 both independent reviewers identified duplicate service names could 
 ## Implementation review 2 — CHANGES_REQUIRED
 
 At 742e0573 the desktop relaunch passed for both panel and solo. All six Electron scenarios, typecheck, lint, build and 428 focused tests passed. The security reviewer found old centroid files could be joined to the new links on a recognition index rebuild. Added a private review-only marker for archive participants, excluded these identities from named voice matching and verified a rebuild with two matching legacy files stays anonymous. Added explicit reopen guidance for stale submissions. Superseded the in-progress full suite with the revised gates.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+At 428b3d85 a reviewer identified a manual split could empty a cluster but leave impossible identity actions. Exclude historical empty clusters from the archive display model after resolving active turns. Assert the displayed count, picker and merge targets omit a stale-only voice. Typecheck, lint, build, 429 focused tests and all six desktop scenarios passed. The user authorized additional reviews until all gates pass.
