@@ -348,7 +348,13 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     const current = useScriptureStore.getState()
     if (
       isAligning ||
-      current.externalPreviewSegments === selection.segments ||
+      (current.externalPreviewSegments === selection.segments &&
+        (current.externalPreviewSlides === usePresentationStore.getState().transientPreviewSlides ||
+          (!usePresentationStore.getState().transientPreviewSlides.length &&
+            current.externalPreviewSlides ===
+              useServiceFlowStore.getState().slidesByItemId[
+                useServiceFlowStore.getState().activeId
+              ]))) ||
       current.selection.segments !== selection.segments
     )
       return

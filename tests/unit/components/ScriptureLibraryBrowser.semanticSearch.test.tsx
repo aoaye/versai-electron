@@ -174,7 +174,7 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
     await act(async () => {
       const state = useScriptureStore.getState()
-      const pending = state.applyScriptureSelection(state.selection, true)
+      const pending = state.applyScriptureSelection(state.selection, [])
       finish()
       await pending
       await state.selectBook('kjv', { bookName: 'Mark', bookNumber: 41, bookAbbreviation: 'Mk' })
@@ -233,7 +233,7 @@ describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', 
       segments: [{ bookName: 'Psalms', bookNumber: 19, chapter: 23, start: 1, end: 1 }]
     }
     await act(async () => {
-      await useScriptureStore.getState().applyScriptureSelection(selection, true)
+      await useScriptureStore.getState().applyScriptureSelection(selection, [])
       finish()
     })
     expect(useScriptureStore.getState().selection.segments).toEqual(selection.segments)

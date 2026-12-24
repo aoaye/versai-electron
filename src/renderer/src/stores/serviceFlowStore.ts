@@ -56,11 +56,12 @@ function snapshot({ items, slidesByItemId, activeId }: AgendaSnapshot): AgendaSn
 }
 
 export interface ServiceFlowState extends AgendaSnapshot {
+  planEpoch: number
   liveItem?: ProjectItem
   liveId: string
   past: AgendaSnapshot[]
   future: AgendaSnapshot[]
-  commitDraft: (next: AgendaSnapshot) => void
+  commitDraft: (next: AgendaSnapshot, replace?: boolean) => void
   loadDraft: (next: AgendaSnapshot) => void
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
@@ -77,14 +78,16 @@ export interface ServiceFlowState extends AgendaSnapshot {
 }
 
 export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
+  planEpoch: 0,
   items: [],
   activeId: '',
   liveId: '',
   past: [],
   future: [],
   slidesByItemId: { ...INITIAL_SLIDES_BY_ITEM_ID },
-  loadDraft: (next) => set({ ...snapshot(next), past: [], future: [] }),
-  commitDraft: (next) =>
+  loadDraft: (next) =>
+    set({ planEpoch: get().planEpoch + 1, ...snapshot(next), past: [], future: [] }),
+  commitDraft: (next, replace = false) =>
     set((state) => {
       if (
         state.items === next.items &&
@@ -94,6 +97,7 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
         return state
       return {
         ...snapshot(next),
+        planEpoch: state.planEpoch + Number(replace),
         past: [...state.past.slice(1 - HISTORY_LIMIT), snapshot(state)],
         future: []
       }
@@ -132,14 +136,24 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
     set((state) => {
       const previous = state.past.at(-1)
       return previous
-        ? { ...previous, past: state.past.slice(0, -1), future: [snapshot(state), ...state.future] }
+        ? {
+            ...previous,
+            planEpoch: state.planEpoch + 1,
+            past: state.past.slice(0, -1),
+            future: [snapshot(state), ...state.future]
+          }
         : state
     }),
   redo: () =>
     set((state) => {
       const next = state.future[0]
       return next
-        ? { ...next, past: [...state.past, snapshot(state)], future: state.future.slice(1) }
+        ? {
+            ...next,
+            planEpoch: state.planEpoch + 1,
+            past: [...state.past, snapshot(state)],
+            future: state.future.slice(1)
+          }
         : state
     }),
   canUndo: () => get().past.length > 0,

@@ -45,8 +45,13 @@ export function agendaScriptureSelection(
     if (typeof ref !== 'string' || !ref.trim()) return null
     const key = extractScripturePassageKey(slide)?.key
     translationId ??= key?.translationId
+    // Continuous legacy labels lack chapter lengths. Restore the verified
+    // starting verse while preserving the original full passage slides.
+    const normalized = ref.replace(/[–—]/g, '-')
+    const cross = normalized.match(/^(.+?\s+(\d+):\d+)\s*-\s*(\d+):[1-9]\d*$/)
+    if (cross && Number(cross[3]) <= Number(cross[2])) return null
     const parsed = parseReference(
-      ref,
+      cross?.[1] ?? normalized,
       (part) =>
         resolveBookFromCatalog(part, books) ??
         resolveBookFromCatalog(part, english) ??

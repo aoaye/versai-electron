@@ -11,3 +11,7 @@ Baseline reproduction in /tmp/vr455-red showed an undefined Agenda selection. Li
 ## Implementation review 2 — CHANGES_REQUIRED
 
 169a8691 fixed the first review findings. Confirmed continuous list measurement required correcting the initial estimated row position. Both modes now show Ephesians 6:13, allow advancing to 14 and restore 13. 407 focused tests, build, eight X11, typecheck and lint passed. review455b and safety455b flagged stale external preview state after changing books or translations, duplicated pending preview loads and a delayed Add after replacing a plan. Recheck all gates with new regressions.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+17c322f3 shares pending requests, resets after navigation and tests a manual ASV change and deferred Add. Typecheck, lint, build, 408 focused tests and eight X11 scenarios passed. review455c and safety455c raised a return from song preview, old continuous cross-chapter labels and concurrent non-selecting additions. Continue under the user's explicit queue-wide authorization for additional independent review rounds.

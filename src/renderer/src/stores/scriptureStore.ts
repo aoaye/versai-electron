@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  ProjectSlide,
   FavoriteScriptureInfo,
   HydratedCanonicalRef,
   ScriptureBookInfo,
@@ -54,6 +55,7 @@ function selectionReset(
 ): Pick<
   ScriptureState,
   | 'selection'
+  | 'externalPreviewSlides'
   | 'externalPreviewSegments'
   | 'selectionAnchor'
   | 'selectionFocus'
@@ -63,6 +65,7 @@ function selectionReset(
 > {
   return {
     selection: emptyScriptureSelection(translationId),
+    externalPreviewSlides: null,
     externalPreviewSegments: null,
     selectionAnchor: null,
     selectionFocus: null,
@@ -99,6 +102,7 @@ export interface ScriptureState {
   activeChapter: number | null
   versesCount: number
   selection: ScriptureSelection
+  externalPreviewSlides: ProjectSlide[] | null
   externalPreviewSegments: VerseSegment[] | null
   selectionAnchor: VerseAnchor | null
   selectionFocus: VerseAnchor | null
@@ -149,7 +153,7 @@ export interface ScriptureState {
   ) => void
   applyScriptureSelection: (
     selection: ScriptureSelection,
-    preservePreview?: boolean
+    externalPreviewSlides?: ProjectSlide[] | null
   ) => Promise<void>
   applyVersePointer: (
     bookNumber: number,
@@ -199,6 +203,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   activeChapter: null,
   versesCount: 0,
   selection: emptyScriptureSelection(),
+  externalPreviewSlides: null,
   externalPreviewSegments: null,
   selectionAnchor: null,
   selectionFocus: null,
@@ -349,7 +354,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   setSelection: (segments, translationId, secondaryTranslationId) => {
     navigationGeneration++
     previewLoadGeneration++
-    set({ loading: false, externalPreviewSegments: null })
+    set({ loading: false, externalPreviewSlides: null, externalPreviewSegments: null })
     const { selectionVerses, chapterVerses, bookVerses, selection, versesCount } = get()
     const next: ScriptureSelection = {
       translationId: translationId ?? selection.translationId,
@@ -375,15 +380,15 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     })
   },
 
-  applyScriptureSelection: async (selection, preservePreview = false) => {
+  applyScriptureSelection: async (selection, externalPreviewSlides = null) => {
     // Change the visible location and selection together, before mounting the viewer.
     const generation = ++navigationGeneration
     previewLoadGeneration++
     const first = selection.segments[0]
     const state = get()
     // A repeat visit to the same Agenda item must also reveal its first verse.
-    if (preservePreview) selection = { ...selection, segments: [...selection.segments] }
-    const externalPreviewSegments = preservePreview ? selection.segments : null
+    if (externalPreviewSlides) selection = { ...selection, segments: [...selection.segments] }
+    const externalPreviewSegments = externalPreviewSlides ? selection.segments : null
     if (!first) {
       bookLoadGeneration++
       set({
@@ -397,6 +402,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         pendingBrowseChapter: null,
         ...selectionReset(selection.translationId),
         selection,
+        externalPreviewSlides,
         externalPreviewSegments,
         loading: false
       })
@@ -430,6 +436,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       chapterVerses,
       pendingBrowseChapter: first.chapter,
       selection,
+      externalPreviewSlides,
       externalPreviewSegments,
       selectionAnchor: cursors.anchor,
       selectionFocus: cursors.focus,
@@ -466,7 +473,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   applyVersePointer: (bookNumber, bookName, chapter, verse, mods) => {
     navigationGeneration++
     previewLoadGeneration++
-    set({ loading: false, externalPreviewSegments: null })
+    set({ loading: false, externalPreviewSlides: null, externalPreviewSegments: null })
     const { selection, selectionAnchor, selectionVerses, chapterVerses, bookVerses, versesCount } =
       get()
     const chapterVerseCount = versesInChapter(bookVerses, bookNumber, chapter).length || versesCount
@@ -514,7 +521,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   selectAllInChapter: () => {
     navigationGeneration++
     previewLoadGeneration++
-    set({ loading: false, externalPreviewSegments: null })
+    set({ loading: false, externalPreviewSlides: null, externalPreviewSegments: null })
     const {
       activeBook,
       activeChapter,
@@ -553,7 +560,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   clearSelection: () => {
     navigationGeneration++
     previewLoadGeneration++
-    set({ loading: false, externalPreviewSegments: null })
+    set({ loading: false, externalPreviewSlides: null, externalPreviewSegments: null })
     const { selection } = get()
     set({
       selection: emptyScriptureSelection(selection.translationId),

@@ -86,8 +86,11 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
     ): void => {
       const scriptureStore = useScriptureStore.getState()
       const settings = useSettingsStore.getState()
+      const commit = captureCommitDeps()
+      let now = Date.now()
+      while (commit.items.some((item) => item.id === 'scripture-' + now)) now++
       const plan = buildScriptureAgendaItem({
-        now: Date.now(),
+        now,
         title,
         slides,
         select,
@@ -102,7 +105,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
               }
             : undefined)
       })
-      commitAgendaPlan(plan, captureCommitDeps())
+      commitAgendaPlan(plan, commit)
       toast(`Added "${title}" to Agenda`, 'success')
     },
     [captureCommitDeps, toast]

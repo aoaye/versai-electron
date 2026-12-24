@@ -112,3 +112,20 @@ it.each([false, true])('adds a card without selecting it (empty=%s)', (empty) =>
   expect(useServiceFlowStore.getState().activeId).toBe(activeId)
   expect(selectItem).not.toHaveBeenCalled()
 })
+
+it('keeps pending suggestion actions valid across independent inserts but not plan replacements', () => {
+  const epoch = useServiceFlowStore.getState().planEpoch
+  const pending = (): boolean => useServiceFlowStore.getState().planEpoch === epoch
+  for (const now of [42, 43]) {
+    expect(pending()).toBe(true)
+    const { items, activeId } = useServiceFlowStore.getState()
+    commitAgendaPlan(
+      buildScriptureAgendaItem({ now, title: 'Reference ' + now, slides: [], select: 'never' }),
+      { items, activeId, markDirty: jest.fn(), selectItem: jest.fn() }
+    )
+  }
+  expect(pending()).toBe(true)
+  expect(useServiceFlowStore.getState().items).toHaveLength(existing.length + 2)
+  useServiceFlowStore.getState().loadDraft({ items: [], slidesByItemId: {}, activeId: '' })
+  expect(pending()).toBe(false)
+})

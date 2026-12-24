@@ -1,3 +1,4 @@
+import { buildScriptureSlides } from '../../../src/renderer/src/utils/scriptureSlides'
 import { agendaScriptureSelection } from '../../../src/renderer/src/agenda/scriptureSelection'
 import type { ProjectItem, ProjectSlide } from '../../../src/shared/types'
 const item: ProjectItem = { id: 'a', type: 'scripture', title: 'Saved passage' }
@@ -35,4 +36,30 @@ it('prefers a saved selection and refuses an incomplete slide fallback', () => {
   expect(
     agendaScriptureSelection(item, [slide('John 3:16'), slide('unknown')], [], 'WEB')
   ).toBeNull()
+})
+
+it('restores the start of a continuous cross-chapter legacy slide without guessing chapter length', () => {
+  const rows = [
+    [3, 36],
+    [4, 1]
+  ].map(([chapter, verse]) => ({
+    translationId: 'WEB',
+    id: String(chapter),
+    bookNumber: 43,
+    bookName: 'John',
+    bookAbbreviation: 'Jn',
+    chapter,
+    verse,
+    text: 'text'
+  }))
+  const slides = buildScriptureSlides(rows, {
+    layout: 'continuous',
+    translationLabel: 'WEB',
+    rangeStart: 1,
+    rangeEnd: 36,
+    referenceLabel: 'John 3:36–4:1'
+  })
+  expect(agendaScriptureSelection(item, slides, [], 'WEB')?.segments).toEqual([
+    { bookName: 'John', bookNumber: 43, chapter: 3, start: 36, end: 36 }
+  ])
 })

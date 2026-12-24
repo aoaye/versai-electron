@@ -495,11 +495,11 @@ describe('ScriptureStore', () => {
         translationId: 'WEB',
         segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
       },
-      true
+      []
     )
     applyVersePointer(43, 'John', 3, 17, { shift: false, ctrl: false })
     expect(useScriptureStore.getState().loadedVerses).toEqual([rows[1]])
-    await applyScriptureSelection({ translationId: 'WEB', segments: [] }, true)
+    await applyScriptureSelection({ translationId: 'WEB', segments: [] }, [])
     expect(useScriptureStore.getState()).toMatchObject({
       activeBook: null,
       activeChapter: null,
@@ -535,13 +535,13 @@ describe('ScriptureStore', () => {
         translationId: 'WEB',
         segments: [{ bookName: 'Genesis', bookNumber: 1, chapter: 1, start: 1, end: 1 }]
       },
-      true
+      []
     )
     const selection = {
       translationId: 'WEB',
       segments: [{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }]
     }
-    await apply(selection, true)
+    await apply(selection, [])
     counts()
     verses()
     await first

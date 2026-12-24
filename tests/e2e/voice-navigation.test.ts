@@ -178,6 +178,14 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
           ).toBeInViewport()
           if (mode === 'preview-live') {
+            const preview = page.getByTestId('preview-monitor-box')
+            await page.getByRole('tab', { name: 'Songs', exact: true }).click()
+            await page.getByTitle('Click to preview, Double click to add to Agenda').first().click()
+            await expect(preview).not.toContainText('Wherefore take unto')
+            await page.getByTestId('library-tab-scriptures').click()
+            await expect(preview).toContainText('Wherefore take unto')
+            await expect(live).toHaveText(before)
+            await row.first().click()
             await viewer.getByRole('button', { name: 'ASV', exact: true }).click()
             await expect(viewer).toContainText('Alternate wording 13')
             await expect(page.getByTestId('preview-monitor-box')).toContainText(

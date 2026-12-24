@@ -914,7 +914,7 @@ function App(): React.JSX.Element {
 
   const songPreviewRequest = useRef(0)
   const openScriptureViewer = useCallback(
-    (selection: ScriptureSelection | null): void => {
+    (selection: ScriptureSelection | null, slides: ProjectSlide[]): void => {
       songPreviewRequest.current++
       const primary = useSettingsStore.getState().primaryTranslationId
       const location = selection ?? { translationId: primary ?? '', segments: [] }
@@ -922,7 +922,7 @@ function App(): React.JSX.Element {
         .getState()
         .applyScriptureSelection(
           { ...location, translationId: primary || location.translationId },
-          true
+          slides
         )
       revealViewerTab()
       setActiveLibraryTab('scriptures')
@@ -941,7 +941,7 @@ function App(): React.JSX.Element {
         useScriptureStore.getState().books,
         useSettingsStore.getState().primaryTranslationId
       )
-      openScriptureViewer(selection)
+      openScriptureViewer(selection, getSlidesForItem(item.id))
       if (!selection)
         toast('Showing saved slides. This item has no usable scripture reference.', 'warning')
     },
@@ -1258,11 +1258,11 @@ function App(): React.JSX.Element {
   const decidingClose = useRef(false)
   const suggestionGuard = useCallback(() => {
     const plan = planOpenGeneration.current
-    const draft = useServiceFlowStore.getState().items
+    const draft = useServiceFlowStore.getState().planEpoch
     return (): boolean =>
       !decidingClose.current &&
       plan === planOpenGeneration.current &&
-      draft === useServiceFlowStore.getState().items
+      draft === useServiceFlowStore.getState().planEpoch
   }, [])
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
@@ -1279,7 +1279,7 @@ function App(): React.JSX.Element {
       void useLiveSuggestionStore.getState().acceptCard(
         card,
         (title, slides, selection) => {
-          openScriptureViewer(selection)
+          openScriptureViewer(selection, slides)
           handlePreviewScripture(title, slides)
           setActiveServiceId('')
           const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
@@ -1302,7 +1302,6 @@ function App(): React.JSX.Element {
             current.activeSlideId === before.activeSlideId &&
             current.transientPreviewSlides === before.transientPreviewSlides &&
             flow.activeId === agenda.activeId &&
-            flow.items === agenda.items &&
             mode === useOutputStore.getState().outputMode
           )
         }
@@ -1630,7 +1629,7 @@ function App(): React.JSX.Element {
   }
 
   const handleConfirmClearAll = (): void => {
-    setItems([])
+    commitDraft({ items: [], slidesByItemId: {}, activeId: '' }, true)
     setActiveServiceId('')
     clearTransientPreviewSlides()
     setActiveSlideId('')
@@ -1929,11 +1928,14 @@ function App(): React.JSX.Element {
           toast('Agenda changed while preparing the template. Try again.', 'warning')
           return
         }
-        commitDraft({
-          items: newItems,
-          slidesByItemId: newSlidesByItemId,
-          activeId: newItems[0]?.id ?? ''
-        })
+        commitDraft(
+          {
+            items: newItems,
+            slidesByItemId: newSlidesByItemId,
+            activeId: newItems[0]?.id ?? ''
+          },
+          true
+        )
 
         if (newItems.length > 0) {
           const firstItemId = newItems[0].id
@@ -3204,7 +3206,10 @@ function App(): React.JSX.Element {
             setActiveProject({ ...activeProject, checkpointId: id })
             if (revision) {
               const activeId = revision.items[0]?.id ?? ''
-              commitDraft({ items: revision.items, slidesByItemId: revision.slidesData, activeId })
+              commitDraft(
+                { items: revision.items, slidesByItemId: revision.slidesData, activeId },
+                true
+              )
               clearTransientPreviewSlides()
               setActiveSlideId(revision.slidesData[activeId]?.[0]?.id ?? '')
               setHasUnsavedChanges(true)
