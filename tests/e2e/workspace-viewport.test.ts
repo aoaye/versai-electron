@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '../../src/shared/windowBounds'
 import {
+  closeRehearsal,
+  expectCleanQuit,
   dismissLaunchOverlay,
   launchVersai,
   setMainWindowSize,
@@ -93,9 +95,15 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         await expect(page.getByText('Blackout Deactivated', { exact: true }).first()).toBeVisible()
         await folder.press('Space')
         await expect(page.getByText('Went live with current preview slide!')).toHaveCount(0)
-        await expect(page.getByPlaceholder('Folder Name')).toBeVisible()
+        const dialog = page.getByRole('dialog', { name: 'Create New Folder' })
+        const input = dialog.getByPlaceholder('Folder Name')
+        await expect(input).toBeVisible()
+        await expect(input).toBeFocused()
         await page.keyboard.press('Escape')
-        await expect(page.getByPlaceholder('Folder Name')).toBeHidden()
+        await expect(dialog).toBeHidden()
+        await expect(page.getByText(/Cleared live output display|Resumed live output/)).toHaveCount(
+          0
+        )
         await categories.getByRole('button', { name: 'Themes' }).click()
         await expect(actions.getByRole('button')).toHaveCount(0)
         await categories.getByRole('button', { name: 'Audio' }).click()
@@ -109,7 +117,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
           expect(bounds.height).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_HEIGHT)
         }
       } finally {
-        await app.close()
+        await closeRehearsal(app)
       }
     })
   }
@@ -171,7 +179,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
         }
       }
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -199,7 +207,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await file.click()
       await expect(page.getByText('New Plan', { exact: true })).toBeVisible()
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -223,7 +231,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 
@@ -231,35 +239,51 @@ test.describe('workspace viewport matrix (Dockview)', () => {
     test.setTimeout(90_000)
     const userDataDir = createE2eUserDataDir()
 
-    {
+    await test.step('Persist the hidden preview and quit the operator normally', async () => {
       const app = await launchVersai({ userDataDir })
       try {
         const page = await waitForMainWindow(app)
         await setMainWindowSize(page, app, { width: 1920, height: 1080 })
         await dismissLaunchOverlay(page)
         await assertDockviewShellVisible(page)
-
         await page.getByTestId('workspace-menu').click()
         await page.getByRole('menuitem', { name: /^Hide Output Preview/ }).click()
         await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
-        await page.waitForTimeout(800)
+        await expect
+          .poll(() =>
+            page.evaluate(async () => {
+              const layout = (await window.api.settings.get()).data?.workspaceLayout
+              const panels =
+                layout?.dockview && 'panels' in layout.dockview ? layout.dockview.panels : null
+              return (
+                layout?.presetOrigin === 'custom' &&
+                !!panels &&
+                typeof panels === 'object' &&
+                'editor-viewer' in panels &&
+                !('output-preview' in panels)
+              )
+            })
+          )
+          .toBe(true)
       } finally {
-        await app.close()
+        await expectCleanQuit(app)
       }
-    }
+    })
 
-    const app = await launchVersai({ userDataDir })
-    try {
-      const page = await waitForMainWindow(app)
-      await setMainWindowSize(page, app, { width: 1920, height: 1080 })
-      await dismissLaunchOverlay(page)
-      await expect(page.getByTestId('dockview-workspace')).toBeVisible()
-      await expect(page.getByTestId('workspace-panel-service-flow')).toBeVisible()
-      await expect(page.getByTestId('workspace-panel-editor-viewer')).toBeVisible()
-      await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
-    } finally {
-      await app.close()
-    }
+    await test.step('Reopen the same profile and check the restored panels', async () => {
+      const app = await launchVersai({ userDataDir })
+      try {
+        const page = await waitForMainWindow(app)
+        await setMainWindowSize(page, app, { width: 1920, height: 1080 })
+        await dismissLaunchOverlay(page)
+        await expect(page.getByTestId('dockview-workspace')).toBeVisible()
+        await expect(page.getByTestId('workspace-panel-service-flow')).toBeVisible()
+        await expect(page.getByTestId('workspace-panel-editor-viewer')).toBeVisible()
+        await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
+      } finally {
+        await closeRehearsal(app)
+      }
+    })
   })
 
   test('scripture lookup and viewer stay inside Dockview panel bounds', async () => {
@@ -314,7 +338,7 @@ test.describe('workspace viewport matrix (Dockview)', () => {
       await page.getByTestId('library-tab-scriptures').click()
       await assertScripturePanesFit()
     } finally {
-      await app.close()
+      await closeRehearsal(app)
     }
   })
 })
@@ -354,6 +378,6 @@ test('Editor Focus hides Output Preview temporarily and showing it restores the 
     await output.click()
     await check(false, true)
   } finally {
-    await app.close()
+    await closeRehearsal(app)
   }
 })

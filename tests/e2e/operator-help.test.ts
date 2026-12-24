@@ -202,14 +202,15 @@ test('starts and stops the shared input from Transcript without opening Settings
     await page.getByRole('button', { name: 'Show Live', exact: true }).click()
     const panel = page.getByTestId('live-transcript-panel')
     const start = page.getByRole('button', { name: 'Start transcription' })
+    await setMainWindowSize(page, app, { width: 1024, height: 768 })
     await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
     await expect(page.getByTestId('scripture-suggestions-panel')).toBeVisible()
     await start.click()
     await expect(page.getByTestId('titlebar-mic-active-indicator')).toBeVisible({ timeout: 20000 })
     const live = page.getByTestId('live-monitor-box')
     const original = await live.innerText()
-    await setMainWindowSize(page, app, { width: 1024, height: 768 })
     const detached = page.getByTestId('scripture-suggestions-panel')
+    await expect(detached).toBeInViewport({ ratio: 1 })
     const bounds = await detached.boundingBox()
     if (!bounds) throw new Error('Missing suggestions panel')
     const sash = await page.locator('.dv-sash').evaluateAll(
@@ -221,6 +222,7 @@ test('starts and stops the shared input from Transcript without opening Settings
               r.width > r.height && r.x <= box.x + box.width / 2 && r.right >= box.x + box.width / 2
           )
           .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
+          .filter(({ x, y }) => document.elementFromPoint(x, y)?.closest('.dv-sash'))
           .sort((a, b) => Math.abs(a.y - box.y + 30) - Math.abs(b.y - box.y + 30))[0],
       bounds
     )
@@ -230,32 +232,35 @@ test('starts and stops the shared input from Transcript without opening Settings
     await page.mouse.move(sash.x, sash.y + 200, { steps: 10 })
     await page.mouse.up()
     await expect.poll(() => detached.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(186)
+    // A legacy speaker event must resolve to one canonical card on the operator screen.
+    const host = await app.browserWindow(page)
+    const suggestionCard = (verse: number): Locator =>
+      page.getByTestId(`suggestion-card-JHN.3.${verse}`)
     const suggest = async (verse: number): Promise<void> => {
-      await app.evaluate(({ BrowserWindow }, n) => {
-        BrowserWindow.getAllWindows()
-          .find((w) => w.isVisible())!
-          .webContents.send('speakerMemory:suggestion', {
-            canonicalVerseId: `JHN:3:${n}`,
-            spanEndVerseId: `JHN:3:${n}`,
-            referenceLabel: `John 3:${n}`,
-            speakerLabel: 'Rehearsal speaker',
-            priorServiceCount: 3,
-            similarity: 0.92
-          })
+      await host.evaluate((win, n) => {
+        win.webContents.send('speakerMemory:suggestion', {
+          canonicalVerseId: `JHN:3:${n}`,
+          spanEndVerseId: `JHN:3:${n}`,
+          referenceLabel: `John 3:${n}`,
+          speakerLabel: 'Rehearsal speaker',
+          priorServiceCount: 3,
+          similarity: 0.92
+        })
       }, verse)
     }
     // Exercise real history actions without taking a passage live.
     for (let n = 7; n < 16; n++) {
       await suggest(n)
-      const row = page.getByTestId(`suggestion-card-JHN:3:${n}`)
+      const row = suggestionCard(n)
       await row
         .getByRole('button', { name: `Pin John 3:${n}`, exact: true })
         .click({ timeout: 5000 })
       await row.getByRole('button', { name: `Unpin John 3:${n}`, exact: true }).click()
-      await row.getByTestId(`suggestion-dismiss-JHN:3:${n}`).click()
+      await row.getByTestId(`suggestion-dismiss-JHN.3.${n}`).click()
+      await expect(row).toHaveCount(0)
     }
     await suggest(16)
-    const active = page.getByTestId('suggestion-card-JHN:3:16')
+    const active = suggestionCard(16)
     await active.getByRole('button', { name: 'Pin John 3:16' }).click({ timeout: 8000 })
     await page.getByRole('button', { name: 'Recent (10)' }).click()
     const recent = page.getByTestId('recent-passages')
@@ -283,7 +288,7 @@ test('starts and stops the shared input from Transcript without opening Settings
     ).toBeInViewport()
     await page.screenshot({ path: test.info().outputPath('inline.png') })
     await suggest(17)
-    const first = page.getByTestId('suggestion-card-JHN:3:17')
+    const first = suggestionCard(17)
     await expect(first).toBeVisible()
     const strip = panel.locator('[data-kbd-scope="suggestion-strip"]')
     await strip.focus()
