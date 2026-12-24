@@ -380,12 +380,24 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         sampleRate: bundle?.recordingSampleRate,
         clockMappingSegments: bundle?.clockMappingSegments
       })
-    return speakers.turns.flatMap(({ turn, label, color }) => {
+    const individuals = new Map(speakers.clusters.filter(isIndividualVoice).map((c) => [c.id, c]))
+    return speakers.turns.flatMap(({ turn, label, color, named }) => {
+      const voice = turn.speakerClusterId ? individuals.get(turn.speakerClusterId) : undefined
+      // An operator split creates a new cluster but retains the original turn source.
+      const automaticVoiceId =
+        voice &&
+        !named &&
+        turn.notes == null &&
+        !turn.overlap &&
+        turn.source === 'auto' &&
+        new Date(voice.createdAt).getTime() === new Date(turn.createdAt).getTime()
+          ? voice.id
+          : undefined
       if (!turn.overlap && !turn.speakerClusterId) return []
       const startSeconds = toSeconds(turn.startServiceUs)
       const endSeconds = toSeconds(turn.endServiceUs)
       return startSeconds != null && endSeconds != null && endSeconds > startSeconds
-        ? [{ startSeconds, endSeconds, label, color }]
+        ? [{ startSeconds, endSeconds, label, color, automaticVoiceId }]
         : []
     })
   }, [speakers, detailData?.speakerBundle])

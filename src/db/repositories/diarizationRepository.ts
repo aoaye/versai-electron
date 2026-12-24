@@ -1191,7 +1191,12 @@ export async function mergeClusters(
     }
     const updateRes = tx
       .update(speakerTurns)
-      .set({ speakerClusterId: target.id })
+      // Preserve the model turn source for regeneration. A reassignment
+      // is a reviewed attribution and must stay visible at overview scale.
+      .set({
+        speakerClusterId: target.id,
+        notes: sql`coalesce(${speakerTurns.notes}, 'Speaker reassigned during review')`
+      })
       .where(and(eq(speakerTurns.speakerClusterId, source.id), eq(speakerTurns.stale, false)))
       .run()
     reassignedTurns = updateRes.changes
@@ -1300,7 +1305,10 @@ export async function splitClusterFromTurn(
     for (const turn of candidateTurns) {
       if (turn.speakerClusterId) affectedClusterIds.add(turn.speakerClusterId)
       tx.update(speakerTurns)
-        .set({ speakerClusterId: newClusterId })
+        .set({
+          speakerClusterId: newClusterId,
+          notes: turn.notes ?? 'Speaker reassigned during review'
+        })
         .where(eq(speakerTurns.id, turn.id))
         .run()
       reassignedTurns += 1

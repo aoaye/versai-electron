@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -10,12 +10,8 @@ import {
 import { Button } from '../ui'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 
-export interface TimelineSpeakerSegment {
-  startSeconds: number
-  endSeconds: number
-  label: string
-  color: string
-}
+import { useElementWidth } from '../../hooks/useElementWidth'
+import { speakerLookup, speakerColourRuns, type TimelineSpeakerSegment } from './speakerTimeline'
 
 export interface ServiceAudioPlayerProps {
   hidden?: boolean
@@ -46,6 +42,29 @@ export function ServiceAudioPlayer({
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const track = useRef<HTMLDivElement>(null)
+  const width = useElementWidth(track, playbackUri)
+  const speakerAt = useMemo(() => speakerLookup(speakerSegments ?? []), [speakerSegments])
+  const bars = useMemo(
+    () => speakerColourRuns(speakerSegments ?? [], duration, width),
+    [speakerSegments, duration, width]
+  )
+  const colourLayers = useMemo(
+    () =>
+      bars.map((seg, idx) => (
+        <div
+          key={idx}
+          title={seg.label}
+          className="absolute top-0 h-full opacity-55"
+          style={{
+            left: `${(seg.startSeconds / duration) * 100}%`,
+            width: `${((seg.endSeconds - seg.startSeconds) / duration) * 100}%`,
+            backgroundColor: seg.color
+          }}
+        />
+      )),
+    [bars, duration]
+  )
   const [speedIndex, setSpeedIndex] = useState(0)
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
@@ -152,7 +171,8 @@ export function ServiceAudioPlayer({
     setMuted(next === 0)
   }
 
-  const showSpeakerBar = Boolean(duration > 0 && speakerSegments && speakerSegments.length > 0)
+  const showSpeakerBar = bars.length > 0
+  const currentLabel = speakerAt(currentTime)
 
   return (
     <div
@@ -195,21 +215,13 @@ export function ServiceAudioPlayer({
       />
 
       {/* Custom scrubbable timeline */}
-      <div className="relative flex h-4 items-center">
+      <div
+        ref={track}
+        className="relative flex h-4 items-center rounded focus-within:ring-2 focus-within:ring-action-primary"
+      >
         <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-background-secondary">
           {showSpeakerBar ? (
-            speakerSegments!.map((seg, idx) => (
-              <div
-                key={idx}
-                title={seg.label}
-                className="absolute top-0 h-full opacity-55"
-                style={{
-                  left: `${(seg.startSeconds / duration) * 100}%`,
-                  width: `${((seg.endSeconds - seg.startSeconds) / duration) * 100}%`,
-                  backgroundColor: seg.color
-                }}
-              />
-            ))
+            colourLayers
           ) : (
             <div
               className="absolute left-0 top-0 h-full bg-action-primary transition-[width] duration-75"
@@ -231,13 +243,14 @@ export function ServiceAudioPlayer({
           step={0.1}
           value={Math.min(currentTime, duration > 0 ? duration : 1)}
           aria-label="Audio timeline"
+          aria-valuetext={[formatElapsedMs(currentTime * 1000), currentLabel]
+            .filter(Boolean)
+            .join(' · ')}
           onPointerMove={(event) => {
             const slider = event.currentTarget
             const rect = slider.getBoundingClientRect()
             const seconds = (duration * (event.clientX - rect.left)) / rect.width
-            const label =
-              speakerSegments?.find((s) => s.startSeconds <= seconds && seconds < s.endSeconds)
-                ?.label ?? ''
+            const label = speakerAt(seconds)
             if (slider.title !== label) slider.title = label
           }}
           onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}

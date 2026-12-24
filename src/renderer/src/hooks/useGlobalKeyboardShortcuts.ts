@@ -347,6 +347,25 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 
     return false
   }
+  // Native range controls own their navigation keys. Keep emergency
+  // shortcuts above this guard, and never take Preview while scrubbing.
+  if (
+    e.composedPath().some((node) => node instanceof HTMLInputElement && node.type === 'range') &&
+    [
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+      ' ',
+      'Enter'
+    ].includes(e.key)
+  )
+    return
+
   if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
     e.preventDefault()
     nextPreviewSlide()

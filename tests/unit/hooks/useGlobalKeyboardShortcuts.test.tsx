@@ -42,6 +42,35 @@ function deps(overrides: Partial<GlobalKeyboardShortcutDeps> = {}): GlobalKeyboa
 }
 
 describe('handleGlobalKeyDown', () => {
+  it('leaves native slider keys local while keeping blackout available', () => {
+    const slider = document.createElement('input')
+    slider.type = 'range'
+    const d = deps()
+    for (const k of [
+      'ArrowRight',
+      'ArrowLeft',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+      ' ',
+      'Enter'
+    ]) {
+      const event = key({ key: k })
+      jest.spyOn(event, 'composedPath').mockReturnValue([slider])
+      handleGlobalKeyDown(event, d)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    expect(d.prevSlide).not.toHaveBeenCalled()
+    expect(d.presentPreview).not.toHaveBeenCalled()
+    const emergency = key({ key: 'b', ctrlKey: true })
+    jest.spyOn(emergency, 'composedPath').mockReturnValue([slider])
+    handleGlobalKeyDown(emergency, d)
+    expect(d.setBlackout).toHaveBeenCalled()
+  })
   it('clears public output on the first Escape even with a stale library search', () => {
     const panel = document.createElement('aside')
     panel.setAttribute('data-public-controls', '')

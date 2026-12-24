@@ -258,6 +258,74 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByText(/FACTUAL/i)).not.toBeInTheDocument()
   })
 
+  it.each([null, 'Speaker reassigned during review'])(
+    'protects reviewed interruptions on the mounted recording timeline (%s)',
+    async (notes) => {
+      const createdAt = new Date(5000)
+      const { bundle } = renderRecording()
+      Object.assign(bundle, {
+        clusters: ['1', '2'].map((id) => ({ id, label: 'speaker_' + id, createdAt })),
+        turns: [0, 1, 2].map((i) => ({
+          id: String(i),
+          startServiceUs: [0, 10000000, 10500000][i],
+          endServiceUs: [10000000, 10500000, 20000000][i],
+          source: 'auto',
+          speakerClusterId: i === 1 ? '2' : '1',
+          notes: i === 1 ? notes : null,
+          createdAt,
+          transcriptSegmentIds: []
+        }))
+      })
+      const audio = (await screen.findByTestId('service-audio-player')).querySelector('audio')!
+      Object.defineProperty(audio, 'duration', { value: 3600 })
+      fireEvent.loadedMetadata(audio)
+      expect(screen.getAllByTitle('Speaker 1')).toHaveLength(notes ? 2 : 1)
+      expect(screen.queryAllByTitle('Speaker 2')).toHaveLength(notes ? 1 : 0)
+    }
+  )
+
+  it('uses the raw voice for seeking while grouping colours and reveals detail on resize', () => {
+    const timeline = [
+      { startSeconds: 0, endSeconds: 10, automaticVoiceId: '1', label: 'Speaker 1', color: 'blue' },
+      {
+        startSeconds: 10,
+        endSeconds: 10.5,
+        automaticVoiceId: '2',
+        label: 'Speaker 2',
+        color: 'orange'
+      },
+      {
+        startSeconds: 10.5,
+        endSeconds: 20,
+        automaticVoiceId: '1',
+        label: 'Speaker 1',
+        color: 'blue'
+      }
+    ]
+    const view = (): React.JSX.Element => (
+      <ServiceAudioPlayer
+        playbackUri="test.mp3"
+        seekSeconds={null}
+        seekRequestId={0}
+        speakerSegments={timeline}
+      />
+    )
+    jest.mocked(useElementWidth).mockReturnValue(450)
+    const { container, rerender } = render(view())
+    const audio = container.querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { value: 300 })
+    fireEvent.loadedMetadata(audio)
+    expect(screen.queryByTitle('Speaker 2')).toBeNull()
+    const slider = screen.getByRole('slider', { name: 'Audio timeline' })
+    fireEvent.change(slider, { target: { value: '10.2' } })
+    expect(audio.currentTime).toBe(10.2)
+    expect(slider).toHaveAttribute('aria-valuetext', '0:10 · Speaker 2')
+    jest.mocked(useElementWidth).mockReturnValue(1300)
+    rerender(view())
+    expect(screen.getByTitle('Speaker 2')).toBeInTheDocument()
+    expect(audio.currentTime).toBe(10.2)
+  })
+
   it('pauses hidden review audio without resetting its position', () => {
     const player = (hidden: boolean): React.JSX.Element => (
       <ServiceAudioPlayer

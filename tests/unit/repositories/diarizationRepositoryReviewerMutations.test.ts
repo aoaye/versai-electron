@@ -16,6 +16,8 @@ import {
   correctBoundary,
   listTurnsForRun,
   mergeTurns,
+  mergeClusters,
+  splitClusterFromTurn,
   relabelCluster,
   splitTurn,
   startDiarizationRun
@@ -86,6 +88,26 @@ describe('diarizationRepository reviewer mutations (VRS-278)', () => {
   })
   afterEach(() => {
     closeActiveTestDatabase()
+  })
+
+  it('retains reviewed attribution for cluster merges and splits without changing automatic regeneration', async () => {
+    const ctx = await openRunWithDiarization()
+    const [first, second] = await listTurnsForRun(ctx.diarizationRunId)
+    const { newCluster } = await splitClusterFromTurn({ turnId: second!.id })
+    const after = await listTurnsForRun(ctx.diarizationRunId)
+    expect(after[0]?.notes).toBeNull()
+    expect(after[1]?.notes).toBe('Speaker reassigned during review')
+    await mergeClusters({
+      sourceClusterId: first!.speakerClusterId!,
+      targetClusterId: newCluster.id
+    })
+    expect(
+      (await listTurnsForRun(ctx.diarizationRunId)).map((t) => [
+        t.speakerClusterId,
+        t.notes,
+        t.source
+      ])
+    ).toEqual(Array(2).fill([newCluster.id, 'Speaker reassigned during review', 'auto']))
   })
 
   it('splitTurn produces two reviewer turns and stales the original; transcript untouched', async () => {
