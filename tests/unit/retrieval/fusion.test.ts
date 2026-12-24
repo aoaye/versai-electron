@@ -16,6 +16,7 @@ import {
 } from '../../../src/shared/retrieval/retrievalProfile'
 import type { VectorIndexHit } from '../../../src/main/retrieval/vectorIndex'
 import {
+  competitionRanks,
   calibratedSemanticHits,
   createRetrievalEngine,
   mapSemanticHitsToVerses
@@ -621,4 +622,28 @@ describe('sourceHitsFromCanonicalIds', () => {
     expect(mergedSpan[0]?.lexicalOverlap).toBeCloseTo(0.75)
     expect(mergedSpan[0]?.lexicalOverlapCount).toBe(6)
   })
+})
+
+it('orders exact ties consistently in fusion, debug records and expanded spans', () => {
+  const hits = [
+    ...sourceHitsFromCanonicalIds('semantic', ['ROM.1.1']),
+    ...sourceHitsFromCanonicalIds('lexical', ['GEN.1.1']),
+    ...sourceHitsFromCanonicalIds('reference', ['REV.1.1'])
+  ]
+  for (const input of [hits, [...hits].reverse()]) {
+    const candidates = fuseSourceHits(input, 60)
+    for (const ordered of [
+      candidates,
+      buildFusionDebug(input, 60).fused,
+      expandAdjacentCandidates([...candidates].reverse(), () => null, 2, 8)
+    ]) {
+      expect(ordered.map((c) => c.canonicalVerseId)).toEqual(['REV.1.1', 'GEN.1.1', 'ROM.1.1'])
+    }
+  }
+})
+
+it('shares rank for equal evidence without rounding away close scores', () => {
+  expect(competitionRanks([])).toEqual([])
+  expect(competitionRanks([-4, -4, -4, -3.999, -2, -2])).toEqual([1, 1, 1, 4, 5, 5])
+  expect(competitionRanks([8090, 8090, 8089, 8089])).toEqual([1, 1, 3, 3])
 })

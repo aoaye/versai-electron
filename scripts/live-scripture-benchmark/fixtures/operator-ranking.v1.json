@@ -1,0 +1,15 @@
+[
+  {"kind":"target","query":"Ask and it shall be given you seek and ye shall find","expected":["MAT.7.7","LUK.11.9"]},
+  {"kind":"negative","query":"Can the desk find the missing adapter before rehearsal","expected":[]},
+  {"kind":"related","query":"Love your enemies and pray for those who mistreat you","expected":["MAT.5.44","LUK.6.27","LUK.6.28"]},
+  {"kind":"negative","query":"The posters for our community love feast are ready","expected":[]},
+  {"kind":"control","query":"The voice of one crying in the wilderness","expected":["MAT.3.3","MRK.1.3","LUK.3.4","JHN.1.23","ISA.40.3"]},
+  {"kind":"negative","query":"Please check the voice channel in the headphones","expected":[]},
+  {"kind":"related","query":"Whoever tries to save their life will lose it","expected":["MAT.16.25","MRK.8.35","LUK.9.24","LUK.17.33","MAT.10.39"]},
+  {"kind":"negative","query":"Save a copy of the running order on the computer","expected":[]},
+  {"kind":"control","query":"Heaven and earth shall pass away but my words shall not pass away","expected":["MAT.24.35","MRK.13.31","LUK.21.33"]},
+  {"kind":"negative","query":"The next group may pass through the side entrance","expected":[]},
+  {"kind":"related","query":"How should we treat others the way we want them to treat us","expected":["MAT.7.12","LUK.6.31"]},
+  {"kind":"negative","query":"The film crew will be working in the balcony today","expected":[]},
+  {"kind":"reference","query":"Psalm twenty three verse one","expected":["PSA.23.1"]}
+]

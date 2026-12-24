@@ -52,3 +52,8 @@ export function hasCompleteChapterRange(
     )
   )
 }
+
+/** Locale-independent last resort for equal evidence, matching SQLite BINARY on ASCII IDs. */
+export function compareCanonicalIds(a: string, b: string): number {
+  return a === b ? 0 : a < b ? -1 : 1
+}

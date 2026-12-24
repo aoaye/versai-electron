@@ -49,7 +49,7 @@ export class FtsLexicalSearchEngine implements LexicalSearchEngine {
            AND translation_id = ?
            AND canonical_verse_id IS NOT NULL
            AND canonical_verse_id != ''
-         ORDER BY rank
+         ORDER BY rank, canonical_verse_id, source, chunk_id
          LIMIT ?`
       )
 

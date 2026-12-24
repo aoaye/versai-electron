@@ -117,6 +117,15 @@ async function raceSemanticSearch(
   }
 }
 
+/** Already sorted best first. Equal evidence shares rank (1, 1, 3) in either direction. */
+export function competitionRanks(scores: readonly number[]): number[] {
+  let rank = 0
+  return scores.map((score, index) => {
+    if (index === 0 || score !== scores[index - 1]) rank = index + 1
+    return rank
+  })
+}
+
 function lexicalToSourceHits(
   query: string,
   translationIds: readonly string[],
@@ -132,11 +141,12 @@ function lexicalToSourceHits(
   const out: SourceHit[] = []
   for (const [translationId, list] of byTranslation) {
     list.sort((a, b) => a.rank - b.rank)
+    const ranks = competitionRanks(list.map((hit) => hit.rank))
     list.forEach((hit, index) => {
       out.push({
         source: 'lexical',
         canonicalVerseId: hit.canonicalVerseId,
-        rank: index + 1,
+        rank: ranks[index]!,
         chunkId: hit.chunkId,
         translationId
       })
@@ -252,11 +262,12 @@ async function semanticToSourceHits(
   )
   const rawScaleSq = INT8_QUANT_SCALE * INT8_QUANT_SCALE
   const mapped = mapSemanticHitsToVerses(hits.map((hit) => hit.canonicalTextId))
+  const ranks = competitionRanks(hits.map((hit) => hit.score))
   const byText = new Map(
     hits.map((hit, index) => [
       hit.canonicalTextId,
       {
-        rank: index + 1,
+        rank: ranks[index]!,
         cosine: Math.min(1, Math.max(0, hit.score / rawScaleSq))
       }
     ])

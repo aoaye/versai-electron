@@ -1,4 +1,4 @@
-import { parseCanonicalVerseId } from './canonicalRef'
+import { compareCanonicalIds, parseCanonicalVerseId } from './canonicalRef'
 
 export type RetrievalSource = 'reference' | 'lexical' | 'semantic'
 
@@ -249,7 +249,7 @@ export function fuseSourceHits(
       (a, b) =>
         b.score - a.score ||
         Number(hasReference(b)) - Number(hasReference(a)) ||
-        a.canonicalVerseId.localeCompare(b.canonicalVerseId)
+        compareCanonicalIds(a.canonicalVerseId, b.canonicalVerseId)
     )
 }
 
@@ -335,7 +335,7 @@ export function buildFusionDebug(
       (a, b) =>
         b.fusedScore - a.fusedScore ||
         Number(b.sources.includes('reference')) - Number(a.sources.includes('reference')) ||
-        a.canonicalVerseId.localeCompare(b.canonicalVerseId)
+        compareCanonicalIds(a.canonicalVerseId, b.canonicalVerseId)
     )
 
   return {
@@ -442,7 +442,7 @@ export function expandAdjacentCandidates(
     (a, b) =>
       b.score - a.score ||
       Number(hasReference(b)) - Number(hasReference(a)) ||
-      a.canonicalVerseId.localeCompare(b.canonicalVerseId)
+      compareCanonicalIds(a.canonicalVerseId, b.canonicalVerseId)
   )
 }
 

@@ -1,0 +1,19 @@
+[
+  {"kind":"target","query":"peace in anxious times","expected":["PHP.4.6","PHP.4.7","JHN.14.27","ISA.26.3","1PE.5.7","PSA.94.19"]},
+  {"kind":"negative","query":"Please turn the lectern microphone down a little","expected":[]},
+  {"kind":"related","query":"When worry takes over pray about everything with gratitude","expected":["PHP.4.6","PHP.4.7"]},
+  {"kind":"negative","query":"Our parking team needs two more volunteers this afternoon","expected":[]},
+  {"kind":"related","query":"A peace beyond our understanding will guard our hearts and minds","expected":["PHP.4.7"]},
+  {"kind":"negative","query":"The sound desk needs a longer cable for the keyboard","expected":[]},
+  {"kind":"related","query":"What should I do when I feel anxious about tomorrow","expected":["MAT.6.34","MAT.6.25","PHP.4.6","1PE.5.7"]},
+  {"kind":"negative","query":"I was anxious that the train would arrive late","expected":[]},
+  {"kind":"related","query":"How do we find lasting peace when our thoughts are troubled","expected":["ISA.26.3","JHN.14.27","PHP.4.7","PSA.94.19"]},
+  {"kind":"negative","query":"The conference on international peace starts on Tuesday","expected":[]},
+  {"kind":"control","query":"If you lack wisdom you can ask God for it","expected":["JAS.1.5"]},
+  {"kind":"negative","query":"James is checking the lights at the back of the building","expected":[]},
+  {"kind":"control","query":"Nothing can separate us from the love of God","expected":["ROM.8.38","ROM.8.39","ROM.8.35"]},
+  {"kind":"negative","query":"We will take a short break while the children go upstairs","expected":[]},
+  {"kind":"control","query":"Come unto me all ye that labour and are heavy laden","expected":["MAT.11.28"]},
+  {"kind":"negative","query":"The camera operator will move to the other side","expected":[]},
+  {"kind":"reference","query":"Philippians chapter four verse six","expected":["PHP.4.6"]}
+]

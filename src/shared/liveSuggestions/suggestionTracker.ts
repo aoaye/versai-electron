@@ -1,3 +1,4 @@
+import { compareCanonicalIds } from '../retrieval/canonicalRef'
 import type { RetrievalCandidate } from '../retrieval/fusion'
 import {
   computePromotionScore,
@@ -172,25 +173,41 @@ export class SuggestionTracker {
       }
     }
 
-    const ranked = [...this.byRef.values()]
-      .filter((s) => s.visible)
-      .sort((a, b) => {
-        const aSeen = seen.has(a.canonicalVerseId)
-        const bSeen = seen.has(b.canonicalVerseId)
-        if (aSeen !== bSeen) return aSeen ? -1 : 1
-        const scoreDiff = b.smoothedScore - a.smoothedScore
-        if (Math.abs(scoreDiff) < this.config.incumbencyBand) {
-          const promotedDiff =
-            (a.promotedAtMs ?? Number.POSITIVE_INFINITY) -
-            (b.promotedAtMs ?? Number.POSITIVE_INFINITY)
-          if (promotedDiff !== 0) return promotedDiff
-          if (scoreDiff !== 0) return scoreDiff
-          const evidenceDiff = lexicalEvidenceScore(b) - lexicalEvidenceScore(a)
-          if (evidenceDiff !== 0) return evidenceDiff
-          return b.rawRrfScore - a.rawRrfScore
-        }
-        return scoreDiff
-      })
+    // Pairwise "close enough" comparisons cycle for A≈B≈C when A is far from C.
+    // Anchor each band to its highest score before applying dwell preference.
+    const ranked = [...this.byRef.values()].filter((s) => s.visible)
+    const evidenceOrder = (a: RefState, b: RefState): number =>
+      b.smoothedScore - a.smoothedScore ||
+      lexicalEvidenceScore(b) - lexicalEvidenceScore(a) ||
+      b.rawRrfScore - a.rawRrfScore ||
+      compareCanonicalIds(a.canonicalVerseId, b.canonicalVerseId)
+    ranked.sort(
+      (a, b) =>
+        Number(seen.has(b.canonicalVerseId)) - Number(seen.has(a.canonicalVerseId)) ||
+        evidenceOrder(a, b)
+    )
+    for (let start = 0; start < ranked.length; ) {
+      const leader = ranked[start]!
+      let end = start + 1
+      while (
+        end < ranked.length &&
+        seen.has(leader.canonicalVerseId) === seen.has(ranked[end]!.canonicalVerseId) &&
+        leader.smoothedScore - ranked[end]!.smoothedScore < this.config.incumbencyBand
+      )
+        end++
+      if (end > start + 1) {
+        const band = ranked
+          .slice(start, end)
+          .sort(
+            (a, b) =>
+              (a.promotedAtMs ?? Infinity) - (b.promotedAtMs ?? Infinity) || evidenceOrder(a, b)
+          )
+        band.forEach((state, index) => {
+          ranked[start + index] = state
+        })
+      }
+      start = end
+    }
 
     ranked.forEach((state, index) => {
       state.rank = index + 1
