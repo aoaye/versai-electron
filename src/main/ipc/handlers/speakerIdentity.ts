@@ -10,6 +10,7 @@
  * `wrapHandler` argument validation.
  */
 
+import { mappingsForRecording } from '../../../shared/serviceClockMapping'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
@@ -215,7 +216,9 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
     playbackUri,
     recordingOriginUs: recording?.serviceTimeOriginUs ?? null,
     recordingSampleRate: recording?.sampleRate ?? null,
-    clockMappingSegments
+    clockMappingSegments: recording
+      ? mappingsForRecording(clockMappingSegments, recording)
+      : clockMappingSegments
   }
 }
 

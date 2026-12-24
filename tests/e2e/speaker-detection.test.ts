@@ -166,6 +166,30 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               turns.data?.filter((turn) => !turn.overlap).map((turn) => turn.speakerClusterId)
             )
           ).toEqual(new Set(clusters.data?.map((c) => c.id)))
+          // Reproduce under-clustering only inside the disposable panel profile.
+          // Keep the third voice, precise model timings and overlap markers intact.
+          const solos = turns
+            .data!.filter((t) => !t.overlap)
+            .sort((a, b) => a.startServiceUs! - b.startServiceUs!)
+          const first = solos[0]!.speakerClusterId!
+          const second = solos[1]?.speakerClusterId
+          if (isPanel) {
+            expect(second).toBeTruthy()
+            expect(second).not.toBe(first)
+            const { DatabaseSync } = await import('node:sqlite')
+            const db = new DatabaseSync(join(userDataDir, 'database.db'))
+            try {
+              db.prepare(
+                'UPDATE speaker_turns SET speaker_cluster_id=? WHERE speaker_cluster_id=?'
+              ).run(first, second!)
+              db.prepare('DELETE FROM speaker_clusters WHERE id=?').run(second!)
+              db.prepare(
+                'UPDATE speaker_clusters SET source_turn_count=(SELECT count(*) FROM speaker_turns WHERE speaker_cluster_id=?) WHERE id=?'
+              ).run(first, first)
+            } finally {
+              db.close()
+            }
+          }
           if (isPanel || sample === 'solo') {
             await page.getByRole('button', { name: 'Service tools', exact: true }).click()
             await page.getByRole('menuitem', { name: 'Open Service Review', exact: true }).click()
@@ -175,7 +199,7 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               .click()
             if (isPanel) {
               await expect(
-                page.getByText('3 speakers detected · Multiple speakers overlap')
+                page.getByText('2 speakers detected · Multiple speakers overlap')
               ).toBeVisible()
               const slider = page.getByRole('slider', { name: 'Audio timeline' })
               await expect.poll(() => slider.getAttribute('max')).not.toBe('1')
@@ -194,6 +218,30 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               await slider.press('ArrowRight')
               await expect(slider).toHaveAttribute('aria-valuetext', /Speaker 1/)
               await expect(slider).toHaveValue('0.1')
+              await page.getByTestId('speakers-popover-trigger').click()
+              const preview = page.getByTestId('preview-voice-split-' + first)
+              await preview.click()
+              await page.getByTestId('voice-split-example-1').click()
+              await page.getByTestId('voice-split-example-2').click()
+              await page.screenshot({ path: test.info().outputPath('split.png') })
+              await page.getByTestId('cancel-voice-split').click()
+              const list = (): Promise<typeof clusters> =>
+                page.evaluate((id) => window.api.speakerDiarization.listClusters(id), id)
+              expect((await list()).data).toHaveLength(2)
+              await preview.click()
+              await page.getByTestId('confirm-voice-split').click()
+              await expect.poll(async () => (await list()).data?.length).toBe(3)
+              const corrected = await page.evaluate(
+                (id) => window.api.speakerDiarization.listTurns(id, {}),
+                id
+              )
+              for (const original of solos) {
+                const updated = corrected.data!.find((t) => t.id === original.id)!
+                if (original.speakerClusterId === second)
+                  expect(updated.speakerClusterId).not.toBe(first)
+                else expect(updated.speakerClusterId).toBe(original.speakerClusterId)
+              }
+              await page.keyboard.press('Escape')
             } else await expect(page.getByText('1 speaker detected')).toBeVisible()
             await page.screenshot({ path: test.info().outputPath(sample + '.png') })
           }

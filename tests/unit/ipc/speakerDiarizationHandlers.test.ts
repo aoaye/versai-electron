@@ -12,6 +12,7 @@ jest.mock('electron', () => ({
     on: jest.fn()
   },
   app: {
+    once: jest.fn(),
     getPath: () => os.tmpdir()
   },
   BrowserWindow: {
@@ -168,6 +169,34 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
       ])
     )
   })
+
+  it.each(['previewVoiceSplit', 'cancelVoiceSplit', 'applyVoiceSplit'])(
+    'restricts %s to strict operator requests',
+    async (name) => {
+      const handler = registeredHandle('speakerDiarization:' + name)
+      const input =
+        name === 'applyVoiceSplit'
+          ? { previewId: crypto.randomUUID() }
+          : {
+              requestId: crypto.randomUUID(),
+              ...(name === 'previewVoiceSplit'
+                ? { serviceRunId: 'run', diarizationRunId: 'd', clusterId: 'c' }
+                : {})
+            }
+      for (const event of [unauthorizedEvent, { ...operatorEvent, senderFrame: {} }]) {
+        expect(await handler(event, input)).toMatchObject({
+          success: false,
+          error: { message: 'Unauthorized' }
+        })
+      }
+      expect(await handler(operatorEvent, { ...input, moveIds: ['id'] })).toMatchObject({
+        success: false
+      })
+      expect(await handler(operatorEvent, {})).toMatchObject({ success: false })
+      if (name === 'cancelVoiceSplit')
+        expect(await handler(operatorEvent, input)).toMatchObject({ success: true, data: false })
+    }
+  )
 
   it('restricts pack download to the main frame and pinned manifest', async () => {
     const install = registeredHandle('speakerDiarization:installPack')

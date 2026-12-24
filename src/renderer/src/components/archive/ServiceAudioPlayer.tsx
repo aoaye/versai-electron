@@ -14,6 +14,7 @@ import { useElementWidth } from '../../hooks/useElementWidth'
 import { speakerLookup, speakerColourRuns, type TimelineSpeakerSegment } from './speakerTimeline'
 
 export interface ServiceAudioPlayerProps {
+  playerRef?: React.RefObject<HTMLAudioElement | null>
   hidden?: boolean
   playbackUri: string | null
   seekSeconds: number | null
@@ -30,6 +31,7 @@ const SPEED_OPTIONS = [1, 1.25, 1.5, 2] as const
  * Replaces all 3 legacy native `<audio controls>` elements.
  */
 export function ServiceAudioPlayer({
+  playerRef,
   hidden,
   playbackUri,
   seekSeconds,
@@ -37,7 +39,8 @@ export function ServiceAudioPlayer({
   onTimeUpdate,
   speakerSegments
 }: ServiceAudioPlayerProps): React.ReactElement {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const localRef = useRef<HTMLAudioElement | null>(null)
+  const audioRef = playerRef ?? localRef
   const pendingSeekRef = useRef<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -74,7 +77,7 @@ export function ServiceAudioPlayer({
   useEffect(() => {
     const audio = audioRef.current
     if (hidden && audio && !audio.paused) audio.pause()
-  }, [hidden, playing])
+  }, [audioRef, hidden, playing])
 
   const [prevUri, setPrevUri] = useState(playbackUri)
   if (prevUri !== playbackUri) {
@@ -103,7 +106,7 @@ export function ServiceAudioPlayer({
     } catch {
       pendingSeekRef.current = clamped
     }
-  }, [seekSeconds, seekRequestId, playbackUri, onTimeUpdate])
+  }, [audioRef, seekSeconds, seekRequestId, playbackUri, onTimeUpdate])
 
   if (!playbackUri) {
     return (

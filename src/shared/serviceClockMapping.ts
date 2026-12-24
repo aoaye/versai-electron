@@ -410,6 +410,20 @@ export function clockGapIntervalsFromMappings(
   return gaps.sort((a, b) => a.startServiceUs - b.startServiceUs || a.endServiceUs - b.endServiceUs)
 }
 
+/** A previous recording may still have an open clock segment after an interrupted stop. */
+export function mappingsForRecording(
+  segments: readonly ClockMappingSegment[],
+  recording: { recordingId: string; clockMappingSegmentIds: readonly string[] }
+): ClockMappingSegment[] {
+  const ids = new Set(recording.clockMappingSegmentIds)
+  return segments.filter(
+    (s) =>
+      s.sourceKind !== 'AUDIO_SAMPLES' ||
+      s.sourceId === 'recording:' + recording.recordingId ||
+      (!s.sourceId.startsWith('recording:') && ids.has(s.id))
+  )
+}
+
 /**
  * Convert a service-clock timestamp (µs) into recording-relative playback
  * seconds. Prefers `AUDIO_SAMPLES` clock mapping segments (honoring offset and

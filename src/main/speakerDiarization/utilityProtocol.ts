@@ -23,7 +23,19 @@ export interface DiarizationWorkerRunOptions {
   readonly extractCentroids: boolean
 }
 
+export interface VoiceSplitWorkerInput {
+  readonly recordingsDir: string
+  readonly fileName: string
+  readonly modelPaths: DiarizationModelPaths
+  readonly turns: readonly {
+    readonly id: string
+    readonly startSeconds: number
+    readonly endSeconds: number
+  }[]
+}
+
 export type HostToUtility =
+  | { type: 'split'; requestId: string; input: VoiceSplitWorkerInput }
   | {
       type: 'run'
       requestId: string
@@ -33,6 +45,7 @@ export type HostToUtility =
   | { type: 'stop' }
 
 export type UtilityToHost =
+  | { type: 'split-result'; requestId: string; groups: string[][] }
   | {
       type: 'result'
       requestId: string

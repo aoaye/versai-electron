@@ -9,6 +9,7 @@ import {
   segmentSpeakerLabel,
   type SpeakerDisplay
 } from '../serviceReview/speakerDisplay'
+import type { VoiceSplitContext } from './VoiceSplitReview'
 import { SpeakersPopover } from './SpeakersPopover'
 import { copyPlainText } from '../../studio'
 import { replaceWordInText } from '../../../../shared/serviceReview/wordCorrection'
@@ -19,6 +20,7 @@ export interface SyncedTranscriptPaneProps {
   activeTimeSec: number
   highlightedIds: readonly string[]
   speakers: SpeakerDisplay
+  voiceSplit?: VoiceSplitContext
   detectingSpeakers?: boolean
   transcribing: boolean
   transcribeMessage?: string | null
@@ -51,6 +53,7 @@ export function SyncedTranscriptPane({
   activeTimeSec,
   highlightedIds,
   speakers,
+  voiceSplit,
   detectingSpeakers,
   transcribing,
   transcribeMessage,
@@ -198,44 +201,63 @@ export function SyncedTranscriptPane({
     }
   }
 
+  const speakerMenu = (
+    <SpeakersPopover
+      key={voiceSplit?.diarizationRunId}
+      voiceSplit={voiceSplit}
+      turns={speakers.turns}
+      hasTranscript={segments.length > 0}
+      clusters={voices}
+      hasGroup={speakers.hasGroup}
+      clusterDisplayNames={speakers.names}
+      onRenameCluster={onRenameCluster}
+      onMergeClusters={onMergeClusters}
+    />
+  )
+
   // Empty state when no transcript exists (hides Find in transcript!)
   if (segments.length === 0) {
     return (
-      <div
-        className="flex min-h-0 flex-1 flex-col items-center justify-[safe_center] gap-3 overflow-y-auto p-md text-center"
-        data-testid="transcript-empty-state"
-      >
-        <p className="text-[13px] font-medium text-text-primary">
-          No transcript saved for this service.
-        </p>
-        <p className="max-w-sm text-[11px] text-text-muted">
-          {hasAudio
-            ? 'An audio recording is available. You can transcribe it locally to read, search, and export quotes.'
-            : 'Enable recording or local transcript retention in Settings to capture future services.'}
-        </p>
-        {hasAudio && (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={transcribing || detectingSpeakers}
-              data-testid="transcribe-recording-button"
-              onClick={onTranscribeRecording}
-            >
-              {transcribing ? 'Transcribing…' : 'Transcribe Recording'}
-            </Button>
-            {transcribing && (
-              <Button type="button" variant="ghost" size="sm" onClick={onCancelTranscribe}>
-                Cancel
+      <>
+        {hasAudio && voices.length > 0 && (
+          <div className="flex shrink-0 justify-end px-md py-2">{speakerMenu}</div>
+        )}
+        <div
+          className="flex min-h-0 flex-1 flex-col items-center justify-[safe_center] gap-3 overflow-y-auto p-md text-center"
+          data-testid="transcript-empty-state"
+        >
+          <p className="text-[13px] font-medium text-text-primary">
+            No transcript saved for this service.
+          </p>
+          <p className="max-w-sm text-[11px] text-text-muted">
+            {hasAudio
+              ? 'An audio recording is available. You can transcribe it locally to read, search, and export quotes.'
+              : 'Enable recording or local transcript retention in Settings to capture future services.'}
+          </p>
+          {hasAudio && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={transcribing || detectingSpeakers}
+                data-testid="transcribe-recording-button"
+                onClick={onTranscribeRecording}
+              >
+                {transcribing ? 'Transcribing…' : 'Transcribe Recording'}
               </Button>
-            )}
-          </div>
-        )}
-        {transcribeMessage && (
-          <p className="text-[11px] text-text-secondary">{transcribeMessage}</p>
-        )}
-      </div>
+              {transcribing && (
+                <Button type="button" variant="ghost" size="sm" onClick={onCancelTranscribe}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+          )}
+          {transcribeMessage && (
+            <p className="text-[11px] text-text-secondary">{transcribeMessage}</p>
+          )}
+        </div>
+      </>
     )
   }
 
@@ -257,13 +279,7 @@ export function SyncedTranscriptPane({
               {filtered.length} of {segments.length}
             </span>
           )}
-          <SpeakersPopover
-            clusters={voices}
-            hasGroup={speakers.hasGroup}
-            clusterDisplayNames={speakers.names}
-            onRenameCluster={onRenameCluster}
-            onMergeClusters={onMergeClusters}
-          />
+          {speakerMenu}
         </div>
       </div>
 

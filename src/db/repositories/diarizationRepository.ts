@@ -29,6 +29,14 @@ import {
 } from '../../shared/speakerDiarization'
 import type { DiarizationProfileId } from '../../shared/speakerDiarization/diarizationProfile'
 
+import { nextSpeakerLabel } from './voiceSplitRepository'
+
+export {
+  getVoiceSplitSnapshot,
+  applyVoiceSplitSnapshot,
+  type VoiceSplitSnapshot
+} from './voiceSplitRepository'
+
 export interface StartDiarizationRunInput {
   serviceRunId: string
   recordingId: string
@@ -1258,16 +1266,7 @@ export async function splitClusterFromTurn(
       .from(speakerClusters)
       .where(eq(speakerClusters.diarizationRunId, target.diarizationRunId))
       .all()
-    let maxIndex = 0
-    for (const c of existingClusters) {
-      const match = /^speaker_(\d+)$/.exec(c.label)
-      if (match) {
-        const n = Number.parseInt(match[1] ?? '0', 10)
-        if (Number.isFinite(n) && n > maxIndex) maxIndex = n
-      }
-    }
-    const label = `speaker_${maxIndex + 1}`
-    assertAnonymousClusterLabel(label)
+    const label = nextSpeakerLabel(existingClusters)
 
     const candidateTurns = tx
       .select()

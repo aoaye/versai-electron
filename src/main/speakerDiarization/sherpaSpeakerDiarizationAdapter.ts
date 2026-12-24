@@ -12,6 +12,7 @@ import {
   type ForkFn
 } from '../ml/utilityProcessHost'
 import { getRecordingsDir } from '../recording/recordingService'
+import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import { scheduleMl } from '../transcription/mlSerialize'
 import type { ClusterCentroidEntry } from './clusterCentroidStore'
 import { manualBaselineAdapter } from './manualBaselineAdapter'
@@ -31,8 +32,8 @@ import {
 import type {
   DiarizationModelPaths,
   HostToUtility,
-  SerializableDiarizationInput,
-  UtilityToHost
+  UtilityToHost,
+  VoiceSplitWorkerInput
 } from './utilityProtocol'
 import type { WorshipTimeSpan } from './worshipSpanGuard'
 
@@ -74,23 +75,17 @@ function createAbortError(): Error {
   return err
 }
 
-function runViaUtilityProcess(
-  fork: ForkFn<HostToUtility>,
-  options: SherpaDiarizationAdapterOptions,
-  input: DiarizationAdapterInput,
-  modelPaths: DiarizationModelPaths
-): Promise<SherpaDiarizationInProcessResult> {
-  const modulePath =
-    options.utilityModulePath ?? resolveUtilityModulePath(__dirname, 'diarizationUtility.js')
-  const child = fork(modulePath)
-  const requestId = randomUUID()
-  const serializableInput: SerializableDiarizationInput = {
-    serviceRunId: input.serviceRunId,
-    recording: input.recording,
-    transcriptSegments: input.transcriptSegments
-  }
+type UtilityRequest = Exclude<HostToUtility, { type: 'stop' }>
+type UtilityResult = Extract<UtilityToHost, { type: 'result' | 'split-result' }>
 
-  return new Promise<SherpaDiarizationInProcessResult>((resolve, reject) => {
+function requestUtility(
+  fork: ForkFn<HostToUtility>,
+  modulePath: string,
+  request: UtilityRequest,
+  signal?: AbortSignal
+): Promise<UtilityResult> {
+  const child = fork(modulePath)
+  return new Promise<UtilityResult>((resolve, reject) => {
     let settled = false
 
     const onAbort = (): void => {
@@ -102,7 +97,7 @@ function runViaUtilityProcess(
     const cleanup = (): void => {
       if (settled) return
       settled = true
-      input.signal?.removeEventListener('abort', onAbort)
+      signal?.removeEventListener('abort', onAbort)
       try {
         child.postMessage({ type: 'stop' })
       } catch {
@@ -115,8 +110,8 @@ function runViaUtilityProcess(
       }
     }
 
-    input.signal?.addEventListener('abort', onAbort, { once: true })
-    if (input.signal?.aborted) {
+    signal?.addEventListener('abort', onAbort, { once: true })
+    if (signal?.aborted) {
       cleanup()
       reject(createAbortError())
       return
@@ -126,14 +121,11 @@ function runViaUtilityProcess(
       if (settled) return
       const msg = unwrapUtilityMessage<UtilityToHost>(event)
       if (!msg || typeof msg !== 'object') return
-      if (msg.type === 'result' && msg.requestId === requestId) {
+      if (msg.type === 'stopped' || msg.requestId !== request.requestId) return
+      if (msg.type === 'result' || msg.type === 'split-result') {
         cleanup()
-        resolve({
-          output: msg.output,
-          centroids: msg.centroids,
-          usedFallback: msg.usedFallback
-        })
-      } else if (msg.type === 'error' && msg.requestId === requestId) {
+        resolve(msg)
+      } else if (msg.type === 'error') {
         cleanup()
         if (msg.aborted) {
           reject(createAbortError())
@@ -156,26 +148,91 @@ function runViaUtilityProcess(
     })
 
     try {
-      child.postMessage({
-        type: 'run',
-        requestId,
-        input: serializableInput,
-        options: {
-          modelPaths,
-          recordingsDir: options.recordingsDir ?? getRecordingsDir(),
-          worshipSpans: options.worshipSpans ?? [],
-          clusteringThreshold: options.clusteringThreshold,
-          minDurationOn: options.minDurationOn,
-          minDurationOff: options.minDurationOff,
-          numClusters: options.numClusters,
-          extractCentroids: Boolean(options.onCentroidsComputed)
-        }
-      })
+      child.postMessage(request)
     } catch (err) {
       cleanup()
       reject(err instanceof Error ? err : new Error(String(err)))
     }
   })
+}
+
+async function runViaUtilityProcess(
+  fork: ForkFn<HostToUtility>,
+  options: SherpaDiarizationAdapterOptions,
+  input: DiarizationAdapterInput,
+  modelPaths: DiarizationModelPaths
+): Promise<SherpaDiarizationInProcessResult> {
+  const result = await requestUtility(
+    fork,
+    options.utilityModulePath ?? resolveUtilityModulePath(__dirname, 'diarizationUtility.js'),
+    {
+      type: 'run',
+      requestId: randomUUID(),
+      input: {
+        serviceRunId: input.serviceRunId,
+        recording: input.recording,
+        transcriptSegments: input.transcriptSegments
+      },
+      options: {
+        modelPaths,
+        recordingsDir: options.recordingsDir ?? getRecordingsDir(),
+        worshipSpans: options.worshipSpans ?? [],
+        clusteringThreshold: options.clusteringThreshold,
+        minDurationOn: options.minDurationOn,
+        minDurationOff: options.minDurationOff,
+        numClusters: options.numClusters,
+        extractCentroids: Boolean(options.onCentroidsComputed)
+      }
+    },
+    input.signal
+  )
+  if (result.type !== 'result') throw new Error('Unexpected diarization response')
+  return result
+}
+
+/** Selected-turn embeddings must never be computed in the main process. */
+export class LiveSplitInterrupted extends Error {}
+
+export async function runVoiceSplitWorker(
+  input: VoiceSplitWorkerInput,
+  parent: AbortSignal
+): Promise<string[][]> {
+  if (parent.aborted) throw createAbortError()
+  // The shared ML scheduler prioritises queued ASR but never interrupts a running job.
+  const live = new AbortController()
+  const signal = AbortSignal.any([parent, live.signal])
+  const monitor = setInterval(() => {
+    if (shouldYieldArchiveIngest()) live.abort()
+  }, 100)
+  try {
+    return await scheduleMl({ class: 'structured-gen', signal }, async () => {
+      if (shouldYieldArchiveIngest()) {
+        live.abort()
+        throw createAbortError()
+      }
+      const modulePath = resolveUtilityModulePath(__dirname, 'diarizationUtility.js')
+      const fork = getElectronUtilityFork<HostToUtility>(modulePath)
+      if (!fork) throw new Error('Voice analysis utility unavailable')
+      const result = await requestUtility(
+        fork,
+        modulePath,
+        {
+          type: 'split',
+          requestId: randomUUID(),
+          input
+        },
+        signal
+      )
+      if (result.type !== 'split-result') throw new Error('Unexpected voice analysis response')
+      return result.groups
+    })
+  } catch (error) {
+    if (parent.aborted) throw createAbortError()
+    if (live.signal.aborted) throw new LiveSplitInterrupted()
+    throw error
+  } finally {
+    clearInterval(monitor)
+  }
 }
 
 /**
