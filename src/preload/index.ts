@@ -159,6 +159,17 @@ const api: VersaiAPI = {
     list: (runId, options) => ipcRenderer.invoke('serviceEvents:list', runId, options)
   },
   serviceTranscript: {
+    cleanUp: (serviceRunId, sessionId) =>
+      ipcRenderer.invoke('serviceTranscript:cleanUp', serviceRunId, sessionId),
+    cancelCleanup: (sessionId) => ipcRenderer.invoke('serviceTranscript:cancelCleanup', sessionId),
+    onCleanupProgress: (callback) => {
+      const handler = (_event: unknown, data: Parameters<typeof callback>[0]): void =>
+        callback(data)
+      ipcRenderer.on('serviceTranscript:cleanupProgress', handler)
+      return () => {
+        ipcRenderer.removeListener('serviceTranscript:cleanupProgress', handler)
+      }
+    },
     getSessionForRun: (serviceRunId) =>
       ipcRenderer.invoke('serviceTranscript:getSessionForRun', serviceRunId),
     listSegments: (sessionId, options) =>

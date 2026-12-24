@@ -1,3 +1,4 @@
+import { operatorFrame } from '../operatorFrame'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
@@ -55,6 +56,33 @@ const pruneSchema = z.tuple([
 ])
 
 export function registerServiceTranscriptHandlers(): void {
+  ipcMain.handle(
+    'serviceTranscript:cleanUp',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        async (runId: string, sessionId: string) => {
+          const { cleanUpTranscript } = await import('../../structuredGeneration/archiveCleanup')
+          if (!operatorFrame(event)) throw Error('Operator window closed.')
+          return cleanUpTranscript(runId, sessionId, (done, total) => {
+            if (!operatorFrame(event)) throw Error('Operator window closed.')
+            event.sender.send('serviceTranscript:cleanupProgress', { sessionId, done, total })
+          })
+        },
+        z.tuple([z.string().min(1).max(256), z.string().min(1).max(256)])
+      )(event, ...raw)
+    }
+  )
+  ipcMain.handle(
+    'serviceTranscript:cancelCleanup',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(async (sessionId: string) => {
+        const { interruptCleanup } = await import('../../structuredGeneration/cleanupJob')
+        interruptCleanup(sessionId)
+      }, sessionIdSchema)(event, ...raw)
+    }
+  )
   ipcMain.handle(
     'serviceTranscript:getSessionForRun',
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {

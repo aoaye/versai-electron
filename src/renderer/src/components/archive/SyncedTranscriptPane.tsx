@@ -1,3 +1,4 @@
+import { CleanupControl } from './TranscriptCleanup'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { BookmarkSimple, Check, Copy, PencilSimple, Scissors, X } from '@phosphor-icons/react'
 import { Button, Input, SearchInput, Textarea, useToast } from '../ui'
@@ -15,6 +16,8 @@ import { copyPlainText } from '../../studio'
 import { replaceWordInText } from '../../../../shared/serviceReview/wordCorrection'
 
 export interface SyncedTranscriptPaneProps {
+  cleanupSource?: { serviceRunId: string; id: string }
+  refreshTranscript?: () => void
   segments: readonly TranscriptSegment[]
   hasAudio: boolean
   activeTimeSec: number
@@ -48,7 +51,9 @@ interface WordPopoverState {
 }
 
 export function SyncedTranscriptPane({
-  segments,
+  segments: original,
+  cleanupSource,
+  refreshTranscript,
   hasAudio,
   activeTimeSec,
   highlightedIds,
@@ -75,6 +80,17 @@ export function SyncedTranscriptPane({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState('')
   const [wordPopover, setWordPopover] = useState<WordPopoverState | null>(null)
+  const [cleaning, setCleaning] = useState(false)
+  const [showCopy, setShowCopy] = useState(false)
+  const hasCopy = useMemo(
+    () => !!cleanupSource && original.some((s) => s.cleanedText != null),
+    [original, cleanupSource]
+  )
+  const cleaned = showCopy && hasCopy && !editingId && !wordPopover
+  const segments = useMemo(
+    () => (cleaned ? original.map((s) => ({ ...s, text: s.cleanedText ?? s.text })) : original),
+    [original, cleaned]
+  )
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [clickedSegmentId, setClickedSegmentId] = useState<string | null>(null)
   const userScrolledAtRef = useRef<number>(0)
@@ -179,7 +195,7 @@ export function SyncedTranscriptPane({
       if (replaceAll) {
         ok = await onReplaceWordInService(wrongWord, clean)
       } else {
-        const seg = segments.find((s) => s.id === segmentId)
+        const seg = original.find((s) => s.id === segmentId)
         if (seg) {
           const { nextText } = replaceWordInText(seg.text, wrongWord, clean)
           if (nextText !== seg.text) ok = await onUpdateSegmentText(seg.id, nextText)
@@ -284,6 +300,49 @@ export function SyncedTranscriptPane({
           {speakerMenu}
         </div>
       </div>
+
+      {cleanupSource && (
+        <div className="flex flex-wrap shrink-0 items-center gap-2 border-b border-border-subtle px-md py-1 text-xs text-text-secondary">
+          {hasCopy && (
+            <div className="flex gap-1" role="group" aria-label="Transcript version">
+              <Button
+                type="button"
+                size="xs"
+                variant={!cleaned ? 'primary' : 'ghost'}
+                aria-pressed={!cleaned}
+                onClick={() => setShowCopy(false)}
+              >
+                Original
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={cleaned ? 'primary' : 'ghost'}
+                disabled={!!(editingId || wordPopover)}
+                aria-pressed={cleaned}
+                onClick={() => setShowCopy(true)}
+              >
+                Cleaned
+              </Button>
+            </div>
+          )}
+          <CleanupControl
+            source={cleanupSource}
+            onRunning={setCleaning}
+            disabled={!!(editingId || wordPopover || transcribing || detectingSpeakers)}
+            hasCopy={hasCopy}
+            refresh={() => {
+              setShowCopy(true)
+              refreshTranscript?.()
+            }}
+          />
+          <span>
+            {cleaned
+              ? 'Read-only · Exports use the original.'
+              : 'Cleanup saves a separate local copy.'}
+          </span>
+        </div>
+      )}
 
       {/* Inline word correction popover banner */}
       {wordPopover && (
@@ -474,7 +533,9 @@ export function SyncedTranscriptPane({
                             onSeekSegment(seg)
                           }
                         }}
-                        onDoubleClick={() => handleDoubleClickText(seg)}
+                        onDoubleClick={
+                          cleaned || cleaning ? undefined : () => handleDoubleClickText(seg)
+                        }
                         className="cursor-pointer select-text text-[12.5px] leading-relaxed text-text-primary [overflow-wrap:anywhere]"
                       >
                         {seg.text}
@@ -509,20 +570,23 @@ export function SyncedTranscriptPane({
                       >
                         <BookmarkSimple size={13} weight={isHighlighted ? 'fill' : 'regular'} />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        aria-label="Edit block"
-                        title="Edit text"
-                        onClick={() => {
-                          setEditingId(seg.id)
-                          setEditDraft(seg.text)
-                        }}
-                        className="h-6 w-6 p-0"
-                      >
-                        <PencilSimple size={13} />
-                      </Button>
+                      {!cleaned && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={cleaning}
+                          aria-label="Edit block"
+                          title="Edit text"
+                          onClick={() => {
+                            setEditingId(seg.id)
+                            setEditDraft(seg.text)
+                          }}
+                          className="h-6 w-6 p-0"
+                        >
+                          <PencilSimple size={13} />
+                        </Button>
+                      )}
                       {single?.turn.speakerClusterId &&
                         voiceIds.has(single.turn.speakerClusterId) && (
                           <Button

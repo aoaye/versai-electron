@@ -27,7 +27,10 @@ import {
   openOrGetTranscriptSession,
   pruneSaveLocalTranscripts,
   purgeTranscriptPrivateContent,
-  startAnalysisRun
+  replaceTextInSession,
+  saveTranscriptCleanup,
+  startAnalysisRun,
+  updateSegmentText
 } from '../../../src/db/repositories/transcriptRepository'
 import { clearServiceClock } from '../../../src/db/serviceClock'
 import { getDb } from '../../../src/db/db'
@@ -41,6 +44,115 @@ describe('transcriptRepository (VRS-218)', () => {
 
   afterEach(() => {
     closeActiveTestDatabase()
+  })
+
+  describe('archive cleanup (VRS-431)', () => {
+    type Batch = Parameters<typeof saveTranscriptCleanup>[2]
+    type Segment = Awaited<ReturnType<typeof appendCommittedSegment>>
+
+    async function fixture(retentionMode: 'SAVE_LOCAL' | 'SESSION_ONLY' = 'SAVE_LOCAL'): Promise<{
+      input: Parameters<typeof openOrGetTranscriptSession>[0]
+      sessionId: string
+      serviceRunId: string
+      first: Segment
+      prior: Segment
+      changes: Batch
+      save: (batch?: Batch) => void
+      display: () => Promise<Segment['cleanedText'][]>
+    }> {
+      const { id: serviceRunId } = await startRun({ title: 'Review', startSource: 'EXPLICIT' })
+      const input = {
+        serviceRunId,
+        providerId: 'live-asr',
+        modelId: 'm',
+        backendId: 'b',
+        policyId: 'p',
+        retentionMode
+      }
+      const session = await openOrGetTranscriptSession(input)
+      const sessionId = session!.id
+      const segment = {
+        sessionId,
+        serviceRunId,
+        startServiceUs: 1,
+        endServiceUs: 2,
+        hypothesisWindowStartMs: null,
+        hypothesisWindowEndMs: null
+      }
+      const first = await appendCommittedSegment({ ...segment, text: 'hello ' })
+      const prior = await appendCommittedSegment({ ...segment, text: 'word' })
+      const last = await appendCorrection({
+        sessionId,
+        supersedesSegmentId: prior.id,
+        text: 'world'
+      })
+      const changes = [
+        { id: first.id, original: first.text, cleaned: 'Hello' },
+        { id: last.id, original: last.text, cleaned: 'world!' }
+      ]
+      const save = (batch: Batch = changes): void =>
+        saveTranscriptCleanup(serviceRunId, sessionId, batch)
+      const display = async (): Promise<Segment['cleanedText'][]> =>
+        (await listSegments(sessionId)).map((row) => row.cleanedText)
+      return { input, sessionId, serviceRunId, first, prior, changes, save, display }
+    }
+
+    it('keeps raw text, hashes and exports intact, invalidates edits and purges both versions', async () => {
+      const { sessionId, serviceRunId, first, save, display } = await fixture()
+      await endRun(serviceRunId)
+      const before = await exportSession(sessionId)
+      save()
+      expect(await display()).toEqual(['Hello', null, 'world!'])
+      expect(await exportSession(sessionId)).toStrictEqual(before)
+      expect(before.segments[0]).not.toHaveProperty('cleanedText')
+      await updateSegmentText(first.id, 'Welcome')
+      expect(await display()).toEqual([null, null, 'world!'])
+      await replaceTextInSession({ sessionId, find: 'world', replace: 'everyone' })
+      expect(await display()).toEqual([null, null, null])
+      await deleteTranscriptForRun(serviceRunId)
+      expect(() => save()).toThrow(/stale/)
+      expect(await display()).toEqual([])
+    })
+
+    it('rolls back stale originals and rejects incomplete, duplicated or superseded snapshots', async () => {
+      const { sessionId, serviceRunId, changes, save, prior, display } = await fixture()
+      await closeTranscriptSession(sessionId)
+      save()
+      const [a, b] = changes
+      expect(() =>
+        save([
+          { ...a, cleaned: 'New' },
+          { ...b, original: 'wrong' }
+        ])
+      ).toThrow(/stale/)
+      expect(() => save([a])).toThrow(/stale/)
+      expect(() => save([a, a])).toThrow(/stale/)
+      expect(() => save([a, { ...b, id: prior.id, original: prior.text }])).toThrow(/stale/)
+      expect(() => save([a, b, { ...b, id: 'missing' }])).toThrow(/stale/)
+      expect(() => saveTranscriptCleanup(serviceRunId, 'wrong', changes)).toThrow(/stale/)
+      expect(() => saveTranscriptCleanup('wrong', sessionId, changes)).toThrow(/stale/)
+      expect(await display()).toEqual(['Hello', null, 'world!'])
+    })
+
+    it('rejects open, replaced and session-only transcripts', async () => {
+      const local = await fixture()
+      expect(() => local.save()).toThrow(/stale/)
+      await closeTranscriptSession(local.sessionId)
+      await openOrGetTranscriptSession(local.input)
+      expect(() => local.save()).toThrow(/stale/)
+      await endRun(local.serviceRunId)
+      const temporary = await fixture('SESSION_ONLY')
+      await closeTranscriptSession(temporary.sessionId)
+      expect(() => temporary.save()).toThrow(/stale/)
+    })
+
+    it('counts cleanup bytes toward retained text and prunes the entire transcript', async () => {
+      const { sessionId, save, display } = await fixture()
+      await closeTranscriptSession(sessionId)
+      save()
+      await pruneSaveLocalTranscripts({ retentionDays: 0, maxBytes: 15 })
+      expect(await display()).toEqual([])
+    })
   })
 
   it('OFF retention refuses to open a session', async () => {

@@ -1,3 +1,4 @@
+import { CleanupControl } from '../../archive/TranscriptCleanup'
 import { SpeakerDetectionControl } from './SpeakerDetectionControl'
 import { AsrModelControl } from './AsrModelControl'
 import React, { useEffect, useState } from 'react'
@@ -93,7 +94,6 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
     audioInputDeviceId,
     audioProcessingEnabled,
     audioChannelMode,
-    transcriptDisplayPolish,
     customHotwords,
     audioVadEnabled,
     audioVadSensitivity,
@@ -367,16 +367,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({
           />
         </SettingsRow>
 
-        <SettingsToggleRow
-          id="transcript-display-polish"
-          visible={show('transcript-display-polish')}
-          htmlFor="transcript-display-polish-toggle"
-          label="Refine transcript text"
-          tooltip="Uses an active Local AI Assistant to improve readability after speech recognition. Scripture matching still uses the original words. Without a local assistant, text stays unchanged."
-          checked={transcriptDisplayPolish === true}
-          onCheckedChange={(checked) => void updateSettings({ transcriptDisplayPolish: checked })}
-          testId="transcript-display-polish-toggle"
-        />
+        <SettingsRow id="transcript-display-polish" visible={show('transcript-display-polish')}>
+          <div className="flex min-w-0 flex-col gap-1">
+            <CleanupControl />
+            <p className="text-xs text-text-secondary">
+              In Service Review, clean up a saved transcript after the service. Original words and
+              timestamps stay available. Works best in English.
+            </p>
+          </div>
+        </SettingsRow>
 
         <SettingsRow id="live-custom-hotwords" visible={show('live-custom-hotwords')}>
           <HotwordInput

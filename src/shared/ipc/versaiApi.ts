@@ -346,6 +346,14 @@ export interface VersaiServiceEventsApi {
 }
 
 export interface VersaiServiceTranscriptApi {
+  cleanUp: (
+    serviceRunId: string,
+    sessionId: string
+  ) => Promise<IpcResponse<{ changed: number; chunks: number; rejected: number }>>
+  cancelCleanup: (sessionId: string) => Promise<IpcResponse<void>>
+  onCleanupProgress: (
+    callback: (update: { sessionId: string; done: number; total: number }) => void
+  ) => () => void
   getSessionForRun: (serviceRunId: string) => Promise<IpcResponse<TranscriptSession | null>>
   updateSegmentText?: (input: {
     segmentId: string

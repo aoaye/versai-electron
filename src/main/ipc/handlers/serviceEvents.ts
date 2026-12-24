@@ -273,6 +273,7 @@ export function registerServiceEventsHandlers(): void {
         await stopActiveRecordingForRun(runId, 'discardRun')
         clearSessionTranscriptRetentionOverride(runId)
         await serviceEventRepository.discardRun(runId)
+        onStructuredGenerationServiceRunEnded()
         releaseRunCapabilityFreeze()
         syncNdiAfterFreezeRelease()
         stopLyricTracking('run_discarded')

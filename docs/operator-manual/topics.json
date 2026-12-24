@@ -1,5 +1,5 @@
 {
-  "edition": "1.7",
+  "edition": "1.8",
   "topics": [
     {
       "id": "new-song",
@@ -308,6 +308,8 @@
       "keywords": [
         "language",
         "transcription quality",
+        "transcript cleanup",
+        "spokenly",
         "voice navigation",
         "hotwords",
         "lyric tracking",
@@ -320,6 +322,7 @@
       "path": "Settings › AI & intelligence",
       "steps": [
         "Choose the transcription quality and spoken language for the service. Check the input under Audio & recording if the transcript stays empty.",
+        "For a separate readable copy of a saved transcript, download the optional 610 MiB cleanup model. After the service, stop transcription, open Service Review, select the service and choose Clean up transcript. Compare Original and Cleaned. Only the original can be edited and exported.",
         "Press comma or Enter after each custom name. To add several spoken forms at once, paste a line such as Assembly = a sembly, ass embly.",
         "Live lyric tracking suggests slides while a song is live. Switch it off for regular transcription. You still control the slides.",
         "Review scripture search quality and decide whether accepted suggestions should enter the Agenda. Automatic staging and projection of detected passages are unavailable.",

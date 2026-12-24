@@ -1,3 +1,6 @@
+import { interruptCleanup } from '../../structuredGeneration/cleanupJob'
+import { CLEANUP_MODEL_ID } from '../../structuredGeneration/modelManifest'
+import { operatorFrame } from '../operatorFrame'
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { anomalyCandidatesSchema } from '../../structuredGeneration/inputParser'
@@ -68,28 +71,31 @@ export function registerStructuredGenerationHandlers(): void {
     )
   )
 
-  ipcMain.handle(
-    'structuredGeneration:cancel',
-    wrapHandler(
+  ipcMain.handle('structuredGeneration:cancel', async (event, ...args: unknown[]) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(
       async (runId: string) => ({ cancelled: cancelStructuredGenerationRun(runId) }),
       cancelSchema
-    )
-  )
-
-  ipcMain.handle(
-    'structuredGeneration:getStatus',
-    wrapHandler(async () => (await getStructuredGenerationEngine()).getStatus())
-  )
+    )(event, ...args)
+  })
+  ipcMain.handle('structuredGeneration:getStatus', async (event) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(async () => (await getStructuredGenerationEngine()).getStatus())(event)
+  })
 
   ipcMain.handle(
     'structuredGeneration:listModels',
     wrapHandler(async () => listStructuredGenerationModels())
   )
 
-  ipcMain.handle(
-    'structuredGeneration:installModel',
-    wrapHandler(async (modelId: string) => installStructuredGenerationModel(modelId), modelIdSchema)
-  )
+  ipcMain.handle('structuredGeneration:installModel', async (event, ...args: unknown[]) => {
+    if (args[0] === CLEANUP_MODEL_ID && !operatorFrame(event))
+      return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(
+      async (modelId: string) => installStructuredGenerationModel(modelId),
+      modelIdSchema
+    )(event, ...args)
+  })
 
   ipcMain.handle(
     'structuredGeneration:activateModel',
@@ -102,6 +108,7 @@ export function registerStructuredGenerationHandlers(): void {
 
 /** Called from service event lifecycle to pause authoring inference. */
 export function onStructuredGenerationServiceRunStarted(): void {
+  interruptCleanup()
   setStructuredGenerationServiceRunActive(true)
   preemptStructuredGenerationAuthoring('Service run started')
 }

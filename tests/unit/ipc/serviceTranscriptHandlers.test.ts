@@ -121,3 +121,26 @@ describe('serviceTranscript IPC handlers (VRS-218)', () => {
     expect(res.error?.message).toMatch(/OFF/i)
   })
 })
+
+it('rejects cleanup and cancellation outside the operator main frame', async () => {
+  registerServiceTranscriptHandlers()
+  for (const channel of ['serviceTranscript:cleanUp', 'serviceTranscript:cancelCleanup']) {
+    for (const event of [unauthorizedEvent, operatorEvent]) {
+      await expect(registeredHandle(channel)(event, 'r', 's')).resolves.toMatchObject({
+        success: false,
+        error: { message: 'Unauthorized' }
+      })
+    }
+  }
+})
+
+it('denies generic status, cancellation and cleanup installation to other windows', async () => {
+  const { registerStructuredGenerationHandlers } =
+    await import('../../../src/main/ipc/handlers/structuredGeneration')
+  registerStructuredGenerationHandlers()
+  for (const method of ['getStatus', 'cancel', 'installModel']) {
+    await expect(
+      registeredHandle('structuredGeneration:' + method)(unauthorizedEvent, 'spokenly-cleanup-1')
+    ).resolves.toMatchObject({ success: false, error: { message: 'Unauthorized' } })
+  }
+})

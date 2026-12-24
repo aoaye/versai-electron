@@ -1,13 +1,17 @@
-import { createWriteStream, existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type {
   StructuredGenerationInstallPhase,
   StructuredGenerationModelSnapshot,
   StructuredGenerationModelStatusEntry
 } from '../../shared/structuredGeneration/ipcTypes'
-import { installRawArtifact, writeAndInstallRawArtifact } from '../retrieval/artifactInstall'
+import { StructuredGenerationError } from '../../shared/structuredGeneration/errors'
+import { downloadFile } from '../downloadFile'
+import { installModelFiles, packComplete, type ModelFile } from '../modelFileInstaller'
+import { writeAndInstallRawArtifact } from '../retrieval/artifactInstall'
 import {
+  CLEANUP_MODEL_ID,
   DEFAULT_STRUCTURED_GENERATION_MODEL_ID,
   getStructuredGenerationModelManifest,
   STRUCTURED_GENERATION_MODEL_MANIFESTS,
@@ -69,7 +73,7 @@ export class StructuredGenerationModelManager {
     this.rootDir = options.rootDir
     this.slmModelsDir = options.slmModelsDir ?? join(this.rootDir, 'models')
     this.manifests = options.manifests ?? STRUCTURED_GENERATION_MODEL_MANIFESTS
-    this.download = options.download ?? defaultHttpDownload
+    this.download = options.download ?? downloadFile
     this.onProgress = options.onProgress
     this.createRuntime =
       options.createRuntime ??
@@ -136,6 +140,39 @@ export class StructuredGenerationModelManager {
     return join(this.slmModelsDir, modelId, filename)
   }
 
+  private modelFile(modelId: string): ModelFile {
+    const manifest = this.resolveManifest(modelId)
+    if (
+      !manifest?.filename ||
+      !manifest.packageBytes ||
+      !manifest.packageSha256 ||
+      !manifest.downloadUrl
+    ) {
+      throw new Error(`Incomplete model manifest for ${modelId}`)
+    }
+    return {
+      path: manifest.filename,
+      bytes: manifest.packageBytes,
+      sha256: manifest.packageSha256,
+      url: manifest.downloadUrl
+    }
+  }
+
+  async verifiedCleanupPath(): Promise<string> {
+    const dir = join(this.slmModelsDir, CLEANUP_MODEL_ID)
+    const file = this.modelFile(CLEANUP_MODEL_ID)
+    if (
+      !this.state.installedModelIds.includes(CLEANUP_MODEL_ID) ||
+      !(await packComplete(dir, [file], true))
+    ) {
+      throw new StructuredGenerationError(
+        'MODEL_NOT_INSTALLED',
+        'Install or repair the transcript cleanup model first.'
+      )
+    }
+    return join(dir, file.path)
+  }
+
   async install(modelId: string): Promise<StructuredGenerationModelSnapshot> {
     const manifest = this.resolveManifest(modelId)
     if (!manifest) throw new Error(`Unknown structured-generation model: ${modelId}`)
@@ -149,37 +186,19 @@ export class StructuredGenerationModelManager {
       return this.list()
     }
 
-    if (!manifest.downloadUrl) {
-      throw new Error(`No download URL configured for structured-generation model: ${modelId}`)
-    }
-
-    const destPath = this.getModelPath(modelId)!
-    const tempPath = `${destPath}.tmp`
-    await mkdir(dirname(destPath), { recursive: true })
+    const file = this.modelFile(modelId)
     this.emitProgress(modelId, 'downloading', 0)
 
     try {
-      await this.download(manifest.downloadUrl, tempPath, (ratio) => {
-        this.emitProgress(modelId, 'downloading', Math.max(0, Math.min(0.95, ratio)))
-      })
-
-      this.emitProgress(modelId, 'verifying', 0.97)
-      await verifyGgufHeader(tempPath)
-
-      if (manifest.packageSha256 && typeof manifest.packageBytes === 'number') {
-        await installRawArtifact({
-          tempPath,
-          destPath,
-          expectedBytes: manifest.packageBytes,
-          expectedSha256: manifest.packageSha256
+      const download = async (url: string, path: string): Promise<void> => {
+        await this.download(url, path, (ratio) => {
+          this.emitProgress(modelId, 'downloading', Math.max(0, Math.min(0.95, ratio)))
         })
-      } else {
-        const info = await stat(tempPath)
-        if (info.size <= 0) {
-          throw new Error(`Downloaded GGUF file is empty for ${modelId}`)
-        }
-        await rename(tempPath, destPath)
+        this.emitProgress(modelId, 'verifying', 0.97)
+        await verifyGgufHeader(path)
       }
+
+      await installModelFiles(join(this.slmModelsDir, modelId), [file], download, true)
 
       if (!this.state.installedModelIds.includes(modelId)) {
         this.state.installedModelIds.push(modelId)
@@ -188,7 +207,6 @@ export class StructuredGenerationModelManager {
       this.emitProgress(modelId, 'installed', 1)
       return this.list()
     } catch (error) {
-      await rm(tempPath, { force: true }).catch(() => {})
       const message = error instanceof Error ? error.message : String(error)
       this.emitProgress(modelId, 'error', 0, message)
       throw error
@@ -196,6 +214,7 @@ export class StructuredGenerationModelManager {
   }
 
   async activate(modelId: string): Promise<StructuredGenerationModelSnapshot> {
+    if (modelId === CLEANUP_MODEL_ID) throw new Error('Transcript cleanup is install-only')
     if (!this.state.installedModelIds.includes(modelId)) {
       await this.install(modelId)
     }
@@ -254,6 +273,7 @@ export class StructuredGenerationModelManager {
     try {
       const raw = await readFile(join(this.rootDir, STATE_FILE), 'utf8')
       this.state = JSON.parse(raw) as PersistedState
+      if (this.state.activeModelId === CLEANUP_MODEL_ID) this.state.activeModelId = null
     } catch {
       this.state = { activeModelId: null, installedModelIds: [] }
     }
@@ -281,6 +301,7 @@ export class StructuredGenerationModelManager {
   ): Promise<StructuredGenerationModelSnapshot> {
     const manifest = getStructuredGenerationModelManifest(modelId)
     if (!manifest) throw new Error(`Unknown structured-generation model: ${modelId}`)
+    if (modelId === CLEANUP_MODEL_ID) throw new Error('Use the pinned transcript cleanup download')
     const previousActive = this.state.activeModelId
     const destPath = this.getModelPath(modelId) ?? join(this.slmModelsDir, modelId, 'package.json')
     const tempPath = `${destPath}.tmp`
@@ -317,41 +338,5 @@ async function verifyGgufHeader(filePath: string): Promise<void> {
     }
   } finally {
     await handle.close()
-  }
-}
-
-async function defaultHttpDownload(
-  url: string,
-  destPath: string,
-  onProgress?: (ratio: number) => void
-): Promise<void> {
-  const response = await fetch(url)
-  if (!response.ok || !response.body) {
-    throw new Error(`Download failed (${response.status}) for ${url}`)
-  }
-  const total = Number(response.headers.get('content-length') ?? 0)
-  let received = 0
-  const stream = createWriteStream(destPath)
-  const reader = response.body.getReader()
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (value) {
-        received += value.byteLength
-        await new Promise<void>((resolve, reject) => {
-          stream.write(value, (err) => (err ? reject(err) : resolve()))
-        })
-        if (total > 0) {
-          onProgress?.(Math.min(1, received / total))
-        }
-      }
-    }
-    await new Promise<void>((resolve, reject) => {
-      stream.end((err?: Error | null) => (err ? reject(err) : resolve()))
-    })
-  } catch (error) {
-    stream.destroy()
-    throw error
   }
 }

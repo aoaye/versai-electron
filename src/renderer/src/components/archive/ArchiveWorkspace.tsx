@@ -961,7 +961,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   />
                 )}
                 <SyncedTranscriptPane
-                  key={`transcript-${activeSummary.serviceRunId}`}
+                  key={`transcript-${activeSummary.serviceRunId}-${detailData?.transcriptSession?.id ?? ''}`}
+                  cleanupSource={
+                    detailData?.transcriptSession?.status === 'CLOSED' &&
+                    detailData.transcriptSession.serviceRunId === activeSummary.serviceRunId &&
+                    detailData.transcriptSession.retentionMode === 'SAVE_LOCAL'
+                      ? detailData.transcriptSession
+                      : undefined
+                  }
+                  refreshTranscript={reloadDetail}
                   segments={segments}
                   hasAudio={Boolean(playbackUri)}
                   activeTimeSec={activeTimeSec}

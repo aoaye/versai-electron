@@ -42,6 +42,7 @@ export class StructuredGenerationHost {
   private readonly pending = new Map<string, PendingRun>()
   private mlLockDepth = 0
   private mlLockRelease: (() => void) | null = null
+  private cancelLoad?: () => void
   private loadedModelId: string | null = null
 
   constructor(options: StructuredGenerationHostOptions = {}) {
@@ -119,6 +120,8 @@ export class StructuredGenerationHost {
   }
 
   async unload(): Promise<void> {
+    this.cancelLoad?.()
+    this.cancelLoad = undefined
     for (const [runId, pending] of this.pending) {
       if (pending.timer) clearTimeout(pending.timer)
       pending.reject(new StructuredGenerationError('HOST_CRASHED', 'Host unloaded'))
@@ -129,9 +132,14 @@ export class StructuredGenerationHost {
       this.runtime = null
     }
     if (this.child) {
-      this.child.postMessage({ type: 'stop' })
-      this.child.kill()
+      const child = this.child
       this.child = null
+      try {
+        child.postMessage({ type: 'stop' })
+      } catch {
+        // A crashed worker may already have closed its IPC channel.
+      }
+      child.kill()
     }
     this.releaseMainMlLock()
     this.loadedModelId = null
@@ -215,6 +223,7 @@ export class StructuredGenerationHost {
         fail(new Error('Structured-generation utility did not become ready'))
       }, 120_000)
 
+      this.cancelLoad = () => fail(new Error('Model loading cancelled'))
       const handler = (arg: unknown): void => {
         if (this.child !== child) return
         const data = unwrapUtilityMessage<UtilityToHost | undefined>(arg)
@@ -223,6 +232,7 @@ export class StructuredGenerationHost {
             if (settled) return
             settled = true
             clearTimeout(timer)
+            this.cancelLoad = undefined
             this.loadedModelId = modelId
             this.phase = 'ready'
             resolve()

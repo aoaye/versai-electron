@@ -693,6 +693,7 @@ export const transcriptSegments = sqliteTable(
       .references(() => serviceRuns.id, { onDelete: 'cascade' }),
     sequence: integer('sequence').notNull(),
     text: text('text').notNull(),
+    cleanedText: text('cleaned_text'),
     contentHash: text('content_hash').notNull(),
     startServiceUs: integer('start_service_us'),
     endServiceUs: integer('end_service_us'),
