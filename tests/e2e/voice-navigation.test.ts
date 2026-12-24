@@ -51,7 +51,9 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
                       '<VERS vnumber="' +
                       (j + 2) +
                       '">' +
-                      (ephesians[j - 8] ?? 'Verse ' + (j + 2)) +
+                      (id === 'ASV' && promotion
+                        ? 'Alternate wording ' + (j + 2)
+                        : (ephesians[j - 8] ?? 'Verse ' + (j + 2))) +
                       '</VERS>'
                   ).join('')
                 : '') +
@@ -175,6 +177,14 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
           await expect(
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
           ).toBeInViewport()
+          if (mode === 'preview-live') {
+            await viewer.getByRole('button', { name: 'ASV', exact: true }).click()
+            await expect(viewer).toContainText('Alternate wording 13')
+            await expect(page.getByTestId('preview-monitor-box')).toContainText(
+              'Alternate wording 13'
+            )
+            await expect(live).toHaveText(before)
+          }
           return
         }
         if (mode !== 'off') {

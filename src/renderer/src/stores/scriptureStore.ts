@@ -54,6 +54,7 @@ function selectionReset(
 ): Pick<
   ScriptureState,
   | 'selection'
+  | 'externalPreviewSegments'
   | 'selectionAnchor'
   | 'selectionFocus'
   | 'loadedVerses'
@@ -62,6 +63,7 @@ function selectionReset(
 > {
   return {
     selection: emptyScriptureSelection(translationId),
+    externalPreviewSegments: null,
     selectionAnchor: null,
     selectionFocus: null,
     loadedVerses: [],
@@ -605,165 +607,32 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     set({ pendingBrowseChapter: null })
   },
 
-  loadPreviewVerses: async (translationId) => {
+  loadPreviewVerses: (translationId) => {
     const { activeBook, activeChapter, selection } = get()
-    const cachedBook = get().bookVerses
-    const bookVerses = cachedBook[0]?.translationId === translationId ? cachedBook : []
-    if (!activeBook || !activeChapter) {
-      set({ chapterVerses: [], selectionVerses: [], loadedVerses: [], loadedSecondaryVerses: [] })
-      return
-    }
-
-    const bookCoversBrowse =
-      versesInChapter(bookVerses, activeBook.bookNumber, activeChapter).length > 0
-    const bookCoversSelection = selection.segments.every(
-      (segment) => versesInChapter(bookVerses, segment.bookNumber, segment.chapter).length > 0
+    const secondary = useSettingsStore.getState().secondaryTranslationId
+    if (
+      pendingPreview &&
+      pendingPreview.generation === previewLoadGeneration &&
+      pendingPreview.segments === selection.segments &&
+      pendingPreview.book === activeBook &&
+      pendingPreview.chapter === activeChapter &&
+      pendingPreview.translationId === translationId &&
+      pendingPreview.secondary === secondary
     )
-    // Whole-book cache: keep loaded/selection verse identity stable while only the browse
-    // chapter indicator moves. Prefacing collected with activeChapter reordered cross-chapter slides.
-    if (bookCoversBrowse && bookCoversSelection) {
-      previewLoadGeneration += 1
-      const current = get().selection
-      const nextChapterVerses = versesInChapter(bookVerses, activeBook.bookNumber, activeChapter)
-      const nextLoaded = filterVerses(bookVerses, current.segments)
-      const prev = get()
-      set({
-        chapterVerses: nextChapterVerses,
-        selectionVerses: sameVerseIds(prev.selectionVerses, bookVerses)
-          ? prev.selectionVerses
-          : bookVerses,
-        loadedVerses: sameVerseIds(prev.loadedVerses, nextLoaded) ? prev.loadedVerses : nextLoaded,
-        selection: { ...current, translationId },
-        loading: false
-      })
-      return
-    }
-
-    const chapterKeys = new Map<string, { bookNumber: number; chapter: number }>()
-    for (const segment of selection.segments) {
-      chapterKeys.set(`${segment.bookNumber}:${segment.chapter}`, {
-        bookNumber: segment.bookNumber,
-        chapter: segment.chapter
-      })
-    }
-    chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
-      bookNumber: activeBook.bookNumber,
-      chapter: activeChapter
+      return pendingPreview.promise
+    const promise = loadPreview(translationId, get, set).finally(() => {
+      if (pendingPreview?.promise === promise) pendingPreview = null
     })
-
-    const generation = ++previewLoadGeneration
-    try {
-      set({ loading: true })
-      const activeSelection = get().selection
-      if (activeSelection.segments.length > 0) {
-        const { secondaryTranslationId, outputs } = useSettingsStore.getState()
-        const includeSecondary = shouldFetchSecondaryVerses(
-          activeSelection.secondaryTranslationId ?? secondaryTranslationId,
-          outputs ? Object.values(outputs) : undefined
-        )
-        const res = await window.api.bible.resolveSelectionVerses(
-          {
-            ...activeSelection,
-            translationId,
-            secondaryTranslationId:
-              activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
-          },
-          { includeSecondary }
-        )
-        if (generation !== previewLoadGeneration) return
-        const loadedVerses = res.success && res.data ? res.data.primary : []
-        const loadedSecondaryVerses = res.success && res.data?.secondary ? res.data.secondary : []
-        const latest = get()
-        const currentBook = latest.activeBook
-        const currentChapter = latest.activeChapter
-        if (!currentBook || !currentChapter) {
-          set({ loading: false })
-          return
-        }
-        let chapterVerses = versesInChapter(bookVerses, currentBook.bookNumber, currentChapter)
-        if (chapterVerses.length === 0) {
-          const chapterRes = await window.api.bible.getVersesByRange(
-            translationId,
-            currentBook.bookNumber,
-            currentChapter,
-            null,
-            null
-          )
-          if (generation !== previewLoadGeneration) return
-          chapterVerses = chapterRes.success && chapterRes.data ? chapterRes.data : []
-        }
-        set({
-          chapterVerses,
-          // resolveSelectionVerses returns only the highlight. Keep neighbours selectable too.
-          selectionVerses: chapterVerses.length
-            ? [
-                ...loadedVerses.filter(
-                  (v) => v.bookNumber !== currentBook.bookNumber || v.chapter !== currentChapter
-                ),
-                ...chapterVerses
-              ].sort(
-                (a, b) => a.bookNumber - b.bookNumber || a.chapter - b.chapter || a.verse - b.verse
-              )
-            : loadedVerses,
-          loadedVerses,
-          loadedSecondaryVerses,
-          selection: {
-            ...activeSelection,
-            translationId,
-            secondaryTranslationId:
-              activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
-          },
-          loading: false
-        })
-        return
-      }
-
-      const collected: ScriptureVerseInfo[] = []
-      for (const target of chapterKeys.values()) {
-        const cached = versesInChapter(bookVerses, target.bookNumber, target.chapter)
-        if (cached.length > 0) {
-          collected.push(...cached)
-          continue
-        }
-        const res = await window.api.bible.getVersesByRange(
-          translationId,
-          target.bookNumber,
-          target.chapter,
-          null,
-          null
-        )
-        if (res.success && res.data) collected.push(...res.data)
-      }
-      if (generation !== previewLoadGeneration) return
-      const latest = get()
-      const currentBook = latest.activeBook
-      const currentChapter = latest.activeChapter
-      if (!currentBook || !currentChapter) {
-        set({ loading: false })
-        return
-      }
-      const current = latest.selection
-      const chapterVerses = collected.filter(
-        (verse) => verse.bookNumber === currentBook.bookNumber && verse.chapter === currentChapter
-      )
-      set({
-        chapterVerses,
-        selectionVerses: collected,
-        loadedVerses: filterVerses(collected, current.segments),
-        selection: { ...current, translationId },
-        loading: false
-      })
-    } catch (err) {
-      if (generation !== previewLoadGeneration) return
-      console.error('Failed to load verses range:', err)
-      set({
-        chapterVerses: [],
-        selectionVerses: [],
-        loadedVerses: [],
-        loadedSecondaryVerses: [],
-        loading: false
-      })
+    pendingPreview = {
+      generation: previewLoadGeneration,
+      segments: selection.segments,
+      book: activeBook,
+      chapter: activeChapter,
+      translationId,
+      secondary,
+      promise
     }
+    return promise
   },
 
   performSearch: async (translationId, query) => {
@@ -1081,3 +950,178 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     removeScriptureRecents(projectId)
   }
 }))
+
+// Apply, Library and Viewer can request the same passage during a single mount.
+let pendingPreview: {
+  generation: number
+  segments: VerseSegment[]
+  book: ScriptureBookInfo | null
+  chapter: number | null
+  translationId: string
+  secondary: string | null
+  promise: Promise<void>
+} | null = null
+async function loadPreview(
+  translationId: string,
+  get: () => ScriptureState,
+  set: (patch: Partial<ScriptureState>) => void
+): Promise<void> {
+  const { activeBook, activeChapter, selection } = get()
+  const cachedBook = get().bookVerses
+  const bookVerses = cachedBook[0]?.translationId === translationId ? cachedBook : []
+  if (!activeBook || !activeChapter) {
+    set({ chapterVerses: [], selectionVerses: [], loadedVerses: [], loadedSecondaryVerses: [] })
+    return
+  }
+
+  const bookCoversBrowse =
+    versesInChapter(bookVerses, activeBook.bookNumber, activeChapter).length > 0
+  const bookCoversSelection = selection.segments.every(
+    (segment) => versesInChapter(bookVerses, segment.bookNumber, segment.chapter).length > 0
+  )
+  // Whole-book cache: keep loaded/selection verse identity stable while only the browse
+  // chapter indicator moves. Prefacing collected with activeChapter reordered cross-chapter slides.
+  if (bookCoversBrowse && bookCoversSelection) {
+    previewLoadGeneration += 1
+    const current = get().selection
+    const nextChapterVerses = versesInChapter(bookVerses, activeBook.bookNumber, activeChapter)
+    const nextLoaded = filterVerses(bookVerses, current.segments)
+    const prev = get()
+    set({
+      chapterVerses: nextChapterVerses,
+      selectionVerses: sameVerseIds(prev.selectionVerses, bookVerses)
+        ? prev.selectionVerses
+        : bookVerses,
+      loadedVerses: sameVerseIds(prev.loadedVerses, nextLoaded) ? prev.loadedVerses : nextLoaded,
+      selection: { ...current, translationId },
+      loading: false
+    })
+    return
+  }
+
+  const chapterKeys = new Map<string, { bookNumber: number; chapter: number }>()
+  for (const segment of selection.segments) {
+    chapterKeys.set(`${segment.bookNumber}:${segment.chapter}`, {
+      bookNumber: segment.bookNumber,
+      chapter: segment.chapter
+    })
+  }
+  chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
+    bookNumber: activeBook.bookNumber,
+    chapter: activeChapter
+  })
+
+  const generation = ++previewLoadGeneration
+  try {
+    set({ loading: true })
+    const activeSelection = get().selection
+    if (activeSelection.segments.length > 0) {
+      const { secondaryTranslationId, outputs } = useSettingsStore.getState()
+      const includeSecondary = shouldFetchSecondaryVerses(
+        activeSelection.secondaryTranslationId ?? secondaryTranslationId,
+        outputs ? Object.values(outputs) : undefined
+      )
+      const res = await window.api.bible.resolveSelectionVerses(
+        {
+          ...activeSelection,
+          translationId,
+          secondaryTranslationId:
+            activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
+        },
+        { includeSecondary }
+      )
+      if (generation !== previewLoadGeneration) return
+      const loadedVerses = res.success && res.data ? res.data.primary : []
+      const loadedSecondaryVerses = res.success && res.data?.secondary ? res.data.secondary : []
+      const latest = get()
+      const currentBook = latest.activeBook
+      const currentChapter = latest.activeChapter
+      if (!currentBook || !currentChapter) {
+        set({ loading: false })
+        return
+      }
+      let chapterVerses = versesInChapter(bookVerses, currentBook.bookNumber, currentChapter)
+      if (chapterVerses.length === 0) {
+        const chapterRes = await window.api.bible.getVersesByRange(
+          translationId,
+          currentBook.bookNumber,
+          currentChapter,
+          null,
+          null
+        )
+        if (generation !== previewLoadGeneration) return
+        chapterVerses = chapterRes.success && chapterRes.data ? chapterRes.data : []
+      }
+      set({
+        chapterVerses,
+        // resolveSelectionVerses returns only the highlight. Keep neighbours selectable too.
+        selectionVerses: chapterVerses.length
+          ? [
+              ...loadedVerses.filter(
+                (v) => v.bookNumber !== currentBook.bookNumber || v.chapter !== currentChapter
+              ),
+              ...chapterVerses
+            ].sort(
+              (a, b) => a.bookNumber - b.bookNumber || a.chapter - b.chapter || a.verse - b.verse
+            )
+          : loadedVerses,
+        loadedVerses,
+        loadedSecondaryVerses,
+        selection: {
+          ...activeSelection,
+          translationId,
+          secondaryTranslationId:
+            activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
+        },
+        loading: false
+      })
+      return
+    }
+
+    const collected: ScriptureVerseInfo[] = []
+    for (const target of chapterKeys.values()) {
+      const cached = versesInChapter(bookVerses, target.bookNumber, target.chapter)
+      if (cached.length > 0) {
+        collected.push(...cached)
+        continue
+      }
+      const res = await window.api.bible.getVersesByRange(
+        translationId,
+        target.bookNumber,
+        target.chapter,
+        null,
+        null
+      )
+      if (res.success && res.data) collected.push(...res.data)
+    }
+    if (generation !== previewLoadGeneration) return
+    const latest = get()
+    const currentBook = latest.activeBook
+    const currentChapter = latest.activeChapter
+    if (!currentBook || !currentChapter) {
+      set({ loading: false })
+      return
+    }
+    const current = latest.selection
+    const chapterVerses = collected.filter(
+      (verse) => verse.bookNumber === currentBook.bookNumber && verse.chapter === currentChapter
+    )
+    set({
+      chapterVerses,
+      selectionVerses: collected,
+      loadedVerses: filterVerses(collected, current.segments),
+      selection: { ...current, translationId },
+      loading: false
+    })
+  } catch (err) {
+    if (generation !== previewLoadGeneration) return
+    console.error('Failed to load verses range:', err)
+    set({
+      chapterVerses: [],
+      selectionVerses: [],
+      loadedVerses: [],
+      loadedSecondaryVerses: [],
+      loading: false
+    })
+  }
+}

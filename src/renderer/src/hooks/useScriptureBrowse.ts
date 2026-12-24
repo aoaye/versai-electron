@@ -37,7 +37,12 @@ export function useScriptureBrowse(listWidthPx = 0): {
   const activeBook = useScriptureStore((s) => s.activeBook)
   const bookVerses = useScriptureStore((s) => s.bookVerses)
   const bookVersesLoading = useScriptureStore((s) => s.bookVersesLoading)
-  const external = useScriptureStore((s) => s.externalPreviewSegments)
+  const external = useScriptureStore((s) =>
+    s.externalPreviewSegments === s.selection.segments &&
+    s.externalPreviewSegments?.[0]?.bookNumber === s.activeBook?.bookNumber
+      ? s.externalPreviewSegments
+      : null
+  )
   const pendingBrowseChapter = useScriptureStore((s) => s.pendingBrowseChapter)
   const loadBookVerses = useScriptureStore((s) => s.loadBookVerses)
   const clearBookVerses = useScriptureStore((s) => s.clearBookVerses)

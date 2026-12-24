@@ -1258,7 +1258,11 @@ function App(): React.JSX.Element {
   const decidingClose = useRef(false)
   const suggestionGuard = useCallback(() => {
     const plan = planOpenGeneration.current
-    return (): boolean => !decidingClose.current && plan === planOpenGeneration.current
+    const draft = useServiceFlowStore.getState().items
+    return (): boolean =>
+      !decidingClose.current &&
+      plan === planOpenGeneration.current &&
+      draft === useServiceFlowStore.getState().items
   }, [])
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
