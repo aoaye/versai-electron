@@ -1253,6 +1253,9 @@ function App(): React.JSX.Element {
     },
     [handleAddScriptureToFlow]
   )
+  const planOpenGeneration = useRef(0)
+  const planGeneration = useCallback(() => planOpenGeneration.current, [])
+  const decidingClose = useRef(false)
   const suggestionGuard = useCallback(() => {
     const plan = planOpenGeneration.current
     return (): boolean => !decidingClose.current && plan === planOpenGeneration.current
@@ -1633,9 +1636,6 @@ function App(): React.JSX.Element {
   }
 
   // A native picker or async read can finish after a close decision starts.
-  const planOpenGeneration = useRef(0)
-  const planGeneration = useCallback(() => planOpenGeneration.current, [])
-  const decidingClose = useRef(false)
   const handleProjectOpenSuccess = useCallback(
     (projectData: ProjectData): void => {
       if (decidingClose.current) return
