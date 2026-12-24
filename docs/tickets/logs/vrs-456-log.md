@@ -93,3 +93,11 @@ Both fresh ranking profiles produced identical manual and live retrieval JSON pe
 The wilderness tie swaps lexical/semantic ranks 3 and 4. In the heaven and earth example KJV BM25 was identical at −46.624036. With deterministic SQL alone, alphabetical position still gave unequal lexical ranks and a misleading Luke/Mark fusion tie at .0322665. Sharing lexical rank 1 lets semantic similarity (.903962, .902288, .886354 respectively) distinguish all three. No change in labelled hit counts from that intermediate run. Actual cards use cumulative context and separate promotion logic, so a different visible leader is possible. Across all adjacent pairs, both surfaces had 56 near and zero exact cosine gaps. Post-expansion RRF had one exact pair each and 60 manual vs 24 live near pairs, reflecting limits of 20 vs 8.
 
 First and second p50/p95 milliseconds were 48.0/85.9 and 46.6/80.1 manual, 40.1/67.2 and 38.1/64.4 live retrieval, 104.9/166.1 and 114.7/139.6 for four successful fresh cards. Typed smoke took 76 and 66 ms. A separate read-only SQLite probe on this KJV profile (eight warm/repeated queries per variant, median, limit 50) showed a temporary sort for secondary keys. “love” rose from 0.59 to 0.80 ms, “peace” 0.55 to 0.77, “for” 8.95 to 14.43, “the” 36.24 to 48.22. Broad prefix queries cost more, especially across translations. Timings are local observations during tests.
+
+## Revised implementation review 1 — PASS
+
+review456s and safety456s verified all seven dimensions at b9393e28, including SQL, filesystem, stable retrieval and ending card order across profiles. The separate BM25 probe used the full quoted heaven and earth query tokenized by prefix-AND against scripture_fts in the disposable KJV database. Both reviewers confirmed shared lexical rank from report contributions. Typecheck, lint (two unrelated warnings), build, 313 focused, 3 Node, 3,969 full Jest (one skipped), 8 X11 scenarios passed including Direct Live and Preview promotion. Topical rerun retained 7/9 retrieval and 4/9 fresh cards, zero new hits on eight negatives.
+
+## Revised completion summary
+
+Equal raw evidence now shares rank. Secondary sort keys and anchored live score bands stabilize competing passages. Limits, latency and retained-context caveats above still apply.
