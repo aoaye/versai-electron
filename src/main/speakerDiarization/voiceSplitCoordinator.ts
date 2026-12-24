@@ -118,7 +118,8 @@ export class VoiceSplitCoordinator {
         startSeconds == null ||
         endSeconds == null ||
         endSeconds > sampleCount / sampleRate ||
-        endSeconds - startSeconds < 1.5 ||
+        Math.round(endSeconds * sampleRate) - Math.round(startSeconds * sampleRate) <
+          1.5 * sampleRate ||
         meta.discontinuities.some(
           (d) => d.atSample > startSeconds * sampleRate && d.atSample < endSeconds * sampleRate
         )

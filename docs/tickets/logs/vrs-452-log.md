@@ -15,3 +15,7 @@ At 470c3448 typecheck, lint, 391 focused tests and all six desktop tests passed.
 ## Implementation review 3 — CHANGES_REQUIRED
 
 At ebe9be4f the 405 focused tests, typecheck, lint, build and six X11 scenarios passed. The UX reviewer found blanket key suppression prevented emergency controls when focus returned to Speakers. Reused the global emergency shortcut route and exercised Space, arrows, Blackout and Freeze through the mounted menu with the real keyboard handler. Replaced the running full suite with the revised gates. The user explicitly authorized additional review rounds until each ticket passes.
+
+## Implementation review 4 — boundary correction
+
+At 56fbb9f5 typecheck, lint, build, 405 focused tests and six desktop flows passed. Review identified floating-point subtraction could reject a speech turn lasting exactly 1.5 seconds. Compare integer sample indices and test 0.51 to 2.01 seconds. Reverify the full diff and suite.

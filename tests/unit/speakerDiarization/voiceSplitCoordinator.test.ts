@@ -6,6 +6,7 @@ const mockMappings: unknown[] = []
 const mockApply = jest.fn()
 const mockWorker = jest.fn()
 let mockFingerprint = 'one'
+let mockExact = false
 let mockEnabled = true
 let mockProtected = false
 jest.mock('electron', () => ({ app: { getPath: () => __dirname } }))
@@ -35,8 +36,8 @@ jest.mock('../../../src/db/repositories/diarizationRepository', () => ({
     excludedCount: 2,
     turns: Array.from({ length: 6 }, (_, i) => ({
       id: String(i),
-      startServiceUs: i * 2e6,
-      endServiceUs: i * 2e6 + 2e6
+      startServiceUs: i * 2e6 + (mockExact && i === 1 ? 510000 : 0),
+      endServiceUs: i * 2e6 + 2e6 + (mockExact && i === 1 ? 10000 : 0)
     }))
   }),
   applyVoiceSplitSnapshot: (...args: unknown[]) => mockApply(...args)
@@ -61,6 +62,7 @@ const recording = {
 const worship = jest.fn()
 const coordinator = new VoiceSplitCoordinator(() => recording, worship)
 beforeEach(() => {
+  mockExact = false
   mockMappings.length = 0
   mockEnabled = true
   mockProtected = false
@@ -75,6 +77,16 @@ beforeEach(() => {
 afterEach(() => {
   coordinator.invalidate()
   jest.useRealTimers()
+})
+
+it('includes a segment lasting exactly 1.5 seconds at fractional offsets', async () => {
+  mockExact = true
+  await coordinator.preview(request, allowed)
+  expect(mockWorker.mock.calls[0][0].turns[0]).toEqual({
+    id: '1',
+    startSeconds: 0.51,
+    endSeconds: 2.01
+  })
 })
 
 it('ignores a previous open recording clock and honours the selected recording offset', async () => {
