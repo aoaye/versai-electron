@@ -272,6 +272,8 @@ const api: VersaiAPI = {
     }
   },
   serviceArchive: {
+    contextMatches: (query, filters) =>
+      ipcRenderer.invoke('serviceArchive:contextMatches', query, filters),
     rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     updateMetadata: (input) => ipcRenderer.invoke('serviceArchive:updateMetadata', input),
     printGuide: (input) => ipcRenderer.invoke('serviceArchive:printGuide', input),

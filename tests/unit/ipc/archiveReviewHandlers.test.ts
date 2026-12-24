@@ -179,3 +179,15 @@ it('prints escaped plain text in a sandbox and returns bytes, disposing on succe
   expect(await print(guide)).toMatchObject({ success: false })
   expect(destroy).toHaveBeenCalledTimes(3)
 })
+
+it('only lets the main operator frame search retained archive context', async () => {
+  const search = handlers.get('serviceArchive:contextMatches')!
+  const { serviceRunId } = await fixture()
+  await update({ serviceRunId, series: 'Mercy' })
+  expect(await search(child, 'Mercy')).toMatchObject({ success: false })
+  expect(await search(operator, ' ')).toMatchObject({ success: false })
+  expect(await search(operator, 'Mercy')).toMatchObject({
+    success: true,
+    data: [{ serviceRunId, kind: 'series', label: 'Mercy', startServiceUs: null }]
+  })
+})

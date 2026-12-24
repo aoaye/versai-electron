@@ -113,7 +113,7 @@ export function useArchiveDetailData(runId: string | null): UseArchiveDetailData
     () => ({
       data: state.loadedRunId === runId ? state.data : null,
       loading: state.loading,
-      error: state.error,
+      error: state.loadedRunId === runId ? state.error : null,
       reload
     }),
     [state.loadedRunId, runId, state.data, state.loading, state.error, reload]

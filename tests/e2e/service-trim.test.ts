@@ -116,6 +116,58 @@ test('trim is reversible after relaunch and exports a real guide without rewriti
       await expect(page.getByText('Opening prayer', { exact: true })).toBeVisible()
     }
     await open(1440)
+    await test.step('Jump from contextual evidence and remove the corrected result', async () => {
+      const connection = new DatabaseSync(join(userDataDir, 'database.db'))
+      try {
+        connection.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000')
+        connection
+          .prepare(
+            `INSERT INTO service_events(id,service_run_id,sequence,event_type,data_level,source,start_ms,observed_at,payload_json,created_at)
+          VALUES('context-event',?,10000,'AGENDA_ITEM_DISPLAYED','FACTUAL','OPERATOR',12345,1,?,1)`
+          )
+          .run(
+            id,
+            JSON.stringify({
+              payloadVersion: 1,
+              itemId: 'v',
+              itemType: 'scripture',
+              title: 'Romans 8:28'
+            })
+          )
+        const input = page.getByTestId('archive-search-input')
+        const list = page.getByRole('radio', { name: 'Past services', exact: true })
+        if (await list.isVisible()) await list.click()
+        await input.fill('Romans 8')
+        const match = page.getByTestId('archive-context-match').filter({ hasText: 'Romans 8:28' })
+        await expect(match).toBeVisible()
+        await page.screenshot({ path: test.info().outputPath('archive-context.png') })
+        await match.getByTestId('archive-context-jump').click()
+        await expect
+          .poll(() =>
+            page
+              .getByTestId('service-audio-player')
+              .locator('audio')
+              .evaluate((audio) => (audio as HTMLAudioElement).currentTime)
+          )
+          .toBeCloseTo(12.345, 2)
+        if (await list.isVisible()) await list.click()
+        connection.exec("DELETE FROM service_events WHERE id='context-event'")
+        await input.fill('Romans 8:28')
+        await expect
+          .poll(() =>
+            page.evaluate(
+              async () => (await window.api.serviceArchive.contextMatches('Romans 8')).data
+            )
+          )
+          .toEqual([])
+        await expect(match).toHaveCount(0)
+        await input.clear()
+        if (await list.isVisible())
+          await page.getByRole('radio', { name: 'Transcript', exact: true }).click()
+      } finally {
+        connection.close()
+      }
+    })
     const trim = page.getByRole('button', { name: 'Trim', exact: true })
     await expect(trim).toBeEnabled()
     await trim.press('Space')

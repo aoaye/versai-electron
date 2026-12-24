@@ -1,3 +1,4 @@
+import { startProjection } from './knowledgeGraph/graphRepository'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { finishOperatorSession, finishOperatorSessionSync } from './autosaveService'
 import { guardOperatorExit } from './operatorExit'
@@ -199,6 +200,7 @@ app.whenReady().then(async () => {
   ipcMain.on('ping', () => console.log('pong'))
   initAutoUpdater()
   registerIpcHandlers()
+  if (isDatabaseInitialized()) app.once('will-quit', startProjection())
   installMediaPermissionHandler()
   setupAppMenu()
   initLocalControlSecurityRuntime(path.join(app.getPath('userData'), 'local-control'))

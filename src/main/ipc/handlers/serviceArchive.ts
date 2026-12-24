@@ -1,3 +1,6 @@
+import { getSqlite } from '../../../db/db'
+import { findContextMatches } from '../../knowledgeGraph/archiveSearch'
+import { projectNext } from '../../knowledgeGraph/graphRepository'
 import { canExportReview } from '../../../shared/serviceArchive/types'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
@@ -186,6 +189,39 @@ export function registerServiceArchiveHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async () => reconcileArchiveIngest(), emptySchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:contextMatches',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        (
+          query: string,
+          filters?: import('../../../shared/serviceArchive/contextMatches').ArchiveContextFilters
+        ) => {
+          const db = getSqlite()
+          projectNext(db)
+          return findContextMatches(db, query, filters)
+        },
+        z
+          .tuple([
+            z.string().trim().min(1).max(ARCHIVE_SEARCH_MAX_QUERY_LEN),
+            z
+              .object({
+                series: z.string().max(80).optional(),
+                serviceType: z.string().max(80).optional(),
+                dateFrom: z
+                  .string()
+                  .regex(/^\d{4}-\d{2}-\d{2}$/)
+                  .optional()
+              })
+              .strict()
+              .optional()
+          ])
+          .or(z.tuple([z.string().trim().min(1).max(ARCHIVE_SEARCH_MAX_QUERY_LEN)]))
+      )(event, ...raw)
     }
   )
 
@@ -516,6 +552,7 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:cancel',
   'serviceArchive:reconcile',
   'serviceArchive:search',
+  'serviceArchive:contextMatches',
   'serviceArchive:cancelSearch',
   'serviceArchive:rename',
   'serviceArchive:listServices',
