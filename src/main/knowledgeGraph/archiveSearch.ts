@@ -1,5 +1,8 @@
 import type { Database } from 'better-sqlite3'
-import type { ArchiveContextMatch } from '../../shared/serviceArchive/contextMatches'
+import type {
+  ArchiveContextMatch,
+  ArchiveContextFilters
+} from '../../shared/serviceArchive/contextMatches'
 import { parseReference } from '../../shared/scriptureReference'
 import { bookResolver } from './graphIngestion'
 import { eligible, tokens, version } from './graphRepository'
@@ -7,7 +10,11 @@ import { eligible, tokens, version } from './graphRepository'
 // Treat a citation as one exact term. The same resolver handles display labels,
 // common aliases, numbered books and single-chapter shorthand during ingestion.
 function queryTerms(db: Database, text: string): string[][] {
-  const parts = text.replace(/\s*:\s*/g, ':').match(/\d+:\d+|[\p{L}\p{M}\p{N}]+/gu) ?? []
+  const parts =
+    text
+      .replace(/\s*:\s*/g, ':')
+      .replace(/\s*[–—-]\s*/g, '-')
+      .match(/\d+:\d+(?:-\d+)?|[\p{L}\p{M}\p{N}]+/gu) ?? []
   if (!parts.length || parts.length > 16) return []
   const resolve = bookResolver(db)
   const terms: string[][] = []
@@ -19,17 +26,27 @@ function queryTerms(db: Database, text: string): string[][] {
       const book = resolve(phrase)
       if (!book) continue
       const address = parts[i + count]
-      if (address && /^\d+(:\d+)?$/.test(address)) {
+      if (address && /^\d+(:\d+(-\d+)?)?$/.test(address)) {
         const seg = parseReference(book.bookName + ' ' + address, resolve)?.[0]
         if (!seg) return []
-        terms.push([
-          '@' + book.bookName + ' ' + seg.chapter + (seg.start == null ? '' : ':' + seg.start)
-        ])
+        const literal = tokens(phrase + ' ' + address).join(' ')
+        const marker = '@' + book.bookName + ' ' + seg.chapter
+        if (seg.start != null && seg.end != null && seg.end !== seg.start) {
+          if (
+            !Number.isSafeInteger(seg.start) ||
+            !Number.isSafeInteger(seg.end) ||
+            seg.end > 176 ||
+            terms.length + seg.end - seg.start >= 176
+          )
+            return []
+          for (let verse = seg.start; verse <= seg.end; verse++)
+            terms.push([marker + ':' + verse, '=' + literal])
+        } else terms.push([marker + (seg.start == null ? '' : ':' + seg.start), '=' + literal])
         i++
       } else {
         // A name can refer to a book or a person. Keep both meanings for an
         // unqualified single word but never conflate John with a numbered epistle.
-        terms.push(['@' + book.bookName, ...(count === 1 ? tokens(phrase) : [])])
+        terms.push(['@' + book.bookName, '=' + tokens(phrase).join(' ')])
       }
       i += count
       consumed = true
@@ -43,12 +60,21 @@ function queryTerms(db: Database, text: string): string[][] {
   return terms
 }
 
-export function findContextMatches(db: Database, text: string): ArchiveContextMatch[] {
+export function findContextMatches(
+  db: Database,
+  text: string,
+  filters: ArchiveContextFilters = {}
+): ArchiveContextMatch[] {
   const words = queryTerms(db, text)
-  if (!words.length) return []
+  if (!words.length || words.length > 176) return []
   const args: string[] = []
   const arms = words.flatMap((alternatives, i) =>
     alternatives.map((word) => {
+      if (word.startsWith('=')) {
+        const literals = word.slice(1).split(' ')
+        args.push(...literals)
+        return `SELECT node_id,${i} AS ord FROM kg_tokens WHERE token IN (${literals.map(() => '?').join(',')}) GROUP BY node_id HAVING count(*)=${literals.length}`
+      }
       const prefix =
         i === words.length - 1 && word.length >= 3 && !word.startsWith('@') && !/^\d+$/.test(word)
       args.push(prefix ? word + '%' : word)
@@ -75,6 +101,8 @@ export function findContextMatches(db: Database, text: string): ArchiveContextMa
  JOIN archived_services a ON a.service_run_id=p.run_id
  JOIN service_runs s ON s.id=p.run_id
  WHERE p.version=? AND ${eligible}
+ AND (? IS NULL OR trim(s.series)=?) AND (? IS NULL OR trim(s.service_type)=?)
+ AND (? IS NULL OR date(s.started_at,'unixepoch')>=?)
  ORDER BY s.started_at DESC,p.run_id LIMIT 100
  ), ranked AS (
  SELECT s.run_id AS serviceRunId,e.label,e.kind,e.us AS startServiceUs,s.started_at,
@@ -84,6 +112,14 @@ export function findContextMatches(db: Database, text: string): ArchiveContextMa
  SELECT DISTINCT serviceRunId,label,kind,startServiceUs FROM ranked WHERE pos=1
  ORDER BY started_at DESC,serviceRunId,startServiceUs,label`
     )
-    .all(...args, words.length, version)
+    .all(
+      ...args,
+      words.length,
+      version,
+      ...[filters.series, filters.serviceType, filters.dateFrom].flatMap((v) => [
+        v || null,
+        v || null
+      ])
+    )
   return rows as ArchiveContextMatch[]
 }

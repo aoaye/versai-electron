@@ -5,3 +5,9 @@ export interface ArchiveContextMatch {
   label: string
   startServiceUs: number | null
 }
+
+export interface ArchiveContextFilters {
+  series?: string
+  serviceType?: string
+  dateFrom?: string
+}

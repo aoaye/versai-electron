@@ -175,4 +175,26 @@ test('intersects before applying limits even with thousands of other scripture e
   expect(search('Series 22 Romans 8').map((x) => x.serviceRunId)).toEqual(['run22', 'run22'])
   expect(search('Romans 8:28.').map((x) => x.serviceRunId)).toEqual(['z'])
   expect(search('Romans 28,')).toEqual([])
+  expect(
+    findContextMatches(db, 'Romans 8', { series: 'Series 22' }).map((x) => x.serviceRunId)
+  ).toEqual(['run22'])
+})
+
+test('supports scripture ranges and titles that look like references', () => {
+  const db = getSqlite()
+  seed('a', 'Romans 8')
+  seed('b')
+  db.exec(`UPDATE service_events SET payload_json=json_set(payload_json,'$.title','John 3:16–18') WHERE id='a';
+ UPDATE service_events SET payload_json=json_set(payload_json,'$.itemType','song','$.title','Psalm 23 (I Am Not Alone)') WHERE id='b'`)
+  projectNext(db)
+  projectNext(db)
+  expect(search('John 3:16–18').map((x) => x.label)).toEqual([
+    'John 3:16',
+    'John 3:17',
+    'John 3:18'
+  ])
+  expect(search('John 3:16-19')).toEqual([])
+  expect(search('Romans 8 John 3').map((x) => x.kind)).toEqual(['series', 'scripture'])
+  expect(search('Psalm 23 (I Am Not Alone)').map((x) => x.kind)).toEqual(['song'])
+  expect(search('Psalm 23').map((x) => x.kind)).toEqual(['song'])
 })

@@ -151,7 +151,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     searchHits,
     status: contextStatus,
     invalidate
-  } = useArchiveSidebarSearch(localQuery)
+  } = useArchiveSidebarSearch(localQuery, filterSeries, filterType, filterDateFrom)
   const [prevRunId, setPrevRunId] = useState(selectedServiceRunId)
   if (prevRunId !== selectedServiceRunId) {
     setPrevRunId(selectedServiceRunId)

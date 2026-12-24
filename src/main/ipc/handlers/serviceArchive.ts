@@ -197,12 +197,30 @@ export function registerServiceArchiveHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!operatorFrame(event)) return unauthorized()
       return wrapHandler(
-        (query: string) => {
+        (
+          query: string,
+          filters?: import('../../../shared/serviceArchive/contextMatches').ArchiveContextFilters
+        ) => {
           const db = getSqlite()
           projectNext(db)
-          return findContextMatches(db, query)
+          return findContextMatches(db, query, filters)
         },
-        z.tuple([z.string().trim().min(1).max(ARCHIVE_SEARCH_MAX_QUERY_LEN)])
+        z
+          .tuple([
+            z.string().trim().min(1).max(ARCHIVE_SEARCH_MAX_QUERY_LEN),
+            z
+              .object({
+                series: z.string().max(80).optional(),
+                serviceType: z.string().max(80).optional(),
+                dateFrom: z
+                  .string()
+                  .regex(/^\d{4}-\d{2}-\d{2}$/)
+                  .optional()
+              })
+              .strict()
+              .optional()
+          ])
+          .or(z.tuple([z.string().trim().min(1).max(ARCHIVE_SEARCH_MAX_QUERY_LEN)]))
       )(event, ...raw)
     }
   )

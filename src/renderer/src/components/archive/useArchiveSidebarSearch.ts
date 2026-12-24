@@ -7,7 +7,12 @@ type Matches = ReadonlyMap<string, readonly ArchiveContextMatch[]>
 const noHits: readonly ArchiveSearchHit[] = []
 const empty: Matches = new Map()
 
-export function useArchiveSidebarSearch(query: string): {
+export function useArchiveSidebarSearch(
+  query: string,
+  series: string,
+  serviceType: string,
+  dateFrom: string
+): {
   matches: Matches
   searchHits: readonly ArchiveSearchHit[]
   status: string | null
@@ -17,7 +22,10 @@ export function useArchiveSidebarSearch(query: string): {
   const runSearch = useArchiveStore((s) => s.runSearch)
   const [revision, invalidate] = useReducer((n: number) => n + 1, 0)
   // Hide old evidence immediately, including when a correction keeps the same query.
-  const request = useMemo(() => ({ query, services, revision }), [query, services, revision])
+  const request = useMemo(
+    () => ({ query, services, revision, series, serviceType, dateFrom }),
+    [query, services, revision, series, serviceType, dateFrom]
+  )
   const [completedSearch, setCompletedSearch] = useState<typeof request | null>(null)
   const searchHits = useArchiveStore((s) => (s.searchError ? noHits : s.searchHits))
   // The general archive API also ranks unfiltered browse rows and hashed
@@ -41,7 +49,15 @@ export function useArchiveSidebarSearch(query: string): {
     let disposed = false
     async function lookup(): Promise<void> {
       try {
-        const response = await window.api.serviceArchive.contextMatches(text)
+        const filters = {
+          series: request.series || undefined,
+          serviceType: request.serviceType || undefined,
+          dateFrom: request.dateFrom || undefined
+        }
+        const response =
+          request.series || request.serviceType || request.dateFrom
+            ? await window.api.serviceArchive.contextMatches(text, filters)
+            : await window.api.serviceArchive.contextMatches(text)
         if (disposed) return
         if (!response.success || !Array.isArray(response.data)) throw new Error()
         const matches = new Map<string, ArchiveContextMatch[]>()

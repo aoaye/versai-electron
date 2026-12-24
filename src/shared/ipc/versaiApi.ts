@@ -717,7 +717,8 @@ export interface VersaiServiceArchiveServiceDetail {
 
 export interface VersaiServiceArchiveApi {
   contextMatches: (
-    query: string
+    query: string,
+    filters?: import('../serviceArchive/contextMatches').ArchiveContextFilters
   ) => Promise<IpcResponse<import('../serviceArchive/contextMatches').ArchiveContextMatch[]>>
   rename: (id: string, title: string) => Promise<IpcResponse<boolean>>
   updateMetadata?: (input: {

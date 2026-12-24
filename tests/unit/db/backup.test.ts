@@ -102,3 +102,15 @@ it('recovers the original database when opening the candidate fails', async () =
   expect(title()).toBe('Current')
   expect(prefs.theme).toBe('dark')
 })
+
+it.each([
+  'CREATE VIEW unexpected_view AS SELECT id FROM songs',
+  'DROP TRIGGER kg_prune; CREATE TRIGGER kg_prune AFTER DELETE ON kg_edges BEGIN SELECT 1; END',
+  'DROP TRIGGER kg_prune'
+])('refuses unexpected or missing archive schema objects before confirmation (%s)', async (sql) => {
+  db.exec(sql)
+  await exportSnapshot(db, prefs, backup)
+  await expect(restoreSnapshot(backup, context)).rejects.toThrow('Unexpected database objects')
+  expect(context.confirm).not.toHaveBeenCalled()
+  expect(context.close).not.toHaveBeenCalled()
+})

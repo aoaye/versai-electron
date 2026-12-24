@@ -52,6 +52,32 @@ export interface RestoreContext {
   applySettings: (settings: AppSettings) => void
 }
 
+// Only accept executable schema objects reconstructed from the bundled
+// migrations. Names alone cannot establish that an invalidation trigger is safe.
+function verifyArchiveTriggers(
+  db: Database.Database,
+  migrationsFolder: string,
+  beforeMigration: boolean
+): void {
+  const objects = (source: Database.Database) =>
+    source
+      .prepare(
+        "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE type IN ('trigger','view') ORDER BY type,name"
+      )
+      .raw()
+      .all()
+  const actual = objects(db)
+  if (beforeMigration && !actual.length) return
+  const expected = new Database(':memory:')
+  try {
+    migrate(drizzle(expected), { migrationsFolder })
+    if (JSON.stringify(actual) !== JSON.stringify(objects(expected)))
+      throw new Error('Unexpected database objects in backup.')
+  } finally {
+    expected.close()
+  }
+}
+
 function validateSnapshot(candidate: string, context: RestoreContext): number {
   const db = new Database(candidate, {
     fileMustExist: true
@@ -60,8 +86,7 @@ function validateSnapshot(candidate: string, context: RestoreContext): number {
     db.pragma('trusted_schema = OFF')
     if (db.pragma('integrity_check', { simple: true }) !== 'ok')
       throw new Error('The backup database is damaged.')
-    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view') LIMIT 1").get())
-      throw new Error('Unexpected database objects in backup.')
+    verifyArchiveTriggers(db, context.migrationsFolder, true)
     const last = db.prepare('SELECT max(created_at) FROM __drizzle_migrations').pluck().get()
     if (typeof last !== 'number') throw new Error('Missing VersAI migration history.')
     const history = JSON.parse(
@@ -72,6 +97,7 @@ function validateSnapshot(candidate: string, context: RestoreContext): number {
     db.pragma('journal_mode = DELETE')
     db.pragma('foreign_keys = ON')
     migrate(drizzle(db), { migrationsFolder: context.migrationsFolder })
+    verifyArchiveTriggers(db, context.migrationsFolder, false)
     db.prepare('SELECT id,title,lyrics,latest_version_id FROM songs LIMIT 0').all()
     db.prepare('SELECT key,value FROM settings LIMIT 0').all()
     db.prepare('SELECT id,file_path,media_type FROM media LIMIT 0').all()
