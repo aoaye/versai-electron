@@ -36,8 +36,34 @@ export function agendaScriptureSelection(
         normalizeSegments([s]).length
     )
   ) {
-    return { ...stored, translationId: stored.translationId || primary || '' }
+    const saved = { ...stored, translationId: stored.translationId || primary || '' }
+    // Older suggestion inserts sometimes copied the open viewer instead of the card.
+    if (!slides[0]?.scripture?.suggestionId) return saved
+    const recovered = selectionFromSlides(slides, books, primary)
+    const first = recovered?.segments[0]
+    const start = stored.segments[0]
+    if (!first || !recovered) return saved
+    const cross = slides[0].scripture.primary?.reference?.match(/:\d+\s*[-–—]\s*(\d+):(\d+)$/)
+    const end = stored.segments.at(-1)!
+    const last = recovered.segments.at(-1)!
+    if (
+      first.bookNumber !== start.bookNumber ||
+      first.chapter !== start.chapter ||
+      first.start !== start.start ||
+      end.chapter !== (cross ? Number(cross[1]) : last.chapter) ||
+      end.end !== (cross ? Number(cross[2]) : last.end)
+    )
+      return recovered
+    return saved
   }
+  return selectionFromSlides(slides, books, primary)
+}
+
+function selectionFromSlides(
+  slides: ProjectSlide[],
+  books: ScriptureBookInfo[],
+  primary: string | null
+): ScriptureSelection | null {
   const segments: VerseSegment[] = []
   let translationId: string | undefined
   for (const slide of slides) {

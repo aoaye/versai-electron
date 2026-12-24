@@ -19,3 +19,7 @@ Baseline reproduction in /tmp/vr455-red showed an undefined Agenda selection. Li
 ## Implementation review 4 — CHANGES_REQUIRED
 
 8bc4e59a ties preview ownership to saved slides, restores the first verifiable verse in legacy cross-chapter labels and distinguishes independent edits from plan replacement. 418 focused tests, eight X11, typecheck, lint and build passed. review455d identified overlapping ranges starting on the previous active slide and a later media preview reaching Live during pending selection. safety455d identified a stale preview source. Resolve all before rerunning.
+
+## Implementation review 5 — CHANGES_REQUIRED
+
+c875935d fixed background invalidation, stale source and overlap. Typecheck, lint, build, 420 focused tests and eight X11 workflows passed. review455e reproduced an empty continuous list when reselecting a book then opening an Agenda scripture. safety455e identified older tagged cards with incorrect saved selections. Preserve current book cache and reconcile tagged slide references.

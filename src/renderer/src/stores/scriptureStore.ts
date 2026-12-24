@@ -267,7 +267,12 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       if (generation !== navigationGeneration) return
       previewLoadGeneration++
       const count = res.success ? (res.data ?? 0) : 0
-      bookLoadGeneration += 1
+      // The continuous viewer stays mounted when the active book is clicked again.
+      const current = get()
+      const retainBook =
+        current.activeBook?.bookNumber === book.bookNumber &&
+        current.selection.translationId === translationId
+      if (!retainBook) bookLoadGeneration += 1
       set({
         loading: false,
         activeBook: book,
@@ -275,8 +280,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         activeChapter: null,
         versesCount: 0,
         chapterVerses: [],
-        bookVerses: [],
-        bookVersesLoading: false,
+        bookVerses: retainBook ? current.bookVerses : [],
+        bookVersesLoading: retainBook && current.bookVersesLoading,
         pendingBrowseChapter: null,
         ...(keepSelection ? {} : selectionReset(translationId))
       })

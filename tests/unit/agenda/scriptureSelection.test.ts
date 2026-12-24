@@ -63,3 +63,15 @@ it('restores the start of a continuous cross-chapter legacy slide without guessi
     { bookName: 'John', bookNumber: 43, chapter: 3, start: 36, end: 36 }
   ])
 })
+
+it('recovers tagged suggestions saved with an unrelated viewer chapter', () => {
+  const tagged = slide('John 3:16')
+  tagged.scripture!.suggestionId = 'JHN.3.16'
+  const scriptureSelection = {
+    translationId: 'WEB',
+    segments: [{ bookName: 'John', bookNumber: 43, chapter: 2, start: 1, end: 1 }]
+  }
+  expect(
+    agendaScriptureSelection({ ...item, scriptureSelection }, [tagged], [], 'WEB')?.segments
+  ).toEqual([{ bookName: 'John', bookNumber: 43, chapter: 3, start: 16, end: 16 }])
+})

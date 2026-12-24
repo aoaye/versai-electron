@@ -183,6 +183,10 @@ for (const mode of ['off', 'pre-stage', 'auto-advance', 'direct-live', 'preview-
               .getByRole('dialog', { name: 'Start service?' })
               .getByRole('button', { name: 'Cancel' })
               .click({ timeout: 8000 })
+          if (mode === 'direct-live') {
+            await page.getByTestId('scripture-lookup-books').getByTitle('Ephesians').click()
+            await expect(viewer).toContainText('No scripture selected')
+          }
           await row.first().click()
           await expect(
             viewer.locator('[aria-pressed=true]').filter({ hasText: 'Wherefore take unto' })
