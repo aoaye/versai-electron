@@ -142,3 +142,37 @@ test('indexed traversal on 250 archived services stays under 15 ms median', () =
   console.info('Graph lookup median ms', durations[15])
   expect(durations[15]).toBeLessThan(15)
 })
+
+test('resolves displayed aliases, punctuation and single chapter shorthand without mixing numbered books', () => {
+  createTestDatabase()
+  const db = getSqlite()
+  for (const title of ['Psalm 23', '1 John 3:16', 'Jude 5', 'Jn 3:1']) {
+    seed(title)
+    db.prepare(
+      "UPDATE service_events SET payload_json=json_set(payload_json,'$.title',?) WHERE id=?"
+    ).run(title, title)
+    projectNext(db)
+  }
+  for (const title of ['Psalm 23', '1 John 3:16', 'Jude 5', 'Jn 3:1']) {
+    expect(search('Mercy ' + title + '.').map((x) => x.serviceRunId)).toEqual([title, title])
+  }
+  expect(search('John 3:16.')).toEqual([])
+  expect(search('1 John').map((x) => x.serviceRunId)).toEqual(['1 John 3:16'])
+  expect(search('John').map((x) => x.serviceRunId)).toEqual(['Jn 3:1'])
+})
+test('intersects before applying limits even with thousands of other scripture events', () => {
+  const db = getSqlite()
+  db.transaction(() => {
+    for (let i = 0; i < 250; i++) seed('run' + i, 'Series ' + i)
+    db.exec(
+      `UPDATE service_events SET payload_json=json_set(payload_json,'$.title','Romans 8:1-20')`
+    )
+    seed('z')
+    while (projectNext(db)) {
+      /* drain */
+    }
+  })()
+  expect(search('Series 22 Romans 8').map((x) => x.serviceRunId)).toEqual(['run22', 'run22'])
+  expect(search('Romans 8:28.').map((x) => x.serviceRunId)).toEqual(['z'])
+  expect(search('Romans 28,')).toEqual([])
+})

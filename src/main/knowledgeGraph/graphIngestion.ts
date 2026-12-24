@@ -31,7 +31,7 @@ const books = new Map(
 )
 books.set('psalm', books.get('psalms')!)
 
-function scriptureReader(db: Database) {
+export function bookResolver(db: Database): BookResolver {
   const alias = db.prepare<[string], { position: number }>(`
     SELECT DISTINCT b.position FROM book_aliases a JOIN canon_books b ON b.book_id = a.book_id
     WHERE b.canon_id = 'PROTESTANT' AND a.normalised_alias = ? LIMIT 2`)
@@ -45,6 +45,11 @@ function scriptureReader(db: Database) {
     const bookName = DEFAULT_BOOK_NAMES[bookNumber - 1]
     return bookName ? { bookName, bookNumber } : null
   }
+  return resolve
+}
+
+function scriptureReader(db: Database) {
+  const resolve = bookResolver(db)
   const lastVerse = db.prepare<[number, number], { verse: number }>(`
     SELECT v.verse FROM canon_books b JOIN canonical_verses v ON v.book_id = b.book_id
     WHERE b.canon_id = 'PROTESTANT' AND b.position = ? AND v.chapter = ?

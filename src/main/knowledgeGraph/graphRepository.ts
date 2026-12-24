@@ -70,7 +70,10 @@ function project(db: Database, runId: string): void {
     if (typeof prior === 'string') return prior
     const id = randomUUID()
     add.run(id, ...scope, kind, key, label)
-    if (kind !== 'service') for (const word of tokens(label)) token.run(word, id)
+    if (['book', 'chapter', 'verse'].includes(kind)) {
+      for (const name of new Set([label, label.split(':')[0]!, label.replace(/ \d+(:\d+)?$/, '')]))
+        token.run('@' + name, id)
+    } else if (kind !== 'service') for (const word of tokens(label)) token.run(word, id)
     return id
   }
   const root = node('service', runId, '')
