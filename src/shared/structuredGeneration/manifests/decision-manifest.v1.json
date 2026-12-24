@@ -22,6 +22,17 @@
     ],
     "notes": "Leading balanced hypothesis pending full manual spike on target hardware."
   },
+  "transcriptCleanup": {
+    "modelId": "spokenly-cleanup-1",
+    "runtime": "llama-cpp-gguf",
+    "quantization": "Q8_0",
+    "sourceRevision": "79936c95e5c0ea9162ae7a435e64cb3127020e36",
+    "licence": "Apache-2.0",
+    "filename": "cleanup-1-q8_0.gguf",
+    "packageBytes": 639442784,
+    "packageSha256": "66509e0fe1578d2ac4b0773c79a6c83e8d6f218618dfe11e4532beacd999b6e8",
+    "approvedTasks": ["transcript-display-polish"]
+  },
   "rejected": [
     {
       "modelId": "llama-3.2-1b-instruct",

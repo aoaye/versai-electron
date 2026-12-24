@@ -1,3 +1,6 @@
+import { interruptCleanup } from '../../structuredGeneration/cleanupJob'
+import { CLEANUP_MODEL_ID } from '../../structuredGeneration/modelManifest'
+import { getMainWindow } from '../../windowManager'
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { anomalyCandidatesSchema } from '../../structuredGeneration/inputParser'
@@ -86,10 +89,22 @@ export function registerStructuredGenerationHandlers(): void {
     wrapHandler(async () => listStructuredGenerationModels())
   )
 
-  ipcMain.handle(
-    'structuredGeneration:installModel',
-    wrapHandler(async (modelId: string) => installStructuredGenerationModel(modelId), modelIdSchema)
-  )
+  ipcMain.handle('structuredGeneration:installModel', async (event, ...args: unknown[]) => {
+    if (args[0] === CLEANUP_MODEL_ID) {
+      const main = getMainWindow()
+      if (
+        !main ||
+        main.isDestroyed() ||
+        event.sender !== main.webContents ||
+        event.senderFrame !== main.webContents.mainFrame
+      )
+        return { success: false, error: { message: 'Unauthorized' } }
+    }
+    return wrapHandler(
+      async (modelId: string) => installStructuredGenerationModel(modelId),
+      modelIdSchema
+    )(event, ...args)
+  })
 
   ipcMain.handle(
     'structuredGeneration:activateModel',
@@ -102,6 +117,7 @@ export function registerStructuredGenerationHandlers(): void {
 
 /** Called from service event lifecycle to pause authoring inference. */
 export function onStructuredGenerationServiceRunStarted(): void {
+  interruptCleanup()
   setStructuredGenerationServiceRunActive(true)
   preemptStructuredGenerationAuthoring('Service run started')
 }

@@ -1,0 +1,132 @@
+import { cleanupSegment } from '../../../src/main/structuredGeneration/cleanupChunks'
+
+describe('post-service transcript cleanup', () => {
+  it('formats explicit spoken citations in order before measuring drift', async () => {
+    const raw =
+      'read First Kings chapter 8 verse 28, then John chapter three verses sixteen through eighteen.'
+    const formatted = 'read 1 Kings 8:28, then John 3:16-18.'
+    const complete = jest.fn(async (text: string) => text)
+    expect(await cleanupSegment(raw, complete)).toEqual({ text: formatted, chunks: 1, rejected: 0 })
+    expect(complete).toHaveBeenCalledWith(formatted)
+  })
+
+  it('keeps ambiguity, verse lists, and ordinary uses of names unchanged', async () => {
+    const text = 'Mark the time. John spoke of a job. Read John 3:16,18 and Jude 5.'
+    expect((await cleanupSegment(text, async (t) => t)).text).toBe(text)
+  })
+
+  it('allows capitalization, punctuation and filler deletion at the lower bound', async () => {
+    expect(await cleanupSegment('um let us pray', async () => 'Let us pray.')).toEqual({
+      text: 'Let us pray.',
+      rejected: 0,
+      chunks: 1
+    })
+  })
+
+  it.each([
+    ['read John 3:16 aloud', 'Read John. 3:16 aloud.'],
+    ['read 3 16 aloud together', 'Read 3 : 16 aloud together.'],
+    ['um uh let us pray', 'Let us pray.'],
+    ['let us pray', 'Let us pray together.'],
+    [
+      'read it here as we begin our next lesson today',
+      'Sure! Read it here as we begin our next lesson today.'
+    ],
+    [
+      'we shall gather as a family in this place now',
+      'we shall gather as a family in this place place'
+    ],
+    [
+      'we shall gather as a family in this place now',
+      'we shall gather as a family in this place now now now'
+    ],
+    ['his word remains true', 'His word seems true.'],
+    ['read it again', ''],
+    ['read John 3:16 aloud', 'Read John 3:17 aloud.'],
+    ['read John 3:16 aloud', 'Read Luke 3:16 aloud.'],
+    ['read John 3:16 aloud', 'Read John 3-16 aloud.'],
+    ['read John 3:16-18 aloud', 'Read John 3:16,18 aloud.'],
+    ['read John 3:16 through 18', 'Read John 3:16 through 19.'],
+    ['read first John chapter two', 'Read 2 John 2.'],
+    ['read chapter two verse four', 'Read chapter two verse five.'],
+    ['read 3:16 and 4:18', 'Read 4:18 and 3:16.'],
+    ['read Luke 3:16 and John 3:16', 'Read John 3:16 and Luke 3:16.'],
+    ['read 3:16 3:16 and then go on together', 'Read 3:16 and then go on together.'],
+    ['read 3:16 and then go on together', 'Read 3:16 3:16 and then go on together.']
+  ])('restores raw text for %s → %s', async (text, proposal) => {
+    expect(await cleanupSegment(text, async () => proposal)).toEqual({
+      text,
+      chunks: 1,
+      rejected: 1
+    })
+  })
+
+  it('rejects only the affected chunk, preserving raw spacing and spelling', async () => {
+    const text = '  hi. welcome! come here?\n First   Kings chapter 8 verse 28  '
+    const complete = jest
+      .fn()
+      .mockResolvedValueOnce('Hi. Welcome! Come here?')
+      .mockResolvedValueOnce('1 Kings 8:29')
+    expect(await cleanupSegment(text, complete)).toEqual({
+      text: '  Hi. Welcome! Come here?\n First   Kings chapter 8 verse 28  ',
+      chunks: 2,
+      rejected: 1
+    })
+  })
+
+  it('preserves incomplete references and keeps compact ranges together', async () => {
+    const raw = 'read John chapter 3 verse'
+    expect((await cleanupSegment(raw, async (t) => t)).text).toBe(raw)
+    const prompts: string[] = []
+    await cleanupSegment('go '.repeat(50) + 'John chapter 3 verses 16-18 here', async (t) => {
+      prompts.push(t)
+      return t
+    })
+    expect(prompts[0]).toContain('John 3:16-18')
+  })
+
+  it('counts sentence boundaries even without intervening spaces', async () => {
+    const prompts: string[] = []
+    const raw = 'One.Two.Three.Four.'
+    expect(
+      (
+        await cleanupSegment(raw, async (t) => {
+          prompts.push(t)
+          return t
+        })
+      ).text
+    ).toBe(raw)
+    expect(prompts).toEqual(['One.Two.Three.', 'Four.'])
+  })
+
+  it('bounds unpunctuated speech without splitting references', async () => {
+    const text = 'go '.repeat(54) + 'First Kings chapter 8 verse 28 ' + 'pray '.repeat(100)
+    const prompts: string[] = []
+    const result = await cleanupSegment(text, async (t) => {
+      prompts.push(t)
+      return t
+    })
+    expect(result.chunks).toBe(3)
+    expect(prompts[1]).toMatch(/^1 Kings 8:28 /)
+    expect(prompts.every((t) => t.split(' ').length <= 55)).toBe(true)
+    expect(result.text).toBe(text.replace('First Kings chapter 8 verse 28', '1 Kings 8:28'))
+  })
+
+  it('bounds multibyte prompts and bypasses oversized indivisible words', async () => {
+    const text = '🙌 '.repeat(120) + 'a'.repeat(500)
+    const result = await cleanupSegment(text, async (t) => {
+      expect(Buffer.byteLength(t)).toBeLessThanOrEqual(384)
+      return t
+    })
+    expect(result.text).toBe(text)
+    expect(result.rejected).toBeGreaterThanOrEqual(1)
+  })
+
+  it('skips blank inputs and propagates completion failures', async () => {
+    const error = new Error('cancelled')
+    const complete = jest.fn().mockRejectedValue(error)
+    expect(await cleanupSegment('  ', complete)).toEqual({ text: '  ', chunks: 0, rejected: 0 })
+    await expect(cleanupSegment('first. second. third. fourth.', complete)).rejects.toBe(error)
+    expect(complete).toHaveBeenCalledTimes(1)
+  })
+})

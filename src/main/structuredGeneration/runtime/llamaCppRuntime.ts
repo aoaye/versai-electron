@@ -1,3 +1,5 @@
+import type { LlamaCompletion } from 'node-llama-cpp'
+import { CLEANUP_MODEL_ID } from '../modelManifest'
 import { recordInference } from '../../ml/inferenceDiagnostics'
 import { existsSync } from 'node:fs'
 import type {
@@ -49,6 +51,9 @@ export interface LlamaCppInstanceLike {
 
 export interface LlamaCppModuleLike {
   getLlama: (options: { gpu: 'auto' | false }) => Promise<LlamaCppInstanceLike>
+  LlamaCompletion?: new (options: {
+    contextSequence: unknown
+  }) => Pick<LlamaCompletion, 'generateCompletion' | 'dispose'>
   LlamaChatSession: new (options: {
     contextSequence: unknown
     systemPrompt?: string
@@ -69,6 +74,7 @@ async function defaultLoadLlamaModule(): Promise<LlamaCppModuleLike> {
 export class LlamaCppStructuredGenerationRuntime implements StructuredGenerationRuntimeAdapter {
   readonly id: string
   readonly runtimeVersion: string
+  private readonly cleanupOnly: boolean
   private readonly modelPath: string
   private readonly loadModule: () => Promise<LlamaCppModuleLike>
 
@@ -81,6 +87,7 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
   constructor(options: LlamaCppRuntimeOptions) {
     this.id = `llama-cpp-gguf:${options.modelId}`
     this.runtimeVersion = options.runtimeVersion ?? 'node-llama-cpp-3.x'
+    this.cleanupOnly = options.modelId === CLEANUP_MODEL_ID
     this.modelPath = options.modelPath
     this.loadModule = options.loadModule ?? defaultLoadLlamaModule
   }
@@ -138,6 +145,12 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
   }
 
   async generate(request: StructuredGenerationRuntimeRequest): Promise<string> {
+    if (this.cleanupOnly !== (request.taskId === 'transcript-display-polish')) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'Transcript cleanup requires its dedicated model and task'
+      )
+    }
     if (!this.context || !this.llama || !this.module) {
       await this.load()
     }
@@ -198,6 +211,29 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     const mod = this.module
     if (!llama || !context || !mod) {
       throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
+    }
+    if (this.cleanupOnly) {
+      if (!mod.LlamaCompletion) {
+        throw new StructuredGenerationError(
+          'RUNTIME_UNAVAILABLE',
+          'Plain text completion unavailable'
+        )
+      }
+      const text = request.prompt.user.replace(/\s+/gu, ' ').trim()
+      if (!text) throw new StructuredGenerationError('INVALID_INPUT', 'Empty transcript chunk')
+      const completion = new mod.LlamaCompletion({ contextSequence: context.getSequence() })
+      try {
+        const raw = await completion.generateCompletion(`text: ${text}\nout:`, {
+          signal,
+          maxTokens: request.maxOutputTokens ?? 256,
+          temperature: 0,
+          repeatPenalty: { penalty: 1.1 }
+        })
+        signal.throwIfAborted()
+        return raw
+      } finally {
+        completion.dispose({ disposeSequence: true })
+      }
     }
     const sequence = context.getSequence()
     const systemPrompt = request.prompt.system.startsWith('/no_think')

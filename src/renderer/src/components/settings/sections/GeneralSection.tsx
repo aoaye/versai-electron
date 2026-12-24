@@ -1,3 +1,4 @@
+import decisionManifest from '../../../../../shared/structuredGeneration/manifests/decision-manifest.v1.json'
 import React, { useEffect, useState } from 'react'
 import { RecentPlans } from '../../workspace/RecentPlans'
 import { Trash } from '@phosphor-icons/react'
@@ -364,7 +365,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             data-testid="settings-local-ai-assistant"
           >
             {(slmSnapshot?.models ?? [])
-              .filter((entry) => entry.runtime === 'llama-cpp-gguf')
+              .filter(
+                (entry) =>
+                  entry.runtime === 'llama-cpp-gguf' &&
+                  entry.modelId !== decisionManifest.transcriptCleanup.modelId
+              )
               .map((entry) => {
                 const isWorking = slmBusyModelId === entry.modelId
                 const progressPct =

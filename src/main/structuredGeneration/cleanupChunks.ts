@@ -1,0 +1,175 @@
+import { DEFAULT_BOOK_NAMES } from '../../shared/englishBookNames'
+import { parseSpokenReference } from '../../shared/referenceParser'
+import { formatReference, type BookResolver } from '../../shared/scriptureReference'
+import { parseEnglishNumberAt } from '../../shared/spokenNumbers'
+import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
+
+const MAX_WORDS = 55
+const MAX_BYTES = 384
+const sentenceEnd = /[.!?。！？]["”')]*$/u
+const books = new Map<string, number>(DEFAULT_BOOK_NAMES.map((name, i) => [name.toLowerCase(), i]))
+books.set('psalm', books.get('psalms')!)
+const resolveBook: BookResolver = (name) => {
+  const index = books.get(name.toLowerCase())
+  return index === undefined ? null : { bookNumber: index + 1, bookName: DEFAULT_BOOK_NAMES[index] }
+}
+
+// Match whole mentions before packing prompts. Keep the raw offsets even when
+// the formatted address is much shorter than the spoken version.
+const bookNames = [...books.keys()]
+  .map((name) =>
+    name
+      .replace(/^1 /, '(?:1|1st|first|i) ')
+      .replace(/^2 /, '(?:2|2nd|second|ii) ')
+      .replace(/^3 /, '(?:3|3rd|third|iii) ')
+      .replaceAll(' ', '\\s+')
+  )
+  .join('|')
+const bookStart = new RegExp(`^(?:${bookNames})(?= |,|$)`, 'i')
+const addressPrefix = new RegExp(`\\b(?:${bookNames}|chapters?|verses?)\\s+(?=\\d)`, 'gi')
+const numberPart = /^(?:\d{1,3}|[a-z]+(?:-[a-z]+)?)$/i
+
+function numberEnd(words: string[], start: number): number {
+  const parts = words.slice(start, start + 4).map((w) => w.replace(/[,.:;!?]+$/, ''))
+  if (!parts.length || !numberPart.test(parts[0])) return start
+  const parsed = parseEnglishNumberAt(parts, 0)
+  return parsed && Number.isInteger(parsed.value) && parsed.value > 0 && parsed.value <= 999
+    ? start + parsed.consumed
+    : start
+}
+
+function mention(words: string[]): { count: number; formatted?: string } {
+  const book = bookStart.exec(
+    words
+      .slice(0, 3)
+      .join(' ')
+      .replace(/^["“'(]+/, '')
+  )?.[0]
+  const compact = /^\d+(?:[:–—-]\d+)+[,.;!?]*$/
+  let i = book ? book.split(' ').length : 0
+  const chapter = /^chapter$/i.test(words[i])
+  if (chapter) i++
+  const start = i
+  i = numberEnd(words, i)
+  const hasChapter = i > start
+  const verse = /^verses?$/i.test(words[i])
+  if (verse) {
+    const end = numberEnd(words, i + 1)
+    if (end === i + 1) {
+      // A dangling cue must never disappear into a chapter-only address.
+      if (!compact.test(words[i + 1])) return { count: i + 1 }
+      i += 2
+    } else i = end
+  } else if (!hasChapter && compact.test(words[i])) {
+    i++
+  } else if (!hasChapter) {
+    return { count: Math.max(1, i) }
+  }
+  const addressEnd = i
+  if (
+    /^(?:[-–—:]|through|thru|to)$/i.test(words[i]) &&
+    !bookStart.test(words.slice(i + 1, i + 4).join(' '))
+  ) {
+    const end = numberEnd(words, i + 1)
+    if (end > i + 1) i = end
+  }
+  const count = i
+  if (!book || !hasChapter || (!chapter && !verse) || (!verse && count > addressEnd))
+    return { count }
+  const phrase = words.slice(0, count).join(' ')
+  const match = /^(["“'(]*)(.*?)([.,!?;”"')]+)?$/.exec(phrase)
+  if (!match || /[.!?;]/.test(match[2])) return { count }
+  const parsed = parseSpokenReference(match[2], resolveBook)
+  if (!parsed.ok || parsed.value.segments.length !== 1) return { count }
+  return { count, formatted: match[1] + formatReference(parsed.value.segments) + (match[3] ?? '') }
+}
+
+interface Chunk {
+  start: number
+  end: number
+  formatted: string
+}
+
+function* splitChunks(text: string): Generator<Chunk> {
+  // Speech engines can omit spaces after a sentence break.
+  const tokens = [...text.matchAll(/\S+?(?=\s|$|(?<=[.!?。！？])\p{L})/gu)]
+  let chunk: Chunk | undefined
+  let sentences = 0
+  let words = 0
+  for (let i = 0; i < tokens.length; ) {
+    const lookahead: string[] = []
+    for (const token of tokens.slice(i, i + 20)) {
+      if (token[0].length > MAX_BYTES) break
+      lookahead.push(token[0])
+      if (sentenceEnd.test(token[0])) break
+    }
+    const { count, formatted } = lookahead.length
+      ? mention(lookahead)
+      : { count: 1, formatted: undefined }
+    const start = tokens[i].index!
+    const last = tokens[i + count - 1]
+    const end = last.index! + last[0].length
+    const unit = formatted ?? text.slice(start, end)
+    const combined = chunk ? chunk.formatted + text.slice(chunk.end, start) + unit : unit
+    if (
+      chunk &&
+      (words + count > MAX_WORDS || sentences >= 3 || Buffer.byteLength(combined) > MAX_BYTES)
+    ) {
+      yield chunk
+      chunk = undefined
+      sentences = words = 0
+    }
+    chunk = { start: chunk?.start ?? start, end, formatted: chunk ? combined : unit }
+    words += count
+    if (sentenceEnd.test(unit)) sentences++
+    i += count
+  }
+  if (chunk) yield chunk
+}
+
+// The shared guard already preserves every lexical and numeric token in
+// order. Also disallow punctuation separating a book from its address or
+// joining spaced numbers into a new reference (e.g. “3 16” → “3 : 16”).
+function addressSyntax(text: string): string {
+  const prefixes = text.match(addressPrefix)?.map((p) => p.trim().replace(/\s+/g, ' ')) ?? []
+  const separators = text.match(/(?<=\p{N})\s*[:;,./–—-]\s*(?=\p{N})/gu) ?? []
+  return JSON.stringify([prefixes, separators])
+}
+
+function safeCleanup(source: string, candidate: string): boolean {
+  const ratio = candidate.split(/\s+/).length / source.split(/\s+/).length
+  if (!candidate || ratio < 0.75 || ratio > 1.2 || /[<>#*`{}]|[.!?,]{4}/.test(candidate))
+    return false
+  // Apply the shared word and numeric conservation guard after deterministic
+  // formatting. Permit filler deletion, never insertion or paraphrasing.
+  const before = source.toLowerCase()
+  const after = candidate.toLowerCase()
+  if (addressSyntax(before) !== addressSyntax(after)) return false
+  return (
+    validateDisplayPolishDiff(before, after).ok ||
+    validateDisplayPolishDiff(before.replace(/\b(?:um+|uh+|erm+)\b,?/g, ''), after).ok
+  )
+}
+
+export async function cleanupSegment(
+  text: string,
+  complete: (formatted: string) => Promise<string>
+): Promise<{ text: string; rejected: number; chunks: number }> {
+  let chunks = 0
+  let rejected = 0
+  let offset = 0
+  let result = ''
+  for (const { start, end, formatted } of splitChunks(text)) {
+    chunks++
+    result += text.slice(offset, start)
+    const candidate =
+      Buffer.byteLength(formatted) <= MAX_BYTES ? (await complete(formatted)).trim() : ''
+    if (safeCleanup(formatted, candidate)) result += candidate
+    else {
+      result += text.slice(start, end)
+      rejected++
+    }
+    offset = end
+  }
+  return { text: result + text.slice(offset), rejected, chunks }
+}

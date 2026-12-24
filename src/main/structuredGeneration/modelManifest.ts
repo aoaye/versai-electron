@@ -18,24 +18,8 @@ export interface StructuredGenerationModelManifest {
 
 const candidateById = new Map(modelCandidates.candidates.map((entry) => [entry.id, entry]))
 
-function tasksForModel(modelId: string): StructuredTaskId[] {
-  if (modelId === decisionManifest.minimumTier.modelId) {
-    return [
-      ...(decisionManifest.minimumTier.approvedTasks as StructuredTaskId[]),
-      'transcript-display-polish'
-    ]
-  }
-  if (modelId === decisionManifest.balancedTier.modelId) {
-    return [
-      ...(decisionManifest.balancedTier.approvedTasks as StructuredTaskId[]),
-      'transcript-display-polish'
-    ]
-  }
-  if (modelId === 'deterministic-parser') {
-    return decisionManifest.deterministicFallback.tasks as StructuredTaskId[]
-  }
-  return []
-}
+const cleanup = decisionManifest.transcriptCleanup
+export const CLEANUP_MODEL_ID = cleanup.modelId
 
 export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelManifest[] = [
   {
@@ -46,7 +30,7 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     licence: candidateById.get(decisionManifest.minimumTier.modelId)?.licence ?? '',
     downloadBytesApprox:
       candidateById.get(decisionManifest.minimumTier.modelId)?.downloadBytesApprox ?? 0,
-    approvedTasks: tasksForModel(decisionManifest.minimumTier.modelId),
+    approvedTasks: decisionManifest.minimumTier.approvedTasks as StructuredTaskId[],
     filename: 'Qwen3-0.6B-Q4_K_M.gguf',
     downloadUrl:
       'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true',
@@ -61,12 +45,25 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     licence: candidateById.get(decisionManifest.balancedTier.modelId)?.licence ?? '',
     downloadBytesApprox:
       candidateById.get(decisionManifest.balancedTier.modelId)?.downloadBytesApprox ?? 0,
-    approvedTasks: tasksForModel(decisionManifest.balancedTier.modelId),
+    approvedTasks: decisionManifest.balancedTier.approvedTasks as StructuredTaskId[],
     filename: 'Qwen3-1.7B-Q4_K_M.gguf',
     downloadUrl:
       'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true',
     packageSha256: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
     packageBytes: 1107409472
+  },
+  {
+    id: CLEANUP_MODEL_ID,
+    runtime: cleanup.runtime as StructuredGenerationModelManifest['runtime'],
+    quantization: cleanup.quantization,
+    sourceRevision: cleanup.sourceRevision,
+    licence: cleanup.licence,
+    downloadBytesApprox: cleanup.packageBytes,
+    approvedTasks: cleanup.approvedTasks as StructuredTaskId[],
+    filename: cleanup.filename,
+    downloadUrl: `https://huggingface.co/spokenly/cleanup-1-gguf/resolve/${cleanup.sourceRevision}/${cleanup.filename}?download=true`,
+    packageSha256: cleanup.packageSha256,
+    packageBytes: cleanup.packageBytes
   },
   {
     id: 'deterministic-parser',
@@ -75,7 +72,7 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     sourceRevision: 'builtin',
     licence: 'VersAI',
     downloadBytesApprox: 0,
-    approvedTasks: tasksForModel('deterministic-parser'),
+    approvedTasks: decisionManifest.deterministicFallback.tasks as StructuredTaskId[],
     packageSha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     packageBytes: 0
   }

@@ -61,10 +61,14 @@ const MIN_SPAN_SAMPLES = Math.round(AUDIO_SAMPLE_RATE * 0.35)
 const MAX_SPAN_SAMPLES = Math.round(AUDIO_SAMPLE_RATE * PARAKEET_SILENCE_WINDOW_MAX_S)
 const MERGE_GAP_SAMPLES = Math.round(AUDIO_SAMPLE_RATE * 0.4)
 
+import { interruptCleanup } from '../structuredGeneration/cleanupJob'
+
 const activeControllers = new Map<string, AbortController>()
 
-export function isRecordingTranscriptionActive(serviceRunId: string): boolean {
-  return activeControllers.has(serviceRunId)
+export function isRecordingTranscriptionActive(serviceRunId?: string): boolean {
+  return serviceRunId === undefined
+    ? activeControllers.size > 0
+    : activeControllers.has(serviceRunId)
 }
 
 export function cancelRecordingTranscription(serviceRunId: string): boolean {
@@ -208,6 +212,7 @@ export async function transcribeServiceRecording(
   }
 
   const controller = new AbortController()
+  interruptCleanup()
   activeControllers.set(serviceRunId, controller)
   const forwardAbort = (): void => controller.abort()
   options.signal?.addEventListener('abort', forwardAbort, { once: true })

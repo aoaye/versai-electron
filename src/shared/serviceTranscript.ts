@@ -31,6 +31,8 @@ export interface TranscriptSegment {
   serviceRunId: string
   sequence: number
   text: string
+  /** Optional archive display text. Raw exports and evidence always use text. */
+  cleanedText?: string | null
   contentHash: string
   startServiceUs: number | null
   endServiceUs: number | null

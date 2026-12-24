@@ -125,6 +125,69 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
     expect(disposeLlama).toHaveBeenCalledTimes(1)
   })
 
+  it('runs plain cleanup with the same weights on GPU failure, disposing both sequences', async () => {
+    const generateCompletion = jest
+      .fn(async () => 'Good morning.')
+      .mockRejectedValueOnce(new Error('GPU device lost'))
+    const dispose = jest.fn()
+    const createGrammarForJsonSchema = jest.fn()
+    const loadModel = jest.fn(async () => ({
+      createContext: async () => ({ getSequence: () => ({}), dispose: async () => {} }),
+      dispose: async () => {}
+    }))
+    const getLlama = jest.fn(async ({ gpu }: { gpu: 'auto' | false }) => ({
+      gpu: gpu === 'auto' ? 'cuda' : (false as const),
+      loadModel,
+      createGrammarForJsonSchema
+    }))
+    const runtime = new LlamaCppStructuredGenerationRuntime({
+      modelId: 'spokenly-cleanup-1',
+      modelPath,
+      loadModule: async () => ({
+        getLlama,
+        LlamaChatSession: class {
+          prompt = jest.fn()
+        },
+        LlamaCompletion: class {
+          generateCompletion = generateCompletion
+          dispose = dispose
+        }
+      })
+    })
+    const request = {
+      taskId: 'transcript-display-polish' as const,
+      prompt: { system: 'unused', user: 'good\nmorning' },
+      input: {},
+      timeoutMs: 5000,
+      maxOutputTokens: 96
+    }
+    await expect(
+      runtime.generate({ ...request, taskId: 'lyric-formatting' })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(runtime.generate(request)).resolves.toBe('Good morning.')
+    expect(getLlama.mock.calls).toEqual([[{ gpu: 'auto' }], [{ gpu: false }]])
+    expect(loadModel.mock.calls).toEqual([[{ modelPath }], [{ modelPath }]])
+    expect(createGrammarForJsonSchema).not.toHaveBeenCalled()
+    expect(generateCompletion).toHaveBeenCalledWith(
+      'text: good morning\nout:',
+      expect.objectContaining({
+        temperature: 0,
+        repeatPenalty: { penalty: 1.1 },
+        maxTokens: 96,
+        signal: expect.anything()
+      })
+    )
+    expect(dispose).toHaveBeenCalledTimes(2)
+    expect(dispose).toHaveBeenCalledWith({ disposeSequence: true })
+    generateCompletion.mockImplementationOnce(async () => {
+      await runtime.cancel()
+      return 'Partial'
+    })
+    await expect(runtime.generate(request)).rejects.toMatchObject({ code: 'CANCELLED' })
+    expect(dispose).toHaveBeenCalledTimes(3)
+    await runtime.unload()
+  })
+
   it('aborts active prompt on cancel()', async () => {
     const runtime = new LlamaCppStructuredGenerationRuntime({
       modelId: 'qwen3-1.7b',

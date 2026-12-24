@@ -431,8 +431,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'transcript-display-polish',
     section: 'ai',
-    label: 'Refine transcript text',
-    keywords: ['polish', 'punctuation', 'language model', 'corrections']
+    label: 'Transcript cleanup',
+    keywords: ['clean up', 'spokenly', 'polish', 'punctuation', 'language model', 'corrections']
   },
   {
     id: 'live-custom-hotwords',

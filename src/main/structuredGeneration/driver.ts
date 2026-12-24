@@ -7,13 +7,13 @@ import type {
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
 import { getElectronUtilityFork } from '../ml/utilityProcessHost'
-import { getAppSettings } from '../store'
 import type { StructuredGenerationInstallProgressEvent } from './modelManager'
 import { LocalStructuredGenerationEngineImpl } from './engine'
 import { resolveStructuredGenerationUtilityPath, StructuredGenerationHost } from './host'
 import { StructuredGenerationModelManager } from './modelManager'
 
 let managerPromise: Promise<StructuredGenerationModelManager> | null = null
+let serviceActive = false
 let engine: LocalStructuredGenerationEngineImpl | null = null
 
 function structuredGenerationRoot(): string {
@@ -41,14 +41,23 @@ export async function getStructuredGenerationModelManager(): Promise<StructuredG
   return managerPromise
 }
 
+export function createArchiveCleanupHost(): StructuredGenerationHost {
+  const utilityModulePath = resolveStructuredGenerationUtilityPath(__dirname)
+  const fork = getElectronUtilityFork(utilityModulePath)
+  if (!fork) throw Error('The transcript cleanup worker is unavailable.')
+  return new StructuredGenerationHost({ fork, utilityModulePath })
+}
+
 export async function getStructuredGenerationEngine(): Promise<LocalStructuredGenerationEngineImpl> {
   if (!engine) {
     const modelManager = await getStructuredGenerationModelManager()
+    if (engine) return engine
     const fork = getElectronUtilityFork(resolveStructuredGenerationUtilityPath(__dirname))
     engine = new LocalStructuredGenerationEngineImpl({
       modelManager,
       host: new StructuredGenerationHost({ fork })
     })
+    engine.getGovernor().setServiceRunActive(serviceActive)
   }
   return engine
 }
@@ -95,13 +104,15 @@ export function preemptStructuredGenerationAuthoring(reason: string): void {
 }
 
 export function setStructuredGenerationServiceRunActive(active: boolean): void {
+  serviceActive = active
   engine?.getGovernor().setServiceRunActive(active)
-  if (active && engine && !getAppSettings().transcriptDisplayPolish) {
+  if (active && engine) {
     void engine.getHost().unload()
   }
 }
 
 export function resetStructuredGenerationForTests(): void {
+  serviceActive = false
   managerPromise = null
   engine = null
 }

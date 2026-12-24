@@ -2346,7 +2346,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-428 — Polish AI & Transcription Settings UX (hotword chips, Basic/Standard/High/Ultra labels, Auto-Live selector, defaults) (Complete)
 - ### VRS-429 — Unify Song Editor lyric parser with Import Lyrics and fix web search, YouTube link button, and Tesseract OCR UX (Complete)
 - ### VRS-430 — Debounce chapter-only scripture references by 3 seconds before emitting verse 1 (Complete)
-- ### VRS-431 — Adopt `spokenly/cleanup-1` for optional post-service transcript cleanup with chunking and diff guard (Not started)
+- ### VRS-431 — Adopt `spokenly/cleanup-1` for optional post-service transcript cleanup with chunking and diff guard (In progress)
 - ### VRS-432 — Add non-destructive pre-service trim, dual-clock timecode (LTC/MTC + NTP), NLE marker export (CSV/EDL), and Study Guide PDF (Not started)
 - ### VRS-433 — Build local-first Ministry Knowledge Graph (Ormah-inspired), contextual archive search, and Learned Patterns drawer (Not started)
 - ### VRS-434 — Wire local SLM generation for Service Summary, Next Steps/Takeaways, Study Guides, and topical YouTube Chapters (Not started)

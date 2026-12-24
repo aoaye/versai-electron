@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, max } from 'drizzle-orm'
+import { and, asc, desc, eq, max, sql } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { getDb } from '../db'
 import { analysisRuns, serviceRuns, transcriptSegments, transcriptSessions } from '../schema'
@@ -235,36 +235,89 @@ export function listSavedSegmentTimings(sessionId: string): SegmentTiming[] {
     .all()
 }
 
-export async function listSegments(
-  sessionId: string,
-  options?: { afterSequence?: number; limit?: number }
-): Promise<TranscriptSegment[]> {
-  const db = getDb()
-  const rows = db
+function segmentRows(sessionId: string): (typeof transcriptSegments.$inferSelect)[] {
+  return getDb()
     .select()
     .from(transcriptSegments)
     .where(eq(transcriptSegments.sessionId, sessionId))
     .orderBy(asc(transcriptSegments.sequence))
     .all()
-  let filtered = rows
+}
+
+export async function listSegments(
+  sessionId: string,
+  options?: { afterSequence?: number; limit?: number }
+): Promise<TranscriptSegment[]> {
+  let filtered = segmentRows(sessionId)
   if (options?.afterSequence !== undefined) {
     filtered = filtered.filter((r) => r.sequence > options.afterSequence!)
   }
   if (options?.limit !== undefined) {
     filtered = filtered.slice(0, options.limit)
   }
-  return filtered.map(mapSegment)
+  return filtered.map((row) => ({ ...mapSegment(row), cleanedText: row.cleanedText }))
 }
 
-export async function getSessionForRun(serviceRunId: string): Promise<TranscriptSession | null> {
-  const db = getDb()
-  const row = db
+function latestSession(
+  db: ReturnType<typeof getDb>,
+  serviceRunId: string
+): typeof transcriptSessions.$inferSelect | undefined {
+  // Session timestamps have second precision, so break ties by insertion order.
+  return db
     .select()
     .from(transcriptSessions)
     .where(eq(transcriptSessions.serviceRunId, serviceRunId))
-    .orderBy(desc(transcriptSessions.startedAt))
+    .orderBy(desc(transcriptSessions.startedAt), desc(sql`rowid`))
     .get()
+}
+
+export async function getSessionForRun(serviceRunId: string): Promise<TranscriptSession | null> {
+  const row = latestSession(getDb(), serviceRunId)
   return row ? mapSession(row) : null
+}
+
+/** Commit one complete display pass only if its source snapshot is still current. */
+export function saveTranscriptCleanup(
+  serviceRunId: string,
+  sessionId: string,
+  changes: readonly { id: string; original: string; cleaned: string }[]
+): void {
+  getDb().transaction((tx) => {
+    const session = latestSession(tx, serviceRunId)
+    const archive = getArchivedServiceSummary(serviceRunId)?.summary
+    const stale = new Error('Transcript cleanup is stale. Reload the transcript and try again.')
+    if (
+      session?.id !== sessionId ||
+      session.status !== 'CLOSED' ||
+      session.retentionMode !== 'SAVE_LOCAL' ||
+      archive?.tombstonedAt ||
+      archive?.lifecycleState === 'DELETED'
+    )
+      throw stale
+
+    const { id, text, supersedesSegmentId } = transcriptSegments
+    const rows = tx
+      .select({ id, text, supersedesSegmentId, runId: transcriptSegments.serviceRunId })
+      .from(transcriptSegments)
+      .where(eq(transcriptSegments.sessionId, sessionId))
+      .all()
+    const superseded = new Set(rows.map((row) => row.supersedesSegmentId))
+    const current = rows.filter((row) => !superseded.has(row.id))
+    const byId = new Map(changes.map((change) => [change.id, change]))
+    if (!current.length || current.length !== changes.length || byId.size !== changes.length)
+      throw stale
+
+    const update = tx
+      .update(transcriptSegments)
+      .set({ cleanedText: sql`${sql.placeholder('cleaned')}` })
+      .where(eq(id, sql.placeholder('id')))
+      .prepare()
+    for (const row of current) {
+      const change = byId.get(row.id)
+      if (row.runId !== serviceRunId || change?.original !== row.text) throw stale
+      if (update.run({ id: row.id, cleaned: change.cleaned }).changes !== 1) throw stale
+    }
+  })
 }
 
 export async function closeTranscriptSession(sessionId: string): Promise<TranscriptSession> {
@@ -428,7 +481,7 @@ export async function exportSession(sessionId: string): Promise<{
     .get()
   if (!sessionRow) throw new Error('Transcript session not found')
   const session = mapSession(sessionRow)
-  const segments = await listSegments(sessionId)
+  const segments = segmentRows(sessionId).map(mapSegment)
   const analysis = await listAnalysisRuns(session.serviceRunId)
   return { session, segments, analysisRuns: analysis }
 }
@@ -500,7 +553,11 @@ export async function pruneSaveLocalTranscripts(options: {
         .from(transcriptSegments)
         .where(eq(transcriptSegments.serviceRunId, row.serviceRunId))
         .all()
-      const bytes = segs.reduce((sum, s) => sum + Buffer.byteLength(s.text, 'utf8'), 0)
+      const bytes = segs.reduce(
+        (sum, s) =>
+          sum + Buffer.byteLength(s.text, 'utf8') + Buffer.byteLength(s.cleanedText ?? '', 'utf8'),
+        0
+      )
       byteByRun.set(row.serviceRunId, bytes)
       totalBytes += bytes
     }
@@ -548,7 +605,7 @@ export async function updateSegmentText(
   }
   const contentHash = hashStringFnv1a(trimmed)
   db.update(transcriptSegments)
-    .set({ text: trimmed, contentHash })
+    .set({ text: trimmed, cleanedText: null, contentHash })
     .where(eq(transcriptSegments.id, segmentId))
     .run()
   const updated = db
@@ -605,7 +662,7 @@ export async function replaceTextInSession(input: {
           : replaceWordInText(row.text, find, replace)
       if (nextText !== row.text) {
         tx.update(transcriptSegments)
-          .set({ text: nextText, contentHash: hashStringFnv1a(nextText) })
+          .set({ text: nextText, cleanedText: null, contentHash: hashStringFnv1a(nextText) })
           .where(eq(transcriptSegments.id, row.id))
           .run()
         updatedCount += 1
