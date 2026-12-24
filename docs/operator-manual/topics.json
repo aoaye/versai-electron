@@ -1,5 +1,5 @@
 {
-  "edition": "1.9",
+  "edition": "1.10",
   "topics": [
     {
       "id": "new-song",
@@ -330,6 +330,20 @@
       ],
       "action": "ai",
       "actionLabel": "Open AI settings"
+    },
+    {
+      "id": "archive-context",
+      "title": "Find a passage or speaker in past services",
+      "contexts": ["service-review"],
+      "keywords": ["archive", "search", "series", "theme", "speaker", "song", "Bible", "recording"],
+      "path": "Service Review › Search past services",
+      "steps": [
+        "Search by series, linked speaker, song title, detected theme or displayed scripture. Try a book and chapter, or combine a speaker name with a chapter. A shared service does not prove that the person spoke about that passage.",
+        "Choose Jump next to a match to move to its evidence in the recording. Series tags have no time. A recording must be available and the match must fall inside the review range.",
+        "Context search uses retained local services with indexing allowed. Results can be incomplete while the index updates. Background indexing pauses during live work."
+      ],
+      "action": "service-review",
+      "actionLabel": "Open Service Review"
     },
     {
       "id": "service-review",

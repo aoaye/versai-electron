@@ -292,7 +292,7 @@ for (const width of [1440, 1024]) {
             await expect(text).toBeHidden()
             await audit.capture('review-inspector')
             await audit.click('Past services', tab('Past services'))
-            await expect(run).toHaveAttribute('aria-selected', 'true')
+            await expect(run).toHaveAttribute('aria-pressed', 'true')
             await expect(run).toBeInViewport()
           })
           await audit.task('Find scripture help and restore the lookup', async () => {

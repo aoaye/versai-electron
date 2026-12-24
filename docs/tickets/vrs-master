@@ -1811,15 +1811,21 @@ through service review, archive, deletion, and model-upgrade flows.
 
 ### VRS-283 — Define the versioned derived knowledge-graph ontology
 
+2026-12-24 — Extend the local evidence model in VRS-433 for this broader Epic 46 scope. Reuse shared storage and evidence contracts.
+
 Define an allowlisted, versioned `GraphNode`, `GraphEdge`, `GraphEvidenceRef`, and
 `GraphProjectionGeneration` ontology.
 
 ### VRS-284 — Build the incremental rebuildable graph projection
 
+2026-12-24 — Extend the local evidence model in VRS-433 for this broader Epic 46 scope. Reuse shared storage and evidence contracts.
+
 Implement a local relational adjacency projection with versioned node/edge generations, indexes for
 registered traversals, and an incremental background builder.
 
 ### VRS-285 — Implement bounded graph query, filter, and metric services
+
+2026-12-24 — Extend the local evidence model in VRS-433 for this broader Epic 46 scope. Reuse shared storage and evidence contracts.
 
 Add a main-process `KnowledgeGraphService` with registered typed operations: neighbors, shortest
 evidence path within bounds, timeline-filtered subgraph, entity co-occurrence, series membership,
@@ -1832,11 +1838,15 @@ type toggles, path inspection, list/table equivalent, and evidence drawer.
 
 ### VRS-287 — Detect evidence-linked cross-service patterns
 
+2026-12-24 — Extend the local evidence model in VRS-462 for this broader Epic 46 scope. Reuse shared storage and evidence contracts.
+
 Add a registered statistical insight pipeline for allowlisted questions: co-occurrence with expected
 baseline, frequency/trend over time, recurring series, topic/scripture/song associations, reviewed
 speaker-topic…
 
 ### VRS-288 — Add reviewed insights and evidence drill-down
+
+2026-12-24 — Extend the local evidence model in VRS-462 for this broader Epic 46 scope. Reuse shared storage and evidence contracts.
 
 Add an Insights workspace over VRS-287 candidates with metric/method cards, confidence/sample
 warnings, timeline and segment drill-down, supporting/contradicting evidence, filters,
@@ -2348,7 +2358,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-430 — Debounce chapter-only scripture references by 3 seconds before emitting verse 1 (Complete)
 - ### VRS-431 — Adopt `spokenly/cleanup-1` for optional post-service transcript cleanup with chunking and diff guard (Complete)
 - ### VRS-432 — Add non-destructive pre-service trim, dual-clock timecode (LTC/MTC + NTP), NLE marker export (CSV/EDL), and Study Guide PDF (Complete)
-- ### VRS-433 — Build local-first Ministry Knowledge Graph (Ormah-inspired), contextual archive search, and Learned Patterns drawer (Not started)
+- ### VRS-433 — Search the local ministry graph and jump to archived evidence (In progress)
 - ### VRS-434 — Wire local SLM generation for Service Summary, Next Steps/Takeaways, Study Guides, and topical YouTube Chapters (Not started)
 - ### VRS-435 — Standardize Settings segmented toggles to match the Appearance inline style (Complete)
 
@@ -2411,3 +2421,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-460 — Restore full desktop regression coverage for suggestions and workspace recovery (Complete)
 
 - ### VRS-461 — Benchmark contextual voice directives in shadow mode (Not started)
+
+- ### VRS-462 — Review learned service patterns and suppress unwanted live hints (Not started)
+
+- ### VRS-463 — Manage church speakers across services from Service Review (Not started)

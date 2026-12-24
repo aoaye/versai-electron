@@ -1,27 +1,33 @@
 import React from 'react'
+import type { ArchiveContextMatch } from '../../../../shared/serviceArchive/contextMatches'
+import { formatElapsedMs } from '../../../../shared/timeFormat'
 import { Button } from '../ui'
 import { VirtualList, type RowComponentProps } from '../ui/VirtualList'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 import { archiveServiceSecondary, archiveServiceTitle } from './labels'
 
-export interface ArchiveServiceListProps {
-  services: readonly ArchivedServiceSummary[]
-  loading: boolean
-  error: string | null
-  selectedServiceRunId: string | null
-  onSelect: (serviceRunId: string) => void
-  /** Optional map of serviceRunId -> search snippet to display inline while searching. */
-  snippetsByRunId?: ReadonlyMap<string, string>
-}
-
 interface RowProps {
   services: readonly ArchivedServiceSummary[]
   selectedServiceRunId: string | null
-  onSelect: (serviceRunId: string) => void
+  onSelect: (serviceRunId: string, match?: ArchiveContextMatch) => void
   snippetsByRunId?: ReadonlyMap<string, string>
+  matches: ReadonlyMap<string, readonly ArchiveContextMatch[]>
+}
+
+export interface ArchiveServiceListProps extends RowProps {
+  loading: boolean
+  error: string | null
+  filtered: boolean
+  searchStatus: string | null
 }
 
 const ROW_HEIGHT = 68
+const MATCH_HEIGHT = 32
+
+function rowHeight(index: number, { services, matches }: RowProps): number {
+  const runId = services[index]?.serviceRunId
+  return ROW_HEIGHT + MATCH_HEIGHT * (runId ? (matches.get(runId)?.length ?? 0) : 0)
+}
 
 function ArchiveServiceRow({
   index,
@@ -29,6 +35,7 @@ function ArchiveServiceRow({
   services,
   selectedServiceRunId,
   onSelect,
+  matches,
   snippetsByRunId
 }: RowComponentProps<RowProps>): React.ReactElement | null {
   const service = services[index]
@@ -42,13 +49,12 @@ function ArchiveServiceRow({
         type="button"
         variant="ghost"
         size="sm"
-        role="option"
-        aria-selected={isSelected}
+        aria-pressed={isSelected}
         data-testid="archive-service-row"
         data-service-run-id={service.serviceRunId}
         onClick={() => onSelect(service.serviceRunId)}
         className={[
-          'group flex h-full w-full flex-col items-start justify-center gap-[3px] rounded-md border px-xs py-2xs text-left transition-colors',
+          'group flex h-[64px] w-full flex-col items-start justify-center gap-[3px] rounded-md border px-xs py-2xs text-left transition-colors',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-action-primary/70',
           isSelected
             ? 'border-action-primary/60 bg-action-primary/10 text-text-primary hover:bg-action-primary/10'
@@ -72,6 +78,36 @@ function ArchiveServiceRow({
           </span>
         )}
       </Button>
+      {matches.get(service.serviceRunId)?.map((match, i) => {
+        const us = match.startServiceUs
+        const label = `${match.kind} · ${match.label}`
+        const time = us == null ? null : formatElapsedMs(us / 1000)
+        return (
+          <div
+            key={i}
+            className="flex h-8 items-center gap-1 px-xs text-[11px] text-text-secondary"
+            data-testid="archive-context-match"
+            data-service-run-id={service.serviceRunId}
+          >
+            <span className="min-w-0 flex-1 truncate first-letter:uppercase" title={label}>
+              {label}
+            </span>
+            {us != null && (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="shrink-0 px-1 text-[11px] text-action-primary"
+                data-testid="archive-context-jump"
+                title={`Jump to ${time} from the start of the service`}
+                aria-label={`Jump to ${label} at ${time} in ${archiveServiceTitle(service)}`}
+                onClick={() => onSelect(service.serviceRunId, match)}
+              >
+                Jump {time}
+              </Button>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -82,6 +118,9 @@ export function ArchiveServiceList({
   error,
   selectedServiceRunId,
   onSelect,
+  filtered,
+  searchStatus,
+  matches,
   snippetsByRunId
 }: ArchiveServiceListProps): React.ReactElement {
   if (loading) {
@@ -108,25 +147,32 @@ export function ArchiveServiceList({
   }
   if (services.length === 0) {
     return (
-      <p className="p-md text-[11px] text-text-muted" data-testid="archive-service-list-empty">
-        No past services yet. Finished services appear here automatically.
+      <p
+        role="status"
+        className="p-md text-[11px] text-text-muted"
+        data-testid="archive-service-list-empty"
+      >
+        {searchStatus ??
+          (filtered
+            ? 'No matching services.'
+            : 'No past services yet. Finished services appear here automatically.')}
       </p>
     )
   }
   return (
     <div
       className="flex min-h-0 flex-1"
-      role="listbox"
+      role="group"
       aria-label="Past services"
       data-testid="archive-service-list"
     >
       <VirtualList
         className="flex-1"
         rowCount={services.length}
-        rowHeight={ROW_HEIGHT}
+        rowHeight={rowHeight}
         overscanCount={6}
         rowComponent={ArchiveServiceRow}
-        rowProps={{ services, selectedServiceRunId, onSelect, snippetsByRunId }}
+        rowProps={{ services, selectedServiceRunId, onSelect, snippetsByRunId, matches }}
       />
     </div>
   )

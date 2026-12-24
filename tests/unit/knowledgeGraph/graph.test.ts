@@ -1,0 +1,144 @@
+import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
+import { getSqlite } from '../../../src/db/db'
+import { archiveService, finalizeArchive } from '../../../src/shared/serviceArchive'
+import {
+  upsertArchivedService,
+  cascadeArchiveSearchIndexesForRun
+} from '../../../src/db/repositories/serviceArchiveRepository'
+import { projectNext } from '../../../src/main/knowledgeGraph/graphRepository'
+import { findContextMatches } from '../../../src/main/knowledgeGraph/archiveSearch'
+import {
+  setArchiveLiveWorkloadProvider,
+  resetArchiveLiveWorkloadProvider
+} from '../../../src/main/serviceArchive/liveWorkload'
+
+beforeEach(() => {
+  createTestDatabase({ seedCanonical: false })
+})
+afterEach(() => {
+  resetArchiveLiveWorkloadProvider()
+  closeActiveTestDatabase()
+})
+function seed(id: string, series = 'Mercy'): ReturnType<typeof finalizeArchive> {
+  const db = getSqlite()
+  db.prepare(
+    "INSERT INTO service_runs(id,title,started_at,ended_at,start_source,status,created_at,series) VALUES(?, 'Review',1,60,'EXPLICIT','ENDED',1,?)"
+  ).run(id, series)
+  const archive = finalizeArchive(archiveService({ serviceRunId: id, retentionMode: 'SAVE_LOCAL' }))
+  upsertArchivedService(archive)
+  db.prepare(
+    `INSERT INTO service_events(id,service_run_id,sequence,event_type,data_level,source,start_ms,observed_at,payload_json,created_at) VALUES(?,?,1,'AGENDA_ITEM_DISPLAYED','FACTUAL','OPERATOR',12345,1,?,1)`
+  ).run(
+    id,
+    id,
+    JSON.stringify({ payloadVersion: 1, itemId: 'v', itemType: 'scripture', title: 'Romans 8:28' })
+  )
+  return archive
+}
+const search = (text: string): ReturnType<typeof findContextMatches> =>
+  findContextMatches(getSqlite(), text)
+test('indexes original times and scoped verse ancestry, yields during live service', () => {
+  seed('a')
+  const db = getSqlite()
+  setArchiveLiveWorkloadProvider(() => ({
+    serviceRunActive: true,
+    asrBusy: false,
+    presentationBusy: false
+  }))
+  expect(projectNext(db)).toBe(false)
+  resetArchiveLiveWorkloadProvider()
+  expect(projectNext(db)).toBe(true)
+  expect(projectNext(db)).toBe(false)
+  const match = {
+    serviceRunId: 'a',
+    kind: 'scripture',
+    label: 'Romans 8:28',
+    startServiceUs: 12345000
+  }
+  expect(search('Romans 8')).toEqual([match])
+  expect(search('Romans')).toEqual([match])
+  expect(search('Mercy Romans 8')).toContainEqual(match)
+  expect(search('Romans 2')).toEqual([])
+  expect(search('Romans 28')).toEqual([])
+  expect(search('Romans 28:8')).toEqual([])
+  expect(search('Romans 8:8')).toEqual([])
+  expect(search('Romans 8:28')).toEqual([match])
+  expect(
+    db
+      .prepare(
+        'SELECT f.kind,t.kind FROM kg_edges e JOIN kg_nodes f ON e.from_id=f.id JOIN kg_nodes t ON e.to_id=t.id WHERE relation=?'
+      )
+      .raw()
+      .all('part_of')
+  ).toEqual([
+    ['verse', 'chapter'],
+    ['chapter', 'book']
+  ])
+  for (const table of ['kg_nodes', 'kg_edges', 'kg_sync_outbox']) {
+    const ids = db
+      .prepare('SELECT id,workspace_id,campus_id,room_id FROM ' + table)
+      .raw()
+      .all()
+      .flat()
+    expect(ids.length).toBeGreaterThan(0)
+    for (const id of ids) expect(id).toMatch(/^[a-f0-9-]{36}$/)
+  }
+  db.exec("UPDATE kg_local_scope SET room_id='other'")
+  expect(search('Mercy')).toEqual([])
+})
+test('invalidates edits immediately, retains shared ancestry until last deletion and purges the outbox', () => {
+  const db = getSqlite()
+  seed('a')
+  seed('b')
+  projectNext(db)
+  projectNext(db)
+  db.exec("UPDATE service_runs SET series='Renewal' WHERE id='a'")
+  expect(search('Mercy').map((x) => x.serviceRunId)).toEqual(['b'])
+  expect(projectNext(db)).toBe(true)
+  expect(search('renew')[0]?.serviceRunId).toBe('a')
+  cascadeArchiveSearchIndexesForRun('a')
+  expect(search('Romans')).toHaveLength(1)
+  db.exec("DELETE FROM service_runs WHERE id='b'")
+  for (const table of ['kg_nodes', 'kg_edges', 'kg_tokens', 'kg_sync_outbox', 'kg_projection'])
+    expect(
+      db
+        .prepare('SELECT count(*) FROM ' + table)
+        .pluck()
+        .get()
+    ).toBe(0)
+  expect(db.pragma('foreign_key_check')).toEqual([])
+})
+test('withdrawn indexing, private retention and malformed permission flags fail closed', () => {
+  const db = getSqlite()
+  const archive = seed('private')
+  projectNext(db)
+  upsertArchivedService({ ...archive, visibility: { ...archive.visibility, mayIndex: false } })
+  expect(search('Mercy')).toEqual([])
+  projectNext(db)
+  expect(search('Mercy')).toEqual([])
+  db.exec("UPDATE archived_services SET visibility_json='not JSON'")
+  projectNext(db)
+  expect(search('Mercy')).toEqual([])
+  upsertArchivedService(archive)
+  db.exec("UPDATE archived_services SET retention_json='{}'")
+  projectNext(db)
+  expect(search('Mercy')).toEqual([])
+})
+test('indexed traversal on 250 archived services stays under 15 ms median', () => {
+  const db = getSqlite()
+  db.transaction(() => {
+    for (let i = 0; i < 250; i++) seed('run' + i, 'Series ' + i)
+    while (projectNext(db)) {
+      /* drain */
+    }
+  })()
+  const durations = Array.from({ length: 31 }, () => {
+    const start = performance.now()
+    const hits = search('Series 123 Romans 8')
+    const elapsed = performance.now() - start
+    expect(hits.map((x) => x.serviceRunId)).toEqual(['run123', 'run123'])
+    return elapsed
+  }).sort((a, b) => a - b)
+  console.info('Graph lookup median ms', durations[15])
+  expect(durations[15]).toBeLessThan(15)
+})

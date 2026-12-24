@@ -1,3 +1,4 @@
+import { startProjection } from '../knowledgeGraph/graphRepository'
 /**
  * Wire production archive-ingest runtime hooks (document loader, live yield, disk path).
  * Call once after DB init / IPC registration — safe to call multiple times.
@@ -16,6 +17,7 @@ import { setArchiveUserDataPath } from './diskGuard'
 import { setArchiveMaintenanceDocumentLoader } from './archiveMaintenanceHost'
 
 let installed = false
+let stopProjection: (() => void) | undefined
 
 function windowOpen(
   win:
@@ -42,6 +44,7 @@ function peekServiceRunActive(): boolean {
 export function installArchiveIngestRuntime(): void {
   if (installed) return
   installed = true
+  stopProjection = startProjection()
 
   try {
     if (app?.isReady?.()) {
@@ -83,4 +86,5 @@ export function installArchiveIngestRuntime(): void {
 /** Test-only reset so suites can reinstall. */
 export function resetArchiveIngestRuntimeInstallForTests(): void {
   installed = false
+  stopProjection?.()
 }

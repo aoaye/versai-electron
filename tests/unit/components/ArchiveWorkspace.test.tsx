@@ -1038,6 +1038,201 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.queryByTestId('service-export-menu')).not.toBeInTheDocument()
   })
 
+  const evidence = {
+    serviceRunId: 'run-2',
+    kind: 'scripture',
+    label: 'Romans 12:2',
+    startServiceUs: 17_000_000
+  }
+
+  function searchEvidence(contextMatches: jest.Mock, trimStartMs = 0): void {
+    useArchiveStore.setState({
+      services: [
+        SAMPLE_SERVICE,
+        { ...SAMPLE_SERVICE, serviceRunId: 'run-2', title: 'Evening', trimStartMs }
+      ],
+      selectService: async (selectedServiceRunId) =>
+        useArchiveStore.setState({ selectedServiceRunId })
+    })
+    Object.assign(window.api, { serviceArchive: { contextMatches } })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    fireEvent.change(screen.getByTestId('archive-search-input'), { target: { value: 'Romans' } })
+  }
+
+  it.each([1200, 456])(
+    'jumps to original recording time across services at width %i without a transcript',
+    async (width) => {
+      jest.mocked(useElementWidth).mockReturnValue(width)
+      const contextMatches = jest.fn().mockResolvedValue({
+        success: true,
+        data: [
+          evidence,
+          { ...evidence, kind: 'series', label: 'Romans study', startServiceUs: null }
+        ]
+      })
+      Object.assign(window.api.speakerIdentity, {
+        getReviewBundle: async (id: string) => ({
+          success: true,
+          data: { playbackUri: id + '.mp3', recordingOriginUs: 2_000_000, clusters: [], turns: [] }
+        })
+      })
+      searchEvidence(contextMatches, 5000)
+      const jump = await screen.findByTestId('archive-context-jump')
+      expect(contextMatches).toHaveBeenCalledWith('Romans')
+      expect(screen.getByText('series · Romans study')).toBeVisible()
+      expect(screen.getAllByTestId('archive-service-row')).toHaveLength(1)
+      const old = screen.getByTestId('service-audio-player').querySelector('audio')!
+      fireEvent.click(jump)
+      await waitFor(() =>
+        expect(screen.getByTestId('service-audio-player').querySelector('audio')).toHaveAttribute(
+          'src',
+          'run-2.mp3'
+        )
+      )
+      const audio = screen.getByTestId('service-audio-player').querySelector('audio')!
+      expect(audio.closest('.hidden')).toBeNull()
+      Object.defineProperty(audio, 'duration', { value: 80 })
+      fireEvent.loadedMetadata(audio)
+      expect(audio.currentTime).toBe(15)
+      expect(old.currentTime).toBe(0)
+      expect(audio.paused).toBe(true)
+    }
+  )
+
+  it('reports missing and trimmed evidence without seeking to the nearest boundary', async () => {
+    const contextMatches = jest.fn().mockResolvedValue({
+      success: true,
+      data: [{ ...evidence, serviceRunId: 'run-1' }, evidence]
+    })
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: async (id: string) => ({
+        success: true,
+        data: id === 'run-1' ? null : { playbackUri: 'test.mp3', clusters: [], turns: [] }
+      })
+    })
+    searchEvidence(contextMatches, 20_000)
+    const [missing, trimmed] = await screen.findAllByTestId('archive-context-jump')
+    fireEvent.click(missing!)
+    expect(await screen.findByText('This recording is unavailable.')).toBeVisible()
+    fireEvent.click(trimmed!)
+    expect(await screen.findByText('This match is outside the selected range.')).toBeVisible()
+    const audio = screen.getByTestId('service-audio-player').querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { value: 80 })
+    fireEvent.loadedMetadata(audio)
+    audio.currentTime = 31
+    fireEvent.click(trimmed!)
+    expect(audio.currentTime).toBe(31)
+  })
+
+  it('discards late context responses and cancels a pending seek when another service is selected', async () => {
+    let finish!: () => void
+    const contextMatches = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ success: true, data: [evidence] })
+          })
+      )
+      .mockResolvedValue({
+        success: true,
+        data: [{ ...evidence, kind: 'theme', label: 'Renewal' }]
+      })
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: async (id: string) => ({
+        success: true,
+        data: { playbackUri: id + '.mp3', clusters: [], turns: [] }
+      })
+    })
+    searchEvidence(contextMatches)
+    await waitFor(() => expect(contextMatches).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByTestId('archive-search-input'), { target: { value: 'Renewal' } })
+    const jump = await screen.findByTestId('archive-context-jump')
+    await act(async () => finish())
+    expect(screen.getByTestId('archive-context-match')).toHaveTextContent('Renewal')
+    fireEvent.click(jump)
+    await waitFor(() =>
+      expect(screen.getByTestId('service-audio-player').querySelector('audio')).toHaveAttribute(
+        'src',
+        'run-2.mp3'
+      )
+    )
+    act(() => useArchiveStore.setState({ selectedServiceRunId: 'run-1' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('service-audio-player').querySelector('audio')).toHaveAttribute(
+        'src',
+        'run-1.mp3'
+      )
+    )
+    const audio = screen.getByTestId('service-audio-player').querySelector('audio')!
+    Object.defineProperty(audio, 'duration', { value: 80 })
+    fireEvent.loadedMetadata(audio)
+    expect(audio.currentTime).toBe(0)
+  })
+
+  it('combines transcript hits with context and immediately hides both when the query changes', async () => {
+    useArchiveStore.setState({ runSearch: useArchiveStore.getInitialState().runSearch })
+    const contextMatches = jest.fn().mockResolvedValue({ success: true, data: [evidence] })
+    searchEvidence(contextMatches)
+    const search = jest.fn().mockResolvedValue({
+      success: true,
+      data: {
+        hits: [
+          {
+            serviceRunId: 'run-1',
+            sourceKey: 'notes',
+            sources: ['semantic', 'structured'],
+            snippet: 'Unrelated document ID'
+          },
+          {
+            serviceRunId: 'run-1',
+            sourceKey: 'transcript',
+            sources: ['lexical'],
+            snippet: 'Reading from Romans'
+          },
+          {
+            serviceRunId: evidence.serviceRunId,
+            sourceKey: 'notes',
+            sources: ['lexical'],
+            snippet: 'Document: confidential'
+          }
+        ],
+        facets: { sourceKey: [], serviceRunId: [] },
+        partial: { postFiltered: false }
+      }
+    })
+    Object.assign(window.api.serviceArchive, { search })
+    await screen.findByText('Reading from Romans')
+    expect(screen.queryByText(/confidential|Unrelated document ID/)).toBeNull()
+    expect(screen.getByTestId('archive-context-match')).toHaveTextContent('Romans 12:2')
+    expect(screen.getAllByTestId('archive-service-row')).toHaveLength(2)
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(contextMatches).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByTestId('archive-search-input'), { target: { value: 'unrelated' } })
+    expect(screen.queryByTestId('archive-context-match')).toBeNull()
+    expect(screen.queryByText('Reading from Romans')).toBeNull()
+  })
+
+  it('removes corrected evidence and preserves title search if context lookup fails', async () => {
+    const contextMatches = jest
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        data: [{ ...evidence, kind: 'speaker', label: 'Romans' }]
+      })
+      .mockRejectedValue(new Error())
+    searchEvidence(contextMatches)
+    await screen.findByTestId('archive-context-match')
+    act(() => useArchiveStore.setState({ services: [{ ...SAMPLE_SERVICE, title: 'Romans' }] }))
+    expect(screen.queryByTestId('archive-context-match')).toBeNull()
+    await screen.findByText('Context search unavailable.')
+    expect(screen.getByTestId('archive-service-row')).toHaveTextContent('Romans')
+  })
+
   it('keeps the sidebar mounted while searching and toggles filter panel', async () => {
     const user = userEvent.setup()
     render(

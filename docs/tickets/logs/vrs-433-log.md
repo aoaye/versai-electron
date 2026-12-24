@@ -1,0 +1,13 @@
+# VRS-433
+
+## Design Review
+
+design433 identified three independently large responsibilities. Deliver the VRS-433 local scoped graph and contextual Service Review sidebar including time jumps first. VRS-462 owns temporal habits, learned patterns and advisory live hints. VRS-463 owns destructive People management. Epic 46 extends the same local graph. No duplicate graph or speaker identity store.
+
+Implement 0045 UUID adjacency with profile-local scope, per-run atomic projection, invalidation and deletion handling. Reuse typed service events, current topics, reviewed identities and archive privacy. Defer backfill during Live with shouldYieldArchiveIngest. Keep contextual hits distinct from chunk results because retained services can lack indexed chunks. Combine them in the existing debounced archive sidebar through a bounded operator-only serviceArchive.contextMatches call. Wait for the selected detail and use the existing clock and seek function. Guard against stale and missing audio. Test privacy, correction, hierarchy, multi-term search, traversal speed, compact and default UI and actual Electron playback. Require typecheck, lint, build, Jest, two fresh reviews including security and green CI.
+
+## Implementation evidence
+
+SQLite migration 0045 queues existing archives and invalidates per source write. The graph uses a profile-local workspace, campus and room. Only authorized ended SAVE_LOCAL records enter the graph. The outbox holds opaque scoped projection references only. The bounded extractor reads up to 1024 display and song events, 2048 scripture references, 512 topic rows and 4096 speaker turns. With more than 2048 assignments, speaker projection abstains to avoid reviving superseded links. Links represent the first known position per person. Search is service-level co-occurrence, without attribution. A 250-service seeded traversal returned the compound match in about 2 ms median locally. A negative test caught chapter versus verse number confusion. Guard canonical references before returning matches.
+
+The first desktop run showed an obsolete aria-selected assertion after changing the listbox to a group of service buttons with separate sibling Jump actions. Assert aria-pressed on the service button. Compact layout requires opening Past services before search. The revised desktop probe verified 12.345 s, index invalidation and original audio after restart. Screenshots revealed unrelated browse rows and internal export metadata in snippets. The sidebar now requires lexical or entity evidence for chunk matches, alongside graph hits, with operator-facing source labels for technical records. The existing archive vector path uses hash embeddings and is unsuitable for establishing a standalone match.

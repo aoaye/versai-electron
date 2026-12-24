@@ -7,6 +7,8 @@ import type { SettingsSectionId } from '../settings/settingsSearch'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button, SearchInput, SegmentedControl, useToast } from '../ui'
+import { useArchiveMatchJump } from './useArchiveMatchJump'
+import { useArchiveSidebarSearch } from './useArchiveSidebarSearch'
 import { ArchiveServiceList } from './ArchiveServiceList'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
 import { createReviewClock } from '../../../../shared/serviceReview/dualClock'
@@ -23,7 +25,7 @@ import { SpeakerDetectionPrompt } from '../serviceReview/SpeakerDetectionPrompt'
 import { SyncedTranscriptPane } from './SyncedTranscriptPane'
 import { ServiceInspectorPane } from './ServiceInspectorPane'
 import { useArchiveDetailData } from './useArchiveDetailData'
-import { archiveServiceTitle, formatArchiveDate } from './labels'
+import { ARCHIVE_SOURCE_KEY_LABEL, archiveServiceTitle, formatArchiveDate } from './labels'
 import { resolveAudioSeekSeconds } from '../../../../shared/serviceClockMapping'
 import {
   buildLiveLogItems,
@@ -94,14 +96,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const servicesLoading = useArchiveStore((s) => s.servicesLoading)
   const servicesError = useArchiveStore((s) => s.servicesError)
   const selectedServiceRunId = useArchiveStore((s) => s.selectedServiceRunId)
-  const searchHits = useArchiveStore((s) => s.searchHits)
   const pendingConfirmation = useArchiveStore((s) => s.pendingConfirmation)
   const actionNotice = useArchiveStore((s) => s.actionNotice)
 
   const refreshBrowse = useArchiveStore((s) => s.refreshBrowse)
   const selectService = useArchiveStore((s) => s.selectService)
   const setSearchText = useArchiveStore((s) => s.setSearchText)
-  const runSearch = useArchiveStore((s) => s.runSearch)
   const clearSearch = useArchiveStore((s) => s.clearSearch)
   const openConfirmation = useArchiveStore((s) => s.openConfirmation)
   const closeConfirmation = useArchiveStore((s) => s.closeConfirmation)
@@ -146,7 +146,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
 
   const [eventsReady, setEventsReady] = useState(false)
   const [serviceEvents, setServiceEvents] = useState<ServiceEvent[]>([])
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const {
+    matches,
+    searchHits,
+    status: contextStatus,
+    invalidate
+  } = useArchiveSidebarSearch(localQuery)
   const [prevRunId, setPrevRunId] = useState(selectedServiceRunId)
   if (prevRunId !== selectedServiceRunId) {
     setPrevRunId(selectedServiceRunId)
@@ -161,7 +166,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     setTranscribeProgress(null)
   }
 
-  const { data: detailData, reload: reloadDetail } = useArchiveDetailData(selectedServiceRunId)
+  const {
+    data: detailData,
+    error: detailError,
+    reload
+  } = useArchiveDetailData(selectedServiceRunId)
+  const reloadDetail = useCallback(() => {
+    invalidate()
+    reload()
+  }, [invalidate, reload])
 
   const speakerRun = detailData?.speakerBundle?.diarizationRun
   const { detect, pending: detectingRunId } = useDetectSpeakers(
@@ -185,7 +198,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     return bundle.clusters.filter((c) => assigned.has(c.id) && isIndividualVoice(c)).length
   }, [detailData?.speakerBundle])
 
-  // Initial load + SLM status check + unmount cleanup for search debounce
+  // Initial load + SLM status check
   useEffect(() => {
     let active = true
     void refreshBrowse()
@@ -205,7 +218,6 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       })
     return () => {
       active = false
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
     }
   }, [refreshBrowse])
 
@@ -305,22 +317,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     }
   }, [selectedServiceRunId, reloadDetail, refreshBrowse, toast])
 
-  // Instant local filtering + debounced FTS search without blanking list
-  const handleQueryChange = useCallback(
-    (value: string) => {
-      setLocalQuery(value)
-      setSearchText(value)
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
-      if (!value.trim()) {
-        clearSearch()
-        return
-      }
-      searchTimerRef.current = setTimeout(() => {
-        void runSearch()
-      }, 250)
-    },
-    [setSearchText, clearSearch, runSearch]
-  )
+  const handleQueryChange = (value: string): void => {
+    setLocalQuery(value)
+    if (value.trim()) setSearchText(value)
+    else clearSearch()
+  }
 
   const uniqueSeries = useMemo(() => {
     const set = new Set<string>()
@@ -343,7 +344,9 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     if (!localQuery.trim()) return map
     for (const hit of searchHits) {
       if (!map.has(hit.serviceRunId) && hit.snippet) {
-        map.set(hit.serviceRunId, hit.snippet)
+        // Notes and derived records include export headers, IDs and provenance hashes.
+        const readable = hit.sourceKey === 'transcript' || hit.sourceKey === 'plans'
+        map.set(hit.serviceRunId, readable ? hit.snippet : ARCHIVE_SOURCE_KEY_LABEL[hit.sourceKey])
       }
     }
     return map
@@ -362,9 +365,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       const titleMatch = archiveServiceTitle(s).toLowerCase().includes(q)
       const seriesMatch = (s.series ?? '').toLowerCase().includes(q)
       const typeMatch = (s.serviceType ?? '').toLowerCase().includes(q)
-      return titleMatch || seriesMatch || typeMatch || hitIds.has(s.serviceRunId)
+      return (
+        titleMatch ||
+        seriesMatch ||
+        typeMatch ||
+        hitIds.has(s.serviceRunId) ||
+        matches.has(s.serviceRunId)
+      )
     })
-  }, [services, localQuery, searchHits, filterSeries, filterType, filterDateFrom])
+  }, [services, localQuery, searchHits, matches, filterSeries, filterType, filterDateFrom])
 
   const activeSummary: ArchivedServiceSummary | null = useMemo(
     () => services.find((s) => s.serviceRunId === selectedServiceRunId) ?? null,
@@ -501,6 +510,15 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     },
     [playbackUri, reviewClock]
   )
+
+  const requestJump = useArchiveMatchJump({
+    matches,
+    detailReady: Boolean(detailData || detailError),
+    trimPreview,
+    playerRef,
+    reviewClock,
+    seekToServiceUs
+  })
 
   const playVoiceExample = (startSeconds: number, endSeconds: number): (() => void) => {
     const player = playerRef.current
@@ -1014,12 +1032,21 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
             )}
           </div>
 
+          {contextStatus && filteredServices.length > 0 && (
+            <p role="status" className="px-sm text-[11px] text-text-muted">
+              {contextStatus}
+            </p>
+          )}
           <ArchiveServiceList
+            matches={matches}
+            searchStatus={contextStatus}
+            filtered={Boolean(localQuery.trim() || filterSeries || filterType || filterDateFrom)}
             services={filteredServices}
             loading={servicesLoading}
             error={servicesError}
             selectedServiceRunId={selectedServiceRunId}
-            onSelect={(id) => {
+            onSelect={(id, match) => {
+              requestJump(match)
               void selectService(id)
               setPane('transcript')
             }}
