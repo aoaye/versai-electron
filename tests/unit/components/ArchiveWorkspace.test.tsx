@@ -310,6 +310,46 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     expect(screen.getByTestId('service-inspector-pane')).toBe(inspector)
   })
 
+  it('splits a single speaker from the first turn after a pause on the same line', async () => {
+    Object.assign(window.api.serviceTranscript, {
+      getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),
+      listSegments: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'line', sequence: 1, text: 'One speaker', startServiceUs: 0 }]
+      })
+    })
+    const splitClusterFromTurn = jest.fn().mockResolvedValue({ success: true })
+    Object.assign(window.api, { speakerDiarization: { splitClusterFromTurn } })
+    Object.assign(window.api.speakerIdentity, {
+      getReviewBundle: jest.fn().mockResolvedValue({
+        success: true,
+        data: {
+          playbackUri: 'test.mp3',
+          clusters: [
+            { id: 'one', label: 'speaker_1' },
+            { id: 'song', label: 'cluster_worship_song' },
+            { id: 'unknown', label: 'unknown' }
+          ],
+          turns: [2, 0].map((start) => ({
+            id: 'turn-' + start,
+            speakerClusterId: 'one',
+            transcriptSegmentIds: ['line'],
+            startServiceUs: start * 1000000,
+            endServiceUs: (start + 1) * 1000000
+          }))
+        }
+      })
+    })
+    render(
+      <ToastProvider>
+        <ArchiveWorkspace />
+      </ToastProvider>
+    )
+    await userEvent.click(await screen.findByLabelText('Assign new speaker from here forward'))
+    expect(splitClusterFromTurn).toHaveBeenCalledWith({ turnId: 'turn-0', scope: 'same_cluster' })
+    expect(await screen.findByRole('button', { name: 'Speakers (1)' })).toBeVisible()
+  })
+
   it('keeps successive speakers in order and marks group speech without offering a split', async () => {
     Object.assign(window.api.serviceTranscript, {
       getSessionForRun: jest.fn().mockResolvedValue({ success: true, data: { id: 'session' } }),

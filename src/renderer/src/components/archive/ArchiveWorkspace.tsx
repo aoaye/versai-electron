@@ -32,7 +32,11 @@ import type { ServiceEvent } from '../../../../shared/serviceEvents'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
 import type { TranscribeRecordingProgress } from '../../../../shared/serviceRecording'
-import { buildSpeakerDisplay, segmentSpeakerLabel } from '../serviceReview/speakerDisplay'
+import {
+  isIndividualVoice,
+  buildSpeakerDisplay,
+  segmentSpeakerLabel
+} from '../serviceReview/speakerDisplay'
 
 export interface ArchiveWorkspaceProps {
   /** Legacy optional prop retained for API compatibility. */
@@ -166,9 +170,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         .filter((t) => !t.stale && !t.overlap && t.speakerClusterId)
         .map((t) => t.speakerClusterId)
     )
-    return bundle.clusters.filter(
-      (c) => assigned.has(c.id) && c.label !== 'cluster_worship_song' && c.label !== 'unknown'
-    ).length
+    return bundle.clusters.filter((c) => assigned.has(c.id) && isIndividualVoice(c)).length
   }, [detailData?.speakerBundle])
 
   // Initial load + SLM status check + unmount cleanup for search debounce

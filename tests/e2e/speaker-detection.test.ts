@@ -173,7 +173,24 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               .getByTestId('archive-service-row')
               .filter({ hasText: 'Speaker rehearsal' })
               .click()
-            if (isPanel) await expect(page.getByTitle('Multiple speakers').first()).toBeAttached()
+            if (isPanel) {
+              await expect(
+                page.getByText('3 speakers detected · Multiple speakers overlap')
+              ).toBeVisible()
+              const slider = page.getByRole('slider', { name: 'Audio timeline' })
+              await expect.poll(() => slider.getAttribute('max')).not.toBe('1')
+              const box = await slider.boundingBox()
+              const overlap = turns
+                .data!.filter((t) => t.overlap)
+                .sort(
+                  (a, b) =>
+                    b.endServiceUs! - b.startServiceUs! - (a.endServiceUs! - a.startServiceUs!)
+                )[0]!
+              const middle = (overlap.startServiceUs! + overlap.endServiceUs!) / 2000000
+              const x = (box!.width * middle) / Number(await slider.getAttribute('max'))
+              await slider.hover({ position: { x, y: box!.height / 2 } })
+              await expect(slider).toHaveAttribute('title', 'Multiple speakers')
+            } else await expect(page.getByText('1 speaker detected')).toBeVisible()
             await page.screenshot({ path: test.info().outputPath(sample + '.png') })
           }
           expect(

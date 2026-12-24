@@ -4,6 +4,7 @@ import { Button, Input, SearchInput, Textarea, useToast } from '../ui'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 import {
+  isIndividualVoice,
   GROUP_COLOUR,
   segmentSpeakerLabel,
   type SpeakerDisplay
@@ -83,6 +84,8 @@ export function SyncedTranscriptPane({
     }
   }, [])
 
+  const voices = useMemo(() => speakers.clusters.filter(isIndividualVoice), [speakers.clusters])
+  const voiceIds = useMemo(() => new Set(voices.map((c) => c.id)), [voices])
   const highlightSet = useMemo(() => new Set(highlightedIds), [highlightedIds])
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -255,7 +258,7 @@ export function SyncedTranscriptPane({
             </span>
           )}
           <SpeakersPopover
-            clusters={speakers.clusters}
+            clusters={voices}
             hasGroup={speakers.hasGroup}
             clusterDisplayNames={speakers.names}
             onRenameCluster={onRenameCluster}
@@ -344,7 +347,17 @@ export function SyncedTranscriptPane({
               const isActive = activeSegmentId === seg.id
               const speaker = segmentSpeakerLabel(speakers, seg.id)
               const parts = speakers.bySegment.get(seg.id)
-              const single = parts?.length === 1 ? parts[0] : undefined
+              const first = parts?.[0]
+              const single =
+                first &&
+                parts?.every(
+                  (p) =>
+                    !p.turn.overlap &&
+                    p.turn.speakerClusterId === first.turn.speakerClusterId &&
+                    p.label === first.label
+                )
+                  ? first
+                  : undefined
               const isEditing = editingId === seg.id
 
               return (
@@ -493,8 +506,7 @@ export function SyncedTranscriptPane({
                         <PencilSimple size={13} />
                       </Button>
                       {single?.turn.speakerClusterId &&
-                        !single.turn.overlap &&
-                        speakers.clusters.length >= 1 && (
+                        voiceIds.has(single.turn.speakerClusterId) && (
                           <Button
                             type="button"
                             variant="ghost"

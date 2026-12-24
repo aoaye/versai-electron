@@ -1,4 +1,4 @@
-import { GROUP_LABEL, individualClusters } from './speakerDisplay'
+import { isIndividualVoice, GROUP_LABEL, individualClusters } from './speakerDisplay'
 import React, { useCallback, useMemo, useState } from 'react'
 import type {
   DiarizationRun,
@@ -123,9 +123,7 @@ export function ServiceReviewSpeakersPanel({
   const showAdvancedEditor = advancedEditorOverride ?? advancedMode
 
   const clusters = useMemo(() => individualClusters(allClusters, turns), [allClusters, turns])
-  const voiceCount = clusters.filter(
-    (c) => c.label !== 'cluster_worship_song' && c.label !== 'unknown'
-  ).length
+  const voiceCount = clusters.filter((c) => isIndividualVoice(c)).length
   const clustersById = useMemo(() => new Map(clusters.map((c) => [c.id, c])), [clusters])
   const turnsById = useMemo(() => new Map(turns.map((t) => [t.id, t])), [turns])
   const participantsById = useMemo(

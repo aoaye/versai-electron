@@ -231,6 +231,16 @@ export function ServiceAudioPlayer({
           step={0.1}
           value={Math.min(currentTime, duration > 0 ? duration : 1)}
           aria-label="Audio timeline"
+          onPointerMove={(event) => {
+            const slider = event.currentTarget
+            const rect = slider.getBoundingClientRect()
+            const seconds = (duration * (event.clientX - rect.left)) / rect.width
+            const label =
+              speakerSegments?.find((s) => s.startSeconds <= seconds && seconds < s.endSeconds)
+                ?.label ?? ''
+            if (slider.title !== label) slider.title = label
+          }}
+          onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
           onChange={handleScrub}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />

@@ -7,6 +7,10 @@ export const GROUP_LABEL = 'Multiple speakers'
 export const GROUP_COLOUR = '#94a3b8'
 
 // Older runs stored the winning cluster even for simultaneous voices.
+export function isIndividualVoice(cluster: SpeakerCluster): boolean {
+  return cluster.label !== 'cluster_worship_song' && cluster.label !== 'unknown'
+}
+
 export function individualClusters(
   clusters: SpeakerCluster[],
   turns: SpeakerTurn[]
@@ -19,7 +23,10 @@ export function individualClusters(
       ids.add(turn.speakerClusterId)
     }
   }
-  return clusters.filter((c) => !groups.has(c.id) || solo.has(c.id))
+  // Keep individual palette indices stable in views that omit non-person entries.
+  return clusters
+    .filter((c) => !groups.has(c.id) || solo.has(c.id))
+    .sort((a, b) => Number(isIndividualVoice(b)) - Number(isIndividualVoice(a)))
 }
 
 interface DisplayTurn {
