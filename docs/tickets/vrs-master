@@ -2384,7 +2384,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-447 — Qualify installed desktop workflows on Windows, macOS and Linux (Complete)
 
-- ### VRS-448 — Highlight the tracked and suggested lyric slide in the SlideEditor grid (Not started)
+- ### VRS-448 — Highlight the tracked and suggested lyric slide in the SlideEditor grid (In progress)
 
 - ### VRS-449 — Calibrate the lyric tracker's silence grace period and define `lyricStep` event semantics (Not started)
 

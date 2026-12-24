@@ -6,7 +6,7 @@ import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Badge, Button } from '../ui'
 import { buildLyricFollowViewModel } from '../../live/lyricFollowViewModel'
-import { resolvePaginatedSlideId } from '../../utils/scriptureSlidesWithDisplayFit'
+import { resolveLyricDeckSlideId } from '../../live/lyricSlideHighlight'
 import { PANE_DENSITY_CLASS } from './paneDensity'
 
 /**
@@ -27,8 +27,7 @@ export const LyricFollowPanel: React.FC = () => {
 
   const resolveDeckSlideId = useCallback(
     (trackingSlideId: string): string => {
-      if (liveSlides.some((slide) => slide.id === trackingSlideId)) return trackingSlideId
-      return resolvePaginatedSlideId(trackingSlideId, liveSlides)
+      return resolveLyricDeckSlideId(trackingSlideId, liveSlides)
     },
     [liveSlides]
   )
