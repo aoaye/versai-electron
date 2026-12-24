@@ -18,7 +18,7 @@ it.each([true, false])('leaves the mic off if saving capture=%s fails', async (e
 it('restores live assistance choices if the operator settings write is refused', async () => {
   const update = jest.fn().mockResolvedValue({ success: false })
   Object.defineProperty(window, 'api', { configurable: true, value: { settings: { update } } })
-  expect(useSettingsStore.getInitialState().voiceNavigationCuesEnabled).toBe(true)
+  expect(useSettingsStore.getInitialState().voiceNavigationCuesEnabled).toBe(false)
   useSettingsStore.setState({ voiceNavigationCuesEnabled: false, lyricTrackingEnabled: true })
   await expect(
     useSettingsStore
@@ -55,3 +55,24 @@ it('stops voice cues immediately on a failed write and ignores an older pending 
   await pending
   expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
 })
+
+it.each(['refused', 'disconnected'])(
+  'keeps voice cues off when loading preferences is %s',
+  async (failure) => {
+    const get = jest.fn()
+    if (failure === 'refused') get.mockResolvedValue({ success: false })
+    else get.mockRejectedValue(new Error('Disconnected'))
+    const update = jest.fn().mockResolvedValue({ success: true })
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: { settings: { get, update } }
+    })
+    useSettingsStore.setState({ voiceNavigationCuesEnabled: true })
+    const pending = useSettingsStore.getState().loadSettings()
+    expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
+    if (failure === 'refused') await pending
+    else await expect(pending).rejects.toThrow('Disconnected')
+    await useSettingsStore.getState().updateSettings({ audioCaptureEnabled: true })
+    expect(useSettingsStore.getState().voiceNavigationCuesEnabled).toBe(false)
+  }
+)

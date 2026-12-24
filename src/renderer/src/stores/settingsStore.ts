@@ -338,7 +338,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   liveSuggestionDiagnosticsEnabled: false,
   autoAddLiveSuggestionsToAgenda: false,
   scriptureFollowAlongMode: 'off',
-  voiceNavigationCuesEnabled: true,
+  // Main owns the new-profile default. Never assume a saved preference before boot.
+  voiceNavigationCuesEnabled: false,
   lyricTrackingEnabled: true,
   inferenceDevicePreference: 'auto',
   lyricTrackingDiagnosticsEnabled: false,
@@ -364,6 +365,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
 
   loadSettings: async () => {
+    const voiceRequest = ++voicePreferenceRequest
+    set({ voiceNavigationCuesEnabled: false })
     const res = await window.api.settings.get()
     if (res.success && res.data) {
       let timerPresets = res.data.timerPresets
@@ -640,7 +643,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureFollowAlongMode: normalizeScriptureFollowAlongMode(
           res.data.scriptureFollowAlongMode
         ),
-        voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true,
+        ...(voiceRequest === voicePreferenceRequest
+          ? { voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true }
+          : {}),
         lyricTrackingEnabled: res.data.lyricTrackingEnabled !== false,
         inferenceDevicePreference: normalizeInferenceDevicePreference(
           res.data.inferenceDevicePreference
