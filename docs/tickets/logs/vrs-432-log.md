@@ -19,3 +19,7 @@ second432ux and second432sec flagged recap scope. Consolidated header exports be
 ## Implementation review 3 — CHANGES_REQUIRED
 
 third432ux reproduced Space taking Preview live from a review button and arrows advancing after focus loss. Scope the workspace to emergency shortcuts, focus Start on trim entry, keep focus inside during writes and return focus to the activating controls after export or trim. A global handler regression checks Space, arrows, blackout and freeze. The desktop test now activates Trim and Apply with Space. Player and workspace tests pass 40/40. Previous revision passed 365 focused and nine desktop workflows including the optional speaker fixtures. The queue authorization covers further review passes.
+
+## Implementation review 4 — CHANGES_REQUIRED
+
+fourth432ux reproduced Escape dismissing Export and also clearing or resuming Live. Consume Escape locally, cancel trim preview, and focus editing controls on entry and their triggers on keyboard dismissal. Added checks against the real global handler in both Live and Clear states. All 34 workspace tests passed. Previous revision passed 366 focused tests and nine X11 workflows, typecheck, lint and build. Repeat all checks at the new revision.

@@ -123,6 +123,9 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     const deps = {
       presentPreview: jest.fn(),
       nextSlide: jest.fn(),
+      setClear: jest.fn(),
+      setOutputMode: jest.fn(),
+      searchInputRef: { current: null },
       setBlackout: jest.fn(),
       toggleFreeze: jest.fn(),
       toast: jest.fn()
@@ -135,12 +138,25 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       await userEvent.keyboard(' ')
       expect(screen.getByRole('slider', { name: 'Trim start' })).toHaveFocus()
       await userEvent.keyboard('{ArrowRight}')
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await userEvent.keyboard('{Escape}')
       expect(screen.getByRole('button', { name: 'Trim' })).toHaveFocus()
       await userEvent.click(screen.getByTestId('service-export-menu-trigger'))
       screen.getByRole('button', { name: 'Study Guide (PDF)' }).focus()
       await userEvent.keyboard(' ')
       expect(screen.getByTestId('service-export-menu-trigger')).toHaveFocus()
+      for (const isClear of [true, false]) {
+        Object.assign(deps, { isClear })
+        await userEvent.click(screen.getByTestId('service-export-menu-trigger'))
+        screen.getByRole('button', { name: 'Study Guide (PDF)' }).focus()
+        await userEvent.keyboard('{Escape}')
+        expect(screen.getByTestId('service-export-menu-trigger')).toHaveFocus()
+        await userEvent.click(screen.getByTestId('service-title-heading'))
+        await userEvent.keyboard('{Escape}')
+        expect(screen.queryByTestId('service-title-input')).toBeNull()
+      }
+      expect(deps.setClear).not.toHaveBeenCalled()
+      expect(deps.setOutputMode).not.toHaveBeenCalled()
+      screen.getByTestId('service-export-menu-trigger').focus()
       fireEvent.keyDown(document.activeElement!, { key: 'b', ctrlKey: true })
       fireEvent.keyDown(document.activeElement!, { key: 'E', ctrlKey: true, shiftKey: true })
       expect(deps.presentPreview).not.toHaveBeenCalled()

@@ -287,6 +287,16 @@ function RecordingPlayer({
     <div
       className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle bg-background-elevated/95 px-md py-xs"
       tabIndex={-1}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          draft &&
+          !event.currentTarget.querySelector('fieldset:disabled')
+        ) {
+          event.preventDefault()
+          setDraft(null)
+        }
+      }}
       data-testid="service-audio-player"
     >
       {reset}

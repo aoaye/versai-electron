@@ -118,6 +118,7 @@ export function ServiceHeaderBar({
     }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
+        e.preventDefault()
         if (showExportMenu) exportTrigger.current?.focus()
         setShowTypeMenu(false)
         setShowExportMenu(false)
@@ -148,8 +149,20 @@ export function ServiceHeaderBar({
   }
 
   useEffect(() => {
-    if (editingTitle) inputRef.current?.select()
+    if (editingTitle) {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    }
   }, [editingTitle])
+
+  const restoreEditFocus = useRef<'title' | 'series' | null>(null)
+  const titleButton = useRef<HTMLButtonElement>(null)
+  const seriesButton = useRef<HTMLButtonElement>(null)
+  React.useLayoutEffect(() => {
+    if (restoreEditFocus.current === 'title' && !editingTitle) titleButton.current?.focus()
+    if (restoreEditFocus.current === 'series' && !editingSeries) seriesButton.current?.focus()
+    restoreEditFocus.current = null
+  }, [editingTitle, editingSeries])
 
   const commitTitle = async (): Promise<void> => {
     const trimmed = titleDraft.trim()
@@ -204,9 +217,10 @@ export function ServiceHeaderBar({
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={() => void commitTitle()}
               onKeyDown={(e) => {
+                if (e.key === 'Escape' || e.key === 'Enter') restoreEditFocus.current = 'title'
                 if (e.key === 'Enter') void commitTitle()
                 if (e.key === 'Escape') {
-                  if (showExportMenu) exportTrigger.current?.focus()
+                  e.preventDefault()
                   setTitleDraft(archiveServiceTitle(summary))
                   setEditingTitle(false)
                 }
@@ -217,6 +231,7 @@ export function ServiceHeaderBar({
             // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
             <button
               type="button"
+              ref={titleButton}
               data-testid="service-title-heading"
               onClick={() => setEditingTitle(true)}
               title="Click to rename service"
@@ -250,9 +265,10 @@ export function ServiceHeaderBar({
                 onChange={(e) => setSeriesDraft(e.target.value)}
                 onBlur={() => void commitSeries()}
                 onKeyDown={(e) => {
+                  if (e.key === 'Escape' || e.key === 'Enter') restoreEditFocus.current = 'series'
                   if (e.key === 'Enter') void commitSeries()
                   if (e.key === 'Escape') {
-                    if (showExportMenu) exportTrigger.current?.focus()
+                    e.preventDefault()
                     setSeriesDraft(summary.series ?? '')
                     setEditingSeries(false)
                   }
@@ -263,6 +279,7 @@ export function ServiceHeaderBar({
               // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
               <button
                 type="button"
+                ref={seriesButton}
                 data-testid="service-series-pill"
                 onClick={() => setEditingSeries(true)}
                 className="rounded-full border border-border-subtle bg-background-secondary/70 px-2 py-[1px] text-[10px] font-medium text-text-secondary hover:border-border-strong hover:text-text-primary"
