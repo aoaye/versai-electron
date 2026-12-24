@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useLayoutEffect, useState } from 'react'
 import { formatElapsedMs } from '../../../../shared/timeFormat'
 import { Button } from '../ui'
 
@@ -29,9 +29,15 @@ export function ServiceTrimControls({
   onApply
 }: ServiceTrimControlsProps): React.JSX.Element {
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
+  const startRef = useRef<HTMLInputElement>(null)
+  const group = useRef<HTMLFieldSetElement>(null)
+  useLayoutEffect(() => {
+    startRef.current?.focus()
+  }, [])
   const saving = status === 'saving'
 
   const apply = async (): Promise<void> => {
+    group.current?.focus()
     setStatus('saving')
     try {
       if (await onApply()) return
@@ -42,7 +48,12 @@ export function ServiceTrimControls({
   }
 
   return (
-    <fieldset disabled={saving} className="min-w-0 text-[11px] text-text-secondary">
+    <fieldset
+      ref={group}
+      tabIndex={-1}
+      disabled={saving}
+      className="min-w-0 text-[11px] text-text-secondary"
+    >
       <legend>Trim preview · Recording time</legend>
       {(['start', 'end'] as const).map((edge) => {
         const value = edge === 'start' ? start : end
@@ -52,6 +63,7 @@ export function ServiceTrimControls({
             <span className="w-8">{title}</span>
             {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native draggable trim handle */}
             <input
+              ref={edge === 'start' ? startRef : undefined}
               type="range"
               aria-label={`Trim ${edge}`}
               aria-valuetext={label(value)}

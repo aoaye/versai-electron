@@ -912,6 +912,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     <div
       ref={workspaceRef}
       className={`flex ${compact ? 'flex-col' : ''} h-full min-h-0 w-full overflow-hidden bg-background-primary text-text-primary`}
+      data-emergency-shortcuts-only
       data-testid="archive-workspace"
     >
       {compact && (

@@ -88,6 +88,7 @@ export function ServiceHeaderBar({
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const exportTrigger = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
     const menu = menuRef.current
@@ -117,6 +118,7 @@ export function ServiceHeaderBar({
     }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
+        if (showExportMenu) exportTrigger.current?.focus()
         setShowTypeMenu(false)
         setShowExportMenu(false)
         setShowMoreMenu(false)
@@ -204,6 +206,7 @@ export function ServiceHeaderBar({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void commitTitle()
                 if (e.key === 'Escape') {
+                  if (showExportMenu) exportTrigger.current?.focus()
                   setTitleDraft(archiveServiceTitle(summary))
                   setEditingTitle(false)
                 }
@@ -249,6 +252,7 @@ export function ServiceHeaderBar({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void commitSeries()
                   if (e.key === 'Escape') {
+                    if (showExportMenu) exportTrigger.current?.focus()
                     setSeriesDraft(summary.series ?? '')
                     setEditingSeries(false)
                   }
@@ -341,6 +345,8 @@ export function ServiceHeaderBar({
             type="button"
             variant="secondary"
             size="xs"
+            ref={exportTrigger}
+            aria-expanded={showExportMenu}
             data-testid="service-export-menu-trigger"
             disabled={!canExportReview(summary) || previewing}
             title={
@@ -375,6 +381,7 @@ export function ServiceHeaderBar({
                   size="xs"
                   className="justify-start"
                   onClick={() => {
+                    exportTrigger.current?.focus()
                     setShowExportMenu(false)
                     onReviewExport(format)
                   }}
@@ -390,6 +397,7 @@ export function ServiceHeaderBar({
                 type="button"
                 disabled={!hasSongs}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
                   onReviewExport('songs')
                 }}
@@ -406,6 +414,7 @@ export function ServiceHeaderBar({
                 type="button"
                 disabled={!hasTranscript}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
                   onReviewExport('raw-md')
                 }}
@@ -418,6 +427,7 @@ export function ServiceHeaderBar({
                 type="button"
                 disabled={!hasTranscript}
                 onClick={() => {
+                  exportTrigger.current?.focus()
                   setShowExportMenu(false)
                   onReviewExport('raw-json')
                 }}

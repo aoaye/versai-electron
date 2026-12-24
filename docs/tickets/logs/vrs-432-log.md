@@ -15,3 +15,7 @@ first432ux and first432sec identified skew and repeats in song takes, missing-me
 ## Implementation review 2 — CHANGES_REQUIRED
 
 second432ux and second432sec flagged recap scope. Consolidated header exports behind one current archive and permission check. Copy range recap now excludes the full summary and partial highlights. Report clipboard success only after completion. Added coverage for both exclusions and revoked permission. Previous focused tests passed 364, build and typecheck succeeded, lint passed with two existing warnings, six X11 workflows passed and one optional fixture was skipped. Rerun with the speaker fixture.
+
+## Implementation review 3 — CHANGES_REQUIRED
+
+third432ux reproduced Space taking Preview live from a review button and arrows advancing after focus loss. Scope the workspace to emergency shortcuts, focus Start on trim entry, keep focus inside during writes and return focus to the activating controls after export or trim. A global handler regression checks Space, arrows, blackout and freeze. The desktop test now activates Trim and Apply with Space. Player and workspace tests pass 40/40. Previous revision passed 365 focused and nine desktop workflows including the optional speaker fixtures. The queue authorization covers further review passes.

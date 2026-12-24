@@ -63,7 +63,22 @@ function RecordingPlayer({
   const localRef = useRef<HTMLAudioElement | null>(null)
   const audioRef = playerRef ?? localRef
   const [draft, setDraft] = useState<Trim | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const restore = useRef(false)
   const editing = draft !== null
+  React.useLayoutEffect(() => {
+    if (editing) restore.current = true
+    else if (restore.current) {
+      if (
+        document.activeElement === document.body ||
+        trigger.current?.parentElement
+          ?.closest('[data-testid="service-audio-player"]')
+          ?.contains(document.activeElement)
+      )
+        trigger.current?.focus()
+      restore.current = false
+    }
+  }, [editing])
   useEffect(() => {
     onPreviewChange?.(editing)
     return () => onPreviewChange?.(false)
@@ -176,8 +191,10 @@ function RecordingPlayer({
       <Button
         size="xs"
         variant="secondary"
-        disabled={resetState === 'busy'}
-        onClick={async () => {
+        aria-disabled={resetState === 'busy'}
+        onClick={async (event) => {
+          if (resetState === 'busy') return
+          event.currentTarget.parentElement?.focus()
           setResetState('busy')
           try {
             const saved = await onTrim({ startMs: null, endMs: null })
@@ -196,6 +213,7 @@ function RecordingPlayer({
     return (
       <div
         className="flex shrink-0 items-center justify-center border-t border-border-subtle bg-background-secondary/40 px-md py-xs text-[11px] text-text-muted"
+        tabIndex={-1}
         data-testid="service-audio-player-empty"
       >
         {failed
@@ -268,6 +286,7 @@ function RecordingPlayer({
   return (
     <div
       className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle bg-background-elevated/95 px-md py-xs"
+      tabIndex={-1}
       data-testid="service-audio-player"
     >
       {reset}
@@ -431,6 +450,7 @@ function RecordingPlayer({
               type="button"
               variant="ghost"
               size="xs"
+              ref={trigger}
               disabled={!duration}
               onClick={() => {
                 audioRef.current?.pause()

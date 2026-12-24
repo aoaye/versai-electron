@@ -114,6 +114,44 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
     return { bundle, getReviewBundle, regenerate, getPackStatus }
   }
 
+  it('keeps Space and arrows in trim and export while retaining emergency controls', async () => {
+    renderRecording()
+    const audio = (await screen.findByTestId('service-audio-player')).querySelector('audio')!
+    audio.pause = jest.fn()
+    Object.defineProperty(audio, 'duration', { value: 80 })
+    fireEvent.loadedMetadata(audio)
+    const deps = {
+      presentPreview: jest.fn(),
+      nextSlide: jest.fn(),
+      setBlackout: jest.fn(),
+      toggleFreeze: jest.fn(),
+      toast: jest.fn()
+    } as unknown as GlobalKeyboardShortcutDeps
+    const key = (e: KeyboardEvent): void => handleGlobalKeyDown(e, deps)
+    window.addEventListener('keydown', key)
+    try {
+      const trim = screen.getByRole('button', { name: 'Trim' })
+      trim.focus()
+      await userEvent.keyboard(' ')
+      expect(screen.getByRole('slider', { name: 'Trim start' })).toHaveFocus()
+      await userEvent.keyboard('{ArrowRight}')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('button', { name: 'Trim' })).toHaveFocus()
+      await userEvent.click(screen.getByTestId('service-export-menu-trigger'))
+      screen.getByRole('button', { name: 'Study Guide (PDF)' }).focus()
+      await userEvent.keyboard(' ')
+      expect(screen.getByTestId('service-export-menu-trigger')).toHaveFocus()
+      fireEvent.keyDown(document.activeElement!, { key: 'b', ctrlKey: true })
+      fireEvent.keyDown(document.activeElement!, { key: 'E', ctrlKey: true, shiftKey: true })
+      expect(deps.presentPreview).not.toHaveBeenCalled()
+      expect(deps.nextSlide).not.toHaveBeenCalled()
+      expect(deps.setBlackout).toHaveBeenCalledTimes(1)
+      expect(deps.toggleFreeze).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', key)
+    }
+  })
+
   it('runs detection for saved audio without a transcript and refreshes the selected recording', async () => {
     const { bundle, getReviewBundle, regenerate } = renderRecording()
     const user = userEvent.setup()
