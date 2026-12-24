@@ -2403,3 +2403,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-456 — Measure scripture retrieval for peace in anxious times (Complete)
 
 - ### VRS-457 — Preserve Agenda edits during delayed additions (Complete)
+
+- ### VRS-458 — Open chapter-only scripture references safely in the picker without auto-taking verse 1 live (Not started)
+
+- ### VRS-459 — Improve multi-speaker diarization clustering and surface overlapping / group voices honestly (Not started)
