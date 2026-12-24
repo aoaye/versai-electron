@@ -19,3 +19,11 @@ At 428b3d85 a reviewer identified a manual split could empty a cluster but leave
 ## Implementation review 4 — CHANGES_REQUIRED
 
 At 846e29b0 the independent review identified a service-only label edit would remove legacy recognition eligibility. Preserve the prior classification on a label edit only. Explicit archive links still receive the review-only marker. Verify before and after legacy profile rebuilds. Added local reserved-label feedback. Six desktop scenarios, build, typecheck, lint and 430 focused tests passed. Superseded full suite for the revised gates.
+
+## Implementation review 5 — PASS
+
+Independent UX and security reviewers passed all seven dimensions at 55b0422a. Both verified the mounted archive workflow, person directory, focus, active speaker filtering, assignment transaction, legacy recognition boundaries, duplicate name cases and relaunch evidence. Typecheck and lint exited 0 with two existing warnings. 431 focused tests passed. Full Jest passed 4073 tests with one skipped. Production build and six X11 scenarios passed, including panel and solo relaunch on the same disposable profile.
+
+## Completion summary
+
+Service Review separates service naming from deliberate person links, correction and unlinking. An operator-only mutation reuses existing person and assignment operations atomically. Migration 0042 permits duplicate service names, retains assignment history and marks review participants separately. Full directory search loads on demand and shows 50 entries per page. Reopen after a conflict to see the refreshed assignment. No enrollment or live output command is issued.
