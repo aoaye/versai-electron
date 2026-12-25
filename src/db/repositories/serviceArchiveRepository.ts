@@ -5,6 +5,7 @@
 
 import { and, eq, max, ne } from 'drizzle-orm'
 import { createHash, randomUUID } from 'node:crypto'
+import { normalizeServiceTags, parseTagsJson } from '../../shared/serviceReview/slmReview'
 import { getDb, getSqlite } from '../db'
 import {
   deleteArchiveFtsForGeneration,
@@ -206,6 +207,7 @@ function summariseArchiveRow(
     runStatus: (run?.status as ServiceRun['status'] | undefined) ?? null,
     series: run?.series ?? null,
     serviceType: run?.serviceType ?? null,
+    tags: run?.tags ?? [],
     trimStartMs: run?.trimStartMs ?? null,
     trimEndMs: run?.trimEndMs ?? null
   }
@@ -235,6 +237,7 @@ function loadServiceRunsByIds(ids: readonly string[]): Map<string, ServiceRun> {
       capabilitySnapshot: null,
       series: row.series ?? null,
       serviceType: row.serviceType ?? null,
+      tags: parseTagsJson(row.tagsJson),
       trimStartMs: row.trimStartMs,
       trimEndMs: row.trimEndMs
     })
@@ -284,12 +287,28 @@ export function renameArchivedService(id: string, title: string): boolean {
   )
 }
 
+export function listExistingSeriesNames(): string[] {
+  const rows = getDb().select({ series: serviceRuns.series }).from(serviceRuns).all()
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const row of rows) {
+    const clean = row.series?.trim()
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(clean)
+  }
+  return out.sort((a, b) => a.localeCompare(b))
+}
+
 export function updateArchivedServiceMetadata(
   id: string,
   patch: {
     title?: string
     series?: string | null
     serviceType?: string | null
+    tags?: string[]
     trim?: { startMs: number | null; endMs: number | null }
   }
 ): boolean {
@@ -342,6 +361,10 @@ export function updateArchivedServiceMetadata(
   }
   if (patch.serviceType !== undefined) {
     updates.serviceType = patch.serviceType ? patch.serviceType.trim() || null : null
+  }
+  if (patch.tags !== undefined) {
+    const normalized = normalizeServiceTags(patch.tags, 24)
+    updates.tagsJson = normalized.length ? JSON.stringify(normalized) : null
   }
   if (Object.keys(updates).length === 0) return false
   return getDb().update(serviceRuns).set(updates).where(eq(serviceRuns.id, id)).run().changes === 1

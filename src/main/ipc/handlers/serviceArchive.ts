@@ -287,6 +287,7 @@ export function registerServiceArchiveHandlers(): void {
               title: z.string().trim().min(1).max(200).optional(),
               series: z.string().max(80).nullable().optional(),
               serviceType: z.string().max(80).nullable().optional(),
+              tags: z.array(z.string().max(40)).max(24).optional(),
               trim: z
                 .object({
                   startMs: z.number().int().nonnegative().nullable(),
