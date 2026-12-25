@@ -455,6 +455,20 @@ export interface VersaiServiceNotesApi {
   exportMarkdown: (serviceRunId: string) => Promise<IpcResponse<string>>
   exportJson: (serviceRunId: string) => Promise<IpcResponse<string>>
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+  generateSlmReview?: (
+    serviceRunId: string,
+    options?: { highlights?: string[] }
+  ) => Promise<
+    IpcResponse<{
+      modelId: string
+      review: import('../serviceReview/slmReview').SlmServiceReviewOutput
+      summaryMarkdown: string
+      studyGuideMarkdown: string
+      chaptersText: string | null
+      chaptersError: string | null
+      noteVersionId: string
+    }>
+  >
 }
 
 /** Post-service diarization outcome returned by regenerate (VRS-276). */
@@ -726,6 +740,7 @@ export interface VersaiServiceArchiveApi {
     title?: string
     series?: string | null
     serviceType?: string | null
+    tags?: string[]
     trim?: { startMs: number | null; endMs: number | null }
   }) => Promise<IpcResponse<{ updated: boolean }>>
   printGuide: (input: {

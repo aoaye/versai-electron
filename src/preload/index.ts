@@ -257,7 +257,9 @@ const api: VersaiAPI = {
     exportMarkdown: (serviceRunId) =>
       ipcRenderer.invoke('serviceNotes:exportMarkdown', serviceRunId),
     exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
-    cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
+    cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId),
+    generateSlmReview: (serviceRunId, options) =>
+      ipcRenderer.invoke('serviceNotes:generateSlmReview', serviceRunId, options)
   },
   studio: {
     available: () => ipcRenderer.invoke('studio:available'),
