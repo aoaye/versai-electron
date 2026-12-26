@@ -1,0 +1,174 @@
+{
+  "bge": {
+    "repo": "Xenova/bge-small-en-v1.5",
+    "revision": "ea104dacec62c0de699686887e3f920caeb4f3e3",
+    "dim": 384,
+    "pool": "mean",
+    "prefix": "bge-query",
+    "files": {
+      "config.json": {
+        "size": 683,
+        "digest": "0c4d86248983ce46dfc09a9091b6f56bb0224550"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 34014426,
+        "digest": "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4"
+      },
+      "tokenizer.json": {
+        "size": 711396,
+        "digest": "688882a79f44442ddc1f60d70334a7ff5df0fb47"
+      },
+      "tokenizer_config.json": {
+        "size": 366,
+        "digest": "37fca74771bc76a8e01178ce3a6055a0995f8093"
+      }
+    },
+    "bundled": {
+      "config.json": {
+        "size": 675,
+        "digest": "77efff8d67f93840464e09582b30035b6e2d3ba00c684ef081d1fe16fc3d6dc4"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 34014426,
+        "digest": "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4"
+      },
+      "tokenizer.json": {
+        "size": 711317,
+        "digest": "3886d55b48d8509b51b30379a20e3080acaa58ad64d194608368b4f6173c161a"
+      },
+      "tokenizer_config.json": {
+        "size": 366,
+        "digest": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+      }
+    }
+  },
+  "arctic-s": {
+    "repo": "Snowflake/snowflake-arctic-embed-s",
+    "revision": "e596f507467533e48a2e17c007f0e1dacc837b33",
+    "dim": 384,
+    "pool": "cls",
+    "prefix": "bge-query",
+    "files": {
+      "config.json": {
+        "size": 703,
+        "digest": "44dc4d3c660fd87dd1147355d74614615ce0ea8f"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 34015111,
+        "digest": "f93ff225320628d2e88baf2a395cae791b0e3b27edf5c70bf7b312a4d3260c14"
+      },
+      "tokenizer.json": {
+        "size": 711649,
+        "digest": "3c0e6344ec45a9a6e5a621d6711baf109c2d9f87"
+      },
+      "tokenizer_config.json": {
+        "size": 1433,
+        "digest": "87037a042c056e895fa5f3faf777a0ec8bb92c49"
+      }
+    }
+  },
+  "arctic-m": {
+    "repo": "Snowflake/snowflake-arctic-embed-m-v2.0",
+    "revision": "95c2741480856aa9666782eb4afe11959938017f",
+    "dim": 768,
+    "pool": "cls",
+    "prefix": "query",
+    "files": {
+      "config.json": {
+        "size": 971,
+        "digest": "cd6f18690930a166278bec17923a71adeb677e98"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 310916060,
+        "digest": "03d923bb1850ebdccb068e2f3abd8aa43fe81c50d07d037ef103fe3d0fb78e3b"
+      },
+      "tokenizer.json": {
+        "size": 17083009,
+        "digest": "f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec"
+      },
+      "tokenizer_config.json": {
+        "size": 1340,
+        "digest": "ddf5350d3f7b2c0bf20ee2b10e3349dd6d8291bd"
+      }
+    }
+  },
+  "gemma": {
+    "repo": "onnx-community/embeddinggemma-300m-ONNX",
+    "revision": "5090578d9565bb06545b4552f76e6bc2c93e4a66",
+    "dim": 768,
+    "pool": "sentence_embedding",
+    "prefix": "gemma-retrieval",
+    "files": {
+      "config.json": {
+        "size": 1765,
+        "digest": "edb6342fb0d447a42960920034c773ddd6ed6d55"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 567874,
+        "digest": "172efde319fe1542dc41f31be6154910b05b78f7a861c265c4600eec906bd6d8"
+      },
+      "onnx/model_quantized.onnx_data": {
+        "size": 308890624,
+        "digest": "705626e28e4c23c82ade34566b4197d97f534c12275fa406dfb71e9937d388c0"
+      },
+      "tokenizer.json": {
+        "size": 20323312,
+        "digest": "4dda02faaf32bc91031dc8c88457ac272b00c1016cc679757d1c441b248b9c47"
+      },
+      "tokenizer_config.json": {
+        "size": 1156830,
+        "digest": "73b499ae604d0bcbeb2889639a42f46462e9d372"
+      }
+    }
+  },
+  "qwen": {
+    "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+    "revision": "c25a394dd583836952667c12f008335071b3f43d",
+    "dim": 1024,
+    "pool": "last",
+    "prefix": "instruct",
+    "files": {
+      "config.json": {
+        "size": 1576,
+        "digest": "fe42030fa2c22872fcec1e333aebfbc38f2a2572"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 613527631,
+        "digest": "87cd124e0ef1fd1f223ebc283efccbaeac386d0b08344701c46975d0657b591f"
+      },
+      "tokenizer.json": {
+        "size": 11423705,
+        "digest": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
+      },
+      "tokenizer_config.json": {
+        "size": 9731,
+        "digest": "19d096ecc22dde6d41d64fc64b78cebe12697fbe"
+      }
+    }
+  },
+  "m3": {
+    "repo": "Xenova/bge-m3",
+    "revision": "4de13258303883538bd53b696b452bf8099f0858",
+    "dim": 1024,
+    "pool": "cls",
+    "prefix": "none",
+    "files": {
+      "config.json": {
+        "size": 770,
+        "digest": "04ba1697b973f10fa9b18169eabdeab59fec6fc5"
+      },
+      "onnx/model_quantized.onnx": {
+        "size": 569694530,
+        "digest": "0826f8c1ab9edf1801db86c61919d4d108e8bfc0b809ec823ad366882ff0b77d"
+      },
+      "tokenizer.json": {
+        "size": 17082821,
+        "digest": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
+      },
+      "tokenizer_config.json": {
+        "size": 1173,
+        "digest": "328a00a9a560aadcf2a3064f917517359eb3cc26"
+      }
+    }
+  }
+}
