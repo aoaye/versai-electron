@@ -90,7 +90,8 @@
         "size": 1340,
         "digest": "ddf5350d3f7b2c0bf20ee2b10e3349dd6d8291bd"
       }
-    }
+    },
+    "mrl": 256
   },
   "gemma": {
     "repo": "onnx-community/embeddinggemma-300m-ONNX",
@@ -119,7 +120,8 @@
         "size": 1156830,
         "digest": "73b499ae604d0bcbeb2889639a42f46462e9d372"
       }
-    }
+    },
+    "mrl": 512
   },
   "qwen": {
     "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
@@ -144,7 +146,8 @@
         "size": 9731,
         "digest": "19d096ecc22dde6d41d64fc64b78cebe12697fbe"
       }
-    }
+    },
+    "mrl": 512
   },
   "m3": {
     "repo": "Xenova/bge-m3",

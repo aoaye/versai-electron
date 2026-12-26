@@ -68,3 +68,15 @@ test('incomplete and corrupt files fail before inference', async () => {
   await writeFile(file, 'xyz')
   await assert.rejects(verify(file, { size: 3, digest }), /Digest mismatch/)
 })
+test('MRL truncation normalizes again and preserves the native row stride', () => {
+  const output = { dims: [2, 3], data: [1, 0, 9, 0, 1, 9] }
+  const mask = { dims: [2, 3] }
+  assert.deepEqual(
+    pool(output, mask, 'sentence_embedding', 3, 2).map((v) => [...v]),
+    [
+      [127, 0],
+      [0, 127]
+    ]
+  )
+  assert.throws(() => pool(output, mask, 'sentence_embedding', 3, 4), /Invalid index width/)
+})

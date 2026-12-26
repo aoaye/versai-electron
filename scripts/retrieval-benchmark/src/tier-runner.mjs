@@ -65,13 +65,14 @@ export function prefix(spec, role, text) {
   if (spec.prefix === 'query') return role === 'query' ? 'query: ' + text : text
   if (spec.prefix === 'instruct')
     return role === 'query'
-      ? 'Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery:' +
+      ? 'Instruct: Given a spoken sermon excerpt or paraphrase, retrieve the relevant Bible verse\nQuery:' +
           text
       : text
   return applyEmbeddingPrefix(text, role, spec.prefix)
 }
 
-export function pool(output, mask, mode, dim) {
+export function pool(output, mask, mode, dim, width = dim) {
+  if (!Number.isInteger(width) || width <= 0 || width > dim) throw new Error('Invalid index width')
   const [batch, length] = mask.dims
   const projected = mode === 'sentence_embedding'
   const shape = projected ? [batch, dim] : [batch, length, dim]
@@ -90,7 +91,9 @@ export function pool(output, mask, mode, dim) {
       if (mode === 'cls') break
     }
     if (!count || !v.every(Number.isFinite) || !v.some(Boolean)) throw new Error('Invalid vector')
-    return quantizeInt8(l2Normalize(v))
+    const truncated = v.subarray(0, width)
+    if (!truncated.some(Boolean)) throw new Error('Empty truncated vector')
+    return quantizeInt8(l2Normalize(truncated))
   })
 }
 
@@ -127,6 +130,7 @@ async function run(name, bundled) {
     intraOpNumThreads: 2,
     interOpNumThreads: 1
   })
+  const width = spec.mrl ?? spec.dim
   async function embed(texts, role) {
     const tokens = tokenizer(
       texts.map((s) => prefix(spec, role, s)),
@@ -143,15 +147,15 @@ async function run(name, bundled) {
       spec.pool === 'sentence_embedding'
         ? result.sentence_embedding
         : (result.last_hidden_state ?? result.token_embeddings)
-    return pool(out, tokens.attention_mask, spec.pool, spec.dim)
+    return pool(out, tokens.attention_mask, spec.pool, spec.dim, width)
   }
-  const index = { dimension: spec.dim, rows, int8: new Int8Array(rows.length * spec.dim) }
+  const index = { dimension: width, rows, int8: new Int8Array(rows.length * width) }
   for (let i = 0; i < rows.length; i += 8) {
     const vectors = await embed(
       corpus.slice(i, i + 8).map((r) => r.web),
       'passage'
     )
-    vectors.forEach((v, j) => index.int8.set(v, (i + j) * spec.dim))
+    vectors.forEach((v, j) => index.int8.set(v, (i + j) * width))
   }
   const metrics = [],
     times = []
@@ -170,7 +174,8 @@ async function run(name, bundled) {
     revision: bundled ? 'bundled' : spec.revision,
     files,
     modelBytes,
-    projectedIndexBytes: 64 + 31102 * spec.dim,
+    width,
+    projectedIndexBytes: 64 + 31102 * width,
     evaluationRows: rows.length,
     cpu: cpus()[0].model,
     peakRssKiB: process.resourceUsage().maxRSS,
