@@ -61,8 +61,21 @@ export function classifyRecordingLink(value: string): 'youtube' | 'file' | 'inva
   }
 }
 
+export type YtDlpSource = 'managed' | 'system' | 'none'
+
+export interface YtDlpStatus {
+  installed: boolean
+  source: YtDlpSource
+  path: string | null
+  version: string | null
+  bytes: number
+}
+
 export type RecordingTools = {
   youtube: boolean
+  youtubeSource?: YtDlpSource
+  youtubeVersion?: string | null
+  youtubeBytes?: number
   ocr: boolean
   ffmpeg: boolean
   ocrStatus: 'ready' | 'missing' | 'english' | 'failed'

@@ -16,6 +16,9 @@ const api: VersaiAPI = {
   openLyricVideo: (id, seconds) => ipcRenderer.invoke('songs:openLyricVideo', id, seconds),
   searchLyricWeb: (title, artist) => ipcRenderer.invoke('songs:searchLyricWeb', title, artist),
   recordingTools: () => ipcRenderer.invoke('songs:recordingTools'),
+  ytDlpStatus: () => ipcRenderer.invoke('songs:ytDlpStatus'),
+  installYtDlp: () => ipcRenderer.invoke('songs:installYtDlp'),
+  removeYtDlp: () => ipcRenderer.invoke('songs:removeYtDlp'),
   searchOnlineLyrics: (title, artist, evidence) =>
     ipcRenderer.invoke('songs:searchOnlineLyrics', title, artist, evidence),
   recordingLyrics: (request) => ipcRenderer.invoke('songs:recordingLyrics', request),

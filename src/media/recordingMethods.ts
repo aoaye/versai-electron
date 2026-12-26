@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { resolveFfmpegPath } from './ffmpegService'
+import { probeBundledOcr } from './ocrService'
+import { getYtDlpStatus } from '../main/tools/ytDlpManager'
 import type { RecordingLyrics } from '../shared/songModel/prepareLyrics'
 
 import { ocrSetup, type RecordingTools } from '../shared/recordingLink'
 
 export async function probeOcr(signal?: AbortSignal): Promise<RecordingTools['ocrStatus']> {
+  if (probeBundledOcr() === 'ready') return 'ready'
   try {
     const { stdout } = await promisify(execFile)('tesseract', ['--list-langs'], {
       signal,
@@ -23,17 +26,26 @@ export async function requireEnglishOcr(signal?: AbortSignal): Promise<void> {
   if (message) throw Error(message)
 }
 export async function recordingTools(): Promise<RecordingTools> {
-  const run = promisify(execFile)
-  const options = { timeout: 4000, windowsHide: true }
-  const [youtube, ocr, ffmpeg] = await Promise.all([
-    run('yt-dlp', ['--version'], options).then(
-      () => true,
-      () => false
-    ),
+  const [ytStatus, ocr, ffmpeg] = await Promise.all([
+    getYtDlpStatus().catch(() => ({
+      installed: false,
+      source: 'none' as const,
+      path: null,
+      version: null,
+      bytes: 0
+    })),
     probeOcr(),
     resolveFfmpegPath().then(Boolean, () => false)
   ])
-  return { youtube, ocr: ocr === 'ready', ocrStatus: ocr, ffmpeg }
+  return {
+    youtube: ytStatus.installed,
+    youtubeSource: ytStatus.source,
+    youtubeVersion: ytStatus.version,
+    youtubeBytes: ytStatus.bytes,
+    ocr: ocr === 'ready',
+    ocrStatus: ocr,
+    ffmpeg
+  }
 }
 export type Reader = 'captions' | 'ocr' | 'audio'
 export async function extractFirst(
