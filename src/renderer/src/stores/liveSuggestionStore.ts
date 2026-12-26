@@ -57,6 +57,14 @@ function invalidateSearch(keepDeadline = false): number {
 
 let searchGeneration = 0
 let semanticStatusGeneration = 0
+let semanticProgressUnsub: (() => void) | null = null
+
+function clearSemanticProgressListener(): void {
+  if (semanticProgressUnsub) {
+    semanticProgressUnsub()
+    semanticProgressUnsub = null
+  }
+}
 let answeredPartial: { origin: number; query: string; atMs: number } | null = null
 function comparableQuery(text: string): string {
   return text
@@ -711,6 +719,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       tracker.reset()
       invalidateSearch()
       semanticStatusGeneration += 1
+      clearSemanticProgressListener()
       clearHoldExpiryTimer()
       dismissedCooldownUntilByRef.clear()
       set({
@@ -725,6 +734,16 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       return
     }
     set({ enabled: true, lastError: null })
+    if (
+      !semanticProgressUnsub &&
+      typeof window.api?.retrieval?.onModelInstallProgress === 'function'
+    ) {
+      semanticProgressUnsub = window.api.retrieval.onModelInstallProgress((evt) => {
+        if (evt.phase === 'active' || evt.phase === 'installed' || evt.phase === 'failed') {
+          void get().refreshSemanticStatus()
+        }
+      })
+    }
     void get().refreshSemanticStatus()
   },
 
@@ -736,6 +755,9 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     tracker.reset()
     invalidateSearch()
     semanticStatusGeneration += 1
+    if (!get().enabled) {
+      clearSemanticProgressListener()
+    }
     clearHoldExpiryTimer()
     dismissedCooldownUntilByRef.clear()
     set({
@@ -814,6 +836,10 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       if (generation !== semanticStatusGeneration) return
       if (!res?.success || !res.data) {
         set({ semanticStatus: 'unavailable' })
+        return
+      }
+      if (res.data.autoActivating && res.data.activeSemanticCorpusId == null) {
+        set({ semanticStatus: 'building' })
         return
       }
       const target =

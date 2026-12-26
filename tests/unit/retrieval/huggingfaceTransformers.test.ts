@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -47,5 +47,32 @@ describe('configureTransformersEnv', () => {
     expect(env.cacheDir).toBe(join(tempDir, 'cache'))
     expect(env.localModelPath).toBeUndefined()
     expect(env.allowLocalModels).toBeUndefined()
+  })
+
+  it('falls back to process.cwd()/resources/models/retrieval when env var is unset (VRS-474)', () => {
+    delete process.env.VERSAI_BUNDLED_RETRIEVAL_DIR
+    const env: TransformersEnvLike = {}
+    configureTransformersEnv(env)
+
+    expect(env.localModelPath).toBe(join(process.cwd(), 'resources', 'models', 'retrieval'))
+    expect(env.allowLocalModels).toBe(true)
+  })
+
+  it('prefers process.resourcesPath/models/retrieval over process.cwd() when unset (VRS-474)', () => {
+    delete process.env.VERSAI_BUNDLED_RETRIEVAL_DIR
+    const proc = process as NodeJS.Process & { resourcesPath?: string }
+    const prevResourcesPath = proc.resourcesPath
+    const packagedDir = join(tempDir, 'models', 'retrieval')
+    mkdirSync(packagedDir, { recursive: true })
+    proc.resourcesPath = tempDir
+    try {
+      const env: TransformersEnvLike = {}
+      configureTransformersEnv(env)
+
+      expect(env.localModelPath).toBe(packagedDir)
+      expect(env.allowLocalModels).toBe(true)
+    } finally {
+      proc.resourcesPath = prevResourcesPath
+    }
   })
 })

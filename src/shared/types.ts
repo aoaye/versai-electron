@@ -1101,6 +1101,8 @@ export interface ModelInstallProgressEvent {
 export interface RetrievalModelSnapshot {
   /** Resident semantic index for the active encoder, supplied by getModelStatus. */
   activeSemanticCorpusId?: string | null
+  /** True while startup auto-activation of the bundled retrieval model is in flight (VRS-474). */
+  autoActivating?: boolean
   desiredTier: EmbeddingModelTier
   activeModelId: string | null
   models: Array<{

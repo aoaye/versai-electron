@@ -433,6 +433,9 @@ export class ModelManager {
         .catch(() => {})
     }
 
+    if (this.state.indexReady[modelId] === true) {
+      this.emit(modelId, 'active', 1)
+    }
     return this.statusFor(manifest)
   }
 
