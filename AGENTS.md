@@ -53,3 +53,15 @@ for NestJS work.
   before merging. An explicit instruction to work through a queue in sequence
   covers that queue under step 3 above. Never infer authorization from a branch,
   log, or passing checks alone. After interruption verify the active user request.
+
+## Constructive pushback before drafting or building
+
+- Never blindly agree with a user suggestion, feature cut, or redesign when
+  important trade-offs, existing capabilities, or better alternatives have not
+  been weighed.
+- Challenge assumptions **before** drafting a ticket or writing code — do not
+  defer product or architectural flaws to the design review to "work around."
+- When a proposal would drop existing working infrastructure, break established
+  workflows, create hardware/storage regressions, or overlook a cleaner option,
+  present the strongest concrete counter-argument (grounded in the codebase and
+  real user constraints) and ask the user to confirm the revised direction first.
