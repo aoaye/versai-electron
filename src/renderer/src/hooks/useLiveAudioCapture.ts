@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { audioCaptureService } from '../audio/audioCaptureService'
+import { isLtcConsumerEligible } from '../audio/micConsumers'
 import { isLiveAudioCaptureCancelled } from '../audio/captureStartFollowUp'
 import {
   INPUT_DEVICE_DISCONNECTED_MESSAGE,
@@ -109,18 +110,48 @@ export function useLiveAudioCapture(): void {
           ui.setLevelRms(0)
           ui.setError(INPUT_DEVICE_DISCONNECTED_MESSAGE)
         }
-        if (
-          source === 'devicechange' &&
-          shouldRestartCaptureAfterDeviceListChange({
-            enabled: useSettingsStore.getState().audioCaptureEnabled,
-            isRunning: audioCaptureService.isRunning || audioCaptureService.isOpening,
-            permission: useAudioCaptureStore.getState().permission,
-            devices
-          })
-        ) {
-          void runLiveAudioCaptureCycle(captureNoLongerDesired).then((applied) => {
-            if (applied) applyCycleResult(applied)
-          })
+        if (source === 'devicechange') {
+          const settingsNow = useSettingsStore.getState()
+          const permissionNow = useAudioCaptureStore.getState().permission
+          const runningOrOpening = audioCaptureService.isRunning || audioCaptureService.isOpening
+          if (
+            shouldRestartCaptureAfterDeviceListChange({
+              enabled: settingsNow.audioCaptureEnabled,
+              isRunning: runningOrOpening,
+              permission: permissionNow,
+              devices
+            })
+          ) {
+            void runLiveAudioCaptureCycle(captureNoLongerDesired).then((applied) => {
+              if (applied) applyCycleResult(applied)
+            })
+          } else if (
+            shouldRestartCaptureAfterDeviceListChange({
+              enabled: isLtcConsumerEligible({
+                ltcEnabled: settingsNow.ltcEnabled,
+                ltcAudioDeviceId: settingsNow.ltcAudioDeviceId,
+                audioInputDeviceId: settingsNow.audioInputDeviceId
+              }),
+              isRunning: runningOrOpening,
+              permission: permissionNow,
+              devices
+            })
+          ) {
+            void audioCaptureService
+              .start({
+                deviceId: settingsNow.audioInputDeviceId || undefined,
+                processingEnabled: settingsNow.audioProcessingEnabled !== false,
+                liveCaptureEnabled: false
+              })
+              .then((res) => {
+                if (res.started && useSettingsStore.getState().ltcEnabled) {
+                  audioCaptureService.setLtcChannelIndex(
+                    useSettingsStore.getState().ltcChannelIndex
+                  )
+                }
+              })
+              .catch(() => undefined)
+          }
         }
       })
     }
