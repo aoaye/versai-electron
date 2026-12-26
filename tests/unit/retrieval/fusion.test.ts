@@ -65,6 +65,14 @@ describe('fusion', () => {
     expect(calibratedSemanticHits(hits, 'fast-minilm-l6-v2', digest)).toEqual(hits)
     expect(calibratedSemanticHits(hits, 'accurate-embeddinggemma-300m', digest)).toEqual(hits)
     expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', 'other')).toEqual(hits)
+    const arcticDigest = 'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55'
+    expect(calibratedSemanticHits(hits, 'balanced-arctic-embed-s', arcticDigest)).toEqual(
+      hits.slice(0, 1)
+    )
+    expect(
+      calibratedSemanticHits(borderline, 'balanced-arctic-embed-s', arcticDigest, true)
+    ).toEqual(borderline.slice(0, 1))
+    expect(calibratedSemanticHits(hits, 'balanced-arctic-embed-s', 'other')).toEqual(hits)
   })
   it('ranks a typed reference hit above lexical and semantic for the same query', async () => {
     const engine = createRetrievalEngine({

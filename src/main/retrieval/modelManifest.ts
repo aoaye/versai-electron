@@ -95,6 +95,30 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
     ]
   },
   {
+    id: 'balanced-arctic-embed-s',
+    tier: 'balanced',
+    displayName: 'Standard (Arctic Embed S)',
+    hfModelId: 'Snowflake/snowflake-arctic-embed-s',
+    languages: ['en'],
+    nativeDimension: 384,
+    embeddingDimension: 384,
+    quantization: 'int8',
+    documentPrefix: 'bge-query',
+    queryPrefix: 'bge-query',
+    crossLingual: false,
+    vectorArtifacts: [
+      {
+        ...webInt8Artifact(
+          'balanced-arctic-embed-s',
+          384,
+          'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55',
+          'https://huggingface.co/Snowflake/snowflake-arctic-embed-s'
+        ),
+        rawByteCount: 11943232
+      }
+    ]
+  },
+  {
     id: 'accurate-embeddinggemma-300m',
     tier: 'accurate',
     displayName: 'Accurate (EmbeddingGemma)',

@@ -65,7 +65,7 @@ describe('VRS-127 model manager and embedding runtime', () => {
   })
 
   it('validates committed manifests', () => {
-    expect(RETRIEVAL_MODEL_MANIFESTS).toHaveLength(3)
+    expect(RETRIEVAL_MODEL_MANIFESTS).toHaveLength(4)
     for (const manifest of RETRIEVAL_MODEL_MANIFESTS) {
       expect(() => validateManifest(manifest)).not.toThrow()
     }

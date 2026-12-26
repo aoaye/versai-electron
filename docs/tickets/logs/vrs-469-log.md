@@ -66,3 +66,24 @@ For the product stage, ModelManifest and VectorArtifactDescriptor must distingui
 - The shipped VRSI header contains 31,102 rows, differing from PROTESTANT_FULL_VERSE_COUNT (31,098). Use measured file length including header for distribution. Bundled tokenizer files differ from upstream labels at the pinned revision. Compare paired ranks.
 - The parallel Colab run above used SentenceTransformers with estimated int8 file sizes. Desktop ONNX verification, hosting, integration, gates and independent implementation review remain pending. No runtime policy changed.
 - Reconciled remote de84efee and matched truncation widths for Arctic M, Gemma and Qwen. Five benchmark tests passed including MRL stride and normalization. A third offline BGE run reproduced all ranks. All 144 retrieval unit tests passed (20 suites). Projected Gemma storage based on pinned file metadata plus 512-dimensional WEB index is 346,864,693 bytes, before installation overhead. The earlier 215.2 MB figure is an estimate based on a different assumed file size. Awaiting confirmation before replacing the calibrated bundled path.
+
+## Baked Artifact & Calibration Check (2026-12-26)
+
+- Pre-baked `Snowflake/snowflake-arctic-embed-s` (`q8` ONNX, 32.4 MiB) across 31,102 WEB canonical verses via parameterized `scripts/prebake-retrieval.mjs`:
+  - `resources/models/retrieval/balanced-arctic-embed-s-web-384-int8.bin` (`11,943,232` B, SHA-256 `f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55`)
+  - `resources/models/retrieval/Snowflake/snowflake-arctic-embed-s/` (ONNX + tokenizer + config)
+- Offline 31,102-verse matrix check (`n=60` EN queries): `R@1 = 0.667`, `R@3 = 0.800`, `R@5 = 0.850`, cosine `p10 = 0.641`, `median = 0.711`, `max = 0.837`.
+- Added `balanced-arctic-embed-s` to `src/main/retrieval/modelManifest.ts` (placed after `balanced-bge-small-en` so `getManifestByTier('balanced')` stays consistent with `DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID` until final cutover) and wired its measured SHA-256 floor in `src/main/retrieval/retrievalEngine.ts`.
+
+## Implementation Review — Pass 1 (2026-12-26)
+
+- **Overall verdict:** `CHANGES_REQUIRED` (half-migrated state noted honestly).
+- **Fixes applied immediately:**
+  - Removed untracked `scripts/retrieval-benchmark/colab/__pycache__/`.
+  - Fixed `scripts/prebake-retrieval.mjs` default `ARTIFACT_NAME` to match `MODEL_ID` (`balanced-arctic-embed-s-web-384-int8.bin`) and formatted with Prettier.
+  - Restored `balanced-bge-small-en` before `balanced-arctic-embed-s` in `modelManifest.ts` so `getManifestByTier('balanced')` matches `DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID`.
+  - Added unit tests for `calibratedSemanticHits` on `balanced-arctic-embed-s` (matching SHA floor + mismatch passthrough) in `tests/unit/retrieval/fusion.test.ts` (24/24 passed) and updated `modelManager.test.ts` (`toHaveLength(4)`).
+- **Remaining work before marking `VRS-469` Complete:**
+  1. Complete `balanced-arctic-embed-s` default cutover (`bundledArtifacts.ts`) and remove legacy `Xenova/bge-small-en-v1.5` + `.bin` to avoid carrying ~46.7 MB of duplicate weights in `extraResources`.
+  2. Prebake `embeddinggemma-300m` (`512d` MRL, ~15.2 MB `.bin` matrix) on Colab T4 GPU (avoids ~60–90 min CPU bake), host or bundle real downloadable artifacts, and remove `artifacts.versai.local` placeholders.
+  3. Surface optional `embeddinggemma-300m` tier in `ModelsHubPanel.tsx` with safe removal/fallback.
