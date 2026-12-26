@@ -46,6 +46,8 @@ extraResources:
     to: models/asr
   - from: resources/models/punctuation
     to: models/punctuation
+  - from: resources/models/speaker-detection
+    to: models/speaker-detection
 win:
   files:
     - *compiled

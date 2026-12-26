@@ -217,13 +217,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'local-ai-assistant',
     section: 'ai',
-    label: 'Local AI Assistant',
+    label: 'AI Models & Downloads',
     keywords: [
       'slm',
       'model downloads',
       'models',
-      'qwen',
+      'granite',
+      'spokenly',
       'llama',
+      'storage',
+      'disk space',
+      'remove',
+      'delete',
       'song authoring',
       'structured generation',
       'ai'
@@ -800,7 +805,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'speaker-detection',
     section: 'audio',
     label: 'Speaker detection',
-    keywords: ['speakers', 'diarization', 'diarisation', 'recordings', 'model pack', 'download']
+    keywords: ['speakers', 'diarization', 'diarisation', 'recordings', 'built-in']
   },
   {
     id: 'service-recording-default',

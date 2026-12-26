@@ -102,3 +102,9 @@ is what keeps tickets from growing during implementation.
   exists only as a file is invisible to planning.
 - **Do not pre-create logs.** `docs/tickets/logs/vrs-XXX-log.md` exists only for
   tickets whose status is `In progress`, `In review`, or `Complete`.
+- **Challenge weak assumptions before drafting.** Before writing a ticket,
+  scrutinize the request against existing architecture, user workflows, and
+  trade-offs. If a proposal overlooks a stronger alternative, removes useful
+  capability, or introduces hidden regressions, push back with concrete evidence
+  and align on revisions _before_ drafting — never leave preventable design
+  flaws for the design review to work around.

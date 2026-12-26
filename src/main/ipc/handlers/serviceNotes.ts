@@ -13,6 +13,7 @@ import {
   liveProvisionalEnabled,
   regenerateNotesSectionForRun
 } from '../../serviceUnderstanding/serviceNotesHost'
+import { generateSlmServiceReview } from '../../serviceReview/slmReviewGenerator'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -125,6 +126,21 @@ export function registerServiceNotesHandlers(): void {
       return { cancelled: cancelNotesForRun(serviceRunId) }
     }, runIdSchema)(event, ...raw)
   })
+
+  ipcMain.handle(
+    'serviceNotes:generateSlmReview',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string, options?: { highlights?: string[] }) =>
+          generateSlmServiceReview(serviceRunId, options),
+        z.tuple([
+          z.string().min(1),
+          z.object({ highlights: z.array(z.string().max(1000)).max(200).optional() }).optional()
+        ])
+      )(event, ...raw)
+    }
+  )
 }
 
 export const SERVICE_NOTES_IPC_CHANNELS = [
@@ -136,7 +152,8 @@ export const SERVICE_NOTES_IPC_CHANNELS = [
   'serviceNotes:revert',
   'serviceNotes:exportMarkdown',
   'serviceNotes:exportJson',
-  'serviceNotes:cancel'
+  'serviceNotes:cancel',
+  'serviceNotes:generateSlmReview'
 ] as const
 
 export const SERVICE_NOTES_OVERRIDE_KINDS = NOTE_OVERRIDE_KINDS

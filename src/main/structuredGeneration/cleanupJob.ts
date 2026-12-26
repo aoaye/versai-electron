@@ -10,6 +10,9 @@ export function beginCleanup(sessionId: string): AbortController {
 export function finishCleanup(controller: AbortController): void {
   if (job?.controller === controller) job = undefined
 }
+export function isCleanupRunning(): boolean {
+  return Boolean(job)
+}
 export function interruptCleanup(sessionId?: string): void {
   if (job && (!sessionId || job.sessionId === sessionId)) job.controller.abort()
 }

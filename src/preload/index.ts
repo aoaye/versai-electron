@@ -108,6 +108,7 @@ const api: VersaiAPI = {
   transcription: {
     listPacks: () => ipcRenderer.invoke('transcription:list-packs'),
     installPack: (id) => ipcRenderer.invoke('transcription:install-pack', id),
+    removePack: (id) => ipcRenderer.invoke('transcription:remove-pack', id),
     start: (config) => ipcRenderer.invoke('transcription:start', config),
     stop: () => ipcRenderer.invoke('transcription:stop'),
     getStatus: () => ipcRenderer.invoke('transcription:get-status'),
@@ -257,7 +258,9 @@ const api: VersaiAPI = {
     exportMarkdown: (serviceRunId) =>
       ipcRenderer.invoke('serviceNotes:exportMarkdown', serviceRunId),
     exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
-    cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
+    cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId),
+    generateSlmReview: (serviceRunId, options) =>
+      ipcRenderer.invoke('serviceNotes:generateSlmReview', serviceRunId, options)
   },
   studio: {
     available: () => ipcRenderer.invoke('studio:available'),
@@ -277,6 +280,14 @@ const api: VersaiAPI = {
     rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     updateMetadata: (input) => ipcRenderer.invoke('serviceArchive:updateMetadata', input),
     printGuide: (input) => ipcRenderer.invoke('serviceArchive:printGuide', input),
+    listLearnedPatterns: (options) =>
+      ipcRenderer.invoke('serviceArchive:listLearnedPatterns', options),
+    overrideLearnedPattern: (patternId, overrideValue) =>
+      ipcRenderer.invoke('serviceArchive:overrideLearnedPattern', patternId, overrideValue),
+    dismissLearnedPattern: (patternId) =>
+      ipcRenderer.invoke('serviceArchive:dismissLearnedPattern', patternId),
+    evaluateLivePatternHint: (input) =>
+      ipcRenderer.invoke('serviceArchive:evaluateLivePatternHint', input),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
     getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
     listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),
@@ -774,6 +785,7 @@ const api: VersaiAPI = {
     listModels: () => ipcRenderer.invoke('structuredGeneration:listModels'),
     installModel: (modelId) => ipcRenderer.invoke('structuredGeneration:installModel', modelId),
     activateModel: (modelId) => ipcRenderer.invoke('structuredGeneration:activateModel', modelId),
+    removeModel: (modelId) => ipcRenderer.invoke('structuredGeneration:removeModel', modelId),
     onInstallProgress: (callback) => {
       const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
         callback(payload)

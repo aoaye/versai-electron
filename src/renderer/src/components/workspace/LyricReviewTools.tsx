@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { operatorCommandBus } from '../../commands/operatorCommandBus'
 import {
   Button,
   Textarea,
@@ -233,7 +234,22 @@ export function LyricReviewTools({
         {!available && (
           <p className="text-xs text-text-secondary">
             For AI review, enable a compatible writing model in AI settings. Wording checks and line
-            breaks work offline.
+            breaks work offline.{' '}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-auto p-0 font-medium text-accent-primary hover:bg-transparent hover:underline"
+              onClick={() =>
+                void operatorCommandBus.dispatch({
+                  commandId: 'app.open_settings',
+                  source: 'ui',
+                  params: { row: 'local-ai-assistant' }
+                })
+              }
+            >
+              Manage AI models →
+            </Button>
           </p>
         )}
         {status && <p role="status">{status}</p>}

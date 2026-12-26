@@ -72,6 +72,7 @@ export interface ServiceRun {
   /** Optional Service Review metadata (VRS-423). */
   series?: string | null
   serviceType?: string | null
+  tags?: string[]
   /** Original service clock coordinates. Null keeps the corresponding media boundary. */
   trimStartMs?: number | null
   trimEndMs?: number | null

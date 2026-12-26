@@ -23,6 +23,7 @@ import {
   type LiveLogStatus
 } from '../../../../shared/serviceReview/liveLog'
 import { copyPlainText } from '../../studio'
+import type { SlmSeriesSuggestion } from '../../../../shared/serviceReview/slmReview'
 
 export type InspectorTabId = 'live_log' | 'summary' | 'markers'
 
@@ -34,6 +35,12 @@ export interface ServiceInspectorPaneProps {
   slmConnected: boolean
   summaryText: string
   summaryBusy: boolean
+  suggestedTags?: readonly string[]
+  suggestedSeries?: SlmSeriesSuggestion | null
+  existingTags?: readonly string[]
+  onApplySuggestedSeries?: (seriesName: string) => Promise<void>
+  onApplySuggestedTags?: (tags: string[]) => Promise<void>
+  onDismissSuggestions?: () => void
   highlightedSegments: readonly TranscriptSegment[]
   markerNotes: Readonly<Record<string, string>>
   onJumpToMs: (ms: number, segmentId?: string) => void
@@ -72,6 +79,12 @@ export function ServiceInspectorPane({
   slmConnected,
   summaryText,
   summaryBusy,
+  suggestedTags,
+  suggestedSeries,
+  existingTags,
+  onApplySuggestedSeries,
+  onApplySuggestedTags,
+  onDismissSuggestions,
   highlightedSegments,
   markerNotes,
   onJumpToMs,
@@ -496,6 +509,80 @@ export function ServiceInspectorPane({
                 placeholder="Click Regenerate to draft a summary from the service transcript…"
                 className="min-h-0 flex-1 resize-none rounded-md border border-border-subtle bg-background-primary p-sm text-[12px] leading-relaxed text-text-primary focus:outline-none focus:ring-1 focus:ring-action-primary"
               />
+              {(suggestedSeries || (suggestedTags && suggestedTags.length > 0)) && (
+                <div
+                  className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-background-elevated/60 p-2 text-[10px]"
+                  data-testid="slm-metadata-suggestions"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-text-secondary">Suggested metadata</span>
+                    {onDismissSuggestions && (
+                      // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                      <button
+                        type="button"
+                        onClick={onDismissSuggestions}
+                        className="text-[10px] text-text-muted hover:text-text-primary"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                  {suggestedSeries && onApplySuggestedSeries && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-medium text-text-primary">
+                          {suggestedSeries.isNew ? 'New series: ' : 'Series: '}
+                          {suggestedSeries.name}
+                        </span>
+                        {suggestedSeries.reason && (
+                          <p className="truncate text-[9.5px] text-text-muted">
+                            {suggestedSeries.reason}
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => void onApplySuggestedSeries(suggestedSeries.name)}
+                        className="h-5 px-2 text-[9.5px]"
+                      >
+                        {suggestedSeries.isNew ? 'Create & apply' : 'Apply'}
+                      </Button>
+                    </div>
+                  )}
+                  {suggestedTags && suggestedTags.length > 0 && onApplySuggestedTags && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {suggestedTags.map((tag) => {
+                        const already = (existingTags ?? []).some(
+                          (t) => t.toLowerCase() === tag.toLowerCase()
+                        )
+                        return (
+                          <span
+                            key={tag}
+                            className={`rounded-full border px-1.5 py-[1px] text-[9.5px] ${
+                              already
+                                ? 'border-border-subtle text-text-muted'
+                                : 'border-action-primary/40 bg-action-primary/10 text-text-primary'
+                            }`}
+                          >
+                            {tag}
+                          </span>
+                        )
+                      })}
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => void onApplySuggestedTags([...suggestedTags])}
+                        className="ml-auto h-5 px-2 text-[9.5px]"
+                      >
+                        Apply tags
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -210,7 +210,10 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       data: { status: 'skipped', reason: 'speaker-pack-missing' }
     })
     await userEvent.click(button)
-    expect(await screen.findByText(/Optional speaker pack · Not installed/)).toBeInTheDocument()
+    expect(
+      (await screen.findAllByText(/Built-in speaker detection files are missing or damaged\./))
+        .length
+    ).toBeGreaterThanOrEqual(1)
     expect(screen.getByTestId('speaker-empty-open-settings')).toBeInTheDocument()
   })
 

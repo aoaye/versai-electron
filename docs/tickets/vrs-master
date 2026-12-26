@@ -2359,7 +2359,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 - ### VRS-431 — Adopt `spokenly/cleanup-1` for optional post-service transcript cleanup with chunking and diff guard (Complete)
 - ### VRS-432 — Add non-destructive pre-service trim, dual-clock timecode (LTC/MTC + NTP), NLE marker export (CSV/EDL), and Study Guide PDF (Complete)
 - ### VRS-433 — Search the local ministry graph and jump to archived evidence (Complete)
-- ### VRS-434 — Wire local SLM generation for Service Summary, Next Steps/Takeaways, Study Guides, and topical YouTube Chapters (Not started)
+- ### VRS-434 — Wire local SLM generation for Service Summary, Next Steps/Takeaways, Study Guides, YouTube Chapters, and service tagging/series (Complete)
 - ### VRS-435 — Standardize Settings segmented toggles to match the Appearance inline style (Complete)
 
 ## Engineering workflow
@@ -2420,10 +2420,25 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-460 — Restore full desktop regression coverage for suggestions and workspace recovery (Complete)
 
-- ### VRS-461 — Benchmark contextual voice directives in shadow mode (Not started)
+- ### VRS-461 — Benchmark contextual voice directives in shadow mode (Complete)
 
 - ### VRS-462 — Investigate manual test findings from VRS-423–459 (Complete)
 
 - ### VRS-463 — Manage church speakers across services from Service Review (Complete)
 
-- ### VRS-464 — Review learned service patterns and suppress unwanted live hints (Not started)
+- ### VRS-464 — Review learned service patterns and suppress unwanted live hints (Complete)
+
+- ### VRS-465 — Centralize local AI model downloads and storage management in Settings (Complete)
+
+- ### VRS-466 — Bundle the 40 MB speaker diarization pack directly with the app (Complete)
+
+
+- ### VRS-467 — Make Clear a one-shot live text action with a Restore chip and detach scripture follow-along (Not started)
+
+- ### VRS-468 — Keep stage countdown timer off the Audience output (Not started)
+
+- ### VRS-469 — Benchmark local embedding model tiers in Colab and wire real artifacts into Scripture Search & Models Hub (Not started)
+
+- ### VRS-470 — Retire the `qwen-mixed` English–Mandarin ASR pack (Not started)
+
+- ### VRS-471 — Build a branded Audience Pre-Service Countdown scene/item (Not started — Low / Post-MVP)

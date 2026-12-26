@@ -36,6 +36,7 @@ import { OutputsSection } from './sections/OutputsSection'
 import { LibraryReview } from './sections/LibraryReview'
 import { MediaSection } from './sections/MediaSection'
 import { AudioSection } from './sections/AudioSection'
+import { ModelsHubPanel } from './sections/ModelsHubPanel'
 import { LocalControlSection } from './sections/LocalControlSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
 import { BackupSection } from './sections/BackupSection'
@@ -315,6 +316,8 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
               {activeSection === 'localControl' && (
                 <LocalControlSection matchingIds={matchingIds} />
               )}
+              {activeSection === 'ai' &&
+                (matchingIds === null || pageRows.has('local-ai-assistant')) && <ModelsHubPanel />}
               {['audio', 'ai', 'storage', 'localControl'].includes(activeSection) && (
                 <AudioSection
                   matchingIds={pageRows}

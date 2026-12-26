@@ -42,7 +42,7 @@ describe('StructuredGenerationModelManager (VRS-210)', () => {
     const bytes = Buffer.from('corrupt-package', 'utf8')
     await expect(
       manager.installArtifactBytes(
-        'qwen3-0.6b',
+        'granite-4.0-h-1b',
         bytes,
         createHash('sha256').update('other').digest('hex')
       )
@@ -122,7 +122,7 @@ describe('LocalStructuredGenerationEngine (VRS-210)', () => {
   it('returns MODEL_NOT_ACTIVE when the active model is not approved for the task', async () => {
     const engine = await createEngine()
     const document = buildSourceDocument([{ id: 'a1', text: 'Line one\n' }])
-    const result = await engine.run('slide-grouping', { document }, { priority: 'interactive' })
+    const result = await engine.run('lyric-copyedit', { document }, { priority: 'interactive' })
     expect(result.ok).toBe(false)
     expect(result.errors.join(' ')).toMatch(/not approved/i)
   })

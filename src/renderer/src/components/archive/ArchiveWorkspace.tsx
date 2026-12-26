@@ -3,6 +3,7 @@ import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdent
 import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Funnel } from '@phosphor-icons/react'
+import { operatorCommandBus } from '../../commands/operatorCommandBus'
 import type { SettingsSectionId } from '../settings/settingsSearch'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -13,18 +14,15 @@ import { ArchiveServiceList } from './ArchiveServiceList'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
 import { createReviewClock } from '../../../../shared/serviceReview/dualClock'
 import { formatMarkersCsv, formatMarkersEdl } from '../../../../shared/serviceReview/nleMarkers'
-import {
-  formatReviewGuide,
-  formatReviewChapters,
-  reviewMarkersForExport
-} from '../../../../shared/serviceReview/reviewExports'
 import { ManagePeopleDialog } from '../serviceReview/ManagePeopleDialog'
+import { reviewMarkersForExport } from '../../../../shared/serviceReview/reviewExports'
 import { ServiceHeaderBar, type ReviewExport } from './ServiceHeaderBar'
 import { ServiceAudioPlayer } from './ServiceAudioPlayer'
 import { useDetectSpeakers } from './useDetectSpeakers'
 import { SpeakerDetectionPrompt } from '../serviceReview/SpeakerDetectionPrompt'
 import { SyncedTranscriptPane } from './SyncedTranscriptPane'
 import { ServiceInspectorPane } from './ServiceInspectorPane'
+import { LearnedPatternsDrawer } from './LearnedPatternsDrawer'
 import { useArchiveDetailData } from './useArchiveDetailData'
 import { ARCHIVE_SOURCE_KEY_LABEL, archiveServiceTitle, formatArchiveDate } from './labels'
 import { resolveAudioSeekSeconds } from '../../../../shared/serviceClockMapping'
@@ -38,6 +36,12 @@ import {
   formatServiceRecap,
   formatSongReportCsv
 } from '../../../../shared/serviceReview/recapAndExports'
+import {
+  isSlmOrManualNoteVersion,
+  normalizeServiceTags,
+  SLM_REVIEW_SECTION_ID,
+  type SlmServiceReviewOutput
+} from '../../../../shared/serviceReview/slmReview'
 import { appendHotwordCorrection } from '../../../../shared/serviceReview/wordCorrection'
 import { copyPlainText } from '../../studio'
 import type { ServiceEvent } from '../../../../shared/serviceEvents'
@@ -140,6 +144,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const [summaryText, setSummaryText] = useState('')
   const [summarySectionId, setSummarySectionId] = useState<string | null>(null)
   const [summaryBusy, setSummaryBusy] = useState(false)
+  const [slmReview, setSlmReview] = useState<SlmServiceReviewOutput | null>(null)
+  const [slmStudyGuide, setSlmStudyGuide] = useState<string | null>(null)
+  const [slmChaptersText, setSlmChaptersText] = useState<string | null>(null)
+  const [slmChaptersError, setSlmChaptersError] = useState<string | null>(null)
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [showLearnedPatterns, setShowLearnedPatterns] = useState(false)
   const [transcribingRunId, setTranscribingRunId] = useState<string | null>(null)
   const transcribing = Boolean(selectedServiceRunId && transcribingRunId === selectedServiceRunId)
   const [transcribeProgress, setTranscribeProgress] = useState<TranscribeRecordingProgress | null>(
@@ -163,6 +173,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     setJumpSegmentId(null)
     setSummaryText('')
     setSummarySectionId(null)
+    setSlmReview(null)
+    setSlmStudyGuide(null)
+    setSlmChaptersText(null)
+    setSlmChaptersError(null)
+    setShowSuggestions(false)
     setServiceEvents([])
     setEventsReady(false)
     setTranscribeProgress(null)
@@ -271,14 +286,34 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       ?.getCurrent?.(selectedServiceRunId)
       .then((res) => {
         if (!active) return
-        if (!res?.success || !res.data?.document?.sections) {
+        if (!res?.success || !res.data?.document?.sections || !isSlmOrManualNoteVersion(res.data)) {
           setSummaryText('')
           setSummarySectionId(null)
+          setSlmReview(null)
+          setSlmStudyGuide(null)
+          setSlmChaptersText(null)
+          setSlmChaptersError(null)
+          setShowSuggestions(false)
           return
         }
         const sections = res.data.document.sections
         setSummarySectionId(sections[0]?.id ?? null)
         setSummaryText(extractNoteSummaryText(sections))
+        const rawReview = res.data.sourceHashes?.slmReviewJson
+        if (rawReview) {
+          try {
+            const parsed = JSON.parse(rawReview) as SlmServiceReviewOutput
+            setSlmReview(parsed)
+            setShowSuggestions(Boolean(parsed.suggestedSeries || parsed.suggestedTags?.length))
+          } catch {
+            setSlmReview(null)
+          }
+        } else {
+          setSlmReview(null)
+        }
+        setSlmStudyGuide(res.data.sourceHashes?.slmStudyGuideMarkdown ?? null)
+        setSlmChaptersText(res.data.sourceHashes?.slmChaptersText ?? null)
+        setSlmChaptersError(res.data.sourceHashes?.slmChaptersError ?? null)
       })
       .catch(() => {
         if (active) {
@@ -581,7 +616,12 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   )
 
   const handleUpdateMetadata = useCallback(
-    async (patch: { title?: string; series?: string | null; serviceType?: string | null }) => {
+    async (patch: {
+      title?: string
+      series?: string | null
+      serviceType?: string | null
+      tags?: string[]
+    }) => {
       if (!selectedServiceRunId) return
       const api = window.api?.serviceArchive
       if (api?.updateMetadata) {
@@ -768,7 +808,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
       toast('Wait for the transcript and service log to load.', 'warning')
       return
     }
-    const { serviceRunId, startedAt, endedAt } = activeSummary
+    const { serviceRunId, startedAt } = activeSummary
     try {
       const latest = await window.api.serviceArchive.getService(serviceRunId)
       if (useArchiveStore.getState().selectedServiceRunId !== serviceRunId) return
@@ -828,16 +868,18 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         return
       }
       if (format === 'guide-pdf' || format === 'guide-md') {
-        const text = formatReviewGuide({
-          title: archiveServiceTitle(activeSummary),
-          date: formatArchiveDate(startedAt),
-          clock: reviewClock,
-          notes: detailData.noteAccepted,
-          highlights: highlightedSegments,
-          items: liveLogItems,
-          markdown: format === 'guide-md',
-          trimEndMs
-        })
+        if (!slmConnected) {
+          toast(
+            'A connected local AI model is required for Study Guides. Open Settings → AI & Intelligence.',
+            'warning'
+          )
+          return
+        }
+        if (!slmStudyGuide) {
+          toast('Generate the service summary first to create the Study Guide.', 'warning')
+          return
+        }
+        const text = slmStudyGuide
         if (format === 'guide-md') return downloadFile('study-guide.md', text, 'text/markdown')
         const result = await window.api.serviceArchive.printGuide({ serviceRunId, text })
         if (!result.success || !result.data?.pdf?.length)
@@ -854,14 +896,22 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
         trimEndMs
       )
       if (format === 'chapters') {
-        const end =
-          trimEndMs ??
-          serviceEvents.find((e) => e.eventType === 'SERVICE_ENDED')?.startMs ??
-          (startedAt && endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : null)
-        return downloadFile(
-          'chapters.txt',
-          formatReviewChapters(markers, reviewClock, end == null ? null : end - (trimStartMs ?? 0))
-        )
+        if (!slmConnected) {
+          toast(
+            'A connected local AI model is required for AI YouTube Chapters. Open Settings → AI & Intelligence.',
+            'warning'
+          )
+          return
+        }
+        if (slmChaptersText) {
+          return downloadFile('chapters.txt', slmChaptersText)
+        }
+        if (slmChaptersError) {
+          toast(slmChaptersError, 'warning')
+          return
+        }
+        toast('Generate the service summary first to create YouTube Chapters.', 'warning')
+        return
       }
       if (format === 'markers-csv')
         return downloadFile(
@@ -918,15 +968,39 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     if (!selectedServiceRunId || !slmConnected) return
     setSummaryBusy(true)
     try {
-      await window.api?.serviceNotes?.regenerateSection?.(selectedServiceRunId, [])
-      const res = await window.api?.serviceNotes?.getCurrent?.(selectedServiceRunId)
-      if (res?.success && res.data?.document?.sections) {
-        setSummaryText(extractNoteSummaryText(res.data.document.sections))
+      const api = window.api?.serviceNotes
+      if (!api?.generateSlmReview) {
+        toast('Local AI summary generation is unavailable.', 'warning')
+        return
+      }
+      const res = await api.generateSlmReview(selectedServiceRunId, {
+        highlights: highlightedSegments.map((s) => s.text)
+      })
+      if (!res?.success || !res.data) {
+        toast(
+          res?.error?.message ?? 'Could not generate service review with the local AI model.',
+          'warning'
+        )
+        return
+      }
+      setSummarySectionId(SLM_REVIEW_SECTION_ID)
+      setSummaryText(res.data.summaryMarkdown)
+      setSlmReview(res.data.review)
+      setSlmStudyGuide(res.data.studyGuideMarkdown)
+      setSlmChaptersText(res.data.chaptersText)
+      setSlmChaptersError(res.data.chaptersError)
+      setShowSuggestions(
+        Boolean(res.data.review.suggestedSeries || res.data.review.suggestedTags.length)
+      )
+      if (res.data.chaptersError) {
+        toast(`Summary generated. YouTube Chapters: ${res.data.chaptersError}`, 'warning')
+      } else {
+        toast('Summary, tags, study guide, and chapters generated', 'success')
       }
     } finally {
       setSummaryBusy(false)
     }
-  }, [selectedServiceRunId, slmConnected])
+  }, [selectedServiceRunId, slmConnected, highlightedSegments, toast])
 
   return (
     <div
@@ -1096,6 +1170,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
               rightCollapsed={rightCollapsed}
               previewing={trimPreview}
               onReviewExport={(format) => void exportReview(format)}
+              slmConnected={slmConnected}
               hasSongs={hasSongs}
               hasTranscript={segments.length > 0}
               onToggleLeft={() => setLeftCollapsed((v) => !v)}
@@ -1112,6 +1187,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   runLabel: archiveServiceTitle(activeSummary)
                 })
               }
+              onOpenLearnedPatterns={() => setShowLearnedPatterns(true)}
               onDelete={() =>
                 openConfirmation({
                   kind: 'delete',
@@ -1263,12 +1339,36 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   slmConnected={slmConnected}
                   summaryText={summaryText}
                   summaryBusy={summaryBusy}
+                  suggestedTags={showSuggestions ? slmReview?.suggestedTags : undefined}
+                  suggestedSeries={showSuggestions ? slmReview?.suggestedSeries : undefined}
+                  existingTags={activeSummary.tags}
+                  onApplySuggestedSeries={async (seriesName) => {
+                    await handleUpdateMetadata({ series: seriesName })
+                  }}
+                  onApplySuggestedTags={async (tags) => {
+                    const merged = normalizeServiceTags(
+                      [...(activeSummary.tags ?? []), ...tags],
+                      24
+                    )
+                    await handleUpdateMetadata({ tags: merged })
+                  }}
+                  onDismissSuggestions={() => setShowSuggestions(false)}
                   highlightedSegments={highlightedSegments}
                   markerNotes={markerNotes}
                   onJumpToMs={handleJumpToMs}
                   onSaveSummaryText={handleSaveSummaryText}
                   onRegenerateSummary={handleRegenerateSummary}
-                  onOpenAiSettings={() => onOpenSettings?.('ai')}
+                  onOpenAiSettings={() => {
+                    if (onOpenSettings) {
+                      onOpenSettings('ai')
+                    } else {
+                      void operatorCommandBus.dispatch({
+                        commandId: 'app.open_settings',
+                        source: 'ui',
+                        params: { row: 'local-ai-assistant' }
+                      })
+                    }
+                  }}
                   onUpdateMarkerNote={handleUpdateMarkerNote}
                   onRemoveMarker={handleToggleHighlight}
                 />
@@ -1285,6 +1385,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
           onCancel={closeConfirmation}
         />
       )}
+
+      <LearnedPatternsDrawer
+        open={showLearnedPatterns}
+        onClose={() => setShowLearnedPatterns(false)}
+      />
     </div>
   )
 }

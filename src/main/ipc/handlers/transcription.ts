@@ -12,8 +12,10 @@ import {
   asrPackDirectory,
   installAsrPack,
   listAsrPacks,
+  removeAsrPack,
   resolveAsrPackRoot
 } from '../../transcription/packInstaller'
+import { operatorFrame } from '../operatorFrame'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { getVadPipeline } from '../../audio/vadPipeline'
@@ -175,6 +177,18 @@ export function registerTranscriptionHandlers(): void {
     return wrapHandler(async () => {
       if (!isAsrPackId(id)) throw new Error('Unknown transcription pack')
       await installAsrPack(packRoot(), id)
+      return listAsrPacks(packRoot())
+    })(event)
+  })
+  ipcMain.handle('transcription:remove-pack', async (event: IpcMainInvokeEvent, id: unknown) => {
+    if (!operatorFrame(event)) return unauthorized()
+    return wrapHandler(async () => {
+      if (!isAsrPackId(id)) throw new Error('Unknown transcription pack')
+      const { phase } = host.getStatus()
+      if (phase === 'running' || phase === 'loading') {
+        throw new Error('Stop live transcription before removing a transcription model.')
+      }
+      await removeAsrPack(packRoot(), id)
       return listAsrPacks(packRoot())
     })(event)
   })

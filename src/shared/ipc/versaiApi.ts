@@ -324,6 +324,7 @@ export interface VersaiAudioApi {
 export interface VersaiTranscriptionApi {
   listPacks: () => Promise<IpcResponse<AsrPackStatus[]>>
   installPack: (id: AsrPackId) => Promise<IpcResponse<AsrPackStatus[]>>
+  removePack: (id: AsrPackId) => Promise<IpcResponse<AsrPackStatus[]>>
   start: (config?: Partial<TranscriptionConfig>) => Promise<IpcResponse<TranscriptionStatus>>
   stop: () => Promise<IpcResponse<TranscriptionStatus>>
   getStatus: () => Promise<IpcResponse<TranscriptionStatus>>
@@ -455,6 +456,20 @@ export interface VersaiServiceNotesApi {
   exportMarkdown: (serviceRunId: string) => Promise<IpcResponse<string>>
   exportJson: (serviceRunId: string) => Promise<IpcResponse<string>>
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+  generateSlmReview?: (
+    serviceRunId: string,
+    options?: { highlights?: string[] }
+  ) => Promise<
+    IpcResponse<{
+      modelId: string
+      review: import('../serviceReview/slmReview').SlmServiceReviewOutput
+      summaryMarkdown: string
+      studyGuideMarkdown: string
+      chaptersText: string | null
+      chaptersError: string | null
+      noteVersionId: string
+    }>
+  >
 }
 
 /** Post-service diarization outcome returned by regenerate (VRS-276). */
@@ -729,12 +744,27 @@ export interface VersaiServiceArchiveApi {
     title?: string
     series?: string | null
     serviceType?: string | null
+    tags?: string[]
     trim?: { startMs: number | null; endMs: number | null }
   }) => Promise<IpcResponse<{ updated: boolean }>>
   printGuide: (input: {
     serviceRunId: string
     text: string
   }) => Promise<IpcResponse<{ pdf: Uint8Array }>>
+  listLearnedPatterns?: (options?: {
+    includeHistorical?: boolean
+    includeDismissed?: boolean
+  }) => Promise<IpcResponse<import('../serviceReview/learnedPatterns').LearnedPatternRecord[]>>
+  overrideLearnedPattern?: (
+    patternId: string,
+    overrideValue: string | null
+  ) => Promise<IpcResponse<{ updated: boolean }>>
+  dismissLearnedPattern?: (patternId: string) => Promise<IpcResponse<{ dismissed: boolean }>>
+  evaluateLivePatternHint?: (input: {
+    activeSpeakerPersonId: string | null
+    speakerVerified: boolean
+    installedTranslationIds: string[]
+  }) => Promise<IpcResponse<import('../serviceReview/learnedPatterns').LivePatternHint | null>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>
@@ -1429,6 +1459,7 @@ export interface VersaiStructuredGenerationApi {
   listModels: () => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   installModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   activateModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
+  removeModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   onInstallProgress: (
     callback: (payload: {
       modelId: string

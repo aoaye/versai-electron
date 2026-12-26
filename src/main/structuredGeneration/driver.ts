@@ -6,6 +6,8 @@ import type {
   StructuredGenerationResult,
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
+import { isCleanupRunning } from './cleanupJob'
+import { CLEANUP_MODEL_ID } from './modelManifest'
 import { getElectronUtilityFork } from '../ml/utilityProcessHost'
 import type { StructuredGenerationInstallProgressEvent } from './modelManager'
 import { LocalStructuredGenerationEngineImpl } from './engine'
@@ -84,6 +86,25 @@ export async function activateStructuredGenerationModel(
     await engine.getHost().unload()
   }
   return manager.list()
+}
+
+export async function removeStructuredGenerationModel(
+  modelId: string
+): Promise<StructuredGenerationModelSnapshot> {
+  const manager = await getStructuredGenerationModelManager()
+  const wasActive = manager.getActiveModelId() === modelId
+  const isInUse = (): boolean =>
+    modelId === CLEANUP_MODEL_ID
+      ? isCleanupRunning()
+      : Boolean(engine && manager.getActiveModelId() === modelId && engine.getStatus().activeRunId)
+  if (isInUse()) {
+    throw new Error(`Cannot remove ${modelId} while an AI generation job is running.`)
+  }
+  const snapshot = await manager.remove(modelId, { isInUse })
+  if (engine && wasActive) {
+    await engine.getHost().unload()
+  }
+  return snapshot
 }
 
 export async function runStructuredGenerationTask(

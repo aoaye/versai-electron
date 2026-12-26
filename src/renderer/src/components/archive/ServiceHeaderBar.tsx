@@ -8,6 +8,7 @@ import {
   Export,
   PencilSimple,
   SidebarSimple,
+  Sparkle,
   Trash
 } from '@phosphor-icons/react'
 import { Button, Input } from '../ui'
@@ -22,11 +23,7 @@ const reviewExports = [
   ['markers-edl', 'Editor Markers (EDL)']
 ] as const
 export type ReviewExport =
-  | (typeof reviewExports)[number][0]
-  | 'recap'
-  | 'songs'
-  | 'raw-md'
-  | 'raw-json'
+  (typeof reviewExports)[number][0] | 'recap' | 'songs' | 'raw-md' | 'raw-json'
 
 const SERVICE_TYPE_PRESETS = ['Sunday Service', 'Midweek', 'Youth', 'Prayer Night', 'Special']
 
@@ -37,6 +34,7 @@ export interface ServiceHeaderBarProps {
   rightCollapsed: boolean
   previewing?: boolean
   onReviewExport: (format: ReviewExport) => void
+  slmConnected?: boolean
   hasSongs: boolean
   hasTranscript: boolean
   onToggleLeft: () => void
@@ -45,9 +43,11 @@ export interface ServiceHeaderBarProps {
     title?: string
     series?: string | null
     serviceType?: string | null
+    tags?: string[]
   }) => Promise<void>
   onRefresh: () => void
   onReindex: () => void
+  onOpenLearnedPatterns?: () => void
   onDelete: () => void
 }
 
@@ -71,6 +71,7 @@ export function ServiceHeaderBar({
   rightCollapsed,
   previewing,
   onReviewExport,
+  slmConnected = false,
   hasSongs,
   hasTranscript,
   onToggleLeft,
@@ -78,12 +79,15 @@ export function ServiceHeaderBar({
   onUpdateMetadata,
   onRefresh,
   onReindex,
+  onOpenLearnedPatterns,
   onDelete
 }: ServiceHeaderBarProps): React.ReactElement {
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(archiveServiceTitle(summary))
   const [editingSeries, setEditingSeries] = useState(false)
   const [seriesDraft, setSeriesDraft] = useState(summary.series ?? '')
+  const [addingTag, setAddingTag] = useState(false)
+  const [tagDraft, setTagDraft] = useState('')
   const [showTypeMenu, setShowTypeMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
@@ -179,6 +183,21 @@ export function ServiceHeaderBar({
     setEditingSeries(false)
     if ((trimmed || null) === (summary.series ?? null)) return
     await onUpdateMetadata({ series: trimmed || null })
+  }
+
+  const commitAddTag = async (): Promise<void> => {
+    const clean = tagDraft.replace(/\s+/gu, ' ').trim().slice(0, 40)
+    setAddingTag(false)
+    setTagDraft('')
+    if (!clean) return
+    const existing = summary.tags ?? []
+    if (existing.some((t) => t.toLowerCase() === clean.toLowerCase())) return
+    await onUpdateMetadata({ tags: [...existing, clean] })
+  }
+
+  const removeTag = async (tagToRemove: string): Promise<void> => {
+    const next = (summary.tags ?? []).filter((t) => t !== tagToRemove)
+    await onUpdateMetadata({ tags: next })
   }
 
   const dateLabel = formatArchiveDate(summary.startedAt)
@@ -331,6 +350,55 @@ export function ServiceHeaderBar({
                 </div>
               )}
             </div>
+
+            {/* Editable service tags */}
+            {(summary.tags ?? []).map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background-secondary/70 px-2 py-[1px] text-[10px] font-medium text-text-secondary"
+              >
+                <span>{tag}</span>
+                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
+                <button
+                  type="button"
+                  aria-label={`Remove tag ${tag}`}
+                  onClick={() => void removeTag(tag)}
+                  className="text-text-muted hover:text-action-danger"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {addingTag ? (
+              <Input
+                value={tagDraft}
+                maxLength={40}
+                autoFocus
+                placeholder="Tag name…"
+                aria-label="New service tag"
+                onChange={(e) => setTagDraft(e.target.value)}
+                onBlur={() => void commitAddTag()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void commitAddTag()
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setTagDraft('')
+                    setAddingTag(false)
+                  }
+                }}
+                className="h-5 w-28 text-[10px]"
+              />
+            ) : (
+              // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+              <button
+                type="button"
+                data-testid="service-add-tag-pill"
+                onClick={() => setAddingTag(true)}
+                className="rounded-full border border-dashed border-border-subtle px-2 py-[1px] text-[10px] font-medium text-text-muted hover:border-border-strong hover:text-text-primary"
+              >
+                + Tag
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -390,22 +458,33 @@ export function ServiceHeaderBar({
               data-testid="service-export-menu"
             >
               <span className="px-2.5 py-1 text-[11px] text-text-muted">Selected range</span>
-              {reviewExports.map(([format, label]) => (
-                <Button
-                  key={format}
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="justify-start"
-                  onClick={() => {
-                    exportTrigger.current?.focus()
-                    setShowExportMenu(false)
-                    onReviewExport(format)
-                  }}
-                >
-                  {label}
-                </Button>
-              ))}
+              {reviewExports.map(([format, label]) => {
+                const requiresSlm =
+                  format === 'guide-pdf' || format === 'guide-md' || format === 'chapters'
+                const slmBlocked = requiresSlm && !slmConnected
+                return (
+                  <Button
+                    key={format}
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={slmBlocked}
+                    title={
+                      slmBlocked
+                        ? 'Requires a connected local AI model (Settings → AI & Intelligence)'
+                        : undefined
+                    }
+                    className="justify-start"
+                    onClick={() => {
+                      exportTrigger.current?.focus()
+                      setShowExportMenu(false)
+                      onReviewExport(format)
+                    }}
+                  >
+                    {label}
+                  </Button>
+                )
+              })}
               <span className="mt-1 border-t border-border-subtle px-2.5 py-1 text-[11px] text-text-muted">
                 Full service
               </span>
@@ -488,6 +567,21 @@ export function ServiceHeaderBar({
                 <PencilSimple size={13} />
                 <span>Rename</span>
               </button>
+              {onOpenLearnedPatterns && (
+                // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                <button
+                  type="button"
+                  data-testid="service-learned-patterns-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false)
+                    onOpenLearnedPatterns()
+                  }}
+                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary"
+                >
+                  <Sparkle size={13} />
+                  <span>Learned Patterns</span>
+                </button>
+              )}
               {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
               <button
                 type="button"

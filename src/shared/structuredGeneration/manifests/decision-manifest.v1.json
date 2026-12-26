@@ -1,26 +1,25 @@
 {
   "schemaVersion": 1,
-  "decidedAt": "2026-09-01T00:00:00.000Z",
-  "status": "provisional-pending-manual-measurement",
+  "decidedAt": "2026-12-26T04:10:44.000Z",
+  "status": "decided-vrs-366",
   "minimumTier": {
     "modelId": "qwen3-0.6b",
     "runtime": "llama-cpp-gguf",
     "quantization": "Q4_K_M",
-    "approvedTasks": ["anomaly-classification", "taxonomy-suggestion"],
-    "notes": "Efficiency floor; lyric-formatting may require deterministic fallback on weak hardware."
+    "approvedTasks": [],
+    "notes": "Retired from song authoring and general tasks (VRS-366): 65.23% WER and heavy truncation in shootout."
   },
   "balancedTier": {
-    "modelId": "qwen3-1.7b",
+    "modelId": "granite-4.0-h-1b",
     "runtime": "llama-cpp-gguf",
     "quantization": "Q4_K_M",
     "approvedTasks": [
       "lyric-copyedit",
-      "lyric-formatting",
-      "slide-grouping",
       "anomaly-classification",
-      "taxonomy-suggestion"
+      "taxonomy-suggestion",
+      "note-sermon-consolidate"
     ],
-    "notes": "Leading balanced hypothesis pending full manual spike on target hardware."
+    "notes": "VRS-366 winner (local CPU + Colab 5-model shootout): 859 MiB, 1,814 MB peak RSS, 5/5 strict JSON, 4/5 OK, 0 harmful drops, 0 <think> leaks, 111.7s total (fastest clean winner)."
   },
   "transcriptCleanup": {
     "modelId": "spokenly-cleanup-1",
@@ -36,13 +35,29 @@
   "rejected": [
     {
       "modelId": "llama-3.2-1b-instruct",
-      "reason": "Comparator only — gated licence and narrower language set vs Apache-2.0 Qwen3."
+      "reason": "Comparator only — gated licence and narrower language set vs Apache-2.0."
+    },
+    {
+      "modelId": "qwen3-0.6b",
+      "reason": "Retired from authoring (VRS-366) — excessive truncation and poor instruction fidelity."
+    },
+    {
+      "modelId": "qwen3-1.7b",
+      "reason": "VRS-366 Colab shootout: 0/5 strict JSON (5/5 <think> leaks), dropped lyrics on slide-grouping, 2,603 MB peak RSS."
+    },
+    {
+      "modelId": "granite-4.0-micro",
+      "reason": "VRS-366 Colab shootout: 2.0 GB download, 4,906 MB peak RSS, 282.6s total, worse score (3/5) than granite-4.0-h-1b (4/5)."
+    },
+    {
+      "modelId": "granite-4.2-3b",
+      "reason": "VRS-366 Colab shootout: native reasoning mode hit 0/5 valid JSON in 512 tokens, 4,915 MB peak RSS, 909.5s total."
     }
   ],
   "deterministicFallback": {
     "enabled": true,
-    "tasks": ["lyric-formatting"],
-    "notes": "Ship deterministic structure parser if SLM fails task-valid or conservation gates. Topic consolidation (VRS-223) is registered but policy-default OFF and not decision-gated yet."
+    "tasks": ["lyric-formatting", "slide-grouping"],
+    "notes": "All 5 models returned 6 single-line slides on slide-grouping; keep lyric-formatting and slide-grouping deterministic (0 ms, 0 MB, zero lyric loss)."
   },
   "productionInterface": {
     "taskModule": "src/shared/structuredGeneration",

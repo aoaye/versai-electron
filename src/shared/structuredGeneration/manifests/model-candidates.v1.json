@@ -1,7 +1,43 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01T00:00:00.000Z",
+  "updatedAt": "2026-12-26T04:10:44.000Z",
   "candidates": [
+    {
+      "id": "granite-4.0-h-1b",
+      "family": "Granite",
+      "parameterCountB": 1.0,
+      "licence": "Apache-2.0",
+      "sourceRevision": "ibm-granite/granite-4.0-h-1b-GGUF",
+      "quantizations": ["Q4_K_M"],
+      "runtimes": ["llama-cpp-gguf"],
+      "capabilities": [
+        "json-schema-constrained",
+        "short-classification",
+        "span-referencing",
+        "multilingual"
+      ],
+      "downloadBytesApprox": 901162208,
+      "contextLimit": 32768,
+      "platforms": ["win32", "darwin", "linux"]
+    },
+    {
+      "id": "qwen3.5-2b",
+      "family": "Qwen3.5",
+      "parameterCountB": 2.0,
+      "licence": "Apache-2.0",
+      "sourceRevision": "bartowski/Qwen_Qwen3.5-2B-GGUF",
+      "quantizations": ["Q4_K_M"],
+      "runtimes": ["llama-cpp-gguf"],
+      "capabilities": [
+        "json-schema-constrained",
+        "short-classification",
+        "span-referencing",
+        "multilingual"
+      ],
+      "downloadBytesApprox": 1396703232,
+      "contextLimit": 32768,
+      "platforms": ["win32", "darwin", "linux"]
+    },
     {
       "id": "qwen3-0.6b",
       "family": "Qwen3",
@@ -34,7 +70,7 @@
         "span-referencing",
         "multilingual"
       ],
-      "downloadBytesApprox": 1200000000,
+      "downloadBytesApprox": 1107409472,
       "contextLimit": 32768,
       "platforms": ["win32", "darwin", "linux"]
     },
