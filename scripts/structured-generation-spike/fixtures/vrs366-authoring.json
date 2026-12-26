@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "description": "VRS-366 head-to-head authoring benchmark fixtures: granite-4.0-h-1b vs qwen3-1.7b (/no_think)",
+  "tasks": [
+    {
+      "id": "lyric-copyedit",
+      "label": "Song copy-edit / typo check",
+      "system": "You are a careful lyric proofreader. Fix ONLY obvious spelling typos. Preserve every other word exactly. Return ONLY valid JSON: {\"correctedText\": string, \"changes\": string[]}.",
+      "user": "Amaaazing grace how sweet the sound\nThat saved a wretch like me\nI once was lost but now am found\nWas blind but now I see",
+      "expectedRequiredTokens": [
+        "Amazing",
+        "grace",
+        "sweet",
+        "saved",
+        "wretch",
+        "found",
+        "blind",
+        "see"
+      ],
+      "forbiddenInventedTokens": ["forever", "hallelujah", "amen", "chorus"]
+    },
+    {
+      "id": "slide-grouping",
+      "label": "Slide grouping suggestions",
+      "system": "Group these worship lyrics into readable projection slides (2-4 lines per slide) without altering any wording. Return ONLY valid JSON: {\"slides\": string[]}.",
+      "user": "Great is Thy faithfulness O God my Father\nThere is no shadow of turning with Thee\nThou changest not Thy compassions they fail not\nAs Thou hast been Thou forever wilt be\nSummer and winter and springtime and harvest\nSun moon and stars in their courses above",
+      "expectedMinSlides": 2,
+      "expectedMaxSlides": 3,
+      "expectedRequiredTokens": [
+        "faithfulness",
+        "shadow",
+        "compassions",
+        "forever",
+        "Summer",
+        "courses"
+      ]
+    },
+    {
+      "id": "youtube-chapters",
+      "label": "YouTube chapter titles (VRS-434)",
+      "system": "Generate concise YouTube chapters starting at 00:00, >= 10 seconds apart, >= 3 chapters, no duplicate scripture titles. Return ONLY valid JSON: {\"chapters\": [{\"timestamp\": \"MM:SS\", \"title\": string}]}.",
+      "user": "[00:00] Welcome and opening prayer\n[02:30] Song: Great Is Thy Faithfulness\n[07:15] Scripture reading: 2 Corinthians 12:9\n[10:00] Sermon: Strength in Weakness — why God's grace sustains us in trials\n[22:40] Sermon: Practicing dependence in community\n[31:00] Response prayer and closing benediction",
+      "expectedMinChapters": 3,
+      "expectedStartsAtZero": true
+    },
+    {
+      "id": "study-guide-review",
+      "label": "Service Summary, Study Guide, tags & series (VRS-434)",
+      "system": "Respond with ONLY a valid JSON object: {\"mainTheme\": string, \"keyPoints\": string[], \"coreScriptures\": string[], \"nextSteps\": string[], \"suggestedTags\": string[], \"suggestedSeries\": {\"name\": string, \"reason\": string} | null, \"discussionQuestions\": string[], \"topicalChapters\": [{\"timestamp\": \"MM:SS\", \"title\": string}]}. Existing series: [Advent, Romans]. Ignore casual phrases like 'let us turn to' in nextSteps.",
+      "user": "Service title: Sunday Morning\n[00:00] Today we are kicking off week one of a brand new series called Unshakeable.\n[03:10] Let's turn to 2 Corinthians 12:9. My grace is sufficient for you, for my power is made perfect in weakness.\n[12:00] God's grace is not an excuse to stay stuck; it is strength to endure trials with hope.\n[25:00] Next step for everyone: join a midweek prayer group this Wednesday at 7pm and read 2 Corinthians 12 this week.",
+      "expectedSeriesName": "Unshakeable",
+      "expectedScriptures": ["2 Corinthians 12:9"],
+      "expectedNextStepKeywords": ["Wednesday", "2 Corinthians 12", "prayer group", "midweek"]
+    },
+    {
+      "id": "taxonomy-classification",
+      "label": "Anomaly / taxonomy classification",
+      "system": "Classify this worship song theme into 1-3 short tags from [Grace, Praise, Prayer, Lament, Hope, Missions, Communion] and flag any formatting anomaly. Return ONLY valid JSON: {\"tags\": string[], \"anomaly\": string | null}.",
+      "user": "Title: Build My Life\nLyrics: Worthy of every song we could ever sing / Worthy of all the praise we could ever bring / Jesus the name above every other name",
+      "allowedTags": ["Grace", "Praise", "Prayer", "Lament", "Hope", "Missions", "Communion"],
+      "expectedTagAny": ["Praise"]
+    }
+  ]
+}
