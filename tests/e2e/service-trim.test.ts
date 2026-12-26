@@ -12,7 +12,7 @@ import {
   closeRehearsal
 } from './helpers/launchElectron'
 
-test('trim is reversible after relaunch and exports a real guide without rewriting audio', async () => {
+test('trim is reversible after relaunch and checks model gating, markers and PDF printing without rewriting audio', async () => {
   test.setTimeout(120000)
   const userDataDir = await mkdtemp(join(tmpdir(), 'versai-e2e-trim-'))
   let app = await launchVersai({ userDataDir })
@@ -190,22 +190,24 @@ test('trim is reversible after relaunch and exports a real guide without rewriti
         item.setSavePath(dir + '/' + item.getFilename())
       })
     }, userDataDir)
-    const pdf = join(userDataDir, 'study-guide.pdf')
-    await page.getByRole('button', { name: 'Study Guide (PDF)', exact: true }).click()
-    await expect
-      .poll(
-        async () =>
-          readFile(pdf)
-            .then((b) => b.subarray(0, 5).toString())
-            .catch(() => ''),
-        { timeout: 15000 }
-      )
-      .toBe('%PDF-')
+    for (const name of ['Study Guide (PDF)', 'Study Guide (Markdown)', 'YouTube Chapters']) {
+      const action = page.getByRole('button', { name, exact: true })
+      await expect(action).toBeDisabled()
+      await expect(action).toHaveAttribute('title', /connected local AI model/i)
+    }
+    await page.keyboard.press('Escape')
+    // Exercise real printing independently of the model-gated generation menu.
+    const header = await page.evaluate(async (serviceRunId) => {
+      const response = await window.api.serviceArchive.printGuide({
+        serviceRunId,
+        text: 'Operator reflection'
+      })
+      return new TextDecoder().decode(response.data?.pdf.slice(0, 5))
+    }, id)
+    expect(header).toBe('%PDF-')
     for (const [button, file] of [
-      ['YouTube Chapters', 'chapters.txt'],
       ['Editor Markers (CSV)', 'editor-markers.csv'],
-      ['Editor Markers (EDL)', 'editor-markers.edl'],
-      ['Study Guide (Markdown)', 'study-guide.md']
+      ['Editor Markers (EDL)', 'editor-markers.edl']
     ]) {
       await page.getByTestId('service-export-menu-trigger').click()
       await page.getByRole('button', { name: button, exact: true }).click()
@@ -213,9 +215,6 @@ test('trim is reversible after relaunch and exports a real guide without rewriti
         .poll(async () => readFile(join(userDataDir, file), 'utf8').catch(() => ''))
         .toContain('Reflection')
     }
-    expect(await readFile(join(userDataDir, 'chapters.txt'), 'utf8')).toBe(
-      '00:00 Opening prayer\n00:16 Reflection\n00:30 Closing prayer'
-    )
     await closeRehearsal(app)
     app = await launchVersai({ userDataDir })
     page = await waitForMainWindow(app)

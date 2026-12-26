@@ -19,3 +19,7 @@ third463ux and third463sec independently passed all seven dimensions at 17fd5d37
 ## Completion summary
 
 Service Review › Past Services › People supports search by name or ID, rename and merge. Manual edition 1.11. Service labels and historical assignments stay unchanged. Archive search updates after reindexing. A retired legacy profile switches surviving searches to cosine matching until restart.
+
+## Mainline reconciliation
+
+PR 384 was waiting for Apple Silicon capacity when main advanced to 73845cd2. Merge kept the VRS-434 model-based exports and directory import. Full desktop run 51916553019 on main failed on three obsolete assumptions in Service Review, speaker setup and the AI settings page. Validate model-gated guides and chapters, real PDF printing with operator text, retained CSV/EDL downloads, the bundled speaker pack without copying models into the profile, and the model hub heading. Re-run reviews against the merged base before delivery.
