@@ -8,7 +8,7 @@ header { border-bottom: 1px solid GrayText; padding-bottom: 1.4rem } header p { 
 label { display: block; font-weight: 600; margin-top: 1rem } input { font: inherit; padding: .5rem; width: min(94%, 28rem) }
 article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font-weight: 600 } li { margin: .4rem 0 }
 </style>
-<main><header><p>VersAI · Edition 1.10</p><h1>Operator manual</h1>
+<main><header><p>VersAI · Edition 1.11</p><h1>Operator manual</h1>
 <label for="query">Search workflows</label><input id="query" type="search" placeholder="Try “import song” or “hidden Library”"></header>
 <p id="status" role="status"></p><article id="new-song" data-terms="new song write create type enter add lyrics paste lyrics compose make a song">
 <h2>Create a song</h2><p>Library › Songs › New Song</p>
@@ -96,6 +96,12 @@ article { border-bottom: 1px solid GrayText; padding: .5rem 0 } article p { font
 <li>Live lyric tracking suggests slides while a song is live. Switch it off for regular transcription. You still control the slides.</li>
 <li>Review scripture search quality and decide whether accepted suggestions should enter the Agenda. Automatic staging and projection of detected passages are unavailable.</li>
 <li>Voice navigation is on for new profiles. With transcription running and scripture live, commands such as “next verse” can change the audience screen even in Suggestions only. Turn off Voice navigation cues and set Scripture verse follow-along to Off for manual navigation.</li></ol></article>
+<article id="manage-people" data-terms="people speaker directory duplicates merge rename">
+<h2>Rename or merge saved speakers</h2><p>Service Review › Past Services › People</p>
+<ol><li>Choose People beside Past Services. Search by name or ID. Check the role and ID when names match.</li>
+<li>Choose Manage to edit the directory name. Save name updates archive search after indexing. Service labels stay unchanged.</li>
+<li>To combine duplicates, start with the record to retire. Choose Merge into another person and select the record to keep. Check both IDs before confirming. This cannot be undone.</li>
+<li>Links move to the remaining person for review only. The retired record loses voice consent and its pending suggestions are withdrawn.</li></ol></article>
 <article id="archive-context" data-terms="archive search series theme speaker song Bible recording">
 <h2>Find a passage or speaker in past services</h2><p>Service Review › Search past services</p>
 <ol><li>Search by series, linked speaker, song title, detected theme or displayed scripture. Try a book and chapter, or combine a speaker name with a chapter. A shared service does not prove that the person spoke about that passage.</li>

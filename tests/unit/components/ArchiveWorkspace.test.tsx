@@ -435,6 +435,49 @@ describe('ArchiveWorkspace unified 3-zone workspace (VRS-423)', () => {
       expect(screen.getByLabelText('Name for this service')).toHaveValue('Alex')
     })
 
+    it('requires a new selection after a stale merge and discards canceled edits', async () => {
+      await openSpeakers()
+      await userEvent.keyboard('{Escape}')
+      const changeDirectoryPerson = jest.fn().mockResolvedValue({ success: false })
+      const listPersons = jest.fn().mockResolvedValue({
+        success: true,
+        data: ['source', 'keep', 'legacy'].map((id) => ({
+          id,
+          displayName: id === 'legacy' ? 'speaker_1' : 'Alex',
+          status: 'ACTIVE',
+          role: 'host',
+          updatedAt: new Date(),
+          deletionGeneration: 0
+        }))
+      })
+      Object.assign(window.api.speakerIdentity, { listPersons, changeDirectoryPerson })
+      const people = screen.getByRole('button', { name: 'Manage people' })
+      await userEvent.click(people)
+      await userEvent.click(await screen.findByTestId('speaker-person-picker-select-source'))
+      await userEvent.click(screen.getByText('Merge into another person…'))
+      expect(screen.queryByTestId('speaker-person-picker-select-source')).toBeNull()
+      await userEvent.click(screen.getByTestId('speaker-person-picker-select-legacy'))
+      expect(screen.queryByText('Confirm merge')).toBeNull()
+      expect(screen.getByRole('alert')).toHaveTextContent('reserved')
+      await userEvent.click(screen.getByText('Choose another person'))
+      await userEvent.click(screen.getByTestId('speaker-person-picker-select-keep'))
+      expect(changeDirectoryPerson).not.toHaveBeenCalled()
+      const confirm = screen.getByText('Confirm merge')
+      expect(confirm).toBeDisabled()
+      await waitFor(() => expect(confirm).toBeEnabled())
+      fireEvent.click(confirm, { detail: 2 })
+      expect(changeDirectoryPerson).not.toHaveBeenCalled()
+      confirm.focus()
+      await userEvent.keyboard('{Enter}')
+      expect(changeDirectoryPerson).toHaveBeenCalledTimes(1)
+      await userEvent.click(await screen.findByText('Reload people'))
+      expect(listPersons).toHaveBeenCalledTimes(2)
+      expect(screen.queryByText('Confirm merge')).toBeNull()
+      await userEvent.click(await screen.findByTestId('speaker-person-picker-select-keep'))
+      await userEvent.keyboard('{Escape}')
+      expect(changeDirectoryPerson).toHaveBeenCalledTimes(1)
+      expect(people).toHaveFocus()
+    })
     it('links only the chosen duplicate through the focused picker and reloads the assignment', async () => {
       const { getReviewBundle } = await openSpeakers()
       const reviewClusterIdentity = jest

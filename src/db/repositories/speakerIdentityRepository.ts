@@ -20,6 +20,11 @@
  * past the Zod `.strict()` barrier via an `unknown` cast.
  */
 
+import {
+  directoryChangeSchema,
+  type DirectoryChange,
+  type DirectoryPerson
+} from '../../shared/speakerIdentity/directory'
 import { randomUUID } from 'crypto'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
@@ -301,7 +306,11 @@ export async function listPersons(options?: {
  * Rename or update biographical fields. `updatedAt` is bumped; no deletion
  * generation change — a rename does not invalidate biometric derivatives.
  */
-export async function updatePerson(id: string, input: UpdatePersonInput): Promise<Person> {
+export async function updatePerson(
+  id: string,
+  input: UpdatePersonInput,
+  expected?: DirectoryPerson
+): Promise<Person> {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   const db = getDb()
   const existing = db.select().from(persons).where(eq(persons.id, id)).get()
@@ -309,6 +318,7 @@ export async function updatePerson(id: string, input: UpdatePersonInput): Promis
   if (existing.status !== 'ACTIVE') {
     throw new Error(`Cannot update person ${id} — status is ${existing.status}`)
   }
+  if (expected) checkDirectoryPerson(existing, expected)
   const patch: Partial<typeof persons.$inferInsert> = { updatedAt: new Date() }
   if (input.displayName !== undefined) {
     patch.displayName = normalizeDisplayName(input.displayName)
@@ -324,6 +334,53 @@ export async function updatePerson(id: string, input: UpdatePersonInput): Promis
   return mapPerson(updated)
 }
 
+function revokeDirectoryConsents(tx: IdentityTx, id: string, now: Date): void {
+  // Revoke every active consent and bump CONSENT-scoped generations so
+  // VRS-280 biometric stores invalidate for this person.
+  const activeConsents = tx
+    .select()
+    .from(voiceEnrollmentConsents)
+    .where(
+      and(eq(voiceEnrollmentConsents.personId, id), eq(voiceEnrollmentConsents.status, 'GRANTED'))
+    )
+    .all()
+  for (const consent of activeConsents) {
+    const consentGeneration = bumpDeletionGeneration(
+      tx,
+      { scope: 'CONSENT', scopeId: consent.id, reason: 'consent_revoked' },
+      now
+    )
+    tx.update(voiceEnrollmentConsents)
+      .set({
+        status: 'REVOKED',
+        revokedAt: now,
+        deletionGenerationOnRevoke: consentGeneration
+      })
+      .where(eq(voiceEnrollmentConsents.id, consent.id))
+      .run()
+  }
+}
+
+function checkDirectoryPerson(row: typeof persons.$inferSelect, expected: DirectoryPerson): void {
+  if (
+    row.id !== expected.id ||
+    row.status !== 'ACTIVE' ||
+    row.displayName !== expected.displayName ||
+    row.role !== expected.role ||
+    row.updatedAt.getTime() !== expected.updatedAt.getTime() ||
+    row.deletionGeneration !== expected.deletionGeneration
+  )
+    throw new Error('The directory changed. Reload people and try again.')
+}
+
+export async function changeDirectoryPerson(input: DirectoryChange): Promise<Person> {
+  const request = directoryChangeSchema.parse(input)
+  if (request.kind === 'rename')
+    return updatePerson(request.source.id, { displayName: request.name }, request.source)
+  assertParticipantDisplayLabel(request.keep.displayName)
+  return mergePerson(request.source.id, request.keep.id, request)
+}
+
 /**
  * Merge `sourceId` into `targetId`. Source becomes TOMBSTONED with
  * `mergedIntoPersonId = targetId`. All `service_participants.personId` that
@@ -332,7 +389,11 @@ export async function updatePerson(id: string, input: UpdatePersonInput): Promis
  * A generation is bumped for the source scope so future biometric stores
  * can invalidate.
  */
-export async function mergePerson(sourceId: string, targetId: string): Promise<Person> {
+export async function mergePerson(
+  sourceId: string,
+  targetId: string,
+  expected?: Extract<DirectoryChange, { kind: 'merge' }>
+): Promise<Person> {
   if (sourceId === targetId) {
     throw new Error('Cannot merge a person into itself')
   }
@@ -350,16 +411,21 @@ export async function mergePerson(sourceId: string, targetId: string): Promise<P
       throw new Error(`Cannot merge from non-ACTIVE person (${source.status})`)
     }
 
-    // Rewrite participants that pointed at source.
+    if (expected) {
+      checkDirectoryPerson(source, expected.source)
+      checkDirectoryPerson(target, expected.keep)
+    }
+    revokeDirectoryConsents(tx, sourceId, now)
+    // Keep service labels and assignments. A directory edit never attributes
+    // prior audio to the surviving person, even on legacy recordings.
     tx.update(serviceParticipants)
-      .set({ personId: targetId, updatedAt: now })
+      .set({ personId: targetId, reviewOnly: true, updatedAt: now })
       .where(eq(serviceParticipants.personId, sourceId))
       .run()
 
-    // Retarget PENDING suggestions that referenced the source person, so the
-    // reviewer sees them attached to the surviving identity.
+    // Retain original provenance without offering obsolete recognition results.
     tx.update(speakerSuggestions)
-      .set({ suggestedPersonId: targetId })
+      .set({ status: 'STALE', resolvedAt: now })
       .where(
         and(
           eq(speakerSuggestions.suggestedPersonId, sourceId),
@@ -513,30 +579,7 @@ export async function hardDeletePerson(id: string): Promise<Person> {
       .where(eq(serviceParticipants.personId, id))
       .run()
 
-    // Revoke every active consent and bump CONSENT-scoped generations so
-    // VRS-280 biometric stores invalidate for this person.
-    const activeConsents = tx
-      .select()
-      .from(voiceEnrollmentConsents)
-      .where(
-        and(eq(voiceEnrollmentConsents.personId, id), eq(voiceEnrollmentConsents.status, 'GRANTED'))
-      )
-      .all()
-    for (const consent of activeConsents) {
-      const consentGeneration = bumpDeletionGeneration(
-        tx,
-        { scope: 'CONSENT', scopeId: consent.id, reason: 'consent_revoked' },
-        now
-      )
-      tx.update(voiceEnrollmentConsents)
-        .set({
-          status: 'REVOKED',
-          revokedAt: now,
-          deletionGenerationOnRevoke: consentGeneration
-        })
-        .where(eq(voiceEnrollmentConsents.id, consent.id))
-        .run()
-    }
+    revokeDirectoryConsents(tx, id, now)
 
     // Drop suggestions targeting this person (soft-delete person leaves FK
     // rows otherwise dangling as PENDING identity proposals).

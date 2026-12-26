@@ -399,4 +399,55 @@ describe('AI-20 speaker & service-phase scripture memory', () => {
     expect(emitted).toHaveLength(1)
     matcher.onSpeechEnd()
   })
+  it('drops a retired speaker from queued native work and retains renamed unrelated profiles', async () => {
+    const profile = (
+      id: string,
+      v: number[]
+    ): import('../../../src/main/speakerMemory/speakerMemoryIndex').SpeakerMemoryProfile => ({
+      speakerKey: 'person:' + id,
+      speakerLabel: id,
+      centroids: [Float32Array.from(v)],
+      scriptures: [
+        {
+          canonicalVerseId: 'JHN.3.16',
+          spanEndVerseId: 'JHN.3.16',
+          referenceLabel: 'John 3:16',
+          phaseKey: null,
+          priorServiceCount: 3,
+          lastUsedAtMs: 1000
+        }
+      ]
+    })
+    const search = jest.fn().mockReturnValue('person:a')
+    let vector = [1, 0]
+    const emitted = jest.fn()
+    const matcher = new LiveSpeakerTurnMatcher({
+      index: {
+        minPriorServices: 2,
+        profiles: new Map([
+          ['person:a', profile('a', [1, 0])],
+          ['person:b', profile('b', [0, 1])]
+        ])
+      },
+      manager: { addMulti: () => true, search },
+      extractor: {
+        createStream: () => ({ acceptWaveform: () => undefined, inputFinished: () => undefined }),
+        isReady: () => true,
+        compute: () => Float32Array.from(vector)
+      },
+      scheduleExtract: (fn) => Promise.resolve().then(fn),
+      onSuggestion: emitted
+    })
+    matcher.onSpeechStart()
+    const queued = matcher.pushPcm(new Int16Array(48000))
+    matcher.updateDirectoryProfile('a', null)
+    expect(await queued).toBeNull()
+    expect(search).not.toHaveBeenCalled()
+    expect(emitted).not.toHaveBeenCalled()
+    matcher.updateDirectoryProfile('b', 'New name')
+    vector = [0, 1]
+    matcher.onSpeechStart()
+    await matcher.pushPcm(new Int16Array(48000))
+    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ speakerLabel: 'New name' }))
+  })
 })

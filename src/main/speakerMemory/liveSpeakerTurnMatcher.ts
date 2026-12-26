@@ -40,9 +40,9 @@ const DEFAULT_COOLDOWN_MS = 15_000
  * memory suggestion without blocking live ASR.
  */
 export class LiveSpeakerTurnMatcher {
-  private readonly index: SpeakerMemoryIndex
+  private index: SpeakerMemoryIndex
   private readonly extractor: LiveSpeakerTurnMatcherOptions['extractor']
-  private readonly manager: SherpaEmbeddingManagerInstance | null
+  private manager: SherpaEmbeddingManagerInstance | null
   private readonly threshold: number
   private readonly minSpeechSamples: number
   private readonly cooldownMs: number
@@ -72,6 +72,21 @@ export class LiveSpeakerTurnMatcher {
     this.onSuggestion = options.onSuggestion
     this.nowMs = options.nowMs ?? (() => Date.now())
     this.manager = options.manager ?? null
+  }
+
+  // Read the current index inside scheduled extractions. A retired voice must
+  // also disappear from native nearest-neighbour searches on queued audio.
+  updateDirectoryProfile(personId: string, displayName: string | null): void {
+    const key = 'person:' + personId
+    const profile = this.index.profiles.get(key)
+    if (!profile) return
+    const profiles = new Map(this.index.profiles)
+    if (displayName === null) {
+      profiles.delete(key)
+      // Drop the native cache. The existing cosine fallback uses only survivors.
+      this.manager = null
+    } else profiles.set(key, { ...profile, speakerLabel: displayName })
+    this.index = { ...this.index, profiles }
   }
 
   onSpeechStart(): void {
@@ -119,7 +134,7 @@ export class LiveSpeakerTurnMatcher {
     this.speechSampleCount = 0
 
     return this.scheduleExtract(async () => {
-      if (this.isSongActive()) return null
+      if (!this.index.profiles.size || this.isSongActive()) return null
 
       const embed = (extractor: SherpaSpeakerEmbeddingExtractorInstance): Float32Array | null => {
         const stream: SherpaEmbeddingStream = extractor.createStream()

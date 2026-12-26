@@ -1,18 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import {
-  personSchema,
   participantDisplayLabelSchema,
   type Person,
   type ReviewClusterIdentityInput
 } from '../../../../shared/speakerIdentity'
 import { Button, Input, Modal } from '../ui'
 
-type PersonSummary = Pick<Person, 'id' | 'displayName' | 'role' | 'status'>
-const directorySchema = personSchema
-  .pick({ id: true, displayName: true, role: true, status: true })
-  .strip()
-  .array()
-
+import { useDirectory, filterPeople, type PersonSummary } from './useDirectory'
+import { PersonResults } from './PersonDirectory'
 type Change = ReviewClusterIdentityInput['change']
 
 export type PersonPickerDialogProps = {
@@ -33,42 +28,6 @@ export type PersonPickerDialogProps = {
       onCreatePerson: (input: { displayName: string }) => Promise<Person | null>
     }
 )
-
-type Directory = { status: 'loading' | 'error' } | { status: 'ready'; people: PersonSummary[] }
-
-function useDirectory(props: PersonPickerDialogProps): [Directory, () => void] {
-  const [attempt, setAttempt] = useState(0)
-  const [directory, setDirectory] = useState<Directory>({ status: 'loading' })
-  useEffect(() => {
-    if (props.mode !== 'archive') return
-    let current = true
-    async function load(): Promise<void> {
-      try {
-        const response = await window.api.speakerIdentity.listPersons()
-        const result = response.success && directorySchema.safeParse(response.data)
-        if (current)
-          setDirectory(
-            result && result.success
-              ? { status: 'ready', people: result.data }
-              : { status: 'error' }
-          )
-      } catch {
-        if (current) setDirectory({ status: 'error' })
-      }
-    }
-    void load()
-    return () => {
-      current = false
-    }
-  }, [attempt, props.mode])
-  return [
-    props.mode === 'legacy' ? { status: 'ready', people: props.persons } : directory,
-    () => {
-      setDirectory({ status: 'loading' })
-      setAttempt((n) => n + 1)
-    }
-  ]
-}
 
 // A separate session discards drafts and late directory responses on close.
 export function PersonPickerDialog(props: PersonPickerDialogProps): React.ReactElement | null {
@@ -95,10 +54,7 @@ function PickerSession(props: PersonPickerDialogProps): React.ReactElement {
   )
   const linked = active.find((person) => person.id === linkedId)
   const term = query.trim().toLowerCase()
-  const matches = active.filter(
-    (person) =>
-      person.displayName.toLowerCase().includes(term) || person.id.toLowerCase().includes(term)
-  )
+  const matches = filterPeople(active, term)
   const descriptionId = React.useId()
 
   async function submit(change: Change): Promise<void> {
@@ -311,82 +267,5 @@ function PickerSession(props: PersonPickerDialogProps): React.ReactElement {
         )}
       </div>
     </Modal>
-  )
-}
-
-const pageSize = 50
-
-function PersonResults({
-  matches,
-  linkedId,
-  busy,
-  onLink
-}: {
-  matches: PersonSummary[]
-  linkedId: string | null
-  busy: boolean
-  onLink: (id: string) => void
-}): React.ReactElement {
-  const [start, setStart] = useState(0)
-  const offset = start < matches.length ? start : 0
-  const page = matches.slice(offset, offset + pageSize)
-  const list = useRef<HTMLUListElement>(null)
-  function move(next: number): void {
-    setStart(next)
-    list.current?.focus()
-    if (list.current) list.current.scrollTop = 0
-  }
-  return (
-    <>
-      <ul
-        ref={list}
-        tabIndex={-1}
-        className="max-h-64 divide-y divide-border-subtle overflow-auto"
-        aria-label="Existing people"
-        data-testid="speaker-person-picker-list"
-      >
-        {page.map((person) => (
-          <li key={person.id}>
-            <Button
-              type="button"
-              variant="ghost"
-              wrapLabel
-              size="sm"
-              className="w-full justify-between py-xs text-left"
-              onClick={() => onLink(person.id)}
-              disabled={busy || linkedId === person.id}
-              data-testid={`speaker-person-picker-select-${person.id}`}
-            >
-              <span className="min-w-0 text-text-primary">
-                {person.displayName}
-                <span className="block text-xs text-text-secondary">
-                  {person.role.replaceAll('_', ' ')} · {person.id}
-                </span>
-              </span>
-              <span className="text-action-primary">
-                {linkedId === person.id ? 'Linked' : 'Link'}
-              </span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {matches.length > pageSize && (
-        <div className="flex items-center justify-between gap-xs">
-          <Button size="sm" disabled={busy || offset === 0} onClick={() => move(offset - pageSize)}>
-            Previous
-          </Button>
-          <span role="status">
-            {offset + 1}–{offset + page.length} of {matches.length}
-          </span>
-          <Button
-            size="sm"
-            disabled={busy || offset + pageSize >= matches.length}
-            onClick={() => move(offset + pageSize)}
-          >
-            Next
-          </Button>
-        </div>
-      )}
-    </>
   )
 }

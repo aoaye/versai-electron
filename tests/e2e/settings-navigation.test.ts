@@ -145,7 +145,13 @@ test('settings separates setup tasks and finds advanced controls without changin
       'about'
     ]) {
       await nav(id).click()
-      await expect(content.getByRole('heading', { level: 3 })).toHaveCount(1)
+      await expect(content.getByRole('heading', { level: 3 })).toHaveCount(id === 'ai' ? 2 : 1)
+      if (id === 'ai')
+        await expect(
+          content
+            .getByTestId('settings-ai-models-hub')
+            .getByRole('heading', { name: 'AI Models & Downloads' })
+        ).toBeVisible()
       await expect(content.locator('[data-settings-row]').first()).toBeVisible()
       await expect
         .poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth), {

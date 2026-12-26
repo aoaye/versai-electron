@@ -12,29 +12,23 @@ import {
   dismissLaunchOverlay
 } from './helpers/launchElectron'
 
-// Optional local fixture directory with models/speaker-detection and upstream
+// Optional local fixture directory with upstream
 // sherpa-onnx 1-two-speakers-en.wav as 1.wav. No network or personal recordings.
 const fixture = process.env.VERSAI_SPEAKER_FIXTURE
 
 const panel = process.env.VERSAI_SPEAKER_PANEL
-for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
-  const installed = sample !== 'missing'
+for (const sample of ['disabled', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
+  const enabled = sample !== 'disabled'
   const isPanel = sample === 'panel'
   test(
-    installed
+    enabled
       ? 'local speaker detection persists anonymous turns without a transcript ' + sample
-      : 'review opens speaker settings for an audio-only service without a pack',
+      : 'review opens built-in speaker settings for an audio-only service with detection off',
     async () => {
-      test.skip(installed && !fixture, 'Requires the pinned speaker pack and two-speaker fixture')
+      test.skip(enabled && !fixture, 'Requires the speech fixture')
       test.setTimeout(120000)
       const userDataDir = await mkdtemp(join(tmpdir(), 'versai-e2e-speakers-'))
       try {
-        if (installed)
-          await cp(
-            join(fixture!, 'models', 'speaker-detection'),
-            join(userDataDir, 'models', 'speaker-detection'),
-            { recursive: true }
-          )
         let app = await launchVersai({ userDataDir })
         try {
           let page = await waitForMainWindow(app)
@@ -42,7 +36,7 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
           await dismissLaunchOverlay(page)
           expect(
             await page.evaluate(() => window.api.speakerDiarization.getPackStatus())
-          ).toMatchObject({ success: true, data: { installed } })
+          ).toMatchObject({ success: true, data: { installed: true } })
           const run = await page.evaluate(async (install) => {
             const api = window.api
             if ((await api.settings.get()).data?.speakerDetectionEnabled)
@@ -58,13 +52,13 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               title: 'Speaker rehearsal',
               startSource: 'EXPLICIT'
             })
-          }, installed)
+          }, enabled)
           expect(run.success).toBe(true)
           const serviceRunId = run.data!.id
           const dir = join(userDataDir, 'recordings')
           await mkdir(dir, { recursive: true })
           const fileName = 'speakers.wav'
-          if (installed)
+          if (enabled)
             await cp(
               join(fixture!, sample === 'pair' ? '1.wav' : sample + '.wav'),
               join(dir, fileName)
@@ -108,7 +102,7 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
             (id) => window.api.speakerDiarization.getCurrent(id),
             serviceRunId
           )
-          if (!installed) {
+          if (!enabled) {
             expect(result).toMatchObject({ success: true, data: null })
             await page.getByRole('button', { name: 'Service tools', exact: true }).click()
             await page.getByRole('menuitem', { name: 'Open Service Review', exact: true }).click()
@@ -117,15 +111,13 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
               .filter({ hasText: 'Speaker rehearsal' })
               .click()
             await expect(page.getByTestId('speaker-panel-empty-state')).toContainText(
-              /not installed/i
+              /Speaker detection is off/i
             )
             await page.getByTestId('speaker-empty-open-settings').click()
             const control = page.getByRole('switch', { name: 'Speaker detection', exact: true })
             await expect(control).toBeInViewport()
             await expect(control).toBeFocused()
-            await expect(
-              page.getByRole('button', { name: /download speaker pack/i })
-            ).toBeInViewport()
+            await expect(page.getByText('Speaker detection · Built-in · Ready')).toBeInViewport()
             await page.screenshot({ path: test.info().outputPath('speaker-settings.png') })
             await control.click()
             await expect(control).toBeChecked()
@@ -298,6 +290,49 @@ for (const sample of ['missing', 'pair', ...(panel ? ['panel', 'solo'] : [])]) {
             await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(
               duplicate.data!.id
             )
+            if (isPanel) {
+              await page.keyboard.press('Escape')
+              await expect(page.getByTestId('speaker-person-picker-linked')).toBeHidden()
+              await page.keyboard.press('Escape')
+              await expect(page.getByTestId('speakers-popover')).toBeHidden()
+              const panes = page.getByLabel('Review pane', { exact: true })
+              if (await panes.isVisible())
+                await panes.getByLabel('Past services', { exact: true }).click()
+              const manage = page.getByRole('button', { name: 'Manage people', exact: true })
+              const select = (id: string): import('@playwright/test').Locator =>
+                page.getByTestId('speaker-person-picker-select-' + id)
+              await manage.click()
+              await select(alex.id).click()
+              await page.getByLabel('Display name', { exact: true }).fill('Alex Smith')
+              await page.getByRole('button', { name: 'Save name' }).click()
+              const reviewMerge = async (double = false): Promise<void> => {
+                await manage.click()
+                await select(duplicate.data!.id).click()
+                await page.getByRole('button', { name: 'Merge into another person…' }).click()
+                if (double) await select(alex.id).dblclick({ delay: 70 })
+                else await select(alex.id).click()
+              }
+              await reviewMerge(true)
+              await expect(page.getByRole('button', { name: 'Confirm merge' })).toBeEnabled()
+              expect(
+                (await page.evaluate(() => window.api.speakerIdentity.listPersons())).data
+              ).toHaveLength(2)
+              await page.screenshot({ path: test.info().outputPath('people-merge.png') })
+              await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+              expect(
+                (await page.evaluate(() => window.api.speakerIdentity.listPersons())).data
+              ).toHaveLength(2)
+              await reviewMerge()
+              await page.getByRole('button', { name: 'Confirm merge' }).click()
+              await expect(page.getByRole('dialog', { name: 'Manage people' })).toBeHidden()
+              if (await panes.isVisible())
+                await panes.getByLabel('Transcript', { exact: true }).click()
+              await open.click()
+              await link.click()
+              await expect(page.getByTestId('speaker-person-picker-linked')).toContainText(
+                'Alex Smith'
+              )
+            }
             await page.getByTestId('speaker-person-picker-unlink').click()
             await expect(link).toHaveText('Link person')
             await expect(

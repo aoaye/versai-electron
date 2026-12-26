@@ -86,7 +86,12 @@ describe('IPC Handlers Registration', () => {
       expectedPersonId: null,
       change: { kind: 'create', displayName: 'Alex' }
     }
-    for (const action of ['listPersons', 'reviewClusterIdentity', 'grantConsent']) {
+    for (const action of [
+      'listPersons',
+      'reviewClusterIdentity',
+      'grantConsent',
+      'changeDirectoryPerson'
+    ]) {
       const handle = (ipcMain.handle as jest.Mock).mock.calls.find(
         ([key]) => key === 'speakerIdentity:' + action
       )![1]
@@ -94,6 +99,24 @@ describe('IPC Handlers Registration', () => {
         success: false,
         error: { message: 'Unauthorized' }
       })
+      if (action === 'changeDirectoryPerson') {
+        const source = {
+          id: 'a',
+          displayName: 'Alex',
+          status: 'ACTIVE',
+          updatedAt: new Date(),
+          role: 'host',
+          deletionGeneration: 0
+        }
+        const keep = { ...source, id: 'b' }
+        for (const change of [
+          { kind: 'merge', source, keep },
+          { kind: 'merge', source, keep, confirmed: true, consent: true },
+          { kind: 'rename', source, name: 'unknown' }
+        ]) {
+          expect(await handle(event, change)).toMatchObject({ success: false })
+        }
+      }
       if (action === 'reviewClusterIdentity') {
         for (const change of [
           { ...input.change, consent: true },

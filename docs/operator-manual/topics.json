@@ -1,5 +1,5 @@
 {
-  "edition": "1.10",
+  "edition": "1.11",
   "topics": [
     {
       "id": "new-song",
@@ -330,6 +330,21 @@
       ],
       "action": "ai",
       "actionLabel": "Open AI settings"
+    },
+    {
+      "id": "manage-people",
+      "title": "Rename or merge saved speakers",
+      "contexts": ["service-review"],
+      "keywords": ["people", "speaker", "directory", "duplicates", "merge", "rename"],
+      "path": "Service Review › Past Services › People",
+      "steps": [
+        "Choose People beside Past Services. Search by name or ID. Check the role and ID when names match.",
+        "Choose Manage to edit the directory name. Save name updates archive search after indexing. Service labels stay unchanged.",
+        "To combine duplicates, start with the record to retire. Choose Merge into another person and select the record to keep. Check both IDs before confirming. This cannot be undone.",
+        "Links move to the remaining person for review only. The retired record loses voice consent and its pending suggestions are withdrawn."
+      ],
+      "action": "service-review",
+      "actionLabel": "Open Service Review"
     },
     {
       "id": "archive-context",
