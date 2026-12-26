@@ -23,3 +23,7 @@ Service Review › Past Services › People supports search by name or ID, renam
 ## Mainline reconciliation
 
 PR 384 was waiting for Apple Silicon capacity when main advanced to 73845cd2. Merge kept the VRS-434 model-based exports and directory import. Full desktop run 51916553019 on main failed on three obsolete assumptions in Service Review, speaker setup and the AI settings page. Validate model-gated guides and chapters, real PDF printing with operator text, retained CSV/EDL downloads, the bundled speaker pack without copying models into the profile, and the model hub heading. Re-run reviews against the merged base before delivery.
+
+## Implementation review 4 — PASS
+
+fourth463sec and fourth463ux passed all seven dimensions at da3ef08d against 73845cd2, including strict operator edits, two retained services, stale, canceled and repeated actions, consent and matcher invalidation. The first local run used a stale settings test and one retry was interrupted. The clean rerun passed all 11 X11 cases including the three failed on main. Typecheck, lint (nine unrelated warnings), build and 426 focused tests passed. Full Jest passed 4281 with one skip.
