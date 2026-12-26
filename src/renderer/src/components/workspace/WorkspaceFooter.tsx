@@ -98,7 +98,8 @@ export interface WorkspaceFooterProps {
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   ndiPhase?: NdiStatusPhase | null
   shortcuts: KeyboardShortcuts | undefined
-  isClear: boolean
+  isClear?: boolean
+  canClear?: boolean
   isLogoOnly: boolean
   isBlackout: boolean
   isFrozen?: boolean
@@ -123,7 +124,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
   outputs,
   ndiPhase,
   shortcuts,
-  isClear,
+  canClear = true,
   isLogoOnly,
   isBlackout,
   isFrozen = false,
@@ -149,9 +150,11 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
       label: 'Clear',
       icon: Eraser,
       shortcut: keys.clear,
-      pressed: isClear,
+      pressed: false,
+      oneShot: true,
+      disabled: !canClear,
       toggle: onToggleClear,
-      active: 'bg-status-warning text-slate-950 hover:bg-status-warning hover:text-slate-950'
+      active: ''
     },
     {
       label: 'Logo',
@@ -219,15 +222,19 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         aria-label="Live output controls"
         className="flex shrink-0 gap-1 border-l border-border-subtle pl-3"
       >
-        {controls.map(
-          ({ label, icon: Icon, shortcut, pressed, toggle, active }) =>
+        {controls.map((control) => {
+          const { label, icon: Icon, shortcut, pressed, toggle, active } = control
+          const isOneShot = 'oneShot' in control && control.oneShot
+          const isDisabled = 'disabled' in control && Boolean(control.disabled)
+          return (
             toggle && (
               <Button
                 key={label}
                 type="button"
                 variant="ghost"
                 size="xs"
-                aria-pressed={pressed}
+                disabled={isDisabled}
+                {...(isOneShot ? {} : { 'aria-pressed': pressed })}
                 title={`${labels[label]} (${shortcut})`}
                 onClick={() => toggle()}
                 className={`h-7 gap-1.5 rounded-md px-2.5 text-xs font-semibold ${pressed ? active : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary'}`}
@@ -236,7 +243,8 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
                 {label === 'Freeze' && pressed ? labels.Frozen : labels[label]}
               </Button>
             )
-        )}
+          )
+        })}
       </div>
     </footer>
   )

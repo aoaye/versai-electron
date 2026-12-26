@@ -92,6 +92,9 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   },
   setLiveSlideId: (liveSlideId) => {
     set({ liveSlideId, lyricStep: 0 })
+    if (liveSlideId) {
+      useOutputStore.getState().setLastClearedLive(null)
+    }
     get().setupAutoAdvance()
   },
   setLoop: (loop) => set({ loop }),
@@ -120,6 +123,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       liveSlideId: activeSlideId,
       previewLockedToLive: true
     })
+    useOutputStore.getState().setLastClearedLive(null)
     syncLiveOutputText(activePreviewText)
     if (activeServiceId) {
       useServiceFlowStore.getState().setLiveId(activeServiceId)

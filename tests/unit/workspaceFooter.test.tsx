@@ -88,4 +88,38 @@ describe('WorkspaceFooter', () => {
     )
     expect(screen.getByRole('button', { name: 'Frozen' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('renders Clear as a plain one-shot button and disables it when canClear is false (VRS-467)', () => {
+    const { rerender } = render(
+      <WorkspaceFooter
+        outputs={outputs}
+        shortcuts={undefined}
+        isClear={true}
+        canClear={true}
+        isLogoOnly={false}
+        isBlackout={false}
+        onToggleClear={jest.fn()}
+        onToggleLogo={jest.fn()}
+        onToggleBlackout={jest.fn()}
+      />
+    )
+    const clearBtn = screen.getByRole('button', { name: 'Clear' })
+    expect(clearBtn).not.toHaveAttribute('aria-pressed')
+    expect(clearBtn).toBeEnabled()
+
+    rerender(
+      <WorkspaceFooter
+        outputs={outputs}
+        shortcuts={undefined}
+        isClear={false}
+        canClear={false}
+        isLogoOnly={false}
+        isBlackout={false}
+        onToggleClear={jest.fn()}
+        onToggleLogo={jest.fn()}
+        onToggleBlackout={jest.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled()
+  })
 })

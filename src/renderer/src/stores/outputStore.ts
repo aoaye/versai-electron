@@ -10,9 +10,22 @@ import type {
 } from '../../../shared/types'
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
+import type { PresentationLiveSnapshot } from '../../../shared/presentationSource'
+
+export interface ClearedLiveSnapshot {
+  liveSlides: ProjectSlide[]
+  liveSlideId: string
+  lyricStep: number
+  liveOutputText: string
+  liveTakenFrom: PresentationLiveSnapshot | null
+  liveId: string
+  label: string
+  clearedAtMs: number
+}
+
 export interface FrozenOutputSnapshot {
   publicLayersOnly?: boolean
-  liveTakenFrom?: import('../../../shared/presentationSource').PresentationLiveSnapshot | null
+  liveTakenFrom?: PresentationLiveSnapshot | null
   liveSlides: ProjectSlide[]
   liveSlideId: string
   liveOutputText: string
@@ -40,6 +53,7 @@ export interface OutputState {
   isClear: boolean
   isFrozen: boolean
   frozenSnapshot: FrozenOutputSnapshot | null
+  lastClearedLive: ClearedLiveSnapshot | null
   liveOutputText: string
   stageNotice: StageNotice | null
   isNdiConnected: boolean
@@ -51,6 +65,7 @@ export interface OutputState {
   setLogoOnly: (active: boolean) => void
   setClear: () => void
   setFrozen: (active: boolean, snapshot?: FrozenOutputSnapshot | null) => void
+  setLastClearedLive: (snapshot: ClearedLiveSnapshot | null) => void
   setLiveOutputText: (text: string) => void
   showStageNotice: (
     text: string,
@@ -71,6 +86,7 @@ export const useOutputStore = create<OutputState>((set, get) => ({
   isClear: false,
   isFrozen: false,
   frozenSnapshot: null,
+  lastClearedLive: null,
   liveOutputText: '',
   stageNotice: null,
   isNdiConnected: false,
@@ -157,6 +173,10 @@ export const useOutputStore = create<OutputState>((set, get) => ({
     })
   },
 
+  setLastClearedLive: (lastClearedLive) => {
+    set({ lastClearedLive })
+  },
+
   setLiveOutputText: (liveOutputText) => {
     const previousMode = get().outputMode
     const returningToLive = previousMode === 'clear'
@@ -165,7 +185,8 @@ export const useOutputStore = create<OutputState>((set, get) => ({
       outputMode: returningToLive ? 'live' : previousMode,
       isBlackout: previousMode === 'blackout',
       isLogoOnly: previousMode === 'logo',
-      isClear: returningToLive ? false : get().isClear
+      isClear: returningToLive ? false : get().isClear,
+      ...(liveOutputText.trim().length > 0 ? { lastClearedLive: null } : {})
     })
     if (returningToLive) {
       recordOutputModeChange({

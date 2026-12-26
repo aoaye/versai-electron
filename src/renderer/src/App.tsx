@@ -42,6 +42,7 @@ import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
+import { clearLiveText, hasLiveTextToClear } from './live/clearLiveText'
 import { editorSavePending } from './hooks/useEditorSave'
 import { useOperatorExit } from './hooks/useOperatorExit'
 import { Banner, useToast, PanelErrorBoundary, Button } from './components/ui'
@@ -489,11 +490,14 @@ function App(): React.JSX.Element {
     isLogoOnly,
     isClear,
     isFrozen,
+    liveOutputText,
     setBlackout,
     setLogoOnly,
-    setClear,
     setOutputMode
   } = useOutputStore()
+  const handleClearLive = useCallback(() => {
+    clearLiveText()
+  }, [])
 
   const handleToggleFreeze = useCallback(() => {
     const res = toggleOutputFreeze()
@@ -2364,7 +2368,7 @@ function App(): React.JSX.Element {
     isClear,
     setBlackout,
     setLogoOnly,
-    setClear,
+    setClear: handleClearLive,
     setOutputMode,
     toggleFreeze: handleToggleFreeze,
     shortcuts,
@@ -2477,7 +2481,7 @@ function App(): React.JSX.Element {
     prevSlide,
     setBlackout,
     setLogoOnly,
-    setClear,
+    setClear: handleClearLive,
     setOutputMode,
     toggleFreeze: handleToggleFreeze,
     isBlackout,
@@ -3161,16 +3165,11 @@ function App(): React.JSX.Element {
           ndiPhase={ndiPhase}
           shortcuts={shortcuts}
           isClear={isClear}
+          canClear={hasLiveTextToClear({ liveSlides, liveSlideId, liveOutputText })}
           isLogoOnly={isLogoOnly}
           isBlackout={isBlackout}
           isFrozen={isFrozen}
-          onToggleClear={() => {
-            if (isClear) {
-              setOutputMode('live')
-            } else {
-              setClear()
-            }
-          }}
+          onToggleClear={handleClearLive}
           onToggleLogo={() => setLogoOnly(!isLogoOnly)}
           onToggleBlackout={() => setBlackout(!isBlackout)}
           onToggleFreeze={handleToggleFreeze}
