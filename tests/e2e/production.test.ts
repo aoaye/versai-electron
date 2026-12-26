@@ -152,33 +152,33 @@ test('reloading Audience or replacing Stream stops publication until an explicit
     await panel.getByLabel('Public notice').fill('Only the original stream')
     await click('Send notice')
     await expect(stream.getByText('Only the original stream')).toBeVisible()
-    // The disabled Send button loses focus. Escape should not dismiss the old search.
+    // The disabled Send button loses focus. Escape (one-shot Clear) keeps public notices
+    // intact (VRS-467) and should not dismiss the old search.
     await page.keyboard.press('Escape')
-    await expect(stream.getByText('Only the original stream')).toHaveCount(0)
-    await expect(panel.getByText(/Return to live/)).toBeVisible()
-    await page.keyboard.press('Escape')
-    await click('Send notice')
     await expect(stream.getByText('Only the original stream')).toBeVisible()
+    await expect(panel.getByText(/Return to live/)).toHaveCount(0)
+    await expect(page.getByLabel('Search workspace', { exact: true })).toHaveValue('grace')
     const replacement = await open('Stream', false)
     await expect(panel.getByRole('alert')).toBeVisible()
     await expect(replacement.getByText('Only the original stream')).toHaveCount(0)
     await click('Send notice')
     await expect(replacement.getByText('Only the original stream')).toBeVisible()
     await panel.getByLabel('Public notice').focus()
-    for (const key of ['Control+b', 'Control+l', 'Control+Shift+e', 'Escape']) {
+    for (const key of ['Control+b', 'Control+l', 'Control+Shift+e']) {
       await page.keyboard.press(key)
       await expect(panel.getByText(/Return to live/)).toBeVisible()
       await page.keyboard.press(key)
       await expect(panel.getByText(/Return to live/)).toHaveCount(0)
       await expect(panel.getByRole('button', { name: 'Clear notice' })).toHaveCount(0)
-      if (key !== 'Escape') {
-        await click('Send notice')
-        await expect(replacement.getByText('Only the original stream')).toBeVisible()
-        await panel.getByLabel('Public notice').focus()
-      }
+      await click('Send notice')
+      await expect(replacement.getByText('Only the original stream')).toBeVisible()
+      await panel.getByLabel('Public notice').focus()
     }
-    await expect(replacement.getByText('Only the original stream')).toHaveCount(0)
-    await expect(panel.getByRole('button', { name: 'Clear notice' })).toHaveCount(0)
+    // Escape (one-shot Clear) preserves public overlays (VRS-467).
+    await page.keyboard.press('Escape')
+    await expect(panel.getByText(/Return to live/)).toHaveCount(0)
+    await expect(replacement.getByText('Only the original stream')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Clear notice' })).toBeVisible()
   } finally {
     await closeRehearsal(app)
   }
