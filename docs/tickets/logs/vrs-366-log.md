@@ -40,3 +40,49 @@
   - `granite-4.0-h-1b-Q4_K_M.gguf` — `670,228,134` bytes (~859.4 MB total)
   - `Qwen3-1.7B-Q4_K_M.gguf` — `668,728,086` bytes (~1.03 GB total)
 - `decision-manifest.v1.json` and `modelManifest.ts` were intentionally left unchanged until real measurements complete.
+
+## Live Benchmark Results (2026-12-26)
+
+Ran `scripts/structured-generation-spike/src/benchmark-vrs366.mjs` (fresh `contextSize: 4096` per task, `temperature: 0`, `maxTokens: 512`, `node-llama-cpp`) against both downloaded `Q4_K_M` GGUF files. Raw JSON report: `scripts/structured-generation-spike/results/vrs-366-1798254503299.json`.
+
+| Metric                  | `granite-4.0-h-1b` (`Q4_K_M`) |                 `qwen3-1.7b` (`/no_think`, `Q4_K_M`) | Deterministic Baseline |
+| ----------------------- | ----------------------------: | ---------------------------------------------------: | ---------------------: |
+| File size               |   **901,162,208 B (859 MiB)** |                           1,107,409,472 B (1.03 GiB) |                    0 B |
+| Cold start              |                     13,614 ms |                                        **13,382 ms** |                   0 ms |
+| Peak RSS                |                  **1,861 MB** |                                             2,233 MB |                  36 MB |
+| Valid / strict JSON     |                       **5/5** |                                              **5/5** |                    0/5 |
+| `<think>` leaks         |                         **0** |                                                **0** |                      0 |
+| Beneficial              |                       **3/5** |                                              **3/5** | 1/5 (`slide-grouping`) |
+| Harmful / dropped words |                         **0** | **1** (`slide-grouping` dropped `Summer`, `courses`) |                      0 |
+| Total latency (5 tasks) |                **106,015 ms** |                                           150,022 ms |                   0 ms |
+
+### Per-task breakdown
+
+- **`lyric-copyedit`**: Granite 17.2 s (`ok`, preserved text, `changes: []`) vs Qwen3 42.9 s (`ok`, stuffed every lyric word into `changes`).
+- **`slide-grouping`**: Granite 15.5 s (no drops, 6 lines instead of 2–3 slides) vs Qwen3 16.8 s (**harmful**: dropped 2 lines). Keep `slide-grouping` deterministic.
+- **`youtube-chapters`**: Granite 23.9 s (`ok`, 6 chapters) vs Qwen3 19.2 s (`ok`, 3 chapters).
+- **`study-guide-review`**: Granite 43.0 s vs Qwen3 64.5 s — both extracted `mainTheme`, `keyPoints`, `coreScriptures`, `nextSteps`, but both put `"Unshakeable"` into `mainTheme` instead of `suggestedSeries.name`.
+- **`taxonomy-classification`**: Both 6.5 s (`["Grace", "Praise"]`, `anomaly: null`).
+
+### Baseline decision
+
+- **`granite-4.0-h-1b` (`Q4_K_M`, 859 MiB)** wins the ≤ 1.1 GB baseline shootout: **206 MB smaller, 372 MB lower peak RSS, 44 s faster overall (~29%), and 0 harmful lyric drops**.
+
+## Colab 5-Model Shootout (2026-12-26)
+
+Ran all 5 `Q4_K_M` GGUF candidates in Google Colab (`vrs366_colab_results.json`, 0 MB downloaded on metered connection):
+
+| Model                  |       Size |      Cold |     Peak RAM |   Valid |  Strict |      OK |  Harm | `<think>` |       Total |
+| ---------------------- | ---------: | --------: | -----------: | ------: | ------: | ------: | ----: | --------: | ----------: |
+| **`granite-4.0-h-1b`** | **859 MB** |     1.4 s | **1,814 MB** | **5/5** | **5/5** | **4/5** | **0** |     **0** | **111.7 s** |
+| `qwen3.5-2b-nothink`   |   1,332 MB | **1.2 s** |     2,254 MB |     5/5 |     5/5 |     4/5 |     0 |         0 |     152.2 s |
+| `qwen3-1.7b-nothink`   |   1,056 MB |     1.5 s |     2,603 MB |     5/5 |     0/5 |     3/5 |     1 |         5 |     104.3 s |
+| `granite-4.0-micro`    |   2,002 MB |     2.9 s |     4,906 MB |     5/5 |     5/5 |     3/5 |     0 |         0 |     282.6 s |
+| `granite-4.2-3b`       |   2,140 MB |    10.4 s |     4,915 MB |     0/5 |     0/5 |     0/5 |     5 |         1 |     909.5 s |
+
+## Completion Summary
+
+- **Locked winner:** **`granite-4.0-h-1b` (`Q4_K_M`, 859 MiB, Apache-2.0)** in `decision-manifest.v1.json`, `model-candidates.v1.json`, and `modelManifest.ts` for `lyric-copyedit`, `anomaly-classification`, `taxonomy-suggestion`, and `note-sermon-consolidate`.
+- **Kept deterministic:** `lyric-formatting` and `slide-grouping` (all 5 SLMs returned 6 single-line slides on `slide-grouping`).
+- **Retired:** `qwen3-0.6b` (`approvedTasks: []`), `qwen3-1.7b` (`<think>` leaks + dropped lyrics), `granite-4.0-micro` (4.9 GB RAM, 3/5), `granite-4.2-3b` (0/5 valid JSON in thinking mode, 15 min).
+- **Runner-up noted:** `qwen3.5-2b` (`Q4_K_M`, 1.33 GB, Apache-2.0) kept in `model-candidates.v1.json` as the best optional higher-quality ≤ 1.5 GB contender (slightly nicer `mainTheme` and preserved `\n` newlines, at +473 MB / +440 MB RAM / +40.5 s).

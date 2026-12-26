@@ -140,15 +140,16 @@ async function runModel(label, modelPath, fixtures, { noThink = false } = {}) {
   const startCold = performance.now()
   const llama = await getLlama()
   const model = await llama.loadModel({ modelPath })
-  const context = await model.createContext({ contextSize: 4096 })
   const coldStartMs = Math.round(performance.now() - startCold)
   const fileBytes = statSync(modelPath).size
 
   const taskResults = []
   let peakRssBytes = process.memoryUsage().rss
   for (const task of fixtures.tasks) {
+    const context = await model.createContext({ contextSize: 4096 })
+    const sequence = context.getSequence()
     const session = new LlamaChatSession({
-      contextSequence: context.getSequence(),
+      contextSequence: sequence,
       systemPrompt: noThink ? `${task.system}\n/no_think` : task.system
     })
     const promptUser = noThink ? `${task.user}\n/no_think` : task.user
@@ -166,9 +167,9 @@ async function runModel(label, modelPath, fixtures, { noThink = false } = {}) {
       rawPreview: rawText.slice(0, 320)
     })
     session.dispose()
+    await context.dispose()
   }
 
-  await context.dispose()
   await model.dispose()
 
   return {

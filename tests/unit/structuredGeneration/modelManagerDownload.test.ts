@@ -102,9 +102,9 @@ describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', 
   it('downloads SHA-256-verified GGUF artifact into slmModelsDir and defers GGUF load to utility host', async () => {
     const payload = Buffer.from('GGUF\x03\x00\x00\x00test-weights')
     const sha256 = createHash('sha256').update(payload).digest('hex')
-    const baseManifest = getStructuredGenerationModelManifest('qwen3-1.7b')!
+    const baseManifest = getStructuredGenerationModelManifest('granite-4.0-h-1b')!
     const manifests = STRUCTURED_GENERATION_MODEL_MANIFESTS.map((m) =>
-      m.id === 'qwen3-1.7b'
+      m.id === 'granite-4.0-h-1b'
         ? { ...baseManifest, packageBytes: payload.byteLength, packageSha256: sha256 }
         : m
     )
@@ -130,12 +130,12 @@ describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', 
       }
     })
 
-    await manager.install('qwen3-1.7b')
-    const expectedPath = join(slmDir, 'qwen3-1.7b', 'Qwen3-1.7B-Q4_K_M.gguf')
+    await manager.install('granite-4.0-h-1b')
+    const expectedPath = join(slmDir, 'granite-4.0-h-1b', 'granite-4.0-h-1b-Q4_K_M.gguf')
     expect(existsSync(expectedPath)).toBe(true)
 
-    const snapshot = await manager.activate('qwen3-1.7b')
-    expect(snapshot.activeModelId).toBe('qwen3-1.7b')
+    const snapshot = await manager.activate('granite-4.0-h-1b')
+    expect(snapshot.activeModelId).toBe('granite-4.0-h-1b')
     expect(seenPaths).toContain(expectedPath)
     expect(slmLoadSpy).not.toHaveBeenCalled()
   })

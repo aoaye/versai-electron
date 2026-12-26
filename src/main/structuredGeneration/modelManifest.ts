@@ -46,11 +46,11 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     downloadBytesApprox:
       candidateById.get(decisionManifest.balancedTier.modelId)?.downloadBytesApprox ?? 0,
     approvedTasks: decisionManifest.balancedTier.approvedTasks as StructuredTaskId[],
-    filename: 'Qwen3-1.7B-Q4_K_M.gguf',
+    filename: 'granite-4.0-h-1b-Q4_K_M.gguf',
     downloadUrl:
-      'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true',
-    packageSha256: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
-    packageBytes: 1107409472
+      'https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/resolve/main/granite-4.0-h-1b-Q4_K_M.gguf',
+    packageSha256: 'da3d737121a96f3c9a316685212376257a7f167b74380855666dd488d6af3bcb',
+    packageBytes: 901162208
   },
   {
     id: CLEANUP_MODEL_ID,
