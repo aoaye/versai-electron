@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 /**
  * VRS-366 head-to-head benchmark:
  *   granite-4.0-h-1b vs qwen3-1.7b (/no_think) vs deterministic baseline
@@ -48,7 +49,14 @@ function scoreTask(task, rawText) {
   }
   const parsed = extractJson(rawText)
   if (!parsed || typeof parsed !== 'object') {
-    return { validJson: false, strictJson, hasThinkLeak, beneficial: false, harmful: true, reason: 'invalid_json' }
+    return {
+      validJson: false,
+      strictJson,
+      hasThinkLeak,
+      beneficial: false,
+      harmful: true,
+      reason: 'invalid_json'
+    }
   }
 
   let beneficial = true
@@ -96,7 +104,11 @@ function scoreTask(task, rawText) {
       reasons.push('missing_00_00')
     }
   } else if (task.id === 'study-guide-review') {
-    if (!parsed.mainTheme || !Array.isArray(parsed.keyPoints) || !Array.isArray(parsed.discussionQuestions)) {
+    if (
+      !parsed.mainTheme ||
+      !Array.isArray(parsed.keyPoints) ||
+      !Array.isArray(parsed.discussionQuestions)
+    ) {
       beneficial = false
       reasons.push('missing_required_fields')
     }
@@ -112,7 +124,11 @@ function scoreTask(task, rawText) {
     }
   } else if (task.id === 'taxonomy-classification') {
     const tags = Array.isArray(parsed.tags) ? parsed.tags : []
-    if (!tags.some((t) => task.expectedTagAny.map((x) => x.toLowerCase()).includes(String(t).toLowerCase()))) {
+    if (
+      !tags.some((t) =>
+        task.expectedTagAny.map((x) => x.toLowerCase()).includes(String(t).toLowerCase())
+      )
+    ) {
       beneficial = false
       reasons.push('missing_expected_tag')
     }
@@ -228,7 +244,9 @@ async function main() {
     }
     if (granitePath) report.models.push(await runModel('granite-4.0-h-1b', granitePath, fixtures))
     if (qwenPath)
-      report.models.push(await runModel('qwen3-1.7b-nothink', qwenPath, fixtures, { noThink: true }))
+      report.models.push(
+        await runModel('qwen3-1.7b-nothink', qwenPath, fixtures, { noThink: true })
+      )
   }
 
   mkdirSync(RESULTS_DIR, { recursive: true })
