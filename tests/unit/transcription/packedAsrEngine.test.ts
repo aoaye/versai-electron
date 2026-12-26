@@ -51,7 +51,7 @@ describe('downloadable speech packs', () => {
       tailMs: 560,
       streamPolicy: 'continuous'
     })
-    expect(ASR_PACKS['qwen-mixed'].streaming).toBeUndefined()
+    expect(ASR_PACKS['parakeet-tdt-en'].streaming).toBeUndefined()
   })
 
   it('pins auto language for each multilingual stream and emits timestamped partial and final', async () => {
@@ -393,37 +393,6 @@ describe('downloadable speech packs', () => {
       extractStreamDelta('\u4f60\u597d, \u0915\u093e \u0915\u092e', '\u4f60\u597d \u0915\u093e')
     ).toBe('\u0915\u092e')
     expect(extractStreamDelta('你好 İstanbul。明天见', '你好 İstanbul，')).toBe('明天见')
-  })
-
-  it('submits the full mixed-language utterance once and discards audio on reset', async () => {
-    const engine = new PackedAsrEngine('qwen-mixed', '/fixture')
-    const events: TranscriptionHypothesis[] = []
-    engine.onHypothesis((event) => events.push(event))
-    await engine.start(defaultTranscriptionConfig({ backendId: 'qwen-mixed' }))
-    engine.pushAudio(Float32Array.of(7, 8))
-    engine.resetBuffer()
-    engine.pushAudio(Float32Array.of(1, 2))
-    engine.pushAudio(Float32Array.of(3))
-    expect(events).toHaveLength(0)
-    engine.notifySpeechEnd()
-    expect(decode).toHaveBeenCalledTimes(1)
-    expect(accept.mock.calls[0][0].samples).toEqual(Float32Array.of(1, 2, 3))
-    expect(events.map((e) => e.kind)).toEqual(['final'])
-  })
-
-  it('limits continuous mixed-language speech to 30 seconds per decode and keeps the remaining samples', async () => {
-    const engine = new PackedAsrEngine('qwen-mixed', '/fixture')
-    const events: TranscriptionHypothesis[] = []
-    engine.onHypothesis((event) => events.push(event))
-    await engine.start(defaultTranscriptionConfig({ backendId: 'qwen-mixed' }))
-    engine.pushAudio(new Float32Array(30 * 16000 + 320), { audioStartMs: 120 })
-    engine.notifySpeechEnd()
-    expect(accept.mock.calls.map(([packet]) => packet.samples.length)).toEqual([480000, 320])
-    expect(events.map((event) => [event.windowStartMs, event.windowEndMs])).toEqual([
-      [120, 30120],
-      [30120, 30140]
-    ])
-    expect(events[0].utteranceId).not.toEqual(events[1].utteranceId)
   })
 
   it('decodes standalone parakeet-tdt-en via ParakeetOfflineDecoder and cancels on resetBuffer', async () => {

@@ -61,7 +61,7 @@ describe('VRS-353 4-tier quality routing & legacy migration', () => {
         liveTranscriptionBackend: 'qwen-mixed'
       })
     ).toEqual({
-      performanceMode: 'high',
+      performanceMode: 'standard',
       spokenLanguage: { mode: 'mixed', languages: ['en', 'zh'] },
       asrTierMigrated: true,
       didMigrate: true
@@ -112,9 +112,9 @@ describe('VRS-353 4-tier quality routing & legacy migration', () => {
     expect(
       resolveTranscriptionTierPlan('high', { mode: 'mixed', languages: ['en', 'zh'] })
     ).toMatchObject({
-      primaryBackend: 'qwen-mixed',
-      requiredPackIds: ['qwen-mixed'],
-      languageDegradedFromTier: false
+      primaryBackend: 'nemotron-multi',
+      requiredPackIds: ['nemotron-multi'],
+      languageDegradedFromTier: true
     })
   })
 
@@ -163,7 +163,7 @@ describe('VRS-353 4-tier quality routing & legacy migration', () => {
       }
     })
 
-    // Non-English fails closed on Basic and falls back from missing Qwen to installed nemotron-multi
+    // Non-English fails closed on Basic and routes mixed en+zh directly to nemotron-multi
     expect(resolveTranscriptionStart('basic', { mode: 'fixed', language: 'fr' }, empty)).toEqual({
       ok: false,
       errorMessage:
@@ -180,8 +180,7 @@ describe('VRS-353 4-tier quality routing & legacy migration', () => {
       value: {
         effectiveBackend: 'nemotron-multi',
         packId: 'nemotron-multi',
-        spokenLanguage: { mode: 'mixed', languages: ['en', 'zh'] },
-        degradedReason: 'missing-mixed-fallback-multi'
+        spokenLanguage: { mode: 'mixed', languages: ['en', 'zh'] }
       }
     })
   })

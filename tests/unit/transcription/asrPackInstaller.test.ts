@@ -7,7 +7,7 @@ import {
   listAsrPacks
 } from '../../../src/main/transcription/packInstaller'
 jest.mock('../../../src/main/transcription/packFiles.json', () =>
-  ['nemotron-en', 'nemotron-multi', 'qwen-mixed', 'parakeet-tdt-en'].map((id) => ({
+  ['nemotron-en', 'nemotron-multi', 'parakeet-tdt-en'].map((id) => ({
     id,
     repo: 'test/fixture',
     revision: 'abc',
@@ -25,29 +25,29 @@ it('publishes only verified revisions, retries interrupted installs and coalesce
   const root = await mkdtemp(join(tmpdir(), 'versai-asr-install-'))
   try {
     await expect(
-      installAsrPack(root, 'qwen-mixed', async (_url, file) => {
+      installAsrPack(root, 'nemotron-multi', async (_url, file) => {
         await writeFile(file, 'bad')
       })
     ).rejects.toThrow('unexpected model file')
-    expect((await listAsrPacks(root)).find((pack) => pack.id === 'qwen-mixed')?.installed).toBe(
+    expect((await listAsrPacks(root)).find((pack) => pack.id === 'nemotron-multi')?.installed).toBe(
       false
     )
     const download = jest.fn(async (_url: string, file: string) => {
       await writeFile(file, 'abc')
     })
     await Promise.all([
-      installAsrPack(root, 'qwen-mixed', download),
-      installAsrPack(root, 'qwen-mixed', download)
+      installAsrPack(root, 'nemotron-multi', download),
+      installAsrPack(root, 'nemotron-multi', download)
     ])
-    await installAsrPack(root, 'qwen-mixed', download)
+    await installAsrPack(root, 'nemotron-multi', download)
     expect(download).toHaveBeenCalledTimes(1)
-    await writeFile(join(asrPackDirectory(root, 'qwen-mixed'), 'tokenizer', 'vocab.json'), '')
-    await installAsrPack(root, 'qwen-mixed', download)
+    await writeFile(join(asrPackDirectory(root, 'nemotron-multi'), 'tokenizer', 'vocab.json'), '')
+    await installAsrPack(root, 'nemotron-multi', download)
     expect(download).toHaveBeenCalledTimes(2)
     expect(download.mock.calls[0][0]).toBe(
       'https://huggingface.co/test/fixture/resolve/abc/tokenizer/vocab.json'
     )
-    expect((await listAsrPacks(root)).find((pack) => pack.id === 'qwen-mixed')).toMatchObject({
+    expect((await listAsrPacks(root)).find((pack) => pack.id === 'nemotron-multi')).toMatchObject({
       installed: true,
       progress: null
     })

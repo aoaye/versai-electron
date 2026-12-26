@@ -349,7 +349,7 @@ export class PackedAsrEngine implements TranscriptionEngine {
   ) {
     const pack = ASR_PACKS[id]
     this.capabilities = {
-      languages: id === 'qwen-mixed' ? ['en', 'zh'] : [...pack.capability.languages],
+      languages: [...pack.capability.languages],
       contextPrompt: false
     }
     const streaming = pack.streaming
@@ -386,30 +386,19 @@ export class PackedAsrEngine implements TranscriptionEngine {
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const sherpa = require('sherpa-onnx-node') as Record<
-      'OnlineRecognizer' | 'OfflineRecognizer',
+      'OnlineRecognizer',
       new (options: Record<string, unknown>) => Recognizer
     >
     const file = (name: string): string => join(dir, name)
-    const offline = this.id === 'qwen-mixed'
-    const Constructor = offline ? sherpa.OfflineRecognizer : sherpa.OnlineRecognizer
-    const architecture = offline
-      ? {
-          qwen3Asr: {
-            convFrontend: file('conv_frontend.onnx'),
-            encoder: file('encoder.int8.onnx'),
-            decoder: file('decoder.int8.onnx'),
-            tokenizer: file('tokenizer')
-          },
-          tokens: ''
-        }
-      : {
-          transducer: {
-            encoder: file('encoder.int8.onnx'),
-            decoder: file('decoder.int8.onnx'),
-            joiner: file('joiner.int8.onnx')
-          },
-          tokens: file('tokens.txt')
-        }
+    const Constructor = sherpa.OnlineRecognizer
+    const architecture = {
+      transducer: {
+        encoder: file('encoder.int8.onnx'),
+        decoder: file('decoder.int8.onnx'),
+        joiner: file('joiner.int8.onnx')
+      },
+      tokens: file('tokens.txt')
+    }
     this.model = createSherpaModel(
       ASR_PACKS[this.id].modelId,
       (provider) =>

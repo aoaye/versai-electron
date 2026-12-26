@@ -7,7 +7,6 @@ export type AsrThreadBackendId =
   | 'nemotron-multi'
   | 'parakeet-tdt-en'
   | 'parakeet-second-pass'
-  | 'qwen-mixed'
   | 'whisper-second-pass'
 
 /**
@@ -42,11 +41,6 @@ export function resolveAsrNumThreads(
       if (cores <= 4) return 1
       if (cores <= 8) return 2
       return Math.min(4, Math.max(2, Math.floor(cores / 4)))
-
-    case 'qwen-mixed':
-      if (effectiveMode === 'basic') return 2
-      if (cores >= 12) return Math.min(6, Math.floor(cores / 2))
-      return Math.min(4, Math.max(2, Math.floor(cores / 2)))
 
     case 'whisper-second-pass':
       if (effectiveMode === 'basic') return Math.min(2, Math.max(1, Math.floor(cores / 2)))

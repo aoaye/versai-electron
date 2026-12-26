@@ -10,14 +10,6 @@ describe('resolveAsrNumThreads', () => {
     }
   })
 
-  it('scales qwen-mixed up to 6 threads on 12+ cores while keeping basic mode conservative', () => {
-    expect(resolveAsrNumThreads('basic', 'qwen-mixed', 16)).toBe(2)
-    expect(resolveAsrNumThreads('high', 'qwen-mixed', 12)).toBe(6)
-    expect(resolveAsrNumThreads('high', 'qwen-mixed', 16)).toBe(6)
-    expect(resolveAsrNumThreads('high', 'qwen-mixed', 8)).toBe(4)
-    expect(resolveAsrNumThreads('high', 'qwen-mixed', 4)).toBe(2)
-  })
-
   it('scales zipformer, parakeet, and whisper safely across 2-16 cores', () => {
     expect(resolveAsrNumThreads('basic', 'zipformer-en', 16)).toBe(2)
     expect(resolveAsrNumThreads('standard', 'zipformer-en', 12)).toBe(4)
