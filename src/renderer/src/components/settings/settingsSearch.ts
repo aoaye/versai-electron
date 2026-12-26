@@ -805,7 +805,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'speaker-detection',
     section: 'audio',
     label: 'Speaker detection',
-    keywords: ['speakers', 'diarization', 'diarisation', 'recordings', 'model pack', 'download']
+    keywords: ['speakers', 'diarization', 'diarisation', 'recordings', 'built-in']
   },
   {
     id: 'service-recording-default',

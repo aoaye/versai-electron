@@ -4,7 +4,8 @@ import { useSpeakerPackStore } from '../../stores/speakerPackStore'
 import { useToast } from '../ui'
 
 const skipMessages: Record<string, string> = {
-  'speaker-pack-missing': 'Download the speaker pack in Settings to detect speakers.',
+  'speaker-pack-missing':
+    'Built-in speaker detection files are missing or damaged. Reinstall VersAI to restore them.',
   'speaker-detection-disabled': 'Turn on speaker detection in Settings.',
   'service-in-progress': 'Wait for the service to end before detecting speakers.',
   'no-finalized-recording': 'Speaker detection requires a saved recording.',
