@@ -90,12 +90,15 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
     crossLingual: true,
     mrlTruncateTo: 512,
     vectorArtifacts: [
-      webInt8Artifact(
-        'accurate-embeddinggemma-300m',
-        512,
-        provisionalArtifactSha256('accurate-embeddinggemma-300m', 512),
-        'https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/main/onnx/model_quantized.onnx'
-      )
+      {
+        ...webInt8Artifact(
+          'accurate-embeddinggemma-300m',
+          512,
+          '03ab62cbfa1cefc012f31054c218a91990c5fe1da382d4360ec6905af77178c2',
+          'https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/main/onnx/model_quantized.onnx'
+        ),
+        rawByteCount: 15924288
+      }
     ]
   }
 ]

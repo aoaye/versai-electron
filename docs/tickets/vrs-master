@@ -2437,7 +2437,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-468 — Keep stage countdown timer off the Audience output (Complete)
 
-- ### VRS-469 — Benchmark local embedding model tiers in Colab and wire real artifacts into Scripture Search & Models Hub (In progress) — Scale study in VRS-472 (2026-12-26)
+- ### VRS-469 — Benchmark local embedding model tiers in Colab and wire real artifacts into Scripture Search & Models Hub (Complete) — Scale study in VRS-472 (2026-12-26)
 
 - ### VRS-470 — Retire the `qwen-mixed` English–Mandarin ASR pack (Not started)
 

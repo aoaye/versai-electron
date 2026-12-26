@@ -103,3 +103,15 @@ For the product stage, ModelManifest and VectorArtifactDescriptor must distingui
   - `tests/unit/retrieval/modelManager.test.ts` + `tests/unit/settings/ModelsHubPanel.test.tsx`: 2/2 suites, 20/20 passed.
   - Earlier in same cutover: `bundledActivationFallback`, `semanticReadiness`, `indexBuildYield`, `bundledArtifacts`, `fusion`, `modelManagerBatch`, `vectorIndex`, `AudioSection`, `scriptureStore` all passed.
 - **Note for merge:** `accurate-embeddinggemma-300m`'s precomputed 512d `.bin` matrix SHA-256 remains provisional until `scripts/retrieval-benchmark/colab/prebake_embeddinggemma_300m.py` is run on Colab T4 and hosted. `balanced-arctic-embed-s` is fully baked, calibrated, cut over, and legacy `Xenova/bge-small-en-v1.5` (~46.7 MB) is removed.
+
+## Completion Summary (2026-12-26)
+
+- **Baked & verified `accurate-embeddinggemma-300m` 512d MRL `VRSI` matrix** (generated on Colab T4 via `scripts/retrieval-benchmark/colab/prebake_embeddinggemma_300m.py`):
+  - Copied to `resources/models/retrieval/accurate-embeddinggemma-300m-web-512-int8.bin`
+  - Header verified: `magic='VRSI'`, `ver=1`, `dtype=1 (int8)`, `dim=512`, `rows=31102`, `scale=127`
+  - Exact size: `15,924,288` B (`64 + 31102 * 512`)
+  - Verified SHA-256: `03ab62cbfa1cefc012f31054c218a91990c5fe1da382d4360ec6905af77178c2`
+- Wired the exact `rawByteCount` and `rawSha256` into `src/main/retrieval/modelManifest.ts` — **both** tiers in our 2-tier manifest now have real measured SHA-256 digests and zero `artifacts.versai.local` placeholder URLs.
+- Updated `tests/unit/retrieval/semanticReadiness.test.ts` to assert neither manifest entry uses `provisionalArtifactSha256`.
+- Verification: `modelManager.test.ts` + `semanticReadiness.test.ts` passed (21/21), ESLint exit 0 (0 errors).
+- All 4 acceptance criteria in `docs/tickets/vrs-469.md` are now checked off and status moved to `Complete`.
