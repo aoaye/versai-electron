@@ -33,7 +33,7 @@ import { getModelManifest } from '../../../src/main/retrieval/modelManifest'
 
 function testKey(overrides?: Partial<IndexKey>): IndexKey {
   return {
-    modelId: 'fast-minilm-l6-v2',
+    modelId: 'accurate-embeddinggemma-300m',
     pivotId: DESIGNATED_PIVOT_ID,
     dimension: 8,
     quantization: 'int8',
@@ -274,8 +274,8 @@ describe('VRS-128 IndexService', () => {
   })
 
   it('leaves the prior active index queryable when a staged install is interrupted', async () => {
-    const keyA = testKey({ modelId: 'fast-minilm-l6-v2' })
-    const keyB = testKey({ modelId: 'balanced-bge-small-en', dimension: 8 })
+    const keyA = testKey({ modelId: 'accurate-embeddinggemma-300m' })
+    const keyB = testKey({ modelId: 'balanced-arctic-embed-s', dimension: 8 })
 
     const service = new IndexService({ artifactsDir })
     const first = new InMemoryVectorIndex(keyA)
@@ -302,8 +302,8 @@ describe('VRS-128 IndexService', () => {
   })
 
   it('switching models keeps only the active matrix resident', async () => {
-    const keyA = testKey({ modelId: 'fast-minilm-l6-v2' })
-    const keyB = testKey({ modelId: 'balanced-bge-small-en', dimension: 8 })
+    const keyA = testKey({ modelId: 'accurate-embeddinggemma-300m' })
+    const keyB = testKey({ modelId: 'balanced-arctic-embed-s', dimension: 8 })
     const service = new IndexService({ artifactsDir })
 
     const a = new InMemoryVectorIndex(keyA)
@@ -315,7 +315,7 @@ describe('VRS-128 IndexService', () => {
     b.upsert(['ct-a', 'ct-b'], [unitVector(8, 7), unitVector(8, 6)])
     await service.sealAndInstall({ index: b })
 
-    expect(service.getActiveRecord()?.indexKey.modelId).toBe('balanced-bge-small-en')
+    expect(service.getActiveRecord()?.indexKey.modelId).toBe('balanced-arctic-embed-s')
     expect(service.getActive()!.getResidentBytes()).toBe(bytesA)
     expect(service.search(unitVector(8, 7), 1)[0]?.canonicalTextId).toBe('ct-a')
   })
@@ -348,7 +348,7 @@ describe('VRS-128 IndexService', () => {
   })
 
   it('failed sealAndInstall leaves prior ready index queryable and ready in SQLite', async () => {
-    const keyA = testKey({ modelId: 'fast-minilm-l6-v2' })
+    const keyA = testKey({ modelId: 'accurate-embeddinggemma-300m' })
     const service = new IndexService({ artifactsDir })
     const first = new InMemoryVectorIndex(keyA)
     first.upsert(['ct-a', 'ct-b'], [unitVector(8, 0), unitVector(8, 1)])
@@ -389,8 +389,8 @@ describe('VRS-128 IndexService', () => {
   })
 
   it('model switch search hits come from the active index only', async () => {
-    const keyA = testKey({ modelId: 'fast-minilm-l6-v2' })
-    const keyB = testKey({ modelId: 'balanced-bge-small-en', dimension: 8 })
+    const keyA = testKey({ modelId: 'accurate-embeddinggemma-300m' })
+    const keyB = testKey({ modelId: 'balanced-arctic-embed-s', dimension: 8 })
     const service = new IndexService({ artifactsDir })
 
     const a = new InMemoryVectorIndex(keyA)
@@ -403,7 +403,7 @@ describe('VRS-128 IndexService', () => {
     await service.sealAndInstall({ index: b })
 
     expect(service.getActiveRecord()!.id).not.toBe(activeA)
-    expect(service.getActiveRecord()!.indexKey.modelId).toBe('balanced-bge-small-en')
+    expect(service.getActiveRecord()!.indexKey.modelId).toBe('balanced-arctic-embed-s')
     expect(service.getActiveRecord()!.isActive).toBe(true)
   })
 
@@ -438,19 +438,23 @@ describe('VRS-128 model activation gate', () => {
       createEngine: async (manifest) =>
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await expect(manager.activate('fast-minilm-l6-v2')).rejects.toThrow(/vector index is ready/)
-    await manager.setIndexReady('fast-minilm-l6-v2', true)
-    await expect(manager.activate('fast-minilm-l6-v2')).resolves.toMatchObject({ isActive: true })
+    await manager.install('accurate-embeddinggemma-300m')
+    await expect(manager.activate('accurate-embeddinggemma-300m')).rejects.toThrow(
+      /vector index is ready/
+    )
+    await manager.setIndexReady('accurate-embeddinggemma-300m', true)
+    await expect(manager.activate('accurate-embeddinggemma-300m')).resolves.toMatchObject({
+      isActive: true
+    })
   })
 
   it('prefixed hash engine embeds for local builds', async () => {
-    const manifest = getModelManifest('fast-minilm-l6-v2')!
+    const manifest = getModelManifest('accurate-embeddinggemma-300m')!
     const engine = createPrefixedEmbeddingEngine(
       manifest,
       new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     )
     const vectors = await engine.embed(['hello'], 'passage')
-    expect(vectors[0]?.length).toBe(384)
+    expect(vectors[0]?.length).toBe(512)
   })
 })

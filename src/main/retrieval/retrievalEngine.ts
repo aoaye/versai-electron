@@ -214,20 +214,19 @@ export function mapSemanticHitsToVerses(
   return mapped
 }
 
-/** Local calibration uses measured WEB matrices and query encoders (VRS-342, VRS-469). */
+/** Local calibration uses the measured WEB matrix and Arctic Embed S encoder (VRS-469). */
 export function calibratedSemanticHits(
   hits: VectorIndexHit[],
   modelId: string,
   matrixSha256?: string,
   longLiveQuery = false
 ): VectorIndexHit[] {
-  const isCalibratedBge =
-    modelId === 'balanced-bge-small-en' &&
-    matrixSha256 === 'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e'
-  const isCalibratedArctic =
-    modelId === 'balanced-arctic-embed-s' &&
-    matrixSha256 === 'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55'
-  if (!isCalibratedBge && !isCalibratedArctic) return hits
+  if (
+    modelId !== 'balanced-arctic-embed-s' ||
+    matrixSha256 !== 'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55'
+  ) {
+    return hits
+  }
   // The index scores unit vectors quantized at 127 per axis. The replay report
   // records the measured separation and the independent transfer cases.
   const floor = longLiveQuery ? 0.69 : 0.65

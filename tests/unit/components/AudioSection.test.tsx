@@ -513,7 +513,7 @@ describe('AudioSection', () => {
       success: true,
       data: {
         desiredTier: 'accurate',
-        activeModelId: 'balanced-bge-small-en',
+        activeModelId: 'balanced-arctic-embed-s',
         models: [
           {
             phase: 'not_installed',

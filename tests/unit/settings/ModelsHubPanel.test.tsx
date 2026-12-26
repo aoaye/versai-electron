@@ -166,4 +166,88 @@ describe('VRS-465 ModelsHubPanel', () => {
       expect(mockToast).toHaveBeenCalledWith('Disk busy', 'warning')
     })
   })
+
+  it('shows optional Scripture Search model, confirms removal, and reports fallback toast', async () => {
+    const retrievalListModels = jest.fn().mockResolvedValue({
+      success: true,
+      data: {
+        desiredTier: 'accurate',
+        activeModelId: 'accurate-embeddinggemma-300m',
+        models: [
+          {
+            manifest: {
+              id: 'accurate-embeddinggemma-300m',
+              tier: 'accurate',
+              displayName: 'Accurate'
+            },
+            phase: 'active',
+            modelInstalled: true,
+            artifactsInstalled: [],
+            indexReady: true,
+            isActive: true,
+            isDesired: true
+          }
+        ]
+      }
+    })
+    const retrievalRemoveModel = jest.fn().mockResolvedValue({
+      success: true,
+      data: {
+        desiredTier: 'balanced',
+        activeModelId: 'balanced-arctic-embed-s',
+        models: [
+          {
+            manifest: {
+              id: 'accurate-embeddinggemma-300m',
+              tier: 'accurate',
+              displayName: 'Accurate'
+            },
+            phase: 'not_installed',
+            modelInstalled: false,
+            artifactsInstalled: [],
+            indexReady: false,
+            isActive: false,
+            isDesired: false
+          }
+        ]
+      }
+    })
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: {
+        transcription: { listPacks, installPack: jest.fn(), removePack },
+        structuredGeneration: {
+          listModels,
+          installModel,
+          activateModel,
+          removeModel,
+          onInstallProgress: jest.fn(() => () => {})
+        },
+        retrieval: {
+          listModels: retrievalListModels,
+          installModel: jest.fn(),
+          activateModel: jest.fn(),
+          removeModel: retrievalRemoveModel
+        }
+      }
+    })
+
+    render(<ModelsHubPanel />)
+
+    const removeBtn = await screen.findByRole('button', {
+      name: 'Remove accurate-embeddinggemma-300m'
+    })
+    fireEvent.click(removeBtn)
+    expect(retrievalRemoveModel).not.toHaveBeenCalled()
+
+    const confirmBtn = await screen.findByTestId('confirm-remove-model-btn')
+    fireEvent.click(confirmBtn)
+    await waitFor(() => {
+      expect(retrievalRemoveModel).toHaveBeenCalledWith('accurate-embeddinggemma-300m')
+      expect(mockToast).toHaveBeenCalledWith(
+        'Removed accurate-embeddinggemma-300m — fell back to built-in Arctic Embed S',
+        'success'
+      )
+    })
+  })
 })

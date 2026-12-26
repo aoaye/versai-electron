@@ -17,14 +17,7 @@
     "provisionalProvenanceAllowed": true,
     "supported": [
       {
-        "modelId": "fast-minilm-l6-v2",
-        "pivotId": "WEB",
-        "dimension": 384,
-        "quantization": "int8",
-        "platforms": ["linux", "darwin", "win32"]
-      },
-      {
-        "modelId": "balanced-bge-small-en",
+        "modelId": "balanced-arctic-embed-s",
         "pivotId": "WEB",
         "dimension": 384,
         "quantization": "int8",

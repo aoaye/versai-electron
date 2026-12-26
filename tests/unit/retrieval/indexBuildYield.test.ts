@@ -123,7 +123,7 @@ describe('ensureIndexForModel batch yield & ASR priority (CLN-13)', () => {
         }
       })
     })
-    await manager.install('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
 
     let sealedIndex: InMemoryVectorIndex | null = null
     const fakeIndexService = {
@@ -143,11 +143,11 @@ describe('ensureIndexForModel batch yield & ASR priority (CLN-13)', () => {
     } as unknown as IndexService
 
     const buildPromise = ensureIndexForModel({
-      modelId: 'fast-minilm-l6-v2',
+      modelId: 'accurate-embeddinggemma-300m',
       modelManager: manager,
       indexService: fakeIndexService,
       loadEngineForIndexing: async () => {
-        await manager.loadEngineForIndexing('fast-minilm-l6-v2')
+        await manager.loadEngineForIndexing('accurate-embeddinggemma-300m')
       }
     })
 
@@ -193,8 +193,8 @@ describe('ensureIndexForModel batch yield & ASR priority (CLN-13)', () => {
         }
       })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await manager.loadEngineForIndexing('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.loadEngineForIndexing('accurate-embeddinggemma-300m')
 
     // Hold lock initially with an unrelated ASR job so batch 1 queues, then cancel it via a second ASR job
     let releaseFirstAsr!: () => void
@@ -221,7 +221,7 @@ describe('ensureIndexForModel batch yield & ASR priority (CLN-13)', () => {
     } as unknown as IndexService
 
     const buildPromise = ensureIndexForModel({
-      modelId: 'fast-minilm-l6-v2',
+      modelId: 'accurate-embeddinggemma-300m',
       modelManager: manager,
       indexService: fakeIndexService
     })
@@ -255,13 +255,13 @@ describe('ensureIndexForModel batch yield & ASR priority (CLN-13)', () => {
         }
       })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await manager.loadEngineForIndexing('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.loadEngineForIndexing('accurate-embeddinggemma-300m')
 
     const sealAndInstall = jest.fn()
     await expect(
       ensureIndexForModel({
-        modelId: 'fast-minilm-l6-v2',
+        modelId: 'accurate-embeddinggemma-300m',
         modelManager: manager,
         indexService: { sealAndInstall } as unknown as IndexService,
         signal: controller.signal

@@ -87,3 +87,19 @@ For the product stage, ModelManifest and VectorArtifactDescriptor must distingui
   1. Complete `balanced-arctic-embed-s` default cutover (`bundledArtifacts.ts`) and remove legacy `Xenova/bge-small-en-v1.5` + `.bin` to avoid carrying ~46.7 MB of duplicate weights in `extraResources`.
   2. Prebake `embeddinggemma-300m` (`512d` MRL, ~15.2 MB `.bin` matrix) on Colab T4 GPU (avoids ~60–90 min CPU bake), host or bundle real downloadable artifacts, and remove `artifacts.versai.local` placeholders.
   3. Surface optional `embeddinggemma-300m` tier in `ModelsHubPanel.tsx` with safe removal/fallback.
+
+## Implementation Review — Pass 2 (2026-12-26)
+
+- **Overall verdict:** `CHANGES_REQUIRED` (minor hardening + test + smoke-script fixes, plus honest note that `accurate-embeddinggemma-300m` 512d `.bin` matrix is not yet baked).
+- **Fixes applied (2026-12-26):**
+  - Added path-containment guard (`resolve(filePath).startsWith(resolve(this.rootDir) + sep)`) before `rm` in `src/main/retrieval/modelManager.ts`.
+  - Updated `removeRetrievalModel` in `src/main/modelManagerDriver.ts` to call `await service.deleteModel(modelId)` and `service.unload()` if bundled fallback returns `false`.
+  - Updated `scripts/smoke-packaged-inference.mjs:56` assertion from `'balanced-bge-small-en'` to `'balanced-arctic-embed-s'`.
+  - Added Scripture Search row removal confirmation & fallback toast test in `tests/unit/settings/ModelsHubPanel.test.tsx`.
+  - Added ready-to-run Colab T4 prebake script `scripts/retrieval-benchmark/colab/prebake_embeddinggemma_300m.py` (~1.5 min on T4 GPU → ~15.2 MB `accurate-embeddinggemma-300m-web-512-int8.bin`).
+- **Verification:**
+  - `npm run typecheck`: exit 0 (`typecheck:node` and `typecheck:web`)
+  - `npx eslint` on all edited TS/TSX/MJS files: exit 0 (0 errors, 0 warnings)
+  - `tests/unit/retrieval/modelManager.test.ts` + `tests/unit/settings/ModelsHubPanel.test.tsx`: 2/2 suites, 20/20 passed.
+  - Earlier in same cutover: `bundledActivationFallback`, `semanticReadiness`, `indexBuildYield`, `bundledArtifacts`, `fusion`, `modelManagerBatch`, `vectorIndex`, `AudioSection`, `scriptureStore` all passed.
+- **Note for merge:** `accurate-embeddinggemma-300m`'s precomputed 512d `.bin` matrix SHA-256 remains provisional until `scripts/retrieval-benchmark/colab/prebake_embeddinggemma_300m.py` is run on Colab T4 and hosted. `balanced-arctic-embed-s` is fully baked, calibrated, cut over, and legacy `Xenova/bge-small-en-v1.5` (~46.7 MB) is removed.

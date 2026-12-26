@@ -53,7 +53,7 @@ try {
     })
     if (!activeModel) await delay(500)
   }
-  assert.equal(activeModel, 'balanced-bge-small-en', 'The bundled model did not activate')
+  assert.equal(activeModel, 'balanced-arctic-embed-s', 'The bundled model did not activate')
   const outcome = await operator.evaluate(async () => {
     const result = await window.api.retrieval.search('the lord watches over his flock', {
       searchTranslationIds: ['WEB'],

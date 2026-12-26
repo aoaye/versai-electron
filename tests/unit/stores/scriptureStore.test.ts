@@ -1442,7 +1442,7 @@ describe('ScriptureStore', () => {
       success: true,
       data: {
         desiredTier: 'fast',
-        activeModelId: 'balanced-bge-small-en',
+        activeModelId: 'balanced-arctic-embed-s',
         activeSemanticCorpusId: 'WEB',
         models: [
           {
@@ -1453,7 +1453,7 @@ describe('ScriptureStore', () => {
             isActive: true,
             isDesired: true,
             manifest: {
-              id: 'balanced-bge-small-en',
+              id: 'balanced-arctic-embed-s',
               tier: 'balanced',
               displayName: 'Balanced',
               hfModelId: 'x',
@@ -1466,7 +1466,7 @@ describe('ScriptureStore', () => {
     await act(async () => {
       await useScriptureStore.getState().prepareSemanticSearch()
     })
-    expect(mockActivateModel).toHaveBeenCalledWith('balanced-bge-small-en')
+    expect(mockActivateModel).toHaveBeenCalledWith('balanced-arctic-embed-s')
     expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(true)
     expect(useScriptureStore.getState().retrievalSemanticCorpusId).toBe('WEB')
     expect(useScriptureStore.getState().retrievalPreparing).toBe(false)
