@@ -9,7 +9,7 @@ export function SpeakerDetectionControl(): React.JSX.Element {
   const updateSettings = useSettingsStore((s) => s.updateSettings)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
-  const { status, label, downloading, error, refresh, install } = useSpeakerPack()
+  const { status, error, refresh } = useSpeakerPack()
   async function toggle(checked: boolean): Promise<void> {
     setSaving(true)
     setSaveError(false)
@@ -35,20 +35,20 @@ export function SpeakerDetectionControl(): React.JSX.Element {
       />
       <p>
         Group speakers anonymously on this computer when a service recording is saved, even without
-        a transcript. No voiceprints are saved. Requires the optional speaker pack.
+        a transcript. No voiceprints are saved. Built into VersAI — no download required.
       </p>
-      {enabled && status && !status.installed && !downloading && (
-        <p>Download the speaker pack to start detecting speakers.</p>
-      )}
       <div className="flex flex-wrap items-center gap-xs">
-        {status || !error ? <span role="status">Speaker pack · {label}</span> : null}
-        {status && !status.installed && !downloading && (
-          <Button type="button" size="sm" onClick={() => void install()}>
-            {error ? 'Retry download' : 'Download speaker pack'} ({Math.ceil(status.bytes / 1e6)}{' '}
-            MB)
-          </Button>
-        )}
-        {!status && error && (
+        {status?.installed ? (
+          <span role="status">Speaker detection · Built-in · Ready</span>
+        ) : status && !status.installed ? (
+          <span role="alert">
+            Built-in speaker detection files are missing or damaged. Reinstall VersAI to restore
+            them.
+          </span>
+        ) : !error ? (
+          <span role="status">Speaker detection · Checking…</span>
+        ) : null}
+        {((!status && error) || (status && !status.installed)) && (
           <Button type="button" size="sm" onClick={() => void refresh()}>
             Retry check
           </Button>

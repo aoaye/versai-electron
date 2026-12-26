@@ -203,7 +203,7 @@ describe('speakerDiarization IPC handlers (VRS-276)', () => {
     expect(await install({ ...operatorEvent, senderFrame: {} })).toMatchObject({ success: false })
     expect(await install(operatorEvent, 'custom-url')).toMatchObject({ success: false })
     expect(await registeredHandle('speakerDiarization:getPackStatus')(operatorEvent)).toMatchObject(
-      { success: true, data: { bytes: 39109202, progress: null, installed: false } }
+      { success: true, data: { bytes: 39109202, progress: null, installed: true } }
     )
   })
 

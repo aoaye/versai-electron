@@ -8,7 +8,7 @@ import { useAppMenuActions } from '@/hooks/useAppMenuActions'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useSpeakerPackStore } from '@/stores/speakerPackStore'
 
-const missing = { success: true, data: { installed: false, bytes: 58000000, progress: null } }
+const missing = { success: true, data: { installed: false, bytes: 39109202, progress: null } }
 const ready = { success: true, data: { ...missing.data, installed: true } }
 const update = jest.fn()
 const getPackStatus = jest.fn()
@@ -18,7 +18,7 @@ beforeEach(() => {
   jest.resetAllMocks()
   useSpeakerPackStore.setState({ status: null, error: null, installing: false })
   useSettingsStore.setState({ speakerDetectionEnabled: false })
-  getPackStatus.mockResolvedValue(missing)
+  getPackStatus.mockResolvedValue(ready)
   Object.assign(window, {
     api: {
       app: { onMenuAction: () => jest.fn() },
@@ -52,14 +52,15 @@ function DeepLink(): React.JSX.Element {
   )
 }
 
-it('opens and focuses the indexed Audio row from review without starting a download', async () => {
+it('opens and focuses the indexed Audio row showing built-in ready status with no download button', async () => {
   expect(resolveSettingsSearch('speaker detection').section).toBe('audio')
   render(<DeepLink />)
   fireEvent.click(await screen.findByText('Open Settings'))
   await waitFor(() =>
     expect(screen.getByRole('switch', { name: 'Speaker detection' })).toHaveFocus()
   )
-  expect(await screen.findByText(/Download speaker pack/)).toBeInTheDocument()
+  expect(await screen.findByText('Speaker detection · Built-in · Ready')).toBeInTheDocument()
+  expect(screen.queryByText(/Download speaker pack/i)).toBeNull()
   expect(installPack).not.toHaveBeenCalled()
 })
 
@@ -76,26 +77,24 @@ it('only reflects confirmed consent and never installs on toggle', async () => {
   expect(installPack).not.toHaveBeenCalled()
 })
 
-it('shows missing, failure, progress and ready states without enabling detection', async () => {
-  let finish!: (result: typeof ready) => void
-  installPack.mockRejectedValueOnce(new Error()).mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve
-    })
-  )
+it('fails gracefully when bundled speaker detection files are missing and recovers on retry', async () => {
+  getPackStatus.mockResolvedValue(missing)
   render(
     <>
       <SpeakerDetectionControl />
       <SpeakerDetectionPrompt hasRecording />
     </>
   )
-  expect(await screen.findByText(/Optional speaker pack · Not installed/)).toBeInTheDocument()
-  fireEvent.click(screen.getByText('Download speaker pack (58 MB)'))
-  fireEvent.click(await screen.findByText('Retry download (58 MB)'))
-  getPackStatus.mockResolvedValue({ success: true, data: { ...missing.data, progress: 0.6 } })
-  await act(async () => useSpeakerPackStore.getState().refresh())
-  expect(screen.getByText(/Optional speaker pack · Downloading… 60%/)).toBeInTheDocument()
-  await act(async () => finish(ready))
-  expect(screen.getByText('Speaker pack · Ready')).toBeInTheDocument()
+  expect(
+    await screen.findByText(
+      /Built-in speaker detection files are missing or damaged\. Reinstall VersAI/
+    )
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Download speaker pack/i)).toBeNull()
+  getPackStatus.mockResolvedValue(ready)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }))
+  })
+  expect(await screen.findByText('Speaker detection · Built-in · Ready')).toBeInTheDocument()
   expect(update).not.toHaveBeenCalled()
 })

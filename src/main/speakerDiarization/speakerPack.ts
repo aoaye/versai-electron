@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { installModelFiles, packComplete, packProgress } from '../modelFileInstaller'
 import type { DiarizationModelPaths } from './utilityProtocol'
 import type { SpeakerPackStatus } from '../../shared/ipc/versaiApi'
+
+const PACK_RELATIVE_SUBPATH = join('models', 'speaker-detection', 'reverb-campplus-v1')
 
 const files = [
   {
@@ -19,24 +22,57 @@ const files = [
 ]
 // Keep separate from discovery for cross-service speaker memory.
 function directory(root: string): string {
-  return join(root, 'models', 'speaker-detection', 'reverb-campplus-v1')
+  return join(root, PACK_RELATIVE_SUBPATH)
 }
 
-export async function resolveVerifiedSpeakerPack(
-  root: string
-): Promise<DiarizationModelPaths | null> {
-  const dir = directory(root)
+export function resolveBundledSpeakerPackDir(appPath?: string): string | null {
+  const candidates: string[] = []
+  const envDir = process.env.VERSAI_BUNDLED_SPEAKER_PACK_DIR?.trim()
+  if (envDir) candidates.push(envDir)
+  if (typeof process.resourcesPath === 'string' && process.resourcesPath.length > 0) {
+    candidates.push(join(process.resourcesPath, PACK_RELATIVE_SUBPATH))
+  }
+  if (appPath) {
+    candidates.push(join(appPath, 'resources', PACK_RELATIVE_SUBPATH))
+  }
+  candidates.push(join(process.cwd(), 'resources', PACK_RELATIVE_SUBPATH))
+
+  for (const dir of candidates) {
+    if (existsSync(dir)) {
+      return dir
+    }
+  }
+  return null
+}
+
+async function verifiedPaths(dir: string): Promise<DiarizationModelPaths | null> {
   if (!(await packComplete(dir, files, true))) return null
   return { segmentationModel: join(dir, files[0].path), embeddingModel: join(dir, files[1].path) }
 }
-export async function getSpeakerPackStatus(root: string): Promise<SpeakerPackStatus> {
+
+export async function resolveVerifiedSpeakerPack(
+  root: string,
+  bundledDir: string | null = resolveBundledSpeakerPackDir()
+): Promise<DiarizationModelPaths | null> {
+  if (bundledDir) {
+    const bundled = await verifiedPaths(bundledDir)
+    if (bundled) return bundled
+  }
+  return verifiedPaths(directory(root))
+}
+
+export async function getSpeakerPackStatus(
+  root: string,
+  bundledDir: string | null = resolveBundledSpeakerPackDir()
+): Promise<SpeakerPackStatus> {
   const progress = packProgress(directory(root))
   return {
     bytes: files.reduce((sum, file) => sum + file.bytes, 0),
     progress,
-    installed: progress === null && Boolean(await resolveVerifiedSpeakerPack(root))
+    installed: progress === null && Boolean(await resolveVerifiedSpeakerPack(root, bundledDir))
   }
 }
+
 export async function installSpeakerPack(root: string): Promise<SpeakerPackStatus> {
   await installModelFiles(directory(root), files, undefined, true)
   return getSpeakerPackStatus(root)

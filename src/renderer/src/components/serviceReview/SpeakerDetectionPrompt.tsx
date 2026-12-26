@@ -46,7 +46,15 @@ export function SpeakerDetectionPrompt({
         </p>
         {!hasRecording && <p>Speaker detection requires a saved service recording.</p>}
         {!enabled && <p>Speaker detection is off.</p>}
-        {!ready && <p>{!status && error ? error : `Optional speaker pack · ${label}`}</p>}
+        {!ready && (
+          <p>
+            {!status && error
+              ? error
+              : status && !status.installed
+                ? 'Built-in speaker detection files are missing or damaged.'
+                : `Speaker detection · ${label}`}
+          </p>
+        )}
         {ready && busy && !detecting && <p>Wait for recording processing to finish.</p>}
       </div>
       {ready && hasRecording && onDetect ? (
