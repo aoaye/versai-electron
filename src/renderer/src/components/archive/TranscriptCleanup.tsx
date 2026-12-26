@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { operatorCommandBus } from '../../commands/operatorCommandBus'
 import { Button } from '../ui'
 import manifest from '../../../../shared/structuredGeneration/manifests/decision-manifest.v1.json'
 const { modelId, packageBytes } = manifest.transcriptCleanup
@@ -161,6 +162,21 @@ export function CleanupControl({
           {status}
         </span>
       )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="h-auto p-0 font-medium text-accent-primary hover:bg-transparent hover:underline"
+        onClick={() =>
+          void operatorCommandBus.dispatch({
+            commandId: 'app.open_settings',
+            source: 'ui',
+            params: { row: 'local-ai-assistant' }
+          })
+        }
+      >
+        Manage models →
+      </Button>
     </div>
   )
 }

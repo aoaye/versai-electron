@@ -3,6 +3,7 @@ import type { ReviewClusterIdentityInput } from '../../../../shared/speakerIdent
 import { useElementWidth } from '../../hooks/useElementWidth'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Funnel } from '@phosphor-icons/react'
+import { operatorCommandBus } from '../../commands/operatorCommandBus'
 import type { SettingsSectionId } from '../settings/settingsSearch'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -1336,7 +1337,17 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   onJumpToMs={handleJumpToMs}
                   onSaveSummaryText={handleSaveSummaryText}
                   onRegenerateSummary={handleRegenerateSummary}
-                  onOpenAiSettings={() => onOpenSettings?.('ai')}
+                  onOpenAiSettings={() => {
+                    if (onOpenSettings) {
+                      onOpenSettings('ai')
+                    } else {
+                      void operatorCommandBus.dispatch({
+                        commandId: 'app.open_settings',
+                        source: 'ui',
+                        params: { row: 'local-ai-assistant' }
+                      })
+                    }
+                  }}
                   onUpdateMarkerNote={handleUpdateMarkerNote}
                   onRemoveMarker={handleToggleHighlight}
                 />

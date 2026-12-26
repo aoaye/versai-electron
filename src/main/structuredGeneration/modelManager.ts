@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   StructuredGenerationInstallPhase,
@@ -291,6 +291,39 @@ export class StructuredGenerationModelManager {
     error?: string
   ): void {
     this.onProgress?.({ modelId, phase, progress, error })
+  }
+
+  /** Safely remove an installed optional model artifact. Falls back to deterministic-parser if active. */
+  async remove(
+    modelId: string,
+    options?: { isInUse?: () => boolean }
+  ): Promise<StructuredGenerationModelSnapshot> {
+    return this.withSwitchLock(async () => {
+      const manifest = this.resolveManifest(modelId)
+      if (!manifest) throw new Error(`Unknown structured-generation model: ${modelId}`)
+      if (manifest.runtime === 'deterministic') {
+        throw new Error('Built-in deterministic parser cannot be removed.')
+      }
+      if (options?.isInUse?.()) {
+        throw new Error(`Cannot remove ${modelId} while it is actively in use.`)
+      }
+      const modelPath = this.getModelPath(modelId)
+      if (modelPath) {
+        await rm(modelPath, { force: true })
+        await rm(`${modelPath}.tmp`, { force: true })
+      }
+      await rm(join(this.slmModelsDir, modelId), { recursive: true, force: true })
+      this.state.installedModelIds = this.state.installedModelIds.filter((id) => id !== modelId)
+      if (this.state.activeModelId === modelId) {
+        this.state.activeModelId = null
+        await this.ensureDeterministicInstalled()
+        await this.loadRuntime(DEFAULT_STRUCTURED_GENERATION_MODEL_ID)
+        this.state.activeModelId = DEFAULT_STRUCTURED_GENERATION_MODEL_ID
+      }
+      await this.persistState()
+      this.emitProgress(modelId, 'idle', 0)
+      return this.list()
+    })
   }
 
   /** Verify staged bytes and atomically install; preserves prior model on failure. */

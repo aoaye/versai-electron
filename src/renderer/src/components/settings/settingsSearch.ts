@@ -217,13 +217,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'local-ai-assistant',
     section: 'ai',
-    label: 'Local AI Assistant',
+    label: 'AI Models & Downloads',
     keywords: [
       'slm',
       'model downloads',
       'models',
-      'qwen',
+      'granite',
+      'spokenly',
       'llama',
+      'storage',
+      'disk space',
+      'remove',
+      'delete',
       'song authoring',
       'structured generation',
       'ai'

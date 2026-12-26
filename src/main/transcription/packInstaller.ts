@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises'
 import {
   installModelFiles,
   packProgress,
@@ -53,4 +54,9 @@ export async function installAsrPack(
 ): Promise<void> {
   const dest = asrPackDirectory(root, id)
   return installModelFiles(dest, asrFiles(id), download)
+}
+
+export async function removeAsrPack(root: string, id: AsrPackId): Promise<void> {
+  const dest = asrPackDirectory(root, id)
+  await rm(dest, { recursive: true, force: true })
 }
