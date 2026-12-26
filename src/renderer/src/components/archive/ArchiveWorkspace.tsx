@@ -20,6 +20,7 @@ import { useDetectSpeakers } from './useDetectSpeakers'
 import { SpeakerDetectionPrompt } from '../serviceReview/SpeakerDetectionPrompt'
 import { SyncedTranscriptPane } from './SyncedTranscriptPane'
 import { ServiceInspectorPane } from './ServiceInspectorPane'
+import { LearnedPatternsDrawer } from './LearnedPatternsDrawer'
 import { useArchiveDetailData } from './useArchiveDetailData'
 import { ARCHIVE_SOURCE_KEY_LABEL, archiveServiceTitle, formatArchiveDate } from './labels'
 import { resolveAudioSeekSeconds } from '../../../../shared/serviceClockMapping'
@@ -145,6 +146,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
   const [slmChaptersText, setSlmChaptersText] = useState<string | null>(null)
   const [slmChaptersError, setSlmChaptersError] = useState<string | null>(null)
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [showLearnedPatterns, setShowLearnedPatterns] = useState(false)
   const [transcribingRunId, setTranscribingRunId] = useState<string | null>(null)
   const transcribing = Boolean(selectedServiceRunId && transcribingRunId === selectedServiceRunId)
   const [transcribeProgress, setTranscribeProgress] = useState<TranscribeRecordingProgress | null>(
@@ -1163,6 +1165,7 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
                   runLabel: archiveServiceTitle(activeSummary)
                 })
               }
+              onOpenLearnedPatterns={() => setShowLearnedPatterns(true)}
               onDelete={() =>
                 openConfirmation({
                   kind: 'delete',
@@ -1350,6 +1353,11 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
           onCancel={closeConfirmation}
         />
       )}
+
+      <LearnedPatternsDrawer
+        open={showLearnedPatterns}
+        onClose={() => setShowLearnedPatterns(false)}
+      />
     </div>
   )
 }

@@ -3,6 +3,10 @@ import type { Database } from 'better-sqlite3'
 import { getSqlite } from '../../db/db'
 import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import { readContextEvidence } from './graphIngestion'
+import {
+  projectLearnedPatternsForRun,
+  purgeLearnedPatternEvidenceForRun
+} from './learnedPatternsRepository'
 
 export const version = 1
 export const eligible = `a.lifecycle_state IN ('DRAFT','FINALIZED','REOPENED') AND a.tombstone_json IS NULL
@@ -44,12 +48,25 @@ function project(db: Database, runId: string): void {
   db.prepare('DELETE FROM kg_pending WHERE run_id=?').run(runId)
   const run = db
     .prepare(
-      `SELECT s.series FROM archived_services a JOIN service_runs s ON s.id=a.service_run_id WHERE s.id=? AND ${eligible}`
+      `SELECT s.series, s.title, s.started_at FROM archived_services a JOIN service_runs s ON s.id=a.service_run_id WHERE s.id=? AND ${eligible}`
     )
-    .get(runId) as { series: string | null } | undefined
-  if (!run) return
+    .get(runId) as
+    { series: string | null; title: string | null; started_at: number | null } | undefined
+  if (!run) {
+    purgeLearnedPatternEvidenceForRun(runId, Date.now(), db)
+    return
+  }
   const evidence = readContextEvidence(db, runId)
-  if (!run.series?.trim() && !evidence.length) return
+  if (!run.series?.trim() && !evidence.length) {
+    purgeLearnedPatternEvidenceForRun(runId, Date.now(), db)
+    return
+  }
+  projectLearnedPatternsForRun(db, runId, {
+    title: run.title ?? runId,
+    series: run.series,
+    observedAtMs: run.started_at ? run.started_at * 1000 : Date.now(),
+    evidence
+  })
   const scope = localScope(db)
   const projection = randomUUID()
   db.prepare('INSERT INTO kg_projection VALUES(?,?,?,?,?,?)').run(

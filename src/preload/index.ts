@@ -279,6 +279,14 @@ const api: VersaiAPI = {
     rename: (id, title) => ipcRenderer.invoke('serviceArchive:rename', id, title),
     updateMetadata: (input) => ipcRenderer.invoke('serviceArchive:updateMetadata', input),
     printGuide: (input) => ipcRenderer.invoke('serviceArchive:printGuide', input),
+    listLearnedPatterns: (options) =>
+      ipcRenderer.invoke('serviceArchive:listLearnedPatterns', options),
+    overrideLearnedPattern: (patternId, overrideValue) =>
+      ipcRenderer.invoke('serviceArchive:overrideLearnedPattern', patternId, overrideValue),
+    dismissLearnedPattern: (patternId) =>
+      ipcRenderer.invoke('serviceArchive:dismissLearnedPattern', patternId),
+    evaluateLivePatternHint: (input) =>
+      ipcRenderer.invoke('serviceArchive:evaluateLivePatternHint', input),
     enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
     getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
     listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),

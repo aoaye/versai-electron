@@ -66,6 +66,12 @@ import {
   updateSavedArchiveQuery
 } from '../../../db/repositories/archiveCollectionsRepository'
 import { exportArchiveCollection } from '../../serviceArchive/collectionExport'
+import {
+  dismissLearnedPattern,
+  evaluateQuietLivePatternHint,
+  listLearnedPatterns,
+  overrideLearnedPattern
+} from '../../knowledgeGraph/learnedPatternsRepository'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -544,6 +550,76 @@ export function registerServiceArchiveHandlers(): void {
       }, maintenanceIdSchema)(event, ...raw)
     }
   )
+
+  ipcMain.handle(
+    'serviceArchive:listLearnedPatterns',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        async (options?: { includeHistorical?: boolean; includeDismissed?: boolean }) =>
+          listLearnedPatterns(options),
+        z.union([
+          z.tuple([]),
+          z.tuple([
+            z
+              .object({
+                includeHistorical: z.boolean().optional(),
+                includeDismissed: z.boolean().optional()
+              })
+              .strict()
+              .optional()
+          ])
+        ])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:overrideLearnedPattern',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        async (patternId: string, overrideValue: string | null) => ({
+          updated: overrideLearnedPattern(patternId, overrideValue)
+        }),
+        z.tuple([z.string().min(1).max(128), z.string().max(120).nullable()])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:dismissLearnedPattern',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        async (patternId: string) => ({ dismissed: dismissLearnedPattern(patternId) }),
+        z.tuple([z.string().min(1).max(128)])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:evaluateLivePatternHint',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!operatorFrame(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          activeSpeakerPersonId: string | null
+          speakerVerified: boolean
+          installedTranslationIds: string[]
+        }) => evaluateQuietLivePatternHint(input),
+        z.tuple([
+          z
+            .object({
+              activeSpeakerPersonId: z.string().max(128).nullable(),
+              speakerVerified: z.boolean(),
+              installedTranslationIds: z.array(z.string().max(32)).max(64)
+            })
+            .strict()
+        ])
+      )(event, ...raw)
+    }
+  )
 }
 
 export const SERVICE_ARCHIVE_IPC_CHANNELS = [
@@ -579,5 +655,9 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:audit',
   'serviceArchive:maintain',
   'serviceArchive:getMaintenanceStatus',
-  'serviceArchive:cancelMaintenance'
+  'serviceArchive:cancelMaintenance',
+  'serviceArchive:listLearnedPatterns',
+  'serviceArchive:overrideLearnedPattern',
+  'serviceArchive:dismissLearnedPattern',
+  'serviceArchive:evaluateLivePatternHint'
 ] as const

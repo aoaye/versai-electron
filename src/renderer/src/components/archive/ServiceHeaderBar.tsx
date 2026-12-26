@@ -8,6 +8,7 @@ import {
   Export,
   PencilSimple,
   SidebarSimple,
+  Sparkle,
   Trash
 } from '@phosphor-icons/react'
 import { Button, Input } from '../ui'
@@ -46,6 +47,7 @@ export interface ServiceHeaderBarProps {
   }) => Promise<void>
   onRefresh: () => void
   onReindex: () => void
+  onOpenLearnedPatterns?: () => void
   onDelete: () => void
 }
 
@@ -77,6 +79,7 @@ export function ServiceHeaderBar({
   onUpdateMetadata,
   onRefresh,
   onReindex,
+  onOpenLearnedPatterns,
   onDelete
 }: ServiceHeaderBarProps): React.ReactElement {
   const [editingTitle, setEditingTitle] = useState(false)
@@ -564,6 +567,21 @@ export function ServiceHeaderBar({
                 <PencilSimple size={13} />
                 <span>Rename</span>
               </button>
+              {onOpenLearnedPatterns && (
+                // eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control
+                <button
+                  type="button"
+                  data-testid="service-learned-patterns-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false)
+                    onOpenLearnedPatterns()
+                  }}
+                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] text-text-primary hover:bg-background-secondary"
+                >
+                  <Sparkle size={13} />
+                  <span>Learned Patterns</span>
+                </button>
+              )}
               {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: custom-styled Service Review control */}
               <button
                 type="button"
