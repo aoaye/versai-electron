@@ -17,6 +17,7 @@ import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { computeOutputMonitorLayout } from './outputMonitorLayout'
 import { usePresentLive } from '../../live/usePresentLive'
+import { restoreLastClearedLive } from '../../live/clearLiveText'
 import {
   getCurrentPreviewRevision,
   isPreviewSourceStale,
@@ -42,8 +43,15 @@ import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath
 import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
 
 export const OutputPreview: React.FC = () => {
-  const { isBlackout, isLogoOnly, isClear, isFrozen, frozenSnapshot, liveOutputText } =
-    useOutputStore()
+  const {
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    isFrozen,
+    frozenSnapshot,
+    lastClearedLive,
+    liveOutputText
+  } = useOutputStore()
   const {
     transientPreviewSlides,
     activeSlideId,
@@ -544,11 +552,27 @@ export const OutputPreview: React.FC = () => {
           )}
         </div>
       </div>
-      {(previousPassage || (preStagedNextRef && scriptureFollowAlongMode === 'pre-stage')) && (
+      {(previousPassage ||
+        lastClearedLive ||
+        (preStagedNextRef && scriptureFollowAlongMode === 'pre-stage')) && (
         <div
           className="shrink-0 px-xs py-1 border-t border-border/60 flex items-center justify-center gap-xs flex-wrap"
           data-testid="passage-history-bar"
         >
+          {lastClearedLive && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              data-testid="restore-cleared-live-chip"
+              title={`Restore ${lastClearedLive.label}`}
+              onClick={() => restoreLastClearedLive()}
+              className="h-6 px-2 text-[11px] font-medium border border-border text-text-secondary hover:text-text-primary gap-1"
+            >
+              <ArrowCounterClockwise className="h-3 w-3 shrink-0" aria-hidden />
+              <span>Restore {lastClearedLive.label}</span>
+            </Button>
+          )}
           {previousPassage && (
             <Button
               type="button"

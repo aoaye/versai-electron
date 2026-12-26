@@ -42,11 +42,7 @@ export function useOperatorBusBridge(deps: OperatorBusBridgeDeps): void {
       'live.next': () => depsRef.current.nextSlide(),
       'live.previous': () => depsRef.current.prevSlide(),
       'live.clear': () => {
-        if (depsRef.current.isClear) {
-          depsRef.current.setOutputMode('live')
-        } else {
-          depsRef.current.setClear()
-        }
+        depsRef.current.setClear()
       },
       'live.blackout': (cmd) => {
         const nextActive =

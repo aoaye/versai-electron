@@ -180,7 +180,6 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     setBlackout,
     setLogoOnly,
     setClear,
-    setOutputMode,
     toggleFreeze,
     shortcuts,
     isSearchFocused,
@@ -314,13 +313,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
       e.preventDefault()
     } else {
       e.preventDefault()
-      if (isClear) {
-        dispatchOrFallback('live.clear', () => setOutputMode('live'))
-        toast('Resumed live output', 'info')
-      } else {
-        dispatchOrFallback('live.clear', setClear)
-        toast('Cleared live output display', 'warning')
-      }
+      dispatchOrFallback('live.clear', setClear)
+      toast('Cleared live output display', 'warning')
     }
     return
   }
@@ -447,7 +441,6 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
     setBlackout,
     setLogoOnly,
     setClear,
-    setOutputMode,
     toggleFreeze,
     shortcuts,
     isSearchFocused,
@@ -485,7 +478,6 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
     setBlackout,
     setLogoOnly,
     setClear,
-    setOutputMode,
     toggleFreeze,
     shortcuts,
     isSearchFocused,

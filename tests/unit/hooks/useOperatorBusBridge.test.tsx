@@ -46,8 +46,7 @@ describe('useOperatorBusBridge', () => {
 
   it('registers bus handlers, forwards main-to-renderer dispatches, and syncs state', async () => {
     let dispatchCb:
-      | ((payload: { requestId: string; request: ProductionCommandRequest }) => void)
-      | null = null
+      ((payload: { requestId: string; request: ProductionCommandRequest }) => void) | null = null
     const sendResult = jest.fn<void, [string, ProductionCommandResult]>()
     const syncState = jest.fn().mockResolvedValue({ success: true })
 
@@ -110,5 +109,43 @@ describe('useOperatorBusBridge', () => {
 
     unmount()
     expect(operatorCommandBus.hasHandler('live.take')).toBe(false)
+  })
+
+  it('keeps live.clear one-shot even when isClear is true (VRS-467)', async () => {
+    const setClear = jest.fn()
+    const setOutputMode = jest.fn()
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: {
+        operatorBus: {
+          syncState: jest.fn().mockResolvedValue({ success: true }),
+          onDispatch: () => () => undefined,
+          sendResult: jest.fn()
+        }
+      }
+    })
+
+    render(
+      <Harness
+        presentPreview={jest.fn()}
+        setClear={setClear}
+        setOutputMode={setOutputMode}
+        isClear={true}
+      />
+    )
+
+    await operatorCommandBus.dispatch({
+      commandId: 'live.clear',
+      params: {},
+      target: { kind: 'none', id: null },
+      idempotencyKey: null,
+      correlationId: 'corr-clear',
+      source: 'local_api',
+      issuedAtMs: Date.now(),
+      cancelTokenId: null
+    })
+
+    expect(setClear).toHaveBeenCalledTimes(1)
+    expect(setOutputMode).not.toHaveBeenCalled()
   })
 })

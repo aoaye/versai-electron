@@ -128,7 +128,8 @@ describe('handleGlobalKeyDown', () => {
 
     const cleared = deps({ isClear: true })
     handleGlobalKeyDown(key({ key: 'Escape' }), cleared)
-    expect(cleared.setOutputMode).toHaveBeenCalledWith('live')
+    expect(cleared.setClear).toHaveBeenCalledTimes(1)
+    expect(cleared.setOutputMode).not.toHaveBeenCalled()
   })
 
   it('does not toggle blackout or logo from a text-entry scope', () => {

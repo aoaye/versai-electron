@@ -520,4 +520,68 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(usePresentationStore.getState().liveSlideId).toBe(kings.id)
     expect(screen.getByTestId('passage-history-back-chip')).toHaveTextContent('Back to Matthew 5:3')
   })
+
+  it('shows a Restore chip after Clear and restores live without altering Preview (VRS-467)', async () => {
+    const { clearLiveText } = await import('../../../src/renderer/src/live/clearLiveText')
+    const user = userEvent.setup()
+    const liveSlide: ProjectSlide = {
+      id: 'scr-john-3-16',
+      text: 'For God so loved the world',
+      order: 0,
+      generatedContentType: 'scripture',
+      scripture: {
+        primary: {
+          translationId: 'KJV',
+          translationLabel: 'KJV',
+          reference: 'John 3:16',
+          text: 'For God so loved the world',
+          bookName: 'John',
+          chapter: 3,
+          verseStart: 16,
+          verseEnd: 16
+        }
+      }
+    }
+    const previewSlide: ProjectSlide = {
+      id: 'preview-song-1',
+      text: 'Next song lyric',
+      order: 0,
+      generatedContentType: 'song'
+    }
+
+    usePresentationStore.setState({
+      liveSlides: [liveSlide],
+      liveSlideId: liveSlide.id,
+      transientPreviewSlides: [previewSlide],
+      activeSlideId: previewSlide.id
+    })
+    useOutputStore.setState({
+      outputMode: 'live',
+      isClear: false,
+      isFrozen: false,
+      lastClearedLive: null,
+      liveOutputText: liveSlide.text
+    })
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    expect(screen.queryByTestId('restore-cleared-live-chip')).not.toBeInTheDocument()
+
+    act(() => {
+      clearLiveText()
+    })
+
+    const restoreChip = await screen.findByTestId('restore-cleared-live-chip')
+    expect(restoreChip).toHaveTextContent('Restore John 3:16')
+
+    await user.click(restoreChip)
+    expect(usePresentationStore.getState().liveSlideId).toBe(liveSlide.id)
+    expect(useOutputStore.getState().liveOutputText).toBe(liveSlide.text)
+    expect(usePresentationStore.getState().activeSlideId).toBe(previewSlide.id)
+    expect(screen.queryByTestId('restore-cleared-live-chip')).not.toBeInTheDocument()
+  })
 })
