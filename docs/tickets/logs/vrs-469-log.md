@@ -31,3 +31,23 @@
 
 - Phase 1: Validate the generated Colab Python script syntax (`node`/`python` check if Python is installed) and verify it reads VersAI's exact `queries.json` & `pivot-corpus.json` schema.
 - Phase 2: After receiving `vrs469_colab_results.json`, wire winners, run `npm run typecheck`, `eslint`, unit tests, and independent read-only implementation review.
+
+## Colab 3-Bracket Shootout Results (2026-12-26)
+
+Source: `vrs469_colab_results.json` (Google Colab, T4 GPU for corpus encoding, CPU for single-query latency; **0 MB** downloaded on the operator's metered network). Corpus: `pivot-corpus.json` (1,200 WEB verses), `queries.json` (260 queries: 240 EN + 20 ES).
+
+| Bracket  | Model                                   | Est. int8 Size |     Dim |                        Overall R@1 |       R@3 |       R@5 |       MRR |    EN R@3 | Paraphrase R@3 | Conceptual R@3 | Sermon R@3 |    ES R@3 | CPU p50 (ms) |
+| -------- | --------------------------------------- | -------------: | ------: | ---------------------------------: | --------: | --------: | --------: | --------: | -------------: | -------------: | ---------: | --------: | -----------: |
+| Standard | `bge-small-en-v1.5` _(current bundled)_ |        44.4 MB |     384 |                              0.665 |     0.750 |     0.777 |     0.715 |     0.808 |          0.533 |          0.625 |      0.550 |     0.050 |         35.4 |
+| Standard | **`snowflake-arctic-embed-s`**          |    **44.4 MB** | **384** |                          **0.704** | **0.800** | **0.815** | **0.757** | **0.850** |      **0.583** |      **0.800** |  **0.600** |     0.200 |     **35.4** |
+| Mid      | `snowflake-arctic-embed-m-v2.0`         |         305 MB |       — | _error: `please install xformers`_ |         — |         — |         — |         — |              — |              — |          — |         — |            — |
+| Mid      | `multilingual-e5-small`                 |       129.4 MB |     384 |                              0.585 |     0.700 |     0.735 |     0.656 |     0.696 |          0.600 |          0.500 |      0.325 |     0.750 |         36.2 |
+| Mid      | **`embeddinggemma-300m`**               |   **215.2 MB** | **512** |                          **0.804** | **0.869** | **0.908** | **0.848** | **0.858** |      **0.933** |          0.675 |  **0.625** | **1.000** |    **197.8** |
+| High     | `qwen3-embedding-0.6b`                  |       615.2 MB |     512 |                              0.742 |     0.858 |     0.892 |     0.810 |     0.854 |          0.850 |          0.750 |      0.625 |     0.900 |      1,441.4 |
+| High     | `bge-m3`                                |       600.4 MB |    1024 |                              0.727 |     0.800 |     0.839 |     0.776 |     0.788 |          0.833 |          0.575 |      0.500 |     0.950 |        417.7 |
+
+### Decision — 2 Tiers Win (600 MB bracket dropped)
+
+1. **Standard (Built-in, ~44.4 MB, 384d, 35.4 ms CPU p50):** **`snowflake-arctic-embed-s`** (Apache-2.0) dominates `bge-small-en-v1.5` at the exact same size and latency (+5.0% overall R@3, +17.5% conceptual R@3, +4.2% EN R@3, +5.0% paraphrase R@3).
+2. **Accurate / Multilingual (Optional, ~215.2 MB, 512d MRL, 197.8 ms CPU p50):** **`embeddinggemma-300m`** beats **both** 600 MB models (`qwen3-embedding-0.6b` and `bge-m3`) on overall R@1/R@3/R@5, MRR, paraphrase R@3 (**0.933**), and Spanish R@3 (**1.000**, 20/20), while being ~3× smaller and 2.1×–7.3× faster on CPU.
+3. **Dropped:** `qwen3-embedding-0.6b` (1,441 ms/query too slow for live booths), `bge-m3` (dominated by `embeddinggemma-300m` at 3× size), `multilingual-e5-small` (weaker than `arctic-embed-s` on EN), `fast-minilm-l6-v2` (obsolete).
