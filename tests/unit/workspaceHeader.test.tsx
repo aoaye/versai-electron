@@ -211,13 +211,14 @@ describe('WorkspaceHeader', () => {
     const user = userEvent.setup()
     render(<WorkspaceHeader {...baseProps} />)
 
-    await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
+    await user.click(screen.getByRole('button', { name: 'Stage countdown timer' }))
 
-    expect(screen.getByRole('dialog', { name: 'Countdown Timer' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Stage countdown' })).toBeInTheDocument()
+    expect(screen.getByText(/Hidden from Audience and Stream/)).toBeVisible()
     expect(screen.getByLabelText('Custom timer minutes')).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Stage countdown' })).not.toBeInTheDocument()
   })
 
   it('applies concentric rounded-pill geometry to View toolbar controls (UI-16)', async () => {
@@ -239,8 +240,8 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByRole('button', { name: 'Toggle Editor Focus' }).className).toContain(
       'rounded-pill'
     )
-    expect(
-      screen.getByRole('button', { name: 'Worship Service Countdown Timer' }).className
-    ).toContain('rounded-pill')
+    expect(screen.getByRole('button', { name: 'Stage countdown timer' }).className).toContain(
+      'rounded-pill'
+    )
   })
 })

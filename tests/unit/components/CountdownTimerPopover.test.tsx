@@ -39,7 +39,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
       />
     )
 
-    const trigger = screen.getByRole('button', { name: 'Worship Service Countdown Timer' })
+    const trigger = screen.getByRole('button', { name: 'Stage countdown timer' })
     expect(trigger).toHaveTextContent('2:05')
 
     await user.click(trigger)
@@ -53,20 +53,20 @@ describe('CountdownTimerPopover (UI-16)', () => {
     const user = userEvent.setup()
     render(<CountdownTimerPopover {...buildProps()} />)
 
-    const trigger = screen.getByRole('button', { name: 'Worship Service Countdown Timer' })
+    const trigger = screen.getByRole('button', { name: 'Stage countdown timer' })
     expect(trigger.className).toContain('rounded-pill')
-    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Stage countdown' })).not.toBeInTheDocument()
 
     await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: 'Countdown Timer' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Stage countdown' })).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Stage countdown' })).not.toBeInTheDocument()
 
     await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: 'Countdown Timer' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Stage countdown' })).toBeInTheDocument()
     fireEvent.mouseDown(document.body)
-    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Stage countdown' })).not.toBeInTheDocument()
   })
 
   it('starts presets, protects built-in 5m/10m presets, and allows removing custom presets', async () => {
@@ -74,7 +74,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
     const props = buildProps({ timerPresets: [300, 600, 900] })
     render(<CountdownTimerPopover {...props} />)
 
-    await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
+    await user.click(screen.getByRole('button', { name: 'Stage countdown timer' }))
 
     // Only the custom 15m (900s) preset should have a remove button
     const removeButtons = screen.getAllByRole('button', { name: 'Remove preset' })
@@ -86,7 +86,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Start 5m Timer' }))
     expect(props.onStartTimer).toHaveBeenCalledWith(300)
-    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Stage countdown' })).not.toBeInTheDocument()
   })
 
   it('validates custom duration on Start and Save', async () => {
@@ -94,7 +94,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
     const props = buildProps()
     render(<CountdownTimerPopover {...props} />)
 
-    await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
+    await user.click(screen.getByRole('button', { name: 'Stage countdown timer' }))
 
     const minInput = screen.getByLabelText('Custom timer minutes')
     const secInput = screen.getByLabelText('Custom timer seconds')
@@ -134,7 +134,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
     })
     render(<CountdownTimerPopover {...props} />)
 
-    const trigger = screen.getByRole('button', { name: 'Worship Service Countdown Timer' })
+    const trigger = screen.getByRole('button', { name: 'Stage countdown timer' })
     expect(trigger).toHaveTextContent('+0:15')
 
     await user.click(trigger)
@@ -180,7 +180,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
       />
     )
 
-    await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
+    await user.click(screen.getByRole('button', { name: 'Stage countdown timer' }))
 
     const badge = screen.getByTestId('countdown-status-badge')
     expect(badge).toHaveTextContent('Paused')
@@ -197,7 +197,7 @@ describe('CountdownTimerPopover (UI-16)', () => {
         {...buildProps({ collapsed: true, isTimerActive: true, countdownTimeLeft: 120 })}
       />
     )
-    const trigger = screen.getByRole('button', { name: 'Worship Service Countdown Timer' })
+    const trigger = screen.getByRole('button', { name: 'Stage countdown timer' })
     expect(trigger).not.toHaveTextContent('2:00')
   })
 })

@@ -271,3 +271,56 @@ test('private notice drafts, explicit replacement and safe-area rendering withou
     await closeRehearsal(app)
   }
 })
+
+test('stage timer reaches confidence and overtime without appearing on public outputs', async () => {
+  test.setTimeout(60000)
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await setMainWindowSize(page, app, { width: 1440, height: 800 })
+    await dismissLaunchOverlay(page)
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
+    })
+    const open = async (target: 'audience' | 'stage' | 'stream'): Promise<Page> => {
+      const opened = app.waitForEvent('window', { timeout: 10000 })
+      await page.evaluate(async (key) => {
+        await window.api[key].openWindow()
+      }, target)
+      const output = await opened
+      await output.waitForLoadState('load')
+      await page.bringToFront()
+      return output
+    }
+    const audience = await open('audience')
+    const stream = await open('stream')
+    const stage = await open('stage')
+    const timer = page.getByRole('button', { name: 'Stage countdown timer' })
+    await timer.click()
+    const controls = page.getByRole('dialog', { name: 'Stage countdown', exact: true })
+    await controls.getByLabel('Custom timer minutes').fill('0')
+    await controls.getByLabel('Custom timer seconds').fill('6')
+    await controls.getByRole('button', { name: 'Start', exact: true }).click()
+    const widget = stage.locator('[data-stage-widget="countdown"]')
+    const surfaces = [
+      audience.locator('body'),
+      stream.locator('body'),
+      page.getByTestId('live-monitor-box')
+    ]
+    for (const overtime of [false, true]) {
+      const digits = overtime ? /\+0:0[1-9]/ : /^0:0[1-6]$/
+      await expect(timer).toHaveText(digits, { timeout: 12000 })
+      await expect(widget).toContainText(overtime ? /\+00:0[1-9]/ : /00:0[1-6]/)
+      for (const surface of surfaces) {
+        await expect(surface).toBeVisible()
+        await expect(surface).not.toContainText(/\d+:\d\d/)
+      }
+    }
+    await stage.screenshot({ path: test.info().outputPath('stage-overtime.png') })
+    await timer.click()
+    await controls.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(widget).toBeHidden()
+  } finally {
+    await closeRehearsal(app)
+  }
+})

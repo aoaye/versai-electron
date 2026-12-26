@@ -138,7 +138,7 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
       align="right"
-      aria-label="Countdown Timer"
+      aria-label="Stage countdown"
       contentClassName="w-[272px] max-h-[75vh] overflow-y-auto p-sm flex flex-col gap-sm"
       trigger={
         <Button
@@ -146,8 +146,8 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
           variant="ghost"
           size="xs"
           onClick={() => setIsOpen((open) => !open)}
-          title="Worship Service Countdown Timer"
-          aria-label="Worship Service Countdown Timer"
+          title="Stage countdown timer"
+          aria-label="Stage countdown timer"
           aria-expanded={isOpen}
           className={`rounded-pill font-semibold flex items-center gap-xs transition-all duration-fast ${
             isTimerActive
@@ -170,7 +170,7 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
       <div className="rounded-md border border-border-subtle bg-background-secondary/70 p-xs flex flex-col gap-xs">
         <div className="flex items-center justify-between gap-xs">
           <span className="text-2xs font-bold text-text-muted uppercase tracking-wider">
-            Countdown Timer
+            Stage countdown
           </span>
           <span
             data-testid="countdown-status-badge"
@@ -180,6 +180,9 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
           </span>
         </div>
 
+        <p className="text-xs text-text-secondary">
+          Shown here and on Stage confidence displays with a timer. Hidden from Audience and Stream.
+        </p>
         <div
           data-testid="countdown-digital-readout"
           className={`text-2xl font-bold tabular-nums text-center tracking-tight leading-none py-2xs ${

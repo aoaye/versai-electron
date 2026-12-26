@@ -1,6 +1,12 @@
 /**
  * @jest-environment jsdom
  */
+import {
+  browserStageValues,
+  rememberBrowserStage,
+  clearBrowserStage
+} from '../../src/main/localControl/browserStage'
+import { StageProfileCompositor } from '../../src/renderer/src/components/stage/StageProfileCompositor'
 import { render } from '@testing-library/react'
 import {
   buildAudiencePayload,
@@ -80,6 +86,52 @@ describe('output rendering parity', () => {
     const { container } = render(<LiveRenderer payload={audience} compact />)
     expect(container.textContent).toContain('Welcome everyone')
     expect(container.textContent).toContain(direct.trim())
+  })
+
+  it.each([
+    [75, '01:15'],
+    [0, '00:00'],
+    [-15, '+00:15']
+  ] as const)('keeps %i seconds on confidence displays only', (seconds, formatted) => {
+    const current = {
+      ...snapshot,
+      isTimerActive: true,
+      countdownTimeLeft: seconds,
+      liveOutputText: 'Meet at 9:30'
+    }
+    const audience = buildAudiencePayload(current)
+    const stream = {
+      ...buildStreamPayload(current),
+      defaultTransition: 'fade' as const,
+      defaultTransitionDuration: 300
+    }
+    for (const payload of [audience, stream]) {
+      for (const compact of [false, true]) {
+        const view = render(<LiveRenderer payload={payload} compact={compact} />)
+        expect(view.container.textContent).toContain('Meet at 9:30')
+        expect(view.container.textContent?.replace('Meet at 9:30', '')).not.toMatch(/\d+:\d+/)
+        view.unmount()
+      }
+    }
+    const stage = buildStagePayload(current)
+    const confidence = render(
+      <StageProfileCompositor
+        profile={stage.stageProfile}
+        widgetData={stage.widgetData}
+        template={stage.template}
+        liveOutputText="Meet at 9:30"
+        activeLiveSlide={stage.activeLiveSlide}
+      />
+    )
+    expect(confidence.container.textContent).toContain(formatted)
+    try {
+      rememberBrowserStage(stage)
+      expect(browserStageValues().timer).toBe(seconds)
+      rememberBrowserStage(buildStagePayload(snapshot))
+      expect(browserStageValues().timer).toBeNull()
+    } finally {
+      clearBrowserStage()
+    }
   })
 
   it('stage payload carries a resolved display template and stage profile', () => {
