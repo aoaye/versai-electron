@@ -151,13 +151,15 @@ describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', 
       }
     })
 
-    await expect(manager.install('qwen3-0.6b')).rejects.toThrow(
+    await expect(manager.install('granite-4.0-h-1b')).rejects.toThrow(
       'Downloaded file is not a valid GGUF model artifact'
     )
-    const destPath = join(slmDir, 'qwen3-0.6b', 'Qwen3-0.6B-Q4_K_M.gguf')
+    const destPath = join(slmDir, 'granite-4.0-h-1b', 'granite-4.0-h-1b-Q4_K_M.gguf')
     expect(existsSync(destPath)).toBe(false)
     expect(existsSync(`${destPath}.tmp`)).toBe(false)
-    expect(events).toContain('qwen3-0.6b:error')
-    expect(manager.list().models.find((m) => m.modelId === 'qwen3-0.6b')?.installed).toBe(false)
+    expect(events).toContain('granite-4.0-h-1b:error')
+    expect(manager.list().models.find((m) => m.modelId === 'granite-4.0-h-1b')?.installed).toBe(
+      false
+    )
   })
 })

@@ -42,7 +42,7 @@ describe('StructuredGenerationModelManager (VRS-210)', () => {
     const bytes = Buffer.from('corrupt-package', 'utf8')
     await expect(
       manager.installArtifactBytes(
-        'qwen3-0.6b',
+        'granite-4.0-h-1b',
         bytes,
         createHash('sha256').update('other').digest('hex')
       )

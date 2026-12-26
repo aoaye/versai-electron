@@ -23,21 +23,6 @@ export const CLEANUP_MODEL_ID = cleanup.modelId
 
 export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelManifest[] = [
   {
-    id: decisionManifest.minimumTier.modelId,
-    runtime: decisionManifest.minimumTier.runtime as StructuredGenerationModelManifest['runtime'],
-    quantization: decisionManifest.minimumTier.quantization,
-    sourceRevision: candidateById.get(decisionManifest.minimumTier.modelId)?.sourceRevision ?? '',
-    licence: candidateById.get(decisionManifest.minimumTier.modelId)?.licence ?? '',
-    downloadBytesApprox:
-      candidateById.get(decisionManifest.minimumTier.modelId)?.downloadBytesApprox ?? 0,
-    approvedTasks: decisionManifest.minimumTier.approvedTasks as StructuredTaskId[],
-    filename: 'Qwen3-0.6B-Q4_K_M.gguf',
-    downloadUrl:
-      'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true',
-    packageSha256: 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',
-    packageBytes: 396705472
-  },
-  {
     id: decisionManifest.balancedTier.modelId,
     runtime: decisionManifest.balancedTier.runtime as StructuredGenerationModelManifest['runtime'],
     quantization: decisionManifest.balancedTier.quantization,

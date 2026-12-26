@@ -386,9 +386,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                         {entry.modelId}
                       </span>
                       <span className="text-[10px] text-text-muted">
-                        {entry.modelId === 'qwen3-1.7b'
-                          ? 'Full editing (~1.2 GB) — lyric structure, slide grouping, checks and themes'
-                          : 'Review (~450 MB) — checks and theme suggestions'}
+                        {entry.modelId === 'granite-4.0-h-1b'
+                          ? 'General local AI (~859 MB) — service summaries, study guides, tags, copy-edit and checks'
+                          : entry.modelId === 'spokenly-cleanup-1'
+                            ? 'Transcript cleanup (~610 MB) — optional post-service cleanup'
+                            : 'Local AI model'}
                       </span>
                     </div>
                     <div className="flex items-center gap-xs shrink-0">
