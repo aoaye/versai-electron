@@ -24,10 +24,7 @@ export interface ResolvedTranscriptionStart {
   packId?: AsrPackId
   secondPassPackId?: AsrPackId
   spokenLanguage: SpokenLanguage
-  degradedReason?:
-    | 'missing-pack-fallback-basic'
-    | 'missing-second-pass-fallback-standard'
-    | 'missing-mixed-fallback-multi'
+  degradedReason?: 'missing-pack-fallback-basic' | 'missing-second-pass-fallback-standard'
 }
 
 export const DEFAULT_SPOKEN_LANGUAGE: SpokenLanguage = { mode: 'fixed', language: 'en' }
@@ -112,9 +109,13 @@ export function migrateLegacyAsrSettings(
   }
 
   let performanceMode: SystemPerformanceMode
-  if (legacyBackend === 'parakeet-tdt-en' || legacyBackend === 'qwen-mixed') {
+  if (legacyBackend === 'parakeet-tdt-en') {
     performanceMode = 'high'
-  } else if (legacyBackend === 'nemotron-en' || legacyBackend === 'nemotron-multi') {
+  } else if (
+    legacyBackend === 'nemotron-en' ||
+    legacyBackend === 'nemotron-multi' ||
+    legacyBackend === 'qwen-mixed'
+  ) {
     performanceMode = input.performanceMode === 'quality' ? 'high' : 'standard'
   } else {
     performanceMode = normalizePerformanceMode(input.performanceMode, 'basic')
@@ -213,31 +214,6 @@ export function resolveTranscriptionTierPlan(
       supportedByBundledBasic: true,
       languageDegradedFromTier: false,
       attributions: attributionsForPacks(['nemotron-en', 'parakeet-tdt-en'])
-    }
-  }
-
-  if (category === 'en-zh-mixed') {
-    if (tier === 'basic' || tier === 'standard') {
-      return {
-        tier,
-        spokenLanguage,
-        languageCategory: category,
-        primaryBackend: 'nemotron-multi',
-        requiredPackIds: ['nemotron-multi'],
-        supportedByBundledBasic: false,
-        languageDegradedFromTier: false,
-        attributions: attributionsForPacks(['nemotron-multi'])
-      }
-    }
-    return {
-      tier,
-      spokenLanguage,
-      languageCategory: category,
-      primaryBackend: 'qwen-mixed',
-      requiredPackIds: ['qwen-mixed'],
-      supportedByBundledBasic: false,
-      languageDegradedFromTier: tier === 'ultra',
-      attributions: attributionsForPacks(['qwen-mixed'])
     }
   }
 
@@ -384,22 +360,6 @@ export function resolveTranscriptionStart(
         effectiveBackend: targetPackId,
         packId: targetPackId,
         spokenLanguage: selection.spokenLanguage
-      }
-    }
-  }
-
-  if (
-    plan.languageCategory === 'en-zh-mixed' &&
-    targetPackId === 'qwen-mixed' &&
-    installedPackIds.has('nemotron-multi')
-  ) {
-    return {
-      ok: true,
-      value: {
-        effectiveBackend: 'nemotron-multi',
-        packId: 'nemotron-multi',
-        spokenLanguage: plan.spokenLanguage,
-        degradedReason: 'missing-mixed-fallback-multi'
       }
     }
   }

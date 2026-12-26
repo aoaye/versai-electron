@@ -35,8 +35,7 @@ const TIER_LABELS: Record<SystemPerformanceMode, string> = {
 function displayTier(plan: ReturnType<typeof resolveTranscriptionTierPlan>): SystemPerformanceMode {
   if (plan.secondPassPackId) return 'ultra'
   if (plan.primaryBackend === 'zipformer-en') return 'basic'
-  if (plan.primaryBackend === 'qwen-mixed' || plan.primaryBackend === 'parakeet-tdt-en')
-    return 'high'
+  if (plan.primaryBackend === 'parakeet-tdt-en') return 'high'
   return 'standard'
 }
 
@@ -48,8 +47,6 @@ function describeMode(plan: ReturnType<typeof resolveTranscriptionTierPlan>): st
       return 'See English words as you speak without downloading a speech pack.'
     case 'parakeet-tdt-en':
       return 'Text appears in segments at speech breaks or during longer stretches of speech.'
-    case 'qwen-mixed':
-      return 'Transcribe mixed English and Mandarin in segments.'
     default:
       return 'See words as you speak with the downloaded streaming model.'
   }
@@ -351,11 +348,7 @@ export function AsrModelControl({
 
   // The saved preference survives a language change. Show the effective route only once.
   const availableModes: readonly SystemPerformanceMode[] =
-    activePlan.languageCategory === 'english'
-      ? SYSTEM_PERFORMANCE_MODES
-      : activePlan.languageCategory === 'en-zh-mixed'
-        ? ['standard', 'high']
-        : ['standard']
+    activePlan.languageCategory === 'english' ? SYSTEM_PERFORMANCE_MODES : ['standard']
   const modeHint = (mode: SystemPerformanceMode): string => {
     const plan = resolveTranscriptionTierPlan(mode, activeLanguage)
     const description = {
@@ -420,9 +413,7 @@ export function AsrModelControl({
         </div>
         {activePlan.languageDegradedFromTier && (
           <p className="mt-3xs text-xs text-text-secondary">
-            {activePlan.languageCategory === 'en-zh-mixed'
-              ? 'Mixed English and Mandarin uses phrase-by-phrase recognition for this preference.'
-              : 'Streaming is the only mode for this language.'}
+            Streaming is the only mode for this language.
           </p>
         )}
       </div>

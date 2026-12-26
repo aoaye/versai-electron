@@ -8,9 +8,7 @@ import type {
 } from '../transcription'
 
 export type LiveAsrHypothesisContract =
-  | 'streaming-incremental'
-  | 'cumulative-utterance'
-  | 'sliding-window-merged'
+  'streaming-incremental' | 'cumulative-utterance' | 'sliding-window-merged'
 export type LiveAsrConsumerTier = 'unified' | 'display' | 'retrieval'
 
 export const LIVE_TRANSCRIPTION_PROFILE_WINDOW_MS = 2000
@@ -153,11 +151,9 @@ for (const id of ASR_PACK_IDS) {
     hypothesisContract: isOffline ? 'cumulative-utterance' : 'streaming-incremental',
     policy: isOffline ? 'vad-gated-decode-once' : 'windowed',
     notes:
-      id === 'qwen-mixed'
-        ? 'English–Mandarin utterance-end decoding'
-        : id === 'parakeet-tdt-en'
-          ? 'English high-accuracy offline transducer (clause/valley cadence <= 12 s)'
-          : 'Streaming transducer with 560 ms chunks'
+      id === 'parakeet-tdt-en'
+        ? 'English high-accuracy offline transducer (clause/valley cadence <= 12 s)'
+        : 'Streaming transducer with 560 ms chunks'
   })
 }
 

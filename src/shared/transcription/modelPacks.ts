@@ -1,11 +1,6 @@
 import type { SpokenLanguage, TranscriptionLanguageProfile } from './languagePolicy'
 
-export const ASR_PACK_IDS = [
-  'nemotron-en',
-  'nemotron-multi',
-  'qwen-mixed',
-  'parakeet-tdt-en'
-] as const
+export const ASR_PACK_IDS = ['nemotron-en', 'nemotron-multi', 'parakeet-tdt-en'] as const
 export type AsrPackId = (typeof ASR_PACK_IDS)[number]
 
 export type AsrStreamPolicy = 'per-utterance' | 'continuous'
@@ -81,17 +76,6 @@ export const ASR_PACKS: Record<AsrPackId, AsrPack> = {
         'et'
       ],
       autoDetect: true,
-      mixedLanguageSets: [['en', 'zh']]
-    }
-  },
-  'qwen-mixed': {
-    label: 'Qwen English–Mandarin',
-    modelId: 'sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25',
-    language: { mode: 'mixed', languages: ['en', 'zh'] },
-    capability: {
-      id: 'qwen-mixed',
-      languages: [],
-      autoDetect: false,
       mixedLanguageSets: [['en', 'zh']]
     }
   },

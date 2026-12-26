@@ -35,6 +35,7 @@ import {
   getHotwordCorrector
 } from '../../transcription/hotwordCorrector'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
+import { hasTranscriptionBackend } from '../../transcription/backends'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
 import { getAppSettings } from '../../store'
 import {
@@ -222,6 +223,9 @@ export function registerTranscriptionHandlers(): void {
 
       if (isExplicitBackend) {
         const packId = isAsrPackId(requested) ? requested : undefined
+        if (!packId && requested && !hasTranscriptionBackend(requested)) {
+          throw new Error(`Unknown transcription backend: ${requested}`)
+        }
         if (packId && !installedSet.has(packId)) {
           throw new Error(
             'Download this transcription pack in Settings → Audio before starting capture.'

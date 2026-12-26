@@ -29,10 +29,6 @@ const ASR_LABELS: Record<AsrPackId, { title: string; description: string }> = {
     title: 'Multilingual Streaming (Nemotron 3.5)',
     description: 'Streaming live transcription with auto-detect across 28 languages.'
   },
-  'qwen-mixed': {
-    title: 'English & Mandarin (Qwen 0.6B)',
-    description: 'Mixed English and Mandarin recognition in segments.'
-  },
   'parakeet-tdt-en': {
     title: 'High Accuracy English (Parakeet TDT 0.6B)',
     description: 'High-accuracy English phrase-by-phrase and second-pass recognition.'

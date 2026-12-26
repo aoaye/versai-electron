@@ -2439,7 +2439,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-469 — Benchmark local embedding model tiers in Colab and wire real artifacts into Scripture Search & Models Hub (Complete) — Scale study in VRS-472 (2026-12-26)
 
-- ### VRS-470 — Retire the `qwen-mixed` English–Mandarin ASR pack (Not started)
+- ### VRS-470 — Retire the `qwen-mixed` English–Mandarin ASR pack (Complete)
 
 - ### VRS-471 — Build a branded Audience Pre-Service Countdown scene/item (Not started — Low / Post-MVP)
 
