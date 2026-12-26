@@ -108,6 +108,7 @@ const api: VersaiAPI = {
   transcription: {
     listPacks: () => ipcRenderer.invoke('transcription:list-packs'),
     installPack: (id) => ipcRenderer.invoke('transcription:install-pack', id),
+    removePack: (id) => ipcRenderer.invoke('transcription:remove-pack', id),
     start: (config) => ipcRenderer.invoke('transcription:start', config),
     stop: () => ipcRenderer.invoke('transcription:stop'),
     getStatus: () => ipcRenderer.invoke('transcription:get-status'),
@@ -782,6 +783,7 @@ const api: VersaiAPI = {
     listModels: () => ipcRenderer.invoke('structuredGeneration:listModels'),
     installModel: (modelId) => ipcRenderer.invoke('structuredGeneration:installModel', modelId),
     activateModel: (modelId) => ipcRenderer.invoke('structuredGeneration:activateModel', modelId),
+    removeModel: (modelId) => ipcRenderer.invoke('structuredGeneration:removeModel', modelId),
     onInstallProgress: (callback) => {
       const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
         callback(payload)

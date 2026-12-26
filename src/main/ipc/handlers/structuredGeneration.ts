@@ -14,6 +14,7 @@ import {
   installStructuredGenerationModel,
   listStructuredGenerationModels,
   preemptStructuredGenerationAuthoring,
+  removeStructuredGenerationModel,
   runStructuredGenerationTask,
   setStructuredGenerationServiceRunActive
 } from '../../structuredGeneration/driver'
@@ -104,6 +105,14 @@ export function registerStructuredGenerationHandlers(): void {
       modelIdSchema
     )
   )
+
+  ipcMain.handle('structuredGeneration:removeModel', async (event, ...args: unknown[]) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(
+      async (modelId: string) => removeStructuredGenerationModel(modelId),
+      modelIdSchema
+    )(event, ...args)
+  })
 }
 
 /** Called from service event lifecycle to pause authoring inference. */

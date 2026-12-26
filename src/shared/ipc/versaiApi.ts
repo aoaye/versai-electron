@@ -324,6 +324,7 @@ export interface VersaiAudioApi {
 export interface VersaiTranscriptionApi {
   listPacks: () => Promise<IpcResponse<AsrPackStatus[]>>
   installPack: (id: AsrPackId) => Promise<IpcResponse<AsrPackStatus[]>>
+  removePack: (id: AsrPackId) => Promise<IpcResponse<AsrPackStatus[]>>
   start: (config?: Partial<TranscriptionConfig>) => Promise<IpcResponse<TranscriptionStatus>>
   stop: () => Promise<IpcResponse<TranscriptionStatus>>
   getStatus: () => Promise<IpcResponse<TranscriptionStatus>>
@@ -1455,6 +1456,7 @@ export interface VersaiStructuredGenerationApi {
   listModels: () => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   installModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   activateModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
+  removeModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
   onInstallProgress: (
     callback: (payload: {
       modelId: string

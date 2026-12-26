@@ -404,7 +404,20 @@ export function AsrModelControl({
             ))}
           </SelectContent>
         </Select>
-        <p className="mt-2xs text-xs text-text-secondary">{describeMode(activePlan)}</p>
+        <div className="mt-2xs flex flex-wrap items-center gap-sm">
+          <p className="text-xs text-text-secondary">{describeMode(activePlan)}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="h-auto p-0 font-medium text-accent-primary hover:bg-transparent hover:underline"
+            onClick={() => {
+              document.getElementById('local-ai-assistant')?.scrollIntoView({ behavior: 'smooth' })
+            }}
+          >
+            Manage &amp; download models →
+          </Button>
+        </div>
         {activePlan.languageDegradedFromTier && (
           <p className="mt-3xs text-xs text-text-secondary">
             {activePlan.languageCategory === 'en-zh-mixed'
