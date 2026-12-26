@@ -138,6 +138,23 @@ export async function setDesiredEmbeddingTier(tier: ModelTier): Promise<ModelMan
   return manager.list()
 }
 
+export async function removeRetrievalModel(modelId: string): Promise<ModelManagerSnapshot> {
+  const manager = await getModelManager()
+  const service = await getIndexService()
+  const wasActive = manager.list().activeModelId === modelId
+  const snapshot = await manager.remove(modelId, DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID)
+  await service.deleteModel(modelId)
+  if (wasActive) {
+    updateAppSettings({ desiredEmbeddingTier: 'balanced' })
+    const restored = await autoActivateBundledRetrievalModel()
+    if (!restored) {
+      service.unload()
+    }
+    return manager.list()
+  }
+  return snapshot
+}
+
 /**
  * Auto-activate the bundled retrieval model on startup when no vector index is
  * active yet and a precomputed artifact is present on disk. Never triggers

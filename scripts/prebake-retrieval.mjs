@@ -8,9 +8,22 @@ const CANONICAL_VERSES_PATH = join(ROOT, 'src', 'db', 'data', 'canonical-verses.
 const OUT_DIR = join(ROOT, 'resources', 'models', 'retrieval')
 const WEB_CACHE_DIR = join(ROOT, '.cache', 'web-json')
 
-const MODEL_ID = 'Xenova/bge-small-en-v1.5'
-const ARTIFACT_NAME = 'balanced-bge-small-en-web-384-int8.bin'
-const DIMENSION = 384
+const args = Object.fromEntries(
+  process.argv
+    .slice(2)
+    .flatMap((arg, i, arr) =>
+      arg.startsWith('--') && arr[i + 1] && !arr[i + 1].startsWith('--')
+        ? [[arg.slice(2), arr[i + 1]]]
+        : []
+    )
+)
+
+const MODEL_ID = args.model || 'Snowflake/snowflake-arctic-embed-s'
+const ARTIFACT_NAME = args.artifact || 'balanced-arctic-embed-s-web-384-int8.bin'
+const DIMENSION = Number(args.dim || 384)
+const DTYPE = args.dtype || 'q8'
+const DOC_PREFIX = args['doc-prefix'] || ''
+const BUNDLE_MODEL = args.bundle !== 'false'
 const HEADER_BYTES = 64
 const FORMAT_VERSION = 1
 const DTYPE_INT8 = 1
@@ -162,8 +175,8 @@ async function main() {
   await mkdir(transformersCache, { recursive: true })
   env.cacheDir = transformersCache
 
-  console.log(`Loading ${MODEL_ID} (q8)...`)
-  const extractor = await pipeline('feature-extraction', MODEL_ID, { dtype: 'q8' })
+  console.log(`Loading ${MODEL_ID} (${DTYPE})...`)
+  const extractor = await pipeline('feature-extraction', MODEL_ID, { dtype: DTYPE })
 
   const rowCount = canonicalVerses.length
   const totalBytes = HEADER_BYTES + rowCount * DIMENSION
@@ -186,11 +199,12 @@ async function main() {
   const t0 = Date.now()
 
   for (let start = 0; start < rowCount; start += BATCH_SIZE) {
-    const batch = texts.slice(start, start + BATCH_SIZE).map((t) => (t ? t : ' '))
+    const batch = texts.slice(start, start + BATCH_SIZE).map((t) => (t ? `${DOC_PREFIX}${t}` : ' '))
     const res = await extractor(batch, { pooling: 'mean', normalize: true })
+    const stride = Math.round(res.data.length / batch.length)
     const data = res.data
     for (let r = 0; r < batch.length; r += 1) {
-      const slice = l2Normalize(data.subarray(r * DIMENSION, (r + 1) * DIMENSION))
+      const slice = l2Normalize(data.subarray(r * stride, r * stride + DIMENSION))
       const rowOffset = (start + r) * DIMENSION
       for (let c = 0; c < DIMENSION; c += 1) {
         const scaled = Math.round(slice[c] * INT8_SCALE)
@@ -211,13 +225,15 @@ async function main() {
   await writeFile(binPath, output)
   const sha256 = createHash('sha256').update(output).digest('hex')
 
-  // Copy downloaded HuggingFace model snapshot into resources/models/retrieval/Xenova/bge-small-en-v1.5
-  const cachedModelDir = join(transformersCache, ...MODEL_ID.split('/'))
-  const bundledModelDir = join(OUT_DIR, ...MODEL_ID.split('/'))
-  const cachedStat = await stat(cachedModelDir).catch(() => null)
-  if (cachedStat?.isDirectory()) {
-    await cp(cachedModelDir, bundledModelDir, { recursive: true, force: true })
-    console.log(`Bundled model files into ${bundledModelDir}`)
+  // Copy downloaded HuggingFace model snapshot into resources/models/retrieval/<MODEL_ID>
+  if (BUNDLE_MODEL) {
+    const cachedModelDir = join(transformersCache, ...MODEL_ID.split('/'))
+    const bundledModelDir = join(OUT_DIR, ...MODEL_ID.split('/'))
+    const cachedStat = await stat(cachedModelDir).catch(() => null)
+    if (cachedStat?.isDirectory()) {
+      await cp(cachedModelDir, bundledModelDir, { recursive: true, force: true })
+      console.log(`Bundled model files into ${bundledModelDir}`)
+    }
   }
 
   console.log('\n=== Pre-bake complete ===')

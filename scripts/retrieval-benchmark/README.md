@@ -254,3 +254,37 @@ production modules.
 VRS-126 should call `runBenchmark` with additional chunk types rather than forking this CLI.
 VRS-127 implements `EmbeddingEngine` for the three tiers above. VRS-128 wraps `exactCosineTopK`
 behind `VectorIndex` over a raw sidecar matrix.
+
+## Compare local scripture models (VRS-469)
+
+From the repository root with desktop dependencies installed, run
+
+```sh
+node --test scripts/retrieval-benchmark/src/tier-runner.test.mjs
+python3 scripts/retrieval-benchmark/create-tier-notebook.py
+node scripts/retrieval-benchmark/results/tiers.mjs bge --bundled
+```
+
+The last command checks the installed repository files and never downloads a
+model. For all six candidates, upload the generated private
+`scripts/retrieval-benchmark/results/VRS-469.ipynb` to a new Colab CPU
+runtime. Run all cells and save the JSON report. Repeating the benchmark cell
+retries failed models. Do not publish the notebook. It contains compiled
+benchmark helpers and evaluation data. Model downloads total 1.94 GB on
+the runtime. Each candidate gets a separate process with two ONNX threads.
+The cloud BGE revision has the same ONNX hash as the bundled version but
+different tokenizer metadata. Compare the paired ranks before attributing
+differences to another model.
+
+The 1,200 WEB rows are a fixed evaluation subset. Each of the 260 original
+queries gets one simulated noisy variant. English and Spanish are separate,
+and noisy rows are a stress test, not additional independent observations.
+Use the English paraphrase group as the primary comparison. A single
+English paraphrase changes recall by 2.5 percentage points. Treat close
+differences as inconclusive. Use a larger field evaluation before inferring
+a 1–2 point advantage. Recall counts any expected verse, MRR uses the
+first relevant rank across all rows. Latency covers single-query encoding
+and quantization after warmup. Peak RSS includes model loading and
+document encoding. The 31,102-row index size is a projection from the
+shipped VRSI header. The benchmark does not create a release index or
+measure hybrid ranking, live card exposure or device acceleration.

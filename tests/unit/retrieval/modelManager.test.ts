@@ -33,13 +33,12 @@ describe('VRS-127 model manager and embedding runtime', () => {
     await rm(rootDir, { recursive: true, force: true })
   })
 
-  it('applies Fast none, Balanced BGE, and Accurate Gemma prefixes by role', async () => {
-    const fast = getModelManifest('fast-minilm-l6-v2')!
-    const balanced = getModelManifest('balanced-bge-small-en')!
+  it('applies Balanced Arctic Embed S and Accurate Gemma prefixes by role', async () => {
+    const balanced = getModelManifest('balanced-arctic-embed-s')!
     const accurate = getModelManifest('accurate-embeddinggemma-300m')!
 
-    expect(applyEmbeddingPrefix('Hello', 'query', fast.queryPrefix)).toBe('Hello')
-    expect(applyEmbeddingPrefix('Hello', 'passage', fast.documentPrefix)).toBe('Hello')
+    expect(applyEmbeddingPrefix('Hello', 'query', 'none')).toBe('Hello')
+    expect(applyEmbeddingPrefix('Hello', 'passage', 'none')).toBe('Hello')
 
     expect(applyEmbeddingPrefix('Hello', 'query', balanced.queryPrefix)).toBe(
       'Represent this sentence for searching relevant passages: Hello'
@@ -65,7 +64,7 @@ describe('VRS-127 model manager and embedding runtime', () => {
   })
 
   it('validates committed manifests', () => {
-    expect(RETRIEVAL_MODEL_MANIFESTS).toHaveLength(3)
+    expect(RETRIEVAL_MODEL_MANIFESTS).toHaveLength(2)
     for (const manifest of RETRIEVAL_MODEL_MANIFESTS) {
       expect(() => validateManifest(manifest)).not.toThrow()
     }
@@ -81,18 +80,18 @@ describe('VRS-127 model manager and embedding runtime', () => {
       onProgress: (event) => events.push(`${event.phase}:${event.modelId}`)
     })
 
-    await manager.install('fast-minilm-l6-v2')
-    const status = await manager.activate('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    const status = await manager.activate('accurate-embeddinggemma-300m')
     expect(status.isActive).toBe(true)
     expect(status.phase).toBe('active')
     expect(manager.getActiveEngine()?.appliesPrefixes).toBe(true)
     expect(manager.getEngineEpoch()).toBe(1)
-    expect(events).toContain('installed:fast-minilm-l6-v2')
+    expect(events).toContain('installed:accurate-embeddinggemma-300m')
     expect(events.some((e) => e.startsWith('downloading:'))).toBe(false)
 
     const result = await manager.embedWithActive(['God so loved the world'], 'query')
-    expect(result.modelId).toBe('fast-minilm-l6-v2')
-    expect(result.vectors[0]?.length).toBe(384)
+    expect(result.modelId).toBe('accurate-embeddinggemma-300m')
+    expect(result.vectors[0]?.length).toBe(512)
   })
 
   it('reuses exact query embeddings and separates query and passage roles', async () => {
@@ -102,8 +101,8 @@ describe('VRS-127 model manager and embedding runtime', () => {
       createEngine: async (manifest) =>
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await manager.activate('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.activate('accurate-embeddinggemma-300m')
     const original = await manager.embedWithActive(['sing with joy'], 'query')
     const expected = original.vectors[0]!.slice()
     original.vectors[0]!.fill(0)
@@ -114,7 +113,7 @@ describe('VRS-127 model manager and embedding runtime', () => {
   })
 
   it('prefixed engine owns BGE query prefixes', async () => {
-    const manifest = getModelManifest('balanced-bge-small-en')!
+    const manifest = getModelManifest('balanced-arctic-embed-s')!
     const seen: string[] = []
     const base = {
       id: 'spy',
@@ -145,20 +144,20 @@ describe('VRS-127 model manager and embedding runtime', () => {
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
 
-    await manager.install('fast-minilm-l6-v2')
-    await manager.activate('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.activate('accurate-embeddinggemma-300m')
     const epochBefore = manager.getEngineEpoch()
     const activeBefore = manager.list().activeModelId
 
-    const artifact = getModelManifest('balanced-bge-small-en')!.vectorArtifacts[0]!
+    const artifact = getModelManifest('balanced-arctic-embed-s')!.vectorArtifacts[0]!
     const badBytes = Buffer.from('not-the-artifact')
     await expect(
-      manager.installArtifactBytes('balanced-bge-small-en', artifact, badBytes)
+      manager.installArtifactBytes('balanced-arctic-embed-s', artifact, badBytes)
     ).rejects.toThrow(/size mismatch|checksum mismatch/)
 
     expect(manager.list().activeModelId).toBe(activeBefore)
     expect(manager.getEngineEpoch()).toBe(epochBefore)
-    expect(manager.hasPrecomputedArtifact('balanced-bge-small-en')).toBe(false)
+    expect(manager.hasPrecomputedArtifact('balanced-arctic-embed-s')).toBe(false)
   })
 
   it('installs a verified raw artifact and reports skip-on-device indexing', async () => {
@@ -171,15 +170,15 @@ describe('VRS-127 model manager and embedding runtime', () => {
 
     const bytes = Buffer.from('raw-matrix-fixture-bytes!!')
     const artifact: VectorArtifactDescriptor = {
-      ...getModelManifest('fast-minilm-l6-v2')!.vectorArtifacts[0]!,
+      ...getModelManifest('accurate-embeddinggemma-300m')!.vectorArtifacts[0]!,
       rawByteCount: bytes.byteLength,
       rawSha256: sha256(bytes)
     }
 
-    const path = await manager.installArtifactBytes('fast-minilm-l6-v2', artifact, bytes)
+    const path = await manager.installArtifactBytes('accurate-embeddinggemma-300m', artifact, bytes)
     const onDisk = await readFile(path)
     expect(Buffer.compare(onDisk, bytes)).toBe(0)
-    expect(manager.shouldSkipOnDeviceIndexing('fast-minilm-l6-v2')).toBe(true)
+    expect(manager.shouldSkipOnDeviceIndexing('accurate-embeddinggemma-300m')).toBe(true)
     expect(manager.getInstalledArtifactPath(artifact.indexKey)).toBe(path)
   })
 
@@ -226,20 +225,20 @@ describe('VRS-127 model manager and embedding runtime', () => {
       })
     })
 
-    await manager.install('fast-minilm-l6-v2')
-    await manager.activate('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.activate('accurate-embeddinggemma-300m')
 
     const first = manager.embedWithActive(['a'], 'query')
-    await manager.install('balanced-bge-small-en')
-    const activatePromise = manager.activate('balanced-bge-small-en')
+    await manager.install('balanced-arctic-embed-s')
+    const activatePromise = manager.activate('balanced-arctic-embed-s')
     // Give activate a tick to wait on the switch lock / engine create
     await new Promise((r) => setTimeout(r, 10))
     releaseEmbed()
     const firstResult = await first
     await activatePromise
 
-    expect(firstResult.modelId).toBe('fast-minilm-l6-v2')
-    expect(manager.list().activeModelId).toBe('balanced-bge-small-en')
+    expect(firstResult.modelId).toBe('accurate-embeddinggemma-300m')
+    expect(manager.list().activeModelId).toBe('balanced-arctic-embed-s')
     expect(manager.getEngineEpoch()).toBe(2)
   })
 
@@ -255,12 +254,14 @@ describe('VRS-127 model manager and embedding runtime', () => {
       createEngine: async (manifest) =>
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await expect(manager.activate('fast-minilm-l6-v2')).rejects.toThrow(
+    await manager.install('accurate-embeddinggemma-300m')
+    await expect(manager.activate('accurate-embeddinggemma-300m')).rejects.toThrow(
       /until the vector index is ready/
     )
-    await manager.setIndexReady('fast-minilm-l6-v2', true)
-    await expect(manager.activate('fast-minilm-l6-v2')).resolves.toMatchObject({ isActive: true })
+    await manager.setIndexReady('accurate-embeddinggemma-300m', true)
+    await expect(manager.activate('accurate-embeddinggemma-300m')).resolves.toMatchObject({
+      isActive: true
+    })
   })
 
   it('persists desired tier and indexReady across ModelManager.create', async () => {
@@ -274,9 +275,9 @@ describe('VRS-127 model manager and embedding runtime', () => {
       allowEngineOnlyActivate: false,
       createEngine: hashFactory
     })
-    await first.install('balanced-bge-small-en')
+    await first.install('balanced-arctic-embed-s')
     await first.setDesiredTierAndPersist('balanced')
-    await first.setIndexReady('balanced-bge-small-en', true)
+    await first.setIndexReady('balanced-arctic-embed-s', true)
 
     const second = await ModelManager.create({
       rootDir,
@@ -286,7 +287,7 @@ describe('VRS-127 model manager and embedding runtime', () => {
     })
     expect(second.list().desiredTier).toBe('balanced')
     expect(
-      second.list().models.find((m) => m.manifest.id === 'balanced-bge-small-en')?.indexReady
+      second.list().models.find((m) => m.manifest.id === 'balanced-arctic-embed-s')?.indexReady
     ).toBe(true)
   })
 
@@ -300,10 +301,30 @@ describe('VRS-127 model manager and embedding runtime', () => {
         )
       }
     })
-    await manager.install('fast-minilm-l6-v2')
-    await expect(manager.activate('fast-minilm-l6-v2')).rejects.toThrow(
+    await manager.install('accurate-embeddinggemma-300m')
+    await expect(manager.activate('accurate-embeddinggemma-300m')).rejects.toThrow(
       /Embedding runtime unavailable/
     )
     expect(manager.list().activeModelId).toBeNull()
+  })
+
+  it('safely removes optional retrieval models and protects the built-in default (VRS-469)', async () => {
+    const manager = await ModelManager.create({
+      rootDir,
+      allowEngineOnlyActivate: true,
+      createEngine: async (manifest) =>
+        new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
+    })
+    await expect(manager.remove('balanced-arctic-embed-s')).rejects.toThrow(/cannot be removed/i)
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.activate('accurate-embeddinggemma-300m')
+    expect(manager.list().activeModelId).toBe('accurate-embeddinggemma-300m')
+
+    const after = await manager.remove('accurate-embeddinggemma-300m')
+    expect(after.activeModelId).toBeNull()
+    expect(after.desiredTier).toBe('balanced')
+    expect(
+      after.models.find((m) => m.manifest.id === 'accurate-embeddinggemma-300m')?.modelInstalled
+    ).toBe(false)
   })
 })

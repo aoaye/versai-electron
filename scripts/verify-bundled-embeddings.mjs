@@ -5,7 +5,9 @@ import { env, pipeline } from '@huggingface/transformers'
 env.allowRemoteModels = false
 env.localModelPath = fileURLToPath(new URL('../resources/models/retrieval/', import.meta.url))
 
-const extractor = await pipeline('feature-extraction', 'Xenova/bge-small-en-v1.5', { dtype: 'q8' })
+const extractor = await pipeline('feature-extraction', 'Snowflake/snowflake-arctic-embed-s', {
+  dtype: 'q8'
+})
 try {
   const result = await extractor(['Love your neighbor'], { pooling: 'mean', normalize: true })
   assert.deepEqual(result.dims, [1, 384])

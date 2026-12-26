@@ -152,9 +152,9 @@ describe('semantic-readiness-gates.v1.json (VRS-316)', () => {
       expect(artifact?.indexKey.dimension).toBe(entry.dimension)
       expect(artifact?.rawSha256).not.toBe('0'.repeat(64))
       expect(artifact?.rawSha256).toMatch(/^[a-f0-9]{64}$/)
-      if (entry.modelId !== 'balanced-bge-small-en') {
-        expect(artifact?.rawSha256).toBe(provisionalArtifactSha256(entry.modelId, entry.dimension))
-      }
+      expect(artifact?.rawSha256).not.toBe(
+        provisionalArtifactSha256(entry.modelId, entry.dimension)
+      )
     }
   })
 })

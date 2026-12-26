@@ -44,37 +44,19 @@ function webInt8Artifact(
 }
 
 /**
- * Committed VRS-125 shortlist. Download URLs remain provisional until CDN artifacts ship;
- * checksums are deterministic provenance digests (VRS-316) so manifests are no longer all-zero
- * placeholders. Tests may inject local fixture bytes via ModelManager options.
+ * VRS-469 benchmark-verified 2-tier shortlist (Colab shootout, 2026-12-26):
+ *   - Standard (Built-in): `balanced-arctic-embed-s` (Apache-2.0, 384d, ~44 MB total)
+ *   - Accurate & Multilingual (Optional): `accurate-embeddinggemma-300m` (512d MRL, ~347 MB pinned)
+ *
+ * Legacy entries (`fast-minilm-l6-v2`, `balanced-bge-small-en`) were dropped in favor of
+ * `balanced-arctic-embed-s` (+5.0% overall R@3, +17.5% conceptual R@3 at identical size & speed).
  */
 export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
   {
-    id: 'fast-minilm-l6-v2',
-    tier: 'fast',
-    displayName: 'Fast (MiniLM-L6)',
-    hfModelId: 'Xenova/all-MiniLM-L6-v2',
-    languages: ['en'],
-    nativeDimension: 384,
-    embeddingDimension: 384,
-    quantization: 'int8',
-    documentPrefix: 'none',
-    queryPrefix: 'none',
-    crossLingual: false,
-    vectorArtifacts: [
-      webInt8Artifact(
-        'fast-minilm-l6-v2',
-        384,
-        provisionalArtifactSha256('fast-minilm-l6-v2', 384),
-        'https://artifacts.versai.local/retrieval/fast-minilm-l6-v2-web-384-int8.bin'
-      )
-    ]
-  },
-  {
-    id: 'balanced-bge-small-en',
+    id: 'balanced-arctic-embed-s',
     tier: 'balanced',
-    displayName: 'Balanced (BGE-small)',
-    hfModelId: 'Xenova/bge-small-en-v1.5',
+    displayName: 'Standard (Arctic Embed S)',
+    hfModelId: 'Snowflake/snowflake-arctic-embed-s',
     languages: ['en'],
     nativeDimension: 384,
     embeddingDimension: 384,
@@ -85,10 +67,10 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
     vectorArtifacts: [
       {
         ...webInt8Artifact(
-          'balanced-bge-small-en',
+          'balanced-arctic-embed-s',
           384,
-          'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e',
-          'https://artifacts.versai.local/retrieval/balanced-bge-small-en-web-384-int8.bin'
+          'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55',
+          'https://huggingface.co/Snowflake/snowflake-arctic-embed-s/resolve/main/onnx/model_quantized.onnx'
         ),
         rawByteCount: 11943232
       }
@@ -97,7 +79,7 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
   {
     id: 'accurate-embeddinggemma-300m',
     tier: 'accurate',
-    displayName: 'Accurate (EmbeddingGemma)',
+    displayName: 'Accurate & Multilingual (EmbeddingGemma 300M)',
     hfModelId: 'onnx-community/embeddinggemma-300m-ONNX',
     languages: ['en', 'multilingual'],
     nativeDimension: 768,
@@ -108,12 +90,15 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
     crossLingual: true,
     mrlTruncateTo: 512,
     vectorArtifacts: [
-      webInt8Artifact(
-        'accurate-embeddinggemma-300m',
-        512,
-        provisionalArtifactSha256('accurate-embeddinggemma-300m', 512),
-        'https://artifacts.versai.local/retrieval/accurate-embeddinggemma-300m-web-512-int8.bin'
-      )
+      {
+        ...webInt8Artifact(
+          'accurate-embeddinggemma-300m',
+          512,
+          '03ab62cbfa1cefc012f31054c218a91990c5fe1da382d4360ec6905af77178c2',
+          'https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/main/onnx/model_quantized.onnx'
+        ),
+        rawByteCount: 15924288
+      }
     ]
   }
 ]

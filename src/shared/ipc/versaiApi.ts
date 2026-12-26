@@ -1418,6 +1418,7 @@ export interface VersaiRetrievalApi {
   getModelStatus: () => Promise<IpcResponse<RetrievalModelSnapshot>>
   installModel: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
   activateModel: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
+  removeModel?: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
   setDesiredTier: (tier: EmbeddingModelTier) => Promise<IpcResponse<RetrievalModelSnapshot>>
   onModelInstallProgress: (callback: (payload: ModelInstallProgressEvent) => void) => () => void
   search: (

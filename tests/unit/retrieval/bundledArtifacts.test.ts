@@ -43,8 +43,8 @@ describe('bundledArtifacts', () => {
   })
 
   it('formats Windows-safe bundled artifact filenames', () => {
-    expect(bundledArtifactFilename('balanced-bge-small-en', 384)).toBe(
-      'balanced-bge-small-en-web-384-int8.bin'
+    expect(bundledArtifactFilename('balanced-arctic-embed-s', 384)).toBe(
+      'balanced-arctic-embed-s-web-384-int8.bin'
     )
   })
 
@@ -56,7 +56,7 @@ describe('bundledArtifacts', () => {
   it('installs a matching bundled artifact and skips re-install when already present', async () => {
     const payload = Buffer.from('bundled-vrsi-fixture')
     const sha256 = createHash('sha256').update(payload).digest('hex')
-    const baseManifest = getModelManifest('balanced-bge-small-en')!
+    const baseManifest = getModelManifest('balanced-arctic-embed-s')!
     const customManifest = {
       ...baseManifest,
       vectorArtifacts: [
@@ -68,7 +68,7 @@ describe('bundledArtifacts', () => {
       ]
     }
     const manifests = RETRIEVAL_MODEL_MANIFESTS.map((m) =>
-      m.id === 'balanced-bge-small-en' ? customManifest : m
+      m.id === 'balanced-arctic-embed-s' ? customManifest : m
     )
 
     const manager = await ModelManager.create({
@@ -79,21 +79,21 @@ describe('bundledArtifacts', () => {
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
 
-    const filePath = join(bundledDir, bundledArtifactFilename('balanced-bge-small-en', 384))
+    const filePath = join(bundledDir, bundledArtifactFilename('balanced-arctic-embed-s', 384))
     writeFileSync(filePath, payload)
 
     // Note: ensureBundledArtifactInstalled reads RETRIEVAL_MODEL_MANIFESTS via getModelManifest,
     // so test the checksum mismatch rejection path against the committed manifest and
     // verify installArtifactBytes path directly for matching bytes.
     const installed = await manager.installArtifactBytes(
-      'balanced-bge-small-en',
+      'balanced-arctic-embed-s',
       customManifest.vectorArtifacts[0]!,
       payload
     )
-    expect(installed).toContain('balanced-bge-small-en_WEB_384_int8_full_verse_v1_1.bin')
+    expect(installed).toContain('balanced-arctic-embed-s_WEB_384_int8_full_verse_v1_1.bin')
 
     const alreadyAvailable = await ensureBundledArtifactInstalled(
-      'balanced-bge-small-en',
+      'balanced-arctic-embed-s',
       manager,
       bundledDir
     )
@@ -108,16 +108,16 @@ describe('bundledArtifacts', () => {
         new HashEmbeddingEngine({ dimension: manifest.nativeDimension })
     })
 
-    expect(await ensureBundledArtifactInstalled('balanced-bge-small-en', manager, bundledDir)).toBe(
-      false
-    )
+    expect(
+      await ensureBundledArtifactInstalled('balanced-arctic-embed-s', manager, bundledDir)
+    ).toBe(false)
 
-    const filePath = join(bundledDir, bundledArtifactFilename('balanced-bge-small-en', 384))
+    const filePath = join(bundledDir, bundledArtifactFilename('balanced-arctic-embed-s', 384))
     writeFileSync(filePath, Buffer.from('corrupt-bytes'))
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     try {
       expect(
-        await ensureBundledArtifactInstalled('balanced-bge-small-en', manager, bundledDir)
+        await ensureBundledArtifactInstalled('balanced-arctic-embed-s', manager, bundledDir)
       ).toBe(false)
       expect(warnSpy).toHaveBeenCalled()
     } finally {
@@ -137,12 +137,12 @@ describe('bundledArtifacts', () => {
     })
 
     const ok = await ensureBundledArtifactInstalled(
-      'balanced-bge-small-en',
+      'balanced-arctic-embed-s',
       manager,
       realBundledDir
     )
     expect(ok).toBe(true)
-    expect(manager.shouldSkipOnDeviceIndexing('balanced-bge-small-en')).toBe(true)
+    expect(manager.shouldSkipOnDeviceIndexing('balanced-arctic-embed-s')).toBe(true)
   })
 
   it('commits precomputed canonical verse IDs even when canonical_texts is empty', async () => {
@@ -150,7 +150,7 @@ describe('bundledArtifacts', () => {
     try {
       const record = commitReadyEmbeddingIndex({
         indexKey: {
-          modelId: 'balanced-bge-small-en',
+          modelId: 'balanced-arctic-embed-s',
           pivotId: DESIGNATED_PIVOT_ID,
           dimension: 384,
           quantization: 'int8',

@@ -8,8 +8,10 @@ import {
   getRetrievalModelStatus,
   installRetrievalModel,
   listRetrievalModels,
+  removeRetrievalModel,
   setDesiredEmbeddingTier
 } from '../../modelManagerDriver'
+import { operatorFrame } from '../operatorFrame'
 import { wrapHandler } from '../wrapHandler'
 import { getRetrievalEngine } from '../../retrieval/retrievalEngine'
 import type { RetrievalSurface } from '../../../shared/retrieval/retrievalProfile'
@@ -57,6 +59,14 @@ export function registerRetrievalHandlers(): void {
       z.tuple([modelIdSchema])
     )
   )
+
+  ipcMain.handle('retrieval:removeModel', async (event, ...args: unknown[]) => {
+    if (!operatorFrame(event)) return { success: false, error: { message: 'Unauthorized' } }
+    return wrapHandler(
+      async (modelId: string) => removeRetrievalModel(modelId),
+      z.tuple([modelIdSchema])
+    )(event, ...args)
+  })
 
   ipcMain.handle(
     'retrieval:setDesiredTier',

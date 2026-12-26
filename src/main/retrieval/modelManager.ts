@@ -1,6 +1,6 @@
 import { downloadFile } from '../downloadFile'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve, sep } from 'node:path'
 import type {
   IndexKey,
   ModelInstallPhase,
@@ -304,6 +304,50 @@ export class ModelManager {
       this.emit(modelId, 'failed', 0, { error: message })
       throw error
     }
+  }
+
+  /**
+   * Safely remove an optional retrieval model's installed state and cached artifacts.
+   * Refuses removing the built-in default (`balanced-arctic-embed-s`).
+   */
+  async remove(
+    modelId: string,
+    protectedModelId = 'balanced-arctic-embed-s'
+  ): Promise<ModelManagerSnapshot> {
+    const manifest = getModelManifest(modelId)
+    if (!manifest) {
+      throw new Error(`Unknown model id: ${modelId}`)
+    }
+    if (modelId === protectedModelId) {
+      throw new Error(`Built-in retrieval model ${modelId} cannot be removed.`)
+    }
+    await this.withSwitchLock(async () => {
+      const allowedRoot = resolve(this.rootDir) + sep
+      for (const artifact of manifest.vectorArtifacts) {
+        const key = serializeIndexKey(artifact.indexKey)
+        const filePath = this.state.installedArtifacts[key]
+        if (filePath) {
+          const resolved = resolve(filePath)
+          if (resolved.startsWith(allowedRoot)) {
+            await rm(resolved, { force: true })
+          }
+          delete this.state.installedArtifacts[key]
+        }
+      }
+      this.state.installedModelIds = this.state.installedModelIds.filter((id) => id !== modelId)
+      delete this.state.indexReady[modelId]
+      if (this.state.activeModelId === modelId) {
+        this.state.activeModelId = null
+        this.state.desiredTier = 'balanced'
+        await this.engine?.dispose?.()
+        this.engine = null
+        this.queryEmbeddings.clear()
+        this.engineEpoch += 1
+      }
+      await this.persistState()
+      this.emit(modelId, 'not_installed', 0)
+    })
+    return this.list()
   }
 
   /**

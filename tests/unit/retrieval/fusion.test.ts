@@ -43,28 +43,29 @@ const ROM_39 = 'ROM.8.39'
 const JHN_16 = 'JHN.3.16'
 
 describe('fusion', () => {
-  it('applies the BGE score floor exclusively to the calibrated matrix and encoder', () => {
+  it('applies the Arctic Embed S score floor exclusively to the calibrated matrix and encoder', () => {
     const score = (value: number): VectorIndexHit => ({
       canonicalTextId: 'JHN.3.16',
       rowOffset: 0,
       score: value * 127 * 127
     })
     const hits = [score(0.75), score(0.5)]
-    const digest = 'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e'
-    expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', digest)).toEqual(hits.slice(0, 1))
+    const arcticDigest = 'f7559d90bb404e12701156e48ec55d04d66ff5fdb6d5d337e70cd3dd4c180b55'
+    expect(calibratedSemanticHits(hits, 'balanced-arctic-embed-s', arcticDigest)).toEqual(
+      hits.slice(0, 1)
+    )
     const borderline = [score(0.7), score(0.677)]
-    expect(calibratedSemanticHits(borderline, 'balanced-bge-small-en', digest, true)).toEqual(
-      borderline.slice(0, 1)
-    )
-    expect(calibratedSemanticHits(borderline, 'balanced-bge-small-en', digest, false)).toEqual(
-      borderline
-    )
-    expect(calibratedSemanticHits(borderline, 'fast-minilm-l6-v2', digest, true)).toEqual(
-      borderline
-    )
-    expect(calibratedSemanticHits(hits, 'fast-minilm-l6-v2', digest)).toEqual(hits)
-    expect(calibratedSemanticHits(hits, 'accurate-embeddinggemma-300m', digest)).toEqual(hits)
-    expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', 'other')).toEqual(hits)
+    expect(
+      calibratedSemanticHits(borderline, 'balanced-arctic-embed-s', arcticDigest, true)
+    ).toEqual(borderline.slice(0, 1))
+    expect(
+      calibratedSemanticHits(borderline, 'balanced-arctic-embed-s', arcticDigest, false)
+    ).toEqual(borderline)
+    expect(
+      calibratedSemanticHits(borderline, 'accurate-embeddinggemma-300m', arcticDigest, true)
+    ).toEqual(borderline)
+    expect(calibratedSemanticHits(hits, 'accurate-embeddinggemma-300m', arcticDigest)).toEqual(hits)
+    expect(calibratedSemanticHits(hits, 'balanced-arctic-embed-s', 'other')).toEqual(hits)
   })
   it('ranks a typed reference hit above lexical and semantic for the same query', async () => {
     const engine = createRetrievalEngine({

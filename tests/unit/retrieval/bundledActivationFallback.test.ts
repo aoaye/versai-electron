@@ -43,7 +43,7 @@ jest.mock('../../../src/main/retrieval/indexActivation', () => ({
 }))
 
 jest.mock('../../../src/main/retrieval/bundledArtifacts', () => ({
-  DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID: 'balanced-bge-small-en',
+  DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID: 'balanced-arctic-embed-s',
   resolveBundledRetrievalDir: () => '/mock/bundled',
   ensureBundledArtifactInstalled: jest.fn()
 }))
@@ -52,70 +52,70 @@ jest.mock('../../../src/main/retrieval/indexBuildDriver', () => ({
   ensureIndexForModel: jest.fn()
 }))
 
-describe('Bundled Semantic Model Activation Fallback (AI-18)', () => {
+describe('Bundled Semantic Model Activation Fallback (AI-18 / VRS-469)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockIndexService.getActive.mockReturnValue(null)
     mockManager.list.mockReturnValue({
-      desiredTier: 'fast',
+      desiredTier: 'accurate',
       activeModelId: null,
       models: [
-        { manifest: { id: 'fast-minilm-l6-v2' }, modelInstalled: false },
-        { manifest: { id: 'balanced-bge-small-en' }, modelInstalled: false }
+        { manifest: { id: 'balanced-arctic-embed-s' }, modelInstalled: false },
+        { manifest: { id: 'accurate-embeddinggemma-300m' }, modelInstalled: false }
       ]
     })
   })
 
-  it('sets DEFAULT_SEMANTIC_MODEL_ID to balanced-bge-small-en', () => {
-    expect(DEFAULT_SEMANTIC_MODEL_ID).toBe('balanced-bge-small-en')
+  it('sets DEFAULT_SEMANTIC_MODEL_ID to balanced-arctic-embed-s', () => {
+    expect(DEFAULT_SEMANTIC_MODEL_ID).toBe('balanced-arctic-embed-s')
   })
 
-  it('autoActivateBundledRetrievalModel falls back from fast-minilm-l6-v2 to balanced-bge-small-en', async () => {
+  it('autoActivateBundledRetrievalModel falls back from accurate-embeddinggemma-300m to balanced-arctic-embed-s', async () => {
     ;(ensureBundledArtifactInstalled as jest.Mock).mockImplementation(
-      async (modelId: string) => modelId === 'balanced-bge-small-en'
+      async (modelId: string) => modelId === 'balanced-arctic-embed-s'
     )
 
     const activated = await autoActivateBundledRetrievalModel()
     expect(activated).toBe(true)
     expect(ensureBundledArtifactInstalled).toHaveBeenCalledWith(
-      'fast-minilm-l6-v2',
+      'accurate-embeddinggemma-300m',
       mockManager,
       '/mock/bundled'
     )
     expect(ensureBundledArtifactInstalled).toHaveBeenCalledWith(
-      'balanced-bge-small-en',
+      'balanced-arctic-embed-s',
       mockManager,
       '/mock/bundled'
     )
     expect(ensureIndexForModel).toHaveBeenCalledWith(
-      expect.objectContaining({ modelId: 'balanced-bge-small-en' })
+      expect.objectContaining({ modelId: 'balanced-arctic-embed-s' })
     )
-    expect(mockManager.activate).toHaveBeenCalledWith('balanced-bge-small-en')
+    expect(mockManager.activate).toHaveBeenCalledWith('balanced-arctic-embed-s')
   })
 
-  it('activateRetrievalModel falls back to bundled balanced-bge-small-en when fast has no bundled artifact', async () => {
-    let bgeInstalled = false
+  it('activateRetrievalModel falls back to bundled balanced-arctic-embed-s when optional tier has no bundled artifact', async () => {
+    let arcticInstalled = false
     mockManager.list.mockImplementation(() => ({
-      desiredTier: 'fast',
+      desiredTier: 'accurate',
       activeModelId: null,
       models: [
-        { manifest: { id: 'fast-minilm-l6-v2' }, modelInstalled: false },
-        { manifest: { id: 'balanced-bge-small-en' }, modelInstalled: bgeInstalled }
+        { manifest: { id: 'balanced-arctic-embed-s' }, modelInstalled: arcticInstalled },
+        { manifest: { id: 'accurate-embeddinggemma-300m' }, modelInstalled: false }
       ]
     }))
     ;(ensureBundledArtifactInstalled as jest.Mock).mockImplementation(async (modelId: string) => {
-      if (modelId === 'balanced-bge-small-en') {
-        bgeInstalled = true
+      if (modelId === 'balanced-arctic-embed-s') {
+        arcticInstalled = true
         return true
       }
       return false
     })
 
-    await activateRetrievalModel('fast-minilm-l6-v2')
+    await activateRetrievalModel('accurate-embeddinggemma-300m')
     expect(ensureIndexForModel).toHaveBeenCalledWith(
-      expect.objectContaining({ modelId: 'balanced-bge-small-en' })
+      expect.objectContaining({ modelId: 'balanced-arctic-embed-s' })
     )
-    expect(mockManager.activate).toHaveBeenCalledWith('balanced-bge-small-en')
+    expect(mockManager.activate).toHaveBeenCalledWith('balanced-arctic-embed-s')
     expect(mockManager.install).not.toHaveBeenCalled()
   })
 })

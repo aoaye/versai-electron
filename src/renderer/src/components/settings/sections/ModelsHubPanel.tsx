@@ -3,6 +3,7 @@ import { DownloadSimple, Trash } from '@phosphor-icons/react'
 import decisionManifest from '../../../../../shared/structuredGeneration/manifests/decision-manifest.v1.json'
 import type { AsrPackId, AsrPackStatus } from '../../../../../shared/transcription/modelPacks'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
+import type { RetrievalModelSnapshot } from '../../../../../shared/types'
 import { Badge, Button, Modal, useToast } from '../../ui'
 import { SettingsGroup } from './SettingsSectionChrome'
 
@@ -38,8 +39,17 @@ const ASR_LABELS: Record<AsrPackId, { title: string; description: string }> = {
   }
 }
 
+const EMBEDDING_LABELS: Record<string, { title: string; description: string; bytes: number }> = {
+  'accurate-embeddinggemma-300m': {
+    title: 'Accurate & Multilingual (EmbeddingGemma 300M)',
+    description:
+      'Stronger English paraphrase matching (93.3% R@3) and multilingual scripture search.',
+    bytes: 346_864_693
+  }
+}
+
 interface PendingRemove {
-  kind: 'slm' | 'asr'
+  kind: 'slm' | 'asr' | 'retrieval'
   id: string
   title: string
   bytes: number
@@ -56,6 +66,7 @@ export function ModelsHubPanel(): React.ReactElement {
   const { toast } = useToast()
   const [asrPacks, setAsrPacks] = useState<AsrPackStatus[]>([])
   const [slmSnapshot, setSlmSnapshot] = useState<StructuredGenerationModelSnapshot | null>(null)
+  const [retrievalSnapshot, setRetrievalSnapshot] = useState<RetrievalModelSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -68,13 +79,15 @@ export function ModelsHubPanel(): React.ReactElement {
 
   const refreshAll = useCallback(async (isActive?: () => boolean) => {
     try {
-      const [asrRes, slmRes] = await Promise.all([
+      const [asrRes, slmRes, retRes] = await Promise.all([
         window.api?.transcription?.listPacks?.(),
-        window.api?.structuredGeneration?.listModels?.()
+        window.api?.structuredGeneration?.listModels?.(),
+        window.api?.retrieval?.listModels?.()
       ])
       if (isActive && !isActive()) return
       if (asrRes?.success && Array.isArray(asrRes.data)) setAsrPacks(asrRes.data)
       if (slmRes?.success && slmRes.data) setSlmSnapshot(slmRes.data)
+      if (retRes?.success && retRes.data) setRetrievalSnapshot(retRes.data)
       setLoadError(null)
     } catch (err) {
       if (isActive && !isActive()) return
@@ -105,13 +118,24 @@ export function ModelsHubPanel(): React.ReactElement {
     [slmSnapshot]
   )
 
+  const optionalRetrievalEntries = useMemo(
+    () =>
+      (retrievalSnapshot?.models ?? []).filter((m) =>
+        Object.hasOwn(EMBEDDING_LABELS, m.manifest.id)
+      ),
+    [retrievalSnapshot]
+  )
+
   const totalInstalledBytes = useMemo(() => {
     const asrBytes = asrPacks.filter((p) => p.installed).reduce((sum, p) => sum + p.bytes, 0)
     const slmBytes = slmEntries
       .filter((m) => m.installed)
       .reduce((sum, m) => sum + (SLM_LABELS[m.modelId]?.bytes ?? 0), 0)
-    return asrBytes + slmBytes
-  }, [asrPacks, slmEntries])
+    const retBytes = optionalRetrievalEntries
+      .filter((m) => m.modelInstalled)
+      .reduce((sum, m) => sum + (EMBEDDING_LABELS[m.manifest.id]?.bytes ?? 0), 0)
+    return asrBytes + slmBytes + retBytes
+  }, [asrPacks, slmEntries, optionalRetrievalEntries])
 
   const handleInstallAsr = async (id: AsrPackId): Promise<void> => {
     setBusyId(id)
@@ -218,12 +242,68 @@ export function ModelsHubPanel(): React.ReactElement {
     }
   }
 
+  const handleRetrievalAction = async (modelId: string, installed: boolean): Promise<void> => {
+    setBusyId(modelId)
+    try {
+      const res = installed
+        ? await window.api?.retrieval?.activateModel?.(modelId)
+        : await window.api?.retrieval?.installModel?.(modelId)
+      if (!res?.success) {
+        toast(res?.error?.message ?? 'Could not update scripture search model.', 'warning')
+        return
+      }
+      if (!installed) {
+        const activateRes = await window.api?.retrieval?.activateModel?.(modelId)
+        if (!activateRes?.success) {
+          await refreshAll()
+          toast(
+            activateRes?.error?.message ??
+              `Installed ${modelId}, but could not activate it automatically.`,
+            'warning'
+          )
+          return
+        }
+      }
+      await refreshAll()
+      toast(installed ? `Activated ${modelId}` : `Enabled ${modelId}`, 'success')
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : 'Could not update scripture search model.',
+        'warning'
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleRemoveRetrieval = async (modelId: string): Promise<void> => {
+    setBusyId(modelId)
+    try {
+      const res = await window.api?.retrieval?.removeModel?.(modelId)
+      if (!res?.success) {
+        toast(res?.error?.message ?? 'Could not remove scripture search model.', 'warning')
+        return
+      }
+      if (res.data) setRetrievalSnapshot(res.data)
+      toast(`Removed ${modelId} — fell back to built-in Arctic Embed S`, 'success')
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : 'Could not remove scripture search model.',
+        'warning'
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const confirmRemove = async (): Promise<void> => {
     if (!pendingRemove) return
     const target = pendingRemove
     setPendingRemove(null)
     if (target.kind === 'slm') {
       await handleRemoveSlm(target.id)
+    } else if (target.kind === 'retrieval') {
+      await handleRemoveRetrieval(target.id)
     } else {
       await handleRemoveAsr(target.id as AsrPackId)
     }
@@ -412,6 +492,74 @@ export function ModelsHubPanel(): React.ReactElement {
                       >
                         <DownloadSimple size={12} className="mr-1" />
                         Download
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Scripture Search Embeddings */}
+        {optionalRetrievalEntries.length > 0 && (
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-xs">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+              Scripture Search
+            </span>
+            {optionalRetrievalEntries.map((entry) => {
+              const id = entry.manifest.id
+              const meta = EMBEDDING_LABELS[id]
+              const isWorking = busyId === id
+              return (
+                <div
+                  key={id}
+                  className="flex items-center justify-between gap-sm rounded-sm p-2xs hover:bg-background-secondary/60"
+                  data-testid={`ai-model-row-${id}`}
+                >
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-xs font-semibold text-text-primary">{meta.title}</span>
+                    <span className="text-[10px] text-text-muted">
+                      ~{formatBytes(meta.bytes)} · {meta.description}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-xs">
+                    {entry.isActive ? (
+                      <Badge variant="success" className="text-[10px]">
+                        Active
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        disabled={busyId !== null}
+                        isLoading={isWorking}
+                        onClick={() => void handleRetrievalAction(id, entry.modelInstalled)}
+                      >
+                        {!entry.modelInstalled && <DownloadSimple size={12} className="mr-1" />}
+                        {entry.modelInstalled ? 'Activate' : 'Download'}
+                      </Button>
+                    )}
+                    {entry.modelInstalled && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={busyId !== null}
+                        aria-label={`Remove ${id}`}
+                        onClick={() =>
+                          setPendingRemove({
+                            kind: 'retrieval',
+                            id,
+                            title: meta.title,
+                            bytes: meta.bytes
+                          })
+                        }
+                        className="text-text-muted hover:text-action-danger"
+                      >
+                        <Trash size={12} />
+                        <span className="ml-1 text-[10px]">Remove</span>
                       </Button>
                     )}
                   </div>

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { ModelManager } from './modelManager'
 import { getModelManifest } from './modelManifest'
 
-export const DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID = 'balanced-bge-small-en'
+export const DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID = 'balanced-arctic-embed-s'
 
 export function bundledArtifactFilename(modelId: string, dimension: number): string {
   return `${modelId}-web-${dimension}-int8.bin`

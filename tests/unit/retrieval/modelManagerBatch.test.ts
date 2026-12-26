@@ -39,9 +39,9 @@ describe('ModelManager multi-batch embedWithActive & model switch (CLN-13)', () 
           texts.map(() => new Float32Array(manifest.nativeDimension).fill(0.2))
       })
     })
-    await manager.install('fast-minilm-l6-v2')
-    await manager.install('balanced-bge-small-en')
-    await manager.activate('fast-minilm-l6-v2')
+    await manager.install('accurate-embeddinggemma-300m')
+    await manager.install('balanced-arctic-embed-s')
+    await manager.activate('accurate-embeddinggemma-300m')
 
     let releaseHold!: () => void
     const hold = scheduleMl(
@@ -65,7 +65,7 @@ describe('ModelManager multi-batch embedWithActive & model switch (CLN-13)', () 
 
     const result = await embedPromise
     expect(result.vectors).toHaveLength(40)
-    expect(result.modelId).toBe('fast-minilm-l6-v2')
+    expect(result.modelId).toBe('accurate-embeddinggemma-300m')
 
     // Now test engineEpoch switch cancelling an in-flight multi-batch embed
     let releaseBatch1!: () => void
@@ -89,9 +89,9 @@ describe('ModelManager multi-batch embedWithActive & model switch (CLN-13)', () 
         }
       })
     })
-    await switchManager.install('fast-minilm-l6-v2')
-    await switchManager.install('balanced-bge-small-en')
-    await switchManager.activate('fast-minilm-l6-v2')
+    await switchManager.install('accurate-embeddinggemma-300m')
+    await switchManager.install('balanced-arctic-embed-s')
+    await switchManager.activate('accurate-embeddinggemma-300m')
 
     const unloadSpy = jest.spyOn(getEmbeddingHost(), 'unloadModel').mockResolvedValue(undefined)
     const switchedEmbed = switchManager.embedWithActive(inputs, 'passage')
@@ -100,11 +100,11 @@ describe('ModelManager multi-batch embedWithActive & model switch (CLN-13)', () 
     }
 
     const rejection = expect(switchedEmbed).rejects.toBeInstanceOf(MlJobCancelledError)
-    const switchPromise = switchManager.activate('balanced-bge-small-en')
+    const switchPromise = switchManager.activate('balanced-arctic-embed-s')
     releaseBatch1()
     await switchPromise
     await rejection
-    expect(unloadSpy).toHaveBeenCalledWith('Xenova/all-MiniLM-L6-v2')
+    expect(unloadSpy).toHaveBeenCalledWith('onnx-community/embeddinggemma-300m-ONNX')
     unloadSpy.mockRestore()
   })
 })

@@ -767,6 +767,7 @@ const api: VersaiAPI = {
     getModelStatus: () => ipcRenderer.invoke('retrieval:getModelStatus'),
     installModel: (modelId) => ipcRenderer.invoke('retrieval:installModel', modelId),
     activateModel: (modelId) => ipcRenderer.invoke('retrieval:activateModel', modelId),
+    removeModel: (modelId) => ipcRenderer.invoke('retrieval:removeModel', modelId),
     setDesiredTier: (tier) => ipcRenderer.invoke('retrieval:setDesiredTier', tier),
     onModelInstallProgress: (callback) => {
       const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
