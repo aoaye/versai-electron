@@ -5,7 +5,6 @@ import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
-import { formatCountdownSeconds as formatTime } from '../../../../shared/timeFormat'
 import { PublicLayers } from './PublicLayers'
 import { resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
@@ -89,8 +88,6 @@ export function LiveRenderer({
     liveOutputText,
     isLiveScripture,
     liveBackgroundMedia,
-    isTimerActive,
-    countdownTimeLeft,
     defaultTransition,
     defaultTransitionDuration,
     churchLogoPath,
@@ -323,12 +320,6 @@ export function LiveRenderer({
       )}
 
       <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
-
-      {!isBlackout && !isClear && isTimerActive && (
-        <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none text-[2cqw] px-[1cqw] py-[0.5cqw]">
-          {formatTime(countdownTimeLeft)}
-        </div>
-      )}
     </div>
   )
 }
