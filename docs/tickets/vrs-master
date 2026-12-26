@@ -2054,7 +2054,7 @@ Keep native decoder state from crossing utterance boundaries and gate the behavi
 Use consented, held-out rehearsal recordings and packaged-app measurements to tune local speech
 detection, endpointing and second-pass recognition.
 
-### VRS-365 — Separate microphone consumers and make recording state explicit
+### VRS-365 — Separate microphone consumers and make recording state explicit (Complete)
 
 Allow transcription, recording and audio timecode to start and stop independently on one input and service clock. Make it clear when the microphone is still in use. [Acceptance criteria](vrs-365.md)
 

@@ -128,8 +128,7 @@ function inspectConstraints(deviceId?: string): MediaStreamConstraints {
 function tryReadChannelCount(track: MediaStreamTrack): number | null {
   const settings = track.getSettings?.() ?? {}
   const caps = track.getCapabilities?.() as
-    | { channelCount?: { max?: number; min?: number } }
-    | undefined
+    { channelCount?: { max?: number; min?: number } } | undefined
   const fromSettings =
     typeof settings.channelCount === 'number' && settings.channelCount > 0
       ? settings.channelCount
@@ -570,7 +569,7 @@ export class AudioCaptureService {
   }
 
   stopIfGeneration(generation: number): void {
-    if (!this.recordingEnabled && generation === this.startGeneration) {
+    if (!this.recordingEnabled && this.ltcChannelIndex < 0 && generation === this.startGeneration) {
       this.stop()
     }
   }

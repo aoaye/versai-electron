@@ -149,6 +149,44 @@ describe('TitleBar (UI-12)', () => {
     expect(screen.queryByTestId('titlebar-mic-active-indicator')).toBeNull()
   })
 
+  it('shows consumer badge and stop popover when recording or LTC runs without transcription (VRS-365)', async () => {
+    const user = userEvent.setup()
+    const { useServiceRecordingStore, useSettingsStore } =
+      await import('../../src/renderer/src/stores')
+    const stopRecording = jest.fn().mockResolvedValue(null)
+    const updateSettings = jest.fn().mockResolvedValue(undefined)
+    useServiceRecordingStore.setState({ active: true, stopRecording })
+    useSettingsStore.setState({
+      audioCaptureEnabled: false,
+      ltcEnabled: true,
+      transcriptRetentionMode: 'OFF',
+      updateSettings
+    })
+
+    render(<TitleBar {...baseProps} onToggleTranscript={jest.fn()} />)
+    await waitFor(() => {
+      expect(window.api.window.isMaximized).toHaveBeenCalledTimes(1)
+    })
+
+    expect(screen.getByTestId('titlebar-mic-active-indicator')).toBeInTheDocument()
+    const consumerBtn = screen.getByTestId('titlebar-mic-consumers-button')
+    expect(consumerBtn).toHaveTextContent('2')
+
+    await user.click(consumerBtn)
+    const popover = await screen.findByTestId('titlebar-mic-consumers-popover')
+    expect(popover).toHaveTextContent('Saving audio locally.')
+    expect(popover).toHaveTextContent('Service recording')
+    expect(popover).toHaveTextContent('Audio timecode (LTC)')
+
+    const recRow = screen.getByTestId('mic-consumer-recording')
+    await user.click(recRow.querySelector('button')!)
+    expect(stopRecording).toHaveBeenCalledTimes(1)
+
+    const ltcRow = screen.getByTestId('mic-consumer-timecode')
+    await user.click(ltcRow.querySelector('button')!)
+    expect(updateSettings).toHaveBeenCalledWith({ ltcEnabled: false })
+  })
+
   it('fires a toast with matching red mic icon on false -> true capture start (UI-24)', () => {
     const CaptureHarness: React.FC = () => {
       const { toast } = useToast()

@@ -18,8 +18,9 @@ import {
   Microphone
 } from '@phosphor-icons/react'
 import { useTheme } from '../../hooks/useTheme'
-import { useAudioCaptureStore } from '../../stores'
-import { Button, Dropdown } from '../ui'
+import { useAudioCaptureStore, useServiceRecordingStore, useSettingsStore } from '../../stores'
+import { isLtcConsumerEligible, resolveActiveMicConsumers } from '../../audio/micConsumers'
+import { Button, Dropdown, Popover } from '../ui'
 import versaiIconWhite from '../../assets/logos/versai-logo-white.png'
 import versaiIconBlack from '../../assets/logos/versai-logo-black.png'
 import versaiTextWhite from '../../assets/logos/text-white.png'
@@ -106,8 +107,26 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onCheckUpdates
 }) => {
   const [isMaximized, setIsMaximized] = useState(false)
+  const [micMenuOpen, setMicMenuOpen] = useState(false)
   const { isDark } = useTheme()
   const isCapturing = useAudioCaptureStore((s) => s.isCapturing)
+  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
+  const ltcEnabled = useSettingsStore((s) => s.ltcEnabled)
+  const ltcAudioDeviceId = useSettingsStore((s) => s.ltcAudioDeviceId)
+  const audioInputDeviceId = useSettingsStore((s) => s.audioInputDeviceId)
+  const transcriptRetentionMode = useSettingsStore((s) => s.transcriptRetentionMode)
+  const recordingActive = useServiceRecordingStore((s) => s.active)
+  const micSummary = resolveActiveMicConsumers({
+    transcriptionEnabled: audioCaptureEnabled,
+    recordingActive,
+    ltcEnabled: isLtcConsumerEligible({
+      ltcEnabled,
+      ltcAudioDeviceId,
+      audioInputDeviceId
+    }),
+    transcriptRetentionMode
+  })
+  const showMicIndicator = isCapturing || micSummary.anyActive
 
   useEffect(() => {
     // Check initial window maximized state
@@ -443,19 +462,100 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <ArrowCounterClockwise />
           </Button>
         )}
-        {isCapturing ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            data-testid="titlebar-mic-active-indicator"
-            onClick={onToggleTranscript}
-            title="Show or hide Live transcript. Microphone stays on."
-            aria-label="Microphone active — toggle Live transcript"
-            className="h-6 w-6 p-0 mr-xs rounded-sm bg-status-recording/10 hover:bg-status-recording/20 text-status-recording border border-status-recording/25 flex items-center justify-center [&_svg]:size-3.5 transition-colors"
-          >
-            <LiveMicIcon size={14} />
-          </Button>
+        {showMicIndicator ? (
+          <div className="flex items-center gap-0.5 mr-xs">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              data-testid="titlebar-mic-active-indicator"
+              onClick={onToggleTranscript}
+              title="Show or hide Live transcript. Microphone stays on."
+              aria-label="Microphone active — toggle Live transcript"
+              className="h-6 w-6 p-0 rounded-sm bg-status-recording/10 hover:bg-status-recording/20 text-status-recording border border-status-recording/25 flex items-center justify-center [&_svg]:size-3.5 transition-colors"
+            >
+              <LiveMicIcon size={14} />
+            </Button>
+            {micSummary.anyActive ? (
+              <Popover
+                isOpen={micMenuOpen}
+                onClose={() => setMicMenuOpen(false)}
+                align="right"
+                aria-label="Active microphone consumers"
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    data-testid="titlebar-mic-consumers-button"
+                    aria-expanded={micMenuOpen}
+                    aria-label={`Microphone in use by ${micSummary.consumers.length} ${micSummary.consumers.length === 1 ? 'consumer' : 'consumers'}`}
+                    title="View active microphone consumers and stop controls"
+                    onClick={() => setMicMenuOpen((open) => !open)}
+                    className="h-6 px-1.5 rounded-sm bg-status-recording/10 hover:bg-status-recording/20 text-status-recording border border-status-recording/25 text-[10px] font-semibold"
+                  >
+                    {micSummary.consumers.length}
+                  </Button>
+                }
+                contentClassName="w-72 p-2.5"
+              >
+                <div className="flex flex-col gap-2" data-testid="titlebar-mic-consumers-popover">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs font-semibold text-text-primary">
+                      Microphone in use
+                    </span>
+                    <span className="text-[11px] text-text-secondary">
+                      {micSummary.savesAudio && micSummary.savesText
+                        ? 'Saving audio and transcript locally.'
+                        : micSummary.savesAudio
+                          ? 'Saving audio locally.'
+                          : micSummary.savesText
+                            ? 'Saving transcript locally.'
+                            : 'Not saving audio or transcript.'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 border-t border-border-subtle pt-2">
+                    {micSummary.consumers.map((consumer) => (
+                      <div
+                        key={consumer.id}
+                        className="flex items-center justify-between gap-2 text-[11px]"
+                        data-testid={`mic-consumer-${consumer.id}`}
+                      >
+                        <div className="min-w-0 flex flex-col">
+                          <span className="font-medium text-text-primary truncate">
+                            {consumer.label}
+                          </span>
+                          <span className="text-[10px] text-text-secondary truncate">
+                            {consumer.saveSummary}
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-label={consumer.stopLabel}
+                          className="h-6 px-2 text-[10px] shrink-0 border border-border-subtle"
+                          onClick={() => {
+                            if (consumer.id === 'transcription') {
+                              void useSettingsStore
+                                .getState()
+                                .updateSettings({ audioCaptureEnabled: false })
+                            } else if (consumer.id === 'recording') {
+                              void useServiceRecordingStore.getState().stopRecording()
+                            } else {
+                              void useSettingsStore.getState().updateSettings({ ltcEnabled: false })
+                            }
+                          }}
+                        >
+                          Stop
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Popover>
+            ) : null}
+          </div>
         ) : null}
 
         <Button

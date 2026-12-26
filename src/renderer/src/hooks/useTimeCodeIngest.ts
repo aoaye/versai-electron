@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { audioCaptureService } from '../audio/audioCaptureService'
+import { isLtcConsumerEligible, shouldKeepMicCaptureAlive } from '../audio/micConsumers'
 import { LtcProvider } from '../timeCode/ltcProvider'
 import { MtcProvider } from '../timeCode/mtcProvider'
 import { TimeCodeIngestController } from '../timeCode/timeCodeIngestController'
-import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useTimeCodeDiagnosticsStore } from '../stores/timeCodeDiagnosticsStore'
 
@@ -24,8 +24,10 @@ import { useTimeCodeDiagnosticsStore } from '../stores/timeCodeDiagnosticsStore'
  *    from the currently captured device, the provider is marked
  *    DISCONNECTED rather than silently ingesting frames from a device the
  *    operator did not select.
- *  - When capture is off but LTC is on, the provider is DISCONNECTED. It is
- *    the operator's responsibility to enable capture as well.
+ *  - When capture is off but LTC is on (and `ltcAudioDeviceId` matches or is
+ *    unset), LTC opens the shared `audioCaptureService` stream with
+ *    `liveCaptureEnabled: false` so transcription is never started silently
+ *    (VRS-365). Toggling transcription on/off preserves the LTC attachment.
  */
 const SERVICE_CLOCK_POLL_MS = 500
 
@@ -39,10 +41,8 @@ export function useTimeCodeIngest(): void {
   const timeCodeFreewheelMs = useSettingsStore((s) => s.timeCodeFreewheelMs)
   const timeCodeUserOffsetUs = useSettingsStore((s) => s.timeCodeUserOffsetUs)
   const timeCodeDiagnosticsEnabled = useSettingsStore((s) => s.timeCodeDiagnosticsEnabled)
-  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const audioInputDeviceId = useSettingsStore((s) => s.audioInputDeviceId)
   const ltcAudioDeviceId = useSettingsStore((s) => s.ltcAudioDeviceId)
-  const isCapturing = useAudioCaptureStore((s) => s.isCapturing)
 
   const ltcControllerRef = useRef<TimeCodeIngestController | null>(null)
   const mtcControllerRef = useRef<TimeCodeIngestController | null>(null)
@@ -90,49 +90,84 @@ export function useTimeCodeIngest(): void {
     if (!controller) return
 
     const captureDeviceId = audioInputDeviceId || ''
-    const ltcDeviceMatches = !ltcAudioDeviceId || ltcAudioDeviceId === captureDeviceId
-    const canRun = audioCaptureEnabled && isCapturing && ltcDeviceMatches
+    const ltcDeviceMatches = isLtcConsumerEligible({
+      ltcEnabled,
+      ltcAudioDeviceId,
+      audioInputDeviceId
+    })
 
-    if (!canRun) {
-      // We deliberately do NOT open a second capture stack for LTC. When the
-      // operator's LTC device filter disagrees with the active capture
-      // device, or capture is off, the LTC path is inert and diagnostics
-      // report DISCONNECTED. The user must reconcile the two devices.
+    if (!ltcDeviceMatches) {
+      // We deliberately do NOT open a second capture stack for LTC when the
+      // operator's LTC device filter disagrees with the active capture device.
       audioCaptureService.setLtcChannelIndex(-1)
       void controller.markDisconnected()
       return
     }
 
-    const sampleRate = audioCaptureService.nativeSampleRate
-    if (!sampleRate) {
-      void controller.markDisconnected()
-      return
+    let cancelled = false
+    let unsubscribeSamples: (() => void) | null = null
+    let provider: LtcProvider | null = null
+
+    const attachLtc = (): void => {
+      if (cancelled) return
+      const sampleRate = audioCaptureService.nativeSampleRate
+      if (!sampleRate) {
+        void controller.markDisconnected()
+        return
+      }
+      audioCaptureService.setLtcChannelIndex(ltcChannelIndex)
+      provider = new LtcProvider({
+        controller,
+        sourceId: `${captureDeviceId || 'default'}:ch${ltcChannelIndex}`,
+        sampleRate
+      })
+      provider.enable()
+      unsubscribeSamples = audioCaptureService.onLtcSamples((sample) => {
+        if (sample.channelIndex !== ltcChannelIndex) return
+        provider?.push(sample.samples, sample.arrivedAtWallMs)
+      })
     }
 
-    audioCaptureService.setLtcChannelIndex(ltcChannelIndex)
-    const provider = new LtcProvider({
-      controller,
-      sourceId: `${captureDeviceId || 'default'}:ch${ltcChannelIndex}`,
-      sampleRate
-    })
-    provider.enable()
-    const unsubscribeSamples = audioCaptureService.onLtcSamples((sample) => {
-      if (sample.channelIndex !== ltcChannelIndex) return
-      provider.push(sample.samples, sample.arrivedAtWallMs)
-    })
+    const ensureCaptureAndAttach = async (): Promise<void> => {
+      if (audioCaptureService.isOpening) {
+        await audioCaptureService.waitForPendingStart?.().catch(() => null)
+      }
+      if (cancelled) return
+      if (!audioCaptureService.isRunning) {
+        const settings = useSettingsStore.getState()
+        const result = await audioCaptureService
+          .start({
+            deviceId: captureDeviceId || undefined,
+            processingEnabled: settings.audioProcessingEnabled !== false,
+            liveCaptureEnabled: Boolean(settings.audioCaptureEnabled)
+          })
+          .catch(() => null)
+        if (cancelled) {
+          if (result?.started && !shouldKeepMicCaptureAlive()) {
+            audioCaptureService.stopIfGeneration(result.generation)
+          }
+          return
+        }
+        if (!result?.started) {
+          void controller.markDisconnected()
+          return
+        }
+      }
+      attachLtc()
+    }
+
+    void ensureCaptureAndAttach()
+
     return () => {
-      unsubscribeSamples()
-      provider.disable()
+      cancelled = true
+      unsubscribeSamples?.()
+      provider?.disable()
       audioCaptureService.setLtcChannelIndex(-1)
+      if (!shouldKeepMicCaptureAlive() && audioCaptureService.isRunning) {
+        audioCaptureService.stop()
+      }
     }
-  }, [
-    ltcEnabled,
-    audioCaptureEnabled,
-    isCapturing,
-    audioInputDeviceId,
-    ltcAudioDeviceId,
-    ltcChannelIndex
-  ])
+  }, [ltcEnabled, audioInputDeviceId, ltcAudioDeviceId, ltcChannelIndex])
 
   useEffect(() => {
     if (!mtcEnabled) {

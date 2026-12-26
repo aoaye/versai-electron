@@ -7,6 +7,7 @@ import type {
   ServiceRecordingStatus
 } from '../../../shared/serviceRecording'
 import { audioCaptureService } from '../audio/audioCaptureService'
+import { shouldKeepMicCaptureAlive } from '../audio/micConsumers'
 import { ensureServiceRunForLive } from '../live/serviceEventInstrumentation'
 import { useAudioTopologyStore } from './audioTopologyStore'
 import { useSettingsStore } from './settingsStore'
@@ -118,7 +119,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         // ignore
       }
       audioCaptureService.setRecordingEnabled(false)
-      if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+      if (!shouldKeepMicCaptureAlive({ recordingActive: false }) && audioCaptureService.isRunning) {
         audioCaptureService.stop()
       }
       set({
@@ -265,7 +266,10 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
               // best-effort rollback so the next start is not blocked
             }
           }
-          if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+          if (
+            !shouldKeepMicCaptureAlive({ recordingActive: false }) &&
+            audioCaptureService.isRunning
+          ) {
             audioCaptureService.stop()
           }
           const message = error instanceof Error ? error.message : String(error)
@@ -304,7 +308,10 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         if (!res.success || !res.data) {
           throw new Error(res.error?.message || 'Failed to stop recording.')
         }
-        if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+        if (
+          !shouldKeepMicCaptureAlive({ recordingActive: false }) &&
+          audioCaptureService.isRunning
+        ) {
           audioCaptureService.stop()
         }
         set({
@@ -329,7 +336,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         audioCaptureService.setRecordingEnabled(stillActive)
         if (
           !stillActive &&
-          !useSettingsStore.getState().audioCaptureEnabled &&
+          !shouldKeepMicCaptureAlive({ recordingActive: false }) &&
           audioCaptureService.isRunning
         ) {
           audioCaptureService.stop()
