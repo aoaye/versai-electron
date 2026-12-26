@@ -7,6 +7,8 @@ import { parseCaptionCues, type RecordingLyrics } from '../shared/songModel/prep
 import { resolveFfmpegPath } from './ffmpegService'
 import { youtubeVideoUrl } from '../shared/recordingLink'
 import { requireEnglishOcr } from './recordingMethods'
+import { disposeOcrWorker, probeBundledOcr, recognizeFrameTsv } from './ocrService'
+import { resolveYtDlpPath } from '../main/tools/ytDlpManager'
 
 const run = promisify(execFile)
 const maxBytes = 2 * 1024 * 1024
@@ -34,7 +36,7 @@ export async function youtubeCaptionLyrics(
   try {
     try {
       await run(
-        'yt-dlp',
+        resolveYtDlpPath(),
         [
           '--ignore-config',
           '--no-playlist',
@@ -59,7 +61,7 @@ export async function youtubeCaptionLyrics(
     } catch (error) {
       throw new Error(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? 'YouTube import requires yt-dlp on PATH. You can also open a VTT or SRT file.'
+          ? 'YouTube import requires yt-dlp. Install it in the dialog or Settings → Models, or open a VTT or SRT file.'
           : 'YouTube caption retrieval failed. Check video access or open a VTT or SRT file.'
       )
     }
@@ -88,7 +90,7 @@ export async function withYoutubeRecording(
   try {
     try {
       await run(
-        'yt-dlp',
+        resolveYtDlpPath(),
         [
           '--ignore-config',
           '--no-playlist',
@@ -120,7 +122,7 @@ export async function withYoutubeRecording(
         )
       throw new Error(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? 'YouTube import requires yt-dlp on PATH.'
+          ? 'YouTube import requires yt-dlp. Install it in the dialog or Settings → Models.'
           : 'Could not retrieve this YouTube recording. Try a local video.'
       )
     }
@@ -213,6 +215,7 @@ export async function localRecordingLyrics(
   }
   await requireEnglishOcr(signal)
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'versai-frame-text-'))
+  let useBundledOcr = false
   try {
     // Limit both disk space and runtime. An extra frame detects an overlong input.
     await run(
@@ -242,18 +245,20 @@ export async function localRecordingLyrics(
       throw new Error('Select a recording of ten minutes or less for on-screen text.')
     const cues: RecordingLyrics['cues'] = []
     let previous = ''
+    useBundledOcr = probeBundledOcr() === 'ready'
     for (const [index, frame] of frames.entries()) {
-      const { stdout } = await run(
-        'tesseract',
-        [path.join(dir, frame), 'stdout', '-l', 'eng', '--psm', '6', 'tsv'],
-        {
-          signal,
-          timeout: 10000,
-          maxBuffer: 512 * 1024,
-          windowsHide: true,
-          env: { ...process.env, OMP_THREAD_LIMIT: '1' }
-        }
-      )
+      const framePath = path.join(dir, frame)
+      const stdout = useBundledOcr
+        ? await recognizeFrameTsv(framePath, signal)
+        : (
+            await run('tesseract', [framePath, 'stdout', '-l', 'eng', '--psm', '6', 'tsv'], {
+              signal,
+              timeout: 10000,
+              maxBuffer: 512 * 1024,
+              windowsHide: true,
+              env: { ...process.env, OMP_THREAD_LIMIT: '1' }
+            })
+          ).stdout
       const lines = readLyricFrame(stdout)
       const text = lines.join('\n')
       if (text && text === previous) cues[cues.length - 1].endMs = (index + 1) * 2000
@@ -266,6 +271,7 @@ export async function localRecordingLyrics(
       )
     return { source: 'On-screen text (English OCR, sampled every two seconds)', cues }
   } finally {
+    if (useBundledOcr) await disposeOcrWorker()
     await fs.rm(dir, { recursive: true, force: true })
   }
 }

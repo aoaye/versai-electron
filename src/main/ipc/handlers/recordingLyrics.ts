@@ -4,6 +4,7 @@ import { recordingAudioLyrics } from '../../transcription/recordingLyricsHost'
 import { discoverLyrics } from './discoverLyrics'
 import { classifyRecordingLink } from '../../../shared/recordingLink'
 import { extractFirst, recordingTools, requireEnglishOcr } from '../../../media/recordingMethods'
+import { getYtDlpStatus, installYtDlp, removeYtDlp } from '../../tools/ytDlpManager'
 import { dialog, ipcMain } from 'electron'
 import { getMainWindow } from '../../windowManager'
 import {
@@ -19,6 +20,24 @@ export function registerRecordingLyricsHandler(): void {
     if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
       throw Error('Open the song editor in the main window.')
     return recordingTools()
+  })
+  ipcMain.handle('songs:ytDlpStatus', (event) => {
+    const main = getMainWindow()?.webContents
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
+      throw Error('Open the song editor in the main window.')
+    return getYtDlpStatus()
+  })
+  ipcMain.handle('songs:installYtDlp', (event) => {
+    const main = getMainWindow()?.webContents
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
+      throw Error('Open the song editor in the main window.')
+    return installYtDlp()
+  })
+  ipcMain.handle('songs:removeYtDlp', (event) => {
+    const main = getMainWindow()?.webContents
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame)
+      throw Error('Open the song editor in the main window.')
+    return removeYtDlp()
   })
   ipcMain.handle('songs:searchOnlineLyrics', (event, title, artist, evidence) => {
     const main = getMainWindow()?.webContents

@@ -1500,6 +1500,9 @@ export interface VersaiAPI {
     artist: string
   ) => Promise<{ text: string; page: string; title: string } | null>
   recordingTools?: () => Promise<import('../recordingLink').RecordingTools>
+  ytDlpStatus?: () => Promise<import('../recordingLink').YtDlpStatus>
+  installYtDlp?: () => Promise<import('../recordingLink').YtDlpStatus>
+  removeYtDlp?: () => Promise<import('../recordingLink').YtDlpStatus>
   searchOnlineLyrics: (
     title: string,
     artist: string,

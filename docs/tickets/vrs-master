@@ -2445,4 +2445,4 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 
 - ### VRS-472 — Benchmark multilingual scripture retrieval at full Bible scale (Not started)
 
-- ### VRS-473 — Bundle WASM Tesseract OCR and add managed one-click `yt-dlp` install/update (Not started)
+- ### VRS-473 — Bundle WASM Tesseract OCR and add managed one-click `yt-dlp` install/update (Complete)

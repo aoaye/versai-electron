@@ -135,8 +135,36 @@ export function PrepareLyricsDialog({
     link === 'invalid'
       ? 'Enter an HTTPS YouTube video link or a direct link ending in a media or caption file extension.'
       : youtube && tools?.youtube === false
-        ? 'YouTube needs yt-dlp. Install yt-dlp and make it available on PATH, then restart VersAI. Or clear the link and choose a local file.'
+        ? 'YouTube needs yt-dlp. Install it below to enable YouTube links immediately, or choose a local file.'
         : ''
+  const [installingYtDlp, setInstallingYtDlp] = useState(false)
+  const [ytDlpError, setYtDlpError] = useState('')
+  const handleInstallYtDlp = async (): Promise<void> => {
+    setInstallingYtDlp(true)
+    setYtDlpError('')
+    try {
+      await window.api?.installYtDlp?.()
+      setTools(undefined)
+      setProbe((p) => p + 1)
+    } catch (err) {
+      setYtDlpError(err instanceof Error ? err.message : 'Could not install yt-dlp.')
+    } finally {
+      setInstallingYtDlp(false)
+    }
+  }
+  const handleRemoveYtDlp = async (): Promise<void> => {
+    setInstallingYtDlp(true)
+    setYtDlpError('')
+    try {
+      await window.api?.removeYtDlp?.()
+      setTools(undefined)
+      setProbe((p) => p + 1)
+    } catch (err) {
+      setYtDlpError(err instanceof Error ? err.message : 'Could not remove yt-dlp.')
+    } finally {
+      setInstallingYtDlp(false)
+    }
+  }
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (body.current?.parentElement) body.current.parentElement.scrollTop = 0
@@ -457,6 +485,42 @@ export function PrepareLyricsDialog({
               </Button>
             </div>
             {linkProblem && <p role="status">{linkProblem}</p>}
+            {youtube && tools?.youtube === false && window.api?.installYtDlp && (
+              <div className="flex flex-col gap-1">
+                <Button
+                  variant="primary"
+                  className="justify-self-start"
+                  disabled={installingYtDlp || busy}
+                  onClick={() => void handleInstallYtDlp()}
+                >
+                  {installingYtDlp ? 'Installing yt-dlp…' : 'Install yt-dlp'}
+                </Button>
+                {ytDlpError && <p role="alert">{ytDlpError}</p>}
+              </div>
+            )}
+            {youtube && tools?.youtubeSource === 'managed' && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {window.api?.installYtDlp && (
+                  <Button
+                    variant="secondary"
+                    disabled={installingYtDlp || busy}
+                    onClick={() => void handleInstallYtDlp()}
+                  >
+                    {installingYtDlp ? 'Updating yt-dlp…' : 'Update yt-dlp'}
+                  </Button>
+                )}
+                {window.api?.removeYtDlp && (
+                  <Button
+                    variant="ghost"
+                    disabled={installingYtDlp || busy}
+                    onClick={() => void handleRemoveYtDlp()}
+                  >
+                    Remove yt-dlp
+                  </Button>
+                )}
+                {ytDlpError && <p role="alert">{ytDlpError}</p>}
+              </div>
+            )}
             {tools === undefined ? (
               <p role="status">Checking recording tools…</p>
             ) : tools === null ? (
