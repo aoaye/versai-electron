@@ -747,6 +747,20 @@ export interface VersaiServiceArchiveApi {
     serviceRunId: string
     text: string
   }) => Promise<IpcResponse<{ pdf: Uint8Array }>>
+  listLearnedPatterns?: (options?: {
+    includeHistorical?: boolean
+    includeDismissed?: boolean
+  }) => Promise<IpcResponse<import('../serviceReview/learnedPatterns').LearnedPatternRecord[]>>
+  overrideLearnedPattern?: (
+    patternId: string,
+    overrideValue: string | null
+  ) => Promise<IpcResponse<{ updated: boolean }>>
+  dismissLearnedPattern?: (patternId: string) => Promise<IpcResponse<{ dismissed: boolean }>>
+  evaluateLivePatternHint?: (input: {
+    activeSpeakerPersonId: string | null
+    speakerVerified: boolean
+    installedTranslationIds: string[]
+  }) => Promise<IpcResponse<import('../serviceReview/learnedPatterns').LivePatternHint | null>>
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
   ) => Promise<IpcResponse<VersaiServiceArchiveJob>>

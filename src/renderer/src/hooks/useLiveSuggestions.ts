@@ -1,11 +1,30 @@
 import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useEffect, useRef } from 'react'
 import { isAutomationEnabled } from '../../../shared/liveSuggestions/automation'
+import type { LivePatternHint } from '../../../shared/serviceReview/learnedPatterns'
 import { useLiveSuggestionStore } from '../stores/liveSuggestionStore'
 import { usePresentationStore } from '../stores/presentationStore'
 import { useScriptureStore } from '../stores/scriptureStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useStabilizedTranscript } from './useStabilizedTranscript'
+
+/**
+ * Quiet advisory hint helper (VRS-464): strictly requires a verified active speaker
+ * and installed translations; never mutates Live output.
+ */
+export async function fetchQuietSpeakerPatternHint(input: {
+  activeSpeakerPersonId: string | null | undefined
+  speakerVerified: boolean
+  installedTranslationIds: readonly string[]
+}): Promise<LivePatternHint | null> {
+  if (!input.activeSpeakerPersonId?.trim() || !input.speakerVerified) return null
+  const res = await window.api?.serviceArchive?.evaluateLivePatternHint?.({
+    activeSpeakerPersonId: input.activeSpeakerPersonId,
+    speakerVerified: input.speakerVerified,
+    installedTranslationIds: [...input.installedTranslationIds]
+  })
+  return res?.success ? (res.data ?? null) : null
+}
 
 /** Wires stabilized transcript → utterance assembler → live retrieval when enabled. */
 export function useLiveSuggestions(): void {
@@ -15,6 +34,15 @@ export function useLiveSuggestions(): void {
   useEffect(() => {
     if (suggestionId) useLiveSuggestionStore.getState().markPresented(suggestionId)
   }, [suggestionId])
+
+  // Immediately clear pending suggestions when an operator dismisses a learned pattern (VRS-464).
+  useEffect(() => {
+    const onPatternDismissed = (): void => {
+      useLiveSuggestionStore.getState().reset()
+    }
+    window.addEventListener('versai:pattern-dismissed', onPatternDismissed)
+    return () => window.removeEventListener('versai:pattern-dismissed', onPatternDismissed)
+  }, [])
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const automationLevel = useSettingsStore((s) => s.automationLevel)
   const snapshot = useStabilizedTranscript()

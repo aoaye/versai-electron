@@ -191,3 +191,33 @@ it('only lets the main operator frame search retained archive context', async ()
     data: [{ serviceRunId, kind: 'series', label: 'Mercy', startServiceUs: null }]
   })
 })
+
+it('guards learned pattern IPC handlers to the main operator frame and validates args', async () => {
+  const list = handlers.get('serviceArchive:listLearnedPatterns')!
+  const override = handlers.get('serviceArchive:overrideLearnedPattern')!
+  const dismiss = handlers.get('serviceArchive:dismissLearnedPattern')!
+  const hint = handlers.get('serviceArchive:evaluateLivePatternHint')!
+
+  expect(await list(child)).toMatchObject({ success: false })
+  expect(await override(child, 'p1', 'NIV')).toMatchObject({ success: false })
+  expect(await dismiss(child, 'p1')).toMatchObject({ success: false })
+  expect(
+    await hint(child, {
+      activeSpeakerPersonId: 'person-1',
+      speakerVerified: true,
+      installedTranslationIds: ['NIV']
+    })
+  ).toMatchObject({ success: false })
+
+  // Zero-arg listLearnedPatterns() is accepted for main operator frame.
+  expect(await list(operator)).toEqual({ success: true, data: [] })
+  // Invalid Zod payload rejected cleanly.
+  expect(await override(operator, '', 'NIV')).toMatchObject({ success: false })
+  expect(
+    await hint(operator, {
+      activeSpeakerPersonId: null,
+      speakerVerified: false,
+      installedTranslationIds: ['NIV']
+    })
+  ).toEqual({ success: true, data: null })
+})

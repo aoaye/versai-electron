@@ -330,6 +330,13 @@
       "when": 1790050000008,
       "tag": "0046_service_run_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1790050000009,
+      "tag": "0047_learned_patterns",
+      "breakpoints": true
     }
   ]
 }
