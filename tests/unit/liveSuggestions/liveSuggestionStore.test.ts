@@ -893,6 +893,72 @@ describe('VRS-354 hold window, freeze, dismiss cooldown, and semantic status', (
     await useLiveSuggestionStore.getState().refreshSemanticStatus()
     expect(useLiveSuggestionStore.getState().semanticStatus).toBe('unavailable')
   })
+
+  it('reports building while autoActivating is true and refreshes automatically on active event (VRS-474)', async () => {
+    let progressCb: ((evt: { modelId: string; phase: string; progress: number }) => void) | null =
+      null
+    const unsub = jest.fn()
+    const retrievalApi = window.api.retrieval as unknown as Record<string, unknown>
+    const prevOnProgress = retrievalApi.onModelInstallProgress
+    retrievalApi.onModelInstallProgress = jest.fn((cb) => {
+      progressCb = cb
+      return unsub
+    })
+
+    try {
+      mockGetModelStatus.mockResolvedValueOnce({
+        success: true,
+        data: {
+          models: [
+            {
+              isActive: false,
+              isDesired: true,
+              modelInstalled: false,
+              indexReady: false,
+              artifactsInstalled: [],
+              phase: 'not_installed'
+            }
+          ],
+          activeSemanticCorpusId: null,
+          autoActivating: true
+        }
+      })
+
+      useLiveSuggestionStore.getState().setEnabled(true)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(useLiveSuggestionStore.getState().semanticStatus).toBe('building')
+      expect(progressCb).not.toBeNull()
+
+      mockGetModelStatus.mockResolvedValueOnce({
+        success: true,
+        data: {
+          models: [
+            {
+              isActive: true,
+              isDesired: true,
+              modelInstalled: true,
+              indexReady: true,
+              artifactsInstalled: ['int8'],
+              phase: 'active'
+            }
+          ],
+          activeSemanticCorpusId: 'web',
+          autoActivating: false
+        }
+      })
+
+      progressCb!({ modelId: 'balanced-arctic-embed-s', phase: 'active', progress: 1 })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(useLiveSuggestionStore.getState().semanticStatus).toBe('ready')
+
+      useLiveSuggestionStore.getState().setEnabled(false)
+      expect(unsub).toHaveBeenCalledTimes(1)
+    } finally {
+      retrievalApi.onModelInstallProgress = prevOnProgress
+    }
+  })
 })
 
 describe('VRS-356 sequential sub-query execution & multi-reference merge', () => {

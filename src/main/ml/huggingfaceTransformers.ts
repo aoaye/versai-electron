@@ -18,10 +18,25 @@ export function configureTransformersEnv(env: TransformersEnvLike | undefined): 
   if (cacheDir) {
     env.cacheDir = cacheDir
   }
-  const bundledDir = process.env.VERSAI_BUNDLED_RETRIEVAL_DIR?.trim()
-  if (bundledDir && existsSync(bundledDir)) {
-    env.localModelPath = bundledDir
-    env.allowLocalModels = true
+  const explicitDir = process.env.VERSAI_BUNDLED_RETRIEVAL_DIR?.trim()
+  if (explicitDir) {
+    if (existsSync(explicitDir)) {
+      env.localModelPath = explicitDir
+      env.allowLocalModels = true
+    }
+    return
+  }
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+  const fallbackCandidates = [
+    resourcesPath ? join(resourcesPath, 'models', 'retrieval') : undefined,
+    join(process.cwd(), 'resources', 'models', 'retrieval')
+  ].filter((dir): dir is string => Boolean(dir))
+  for (const bundledDir of fallbackCandidates) {
+    if (existsSync(bundledDir)) {
+      env.localModelPath = bundledDir
+      env.allowLocalModels = true
+      break
+    }
   }
 }
 

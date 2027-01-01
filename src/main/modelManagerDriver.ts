@@ -18,6 +18,7 @@ import { getAppSettings, updateAppSettings } from './store'
 
 let managerPromise: Promise<ModelManager> | null = null
 let indexService: IndexService | null = null
+let autoActivationCount = 0
 
 function retrievalRoot(): string {
   return join(app.getPath('userData'), 'retrieval')
@@ -67,13 +68,13 @@ export async function listRetrievalModels(): Promise<ModelManagerSnapshot> {
 }
 
 export async function getRetrievalModelStatus(): Promise<
-  ModelManagerSnapshot & { activeSemanticCorpusId: string | null }
+  ModelManagerSnapshot & { activeSemanticCorpusId: string | null; autoActivating: boolean }
 > {
   const snapshot = await listRetrievalModels()
   const record = (await getIndexService()).getActiveRecord()
   const activeSemanticCorpusId =
     record && record.indexKey.modelId === snapshot.activeModelId ? record.indexKey.pivotId : null
-  return { ...snapshot, activeSemanticCorpusId }
+  return { ...snapshot, activeSemanticCorpusId, autoActivating: autoActivationCount > 0 }
 }
 
 export async function installRetrievalModel(modelId: string): Promise<ModelManagerSnapshot> {
@@ -161,28 +162,47 @@ export async function removeRetrievalModel(modelId: string): Promise<ModelManage
  * network downloads or fails startup if the bundled artifact is absent.
  */
 export async function autoActivateBundledRetrievalModel(): Promise<boolean> {
-  const service = await getIndexService()
-  const manager = await getModelManager()
-  if (service.getActive() && manager.list().activeModelId) {
+  autoActivationCount += 1
+  let succeeded = false
+  let targetModelId = DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+  try {
+    const service = await getIndexService()
+    const manager = await getModelManager()
+    if (service.getActive() && manager.list().activeModelId) {
+      succeeded = true
+      return true
+    }
+    let modelId =
+      getManifestByTier(manager.list().desiredTier)?.id ?? DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+    const bundledDir = resolveBundledRetrievalDir(app.getAppPath())
+    let available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+    if (!available && modelId !== DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID) {
+      modelId = DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+      available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+    }
+    targetModelId = modelId
+    if (!available) {
+      return false
+    }
+    await activateRetrievalModel(modelId)
+    succeeded = true
     return true
+  } finally {
+    autoActivationCount = Math.max(0, autoActivationCount - 1)
+    if (!succeeded && autoActivationCount === 0) {
+      broadcastProgress({
+        modelId: targetModelId,
+        phase: 'failed',
+        progress: 0,
+        error: 'Bundled retrieval model could not be activated automatically.'
+      })
+    }
   }
-  let modelId =
-    getManifestByTier(manager.list().desiredTier)?.id ?? DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
-  const bundledDir = resolveBundledRetrievalDir(app.getAppPath())
-  let available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
-  if (!available && modelId !== DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID) {
-    modelId = DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
-    available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
-  }
-  if (!available) {
-    return false
-  }
-  await activateRetrievalModel(modelId)
-  return true
 }
 
 /** Test-only reset. */
 export function resetModelManagerForTests(): void {
   managerPromise = null
   indexService = null
+  autoActivationCount = 0
 }

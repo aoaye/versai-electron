@@ -1,7 +1,8 @@
 import { DEFAULT_SEMANTIC_MODEL_ID } from '../../../src/renderer/src/stores/scriptureStore'
 import {
   activateRetrievalModel,
-  autoActivateBundledRetrievalModel
+  autoActivateBundledRetrievalModel,
+  getRetrievalModelStatus
 } from '../../../src/main/modelManagerDriver'
 import { ensureBundledArtifactInstalled } from '../../../src/main/retrieval/bundledArtifacts'
 import { ensureIndexForModel } from '../../../src/main/retrieval/indexBuildDriver'
@@ -14,8 +15,11 @@ const mockManager = {
   activate: jest.fn()
 }
 
+const mockSend = jest.fn()
+
 const mockIndexService = {
   getActive: jest.fn(),
+  getActiveRecord: jest.fn(() => null),
   loadActiveFromDisk: jest.fn()
 }
 
@@ -23,6 +27,9 @@ jest.mock('electron', () => ({
   app: {
     getAppPath: () => '/mock/app',
     getPath: () => '/mock/userData'
+  },
+  BrowserWindow: {
+    getAllWindows: () => [{ webContents: { send: mockSend } }]
   }
 }))
 
@@ -117,5 +124,35 @@ describe('Bundled Semantic Model Activation Fallback (AI-18 / VRS-469)', () => {
     )
     expect(mockManager.activate).toHaveBeenCalledWith('balanced-arctic-embed-s')
     expect(mockManager.install).not.toHaveBeenCalled()
+  })
+
+  it('reports autoActivating while in flight and broadcasts failed when no bundled artifact is available (VRS-474)', async () => {
+    let releaseInstall!: (value: boolean) => void
+    ;(ensureBundledArtifactInstalled as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseInstall = resolve
+        })
+    )
+
+    const activationPromise = autoActivateBundledRetrievalModel()
+    const during = await getRetrievalModelStatus()
+    expect(during.autoActivating).toBe(true)
+
+    releaseInstall(false)
+    ;(ensureBundledArtifactInstalled as jest.Mock).mockResolvedValueOnce(false)
+    const activated = await activationPromise
+    expect(activated).toBe(false)
+
+    const after = await getRetrievalModelStatus()
+    expect(after.autoActivating).toBe(false)
+    expect(mockSend).toHaveBeenCalledWith(
+      'retrieval:model-install-progress',
+      expect.objectContaining({
+        modelId: 'balanced-arctic-embed-s',
+        phase: 'failed',
+        progress: 0
+      })
+    )
   })
 })
