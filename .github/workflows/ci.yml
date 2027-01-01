@@ -69,7 +69,9 @@ jobs:
       - name: Run Unit Tests
         run: |
           node scripts/ensure-sqlite-native-bindings.mjs
-          npx jest --coverage=false
+          # Measure graph latency without competing Jest workers on the same runner.
+          npx jest --coverage=false --runInBand --runTestsByPath tests/unit/knowledgeGraph/graph.test.ts
+          npx jest --coverage=false '^(?!.*tests/unit/knowledgeGraph/graph\.test\.ts$)'
 
   e2e-smoke:
     # Playwright in package-lock.json ships Chromium builds for Ubuntu 24.04.
