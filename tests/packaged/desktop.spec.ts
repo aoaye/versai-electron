@@ -131,9 +131,9 @@ test('packaged desktop without developer tools', async () => {
     await mark('tools')
     await expect(page.evaluate(() => window.api.recordingTools!())).resolves.toMatchObject({
       youtube: false,
-      ocr: false,
+      ocr: true,
       ffmpeg: true,
-      ocrStatus: 'missing'
+      ocrStatus: 'ready'
     })
     await mark('workspace')
     const host = await first.browserWindow(page)
@@ -166,7 +166,7 @@ test('packaged desktop without developer tools', async () => {
     await url.fill('https://youtu.be/abcdefghijk')
     await expect(dialog.getByText(/YouTube needs yt-dlp.*local file/)).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Read link' })).toBeDisabled()
-    await expect(dialog.getByText(/install Tesseract OCR/)).toBeVisible()
+    await expect(dialog.getByText(/install Tesseract OCR/)).toHaveCount(0)
     await url.clear()
     await mark('captions')
     await chooseFixture(first, fixture)
