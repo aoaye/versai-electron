@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { registerRecordingLyricsHandler } from '../../../src/main/ipc/handlers/recordingLyrics'
+import { probeBundledOcr } from '../../../src/media/ocrService'
 import { probeOcr, requireEnglishOcr } from '../../../src/media/recordingMethods'
 
 const mockWindow = { webContents: { mainFrame: {} } }
@@ -18,7 +19,17 @@ jest.mock('../../../src/main/ipc/handlers/lyricWebSearch', () => ({
   registerLyricWebSearch: jest.fn()
 }))
 jest.mock('../../../src/media/ffmpegService', () => ({ resolveFfmpegPath: async () => '/ffmpeg' }))
-beforeEach(() => jest.clearAllMocks())
+jest.mock('../../../src/media/ocrService', () => ({ probeBundledOcr: jest.fn() }))
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockExec.mockReset()
+  jest.mocked(probeBundledOcr).mockReturnValue('missing')
+})
+it('uses bundled English OCR without invoking a system executable', async () => {
+  jest.mocked(probeBundledOcr).mockReturnValue('ready')
+  await expect(requireEnglishOcr()).resolves.toBeUndefined()
+  expect(mockExec).not.toHaveBeenCalled()
+})
 it('checks English data, missing executable, timeout and cancellation separately', async () => {
   mockExec
     .mockResolvedValueOnce({ stdout: 'osd\r\neng\r\n' })
