@@ -483,14 +483,22 @@ export function ServiceInspectorPane({
                     disabled={summaryBusy || !slmConnected}
                     title={
                       slmConnected
-                        ? 'Regenerate summary'
+                        ? draftSummary.trim()
+                          ? 'Regenerate summary'
+                          : 'Generate summary'
                         : 'Connect a local AI model in Settings → AI & intelligence'
                     }
                     onClick={() => void onRegenerateSummary()}
                     className="gap-1 text-[10px]"
                   >
                     <ArrowClockwise size={12} />
-                    <span>{summaryBusy ? 'Generating…' : 'Regenerate'}</span>
+                    <span>
+                      {summaryBusy
+                        ? 'Generating…'
+                        : draftSummary.trim()
+                          ? 'Regenerate'
+                          : 'Generate'}
+                    </span>
                   </Button>
                 </div>
               </div>
@@ -506,7 +514,7 @@ export function ServiceInspectorPane({
                     void onSaveSummaryText(draftSummary)
                   }
                 }}
-                placeholder="Click Regenerate to draft a summary from the service transcript…"
+                placeholder="Click Generate to draft a summary from the service transcript…"
                 className="min-h-0 flex-1 resize-none rounded-md border border-border-subtle bg-background-primary p-sm text-[12px] leading-relaxed text-text-primary focus:outline-none focus:ring-1 focus:ring-action-primary"
               />
               {(suggestedSeries || (suggestedTags && suggestedTags.length > 0)) && (

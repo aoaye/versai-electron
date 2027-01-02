@@ -31,8 +31,13 @@ export interface LlamaCppSessionLike {
   dispose?: (options?: { disposeSequence?: boolean }) => void
 }
 
+export interface LlamaCppSequenceLike {
+  disposed?: boolean
+  dispose?: () => void
+}
+
 export interface LlamaCppContextLike {
-  getSequence: () => unknown
+  getSequence: () => LlamaCppSequenceLike | unknown
   dispose: () => Promise<void>
 }
 
@@ -83,6 +88,7 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
   private model: LlamaCppModelLike | null = null
   private context: LlamaCppContextLike | null = null
   private activeAbortController: AbortController | null = null
+  private generateQueue: Promise<void> = Promise.resolve()
 
   constructor(options: LlamaCppRuntimeOptions) {
     this.id = `llama-cpp-gguf:${options.modelId}`
@@ -151,6 +157,25 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
         'Transcript cleanup requires its dedicated model and task'
       )
     }
+    const previous = this.generateQueue
+    let releaseQueue!: () => void
+    this.generateQueue = new Promise<void>((resolve) => {
+      releaseQueue = resolve
+    })
+    try {
+      await previous
+      if (request.signal?.aborted) {
+        throw new StructuredGenerationError('CANCELLED', 'Run cancelled')
+      }
+      return await this.runSerializedGenerate(request)
+    } finally {
+      releaseQueue()
+    }
+  }
+
+  private async runSerializedGenerate(
+    request: StructuredGenerationRuntimeRequest
+  ): Promise<string> {
     if (!this.context || !this.llama || !this.module) {
       await this.load()
     }
@@ -212,6 +237,15 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     if (!llama || !context || !mod) {
       throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
     }
+    const disposeSequenceSafely = (seq: unknown): void => {
+      const candidate = seq as LlamaCppSequenceLike | null | undefined
+      if (!candidate || candidate.disposed) return
+      try {
+        candidate.dispose?.()
+      } catch {
+        // Ignore if already disposed by session/completion
+      }
+    }
     if (this.cleanupOnly) {
       if (!mod.LlamaCompletion) {
         throw new StructuredGenerationError(
@@ -221,8 +255,10 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       }
       const text = request.prompt.user.replace(/\s+/gu, ' ').trim()
       if (!text) throw new StructuredGenerationError('INVALID_INPUT', 'Empty transcript chunk')
-      const completion = new mod.LlamaCompletion({ contextSequence: context.getSequence() })
+      const sequence = context.getSequence()
+      let completion: Pick<LlamaCompletion, 'generateCompletion' | 'dispose'> | undefined
       try {
+        completion = new mod.LlamaCompletion({ contextSequence: sequence })
         const raw = await completion.generateCompletion(`text: ${text}\nout:`, {
           signal,
           maxTokens: request.maxOutputTokens ?? 256,
@@ -232,7 +268,12 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
         signal.throwIfAborted()
         return raw
       } finally {
-        completion.dispose({ disposeSequence: true })
+        try {
+          completion?.dispose({ disposeSequence: true })
+        } catch {
+          // Fallback to direct sequence disposal below
+        }
+        disposeSequenceSafely(sequence)
       }
     }
     const sequence = context.getSequence()
@@ -241,14 +282,15 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       : `/no_think\n${request.prompt.system}`
     const spanIds = extractInputSpanIds(request.input)
     const useLyricBoundaries = request.taskId === 'lyric-formatting' && spanIds !== undefined
-    const session = new mod.LlamaChatSession({
-      contextSequence: sequence,
-      systemPrompt: useLyricBoundaries
-        ? `${systemPrompt}\nFor each input line in order, output one boundary decision. A section type starts a section and slide, "slide" starts another slide in the same section, and "continue" keeps the line on the current slide.`
-        : systemPrompt
-    })
+    let session: LlamaCppSessionLike | undefined
 
     try {
+      session = new mod.LlamaChatSession({
+        contextSequence: sequence,
+        systemPrompt: useLyricBoundaries
+          ? `${systemPrompt}\nFor each input line in order, output one boundary decision. A section type starts a section and slide, "slide" starts another slide in the same section, and "continue" keeps the line on the current slide.`
+          : systemPrompt
+      })
       const sourceHash = extractInputSourceHash(request.input)
       const input = request.input
       const taxonomyIds =
@@ -270,7 +312,12 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       signal.throwIfAborted()
       return useLyricBoundaries ? expandLyricBoundaries(raw, spanIds) : raw.trim()
     } finally {
-      session.dispose?.({ disposeSequence: true })
+      try {
+        session?.dispose?.({ disposeSequence: true })
+      } catch {
+        // Fallback to direct sequence disposal below
+      }
+      disposeSequenceSafely(sequence)
     }
   }
 

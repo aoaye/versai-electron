@@ -227,4 +227,61 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
     await expect(runPromise).rejects.toThrow('Run cancelled')
     await runtime.unload()
   })
+
+  it('serializes concurrent generate() calls on a single-sequence context without throwing No sequences left', async () => {
+    let inUse = false
+    const runtime = new LlamaCppStructuredGenerationRuntime({
+      modelId: 'granite-4-micro',
+      modelPath,
+      loadModule: async () => ({
+        getLlama: async () => ({
+          loadModel: async () => ({
+            createContext: async () => ({
+              getSequence: () => {
+                if (inUse) throw new Error('No sequences left')
+                inUse = true
+                return {
+                  disposed: false,
+                  dispose() {
+                    this.disposed = true
+                    inUse = false
+                  }
+                }
+              },
+              dispose: async () => {}
+            }),
+            dispose: async () => {}
+          }),
+          createGrammarForJsonSchema: async () => ({})
+        }),
+        LlamaChatSession: class {
+          prompt = async (user: string): Promise<string> => {
+            await new Promise((r) => setTimeout(r, 15))
+            return JSON.stringify({ echoed: user })
+          }
+        }
+      })
+    })
+
+    await runtime.load()
+    const [first, second] = await Promise.all([
+      runtime.generate({
+        taskId: 'lyric-formatting',
+        prompt: { system: 'Return JSON', user: 'First' },
+        input: {},
+        timeoutMs: 5000
+      }),
+      runtime.generate({
+        taskId: 'lyric-formatting',
+        prompt: { system: 'Return JSON', user: 'Second' },
+        input: {},
+        timeoutMs: 5000
+      })
+    ])
+
+    expect(JSON.parse(first)).toEqual({ echoed: 'First' })
+    expect(JSON.parse(second)).toEqual({ echoed: 'Second' })
+    expect(inUse).toBe(false)
+    await runtime.unload()
+  })
 })
