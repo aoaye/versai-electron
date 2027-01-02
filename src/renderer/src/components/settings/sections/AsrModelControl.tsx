@@ -322,11 +322,11 @@ export function AsrModelControl({
   }
 
   const activeProgressPct = useMemo(() => {
-    if (!consent || !installStep || installStep.ids.length === 0) return 0
+    if (!installStep || installStep.ids.length === 0) return 0
     const currentId = installStep.ids[installStep.index - 1]
     const p = currentId ? (packById.get(currentId)?.progress ?? 0) : 0
     return Math.round(((installStep.index - 1 + p) / installStep.ids.length) * 100)
-  }, [consent, installStep, packById])
+  }, [installStep, packById])
 
   const modalBytes = installing && installStep ? installStep.bytes : consentRemainingBytes
   const activeFallbackHint = useMemo(() => {
@@ -488,6 +488,19 @@ export function AsrModelControl({
         ))}
       </details>
 
+      {installing && !consent && (
+        <div
+          className="flex items-center justify-between gap-sm rounded border border-border-subtle bg-background-secondary/50 px-sm py-xs text-xs text-text-secondary"
+          role="status"
+          data-testid="asr-background-progress"
+        >
+          <span>
+            Downloading speech pack in background…{' '}
+            <strong className="text-text-primary tabular-nums">{activeProgressPct}%</strong>
+          </span>
+        </div>
+      )}
+
       {error && !consent && (
         <p role="alert" className="text-xs text-status-danger">
           {error}
@@ -497,10 +510,8 @@ export function AsrModelControl({
       <Modal
         isOpen={Boolean(consent)}
         onClose={() => {
-          if (!installing) {
-            setConsent(null)
-            setError('')
-          }
+          setConsent(null)
+          if (!installing) setError('')
         }}
         title={`Enable ${consent ? TIER_LABELS[displayTier(resolveTranscriptionTierPlan(consent.tier, consent.spokenLanguage))] : ''}`}
         size="sm"
@@ -510,13 +521,12 @@ export function AsrModelControl({
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={installing}
                 onClick={() => {
                   setConsent(null)
-                  setError('')
+                  if (!installing) setError('')
                 }}
               >
-                Cancel
+                {installing ? 'Hide' : 'Cancel'}
               </Button>
               <Button size="sm" disabled={installing} onClick={() => void confirmDownload()}>
                 {installing

@@ -71,12 +71,15 @@ export interface YtDlpStatus {
   bytes: number
 }
 
+export type OcrSource = 'bundled' | 'system' | 'none'
+
 export type RecordingTools = {
   youtube: boolean
   youtubeSource?: YtDlpSource
   youtubeVersion?: string | null
   youtubeBytes?: number
   ocr: boolean
+  ocrSource?: OcrSource
   ffmpeg: boolean
   ocrStatus: 'ready' | 'missing' | 'english' | 'failed'
 }

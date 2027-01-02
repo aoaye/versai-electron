@@ -1464,7 +1464,7 @@ export interface VersaiStructuredGenerationApi {
   onInstallProgress: (
     callback: (payload: {
       modelId: string
-      phase: string
+      phase: import('../structuredGeneration/ipcTypes').StructuredGenerationInstallPhase
       progress: number
       error?: string
     }) => void
