@@ -153,6 +153,7 @@ function renderBlock(
   const align = block.align ?? 'left'
   const listMarker =
     block.type === 'bullet' ? '•' : block.type === 'numbered' ? `${ordinal ?? 1}.` : undefined
+  const isEmpty = block.spans.every((span) => span.text.length === 0)
   return (
     <div
       key={key}
@@ -162,11 +163,16 @@ function renderBlock(
         textAlign: align,
         marginBottom: paragraphSpacing !== undefined ? `${paragraphSpacing}px` : undefined,
         paddingLeft: block.indent ? `${block.indent * 16}px` : undefined,
+        minHeight: '1.2em',
         whiteSpace: 'pre-wrap'
       }}
     >
-      {block.spans.map((span, index) =>
-        renderSpan(span, `${key}-${index}`, textStyle, fontScale, referenceWidth)
+      {isEmpty ? (
+        <br />
+      ) : (
+        block.spans.map((span, index) =>
+          renderSpan(span, `${key}-${index}`, textStyle, fontScale, referenceWidth)
+        )
       )}
     </div>
   )

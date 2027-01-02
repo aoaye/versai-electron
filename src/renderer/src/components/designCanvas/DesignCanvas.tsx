@@ -102,6 +102,8 @@ function renderElementContent(
   const text = element.content.blocks
     .map((block) => block.spans.map((span) => span.text).join(''))
     .join('\n')
+  const effectiveFontSize = textStyle?.fontSize ?? 48
+  const fontSizeCss = `${(effectiveFontSize / referenceWidth) * 100}cqw`
   return (
     <div className="relative h-full w-full overflow-hidden font-semibold leading-[1.2]">
       {renderRichTextDocument(element.content, {
@@ -112,12 +114,15 @@ function renderElementContent(
         fontScale: overflow.scale,
         className: 'h-full w-full text-center',
         style: {
-          fontSize: `${((textStyle?.fontSize ?? 18) / referenceWidth) * 100}cqw`,
+          fontSize: fontSizeCss,
           color: textStyle?.color || '#ffffff'
         }
       })}
       {!text.trim() ? (
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/50">
+        <span
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/50"
+          style={{ fontSize: fontSizeCss }}
+        >
           Text
         </span>
       ) : null}
@@ -182,13 +187,14 @@ export function DesignCanvas({
       guides={guides}
       safeArea={safeArea}
       className={className}
-      hostClassName="relative min-w-0 w-full h-full overflow-hidden rounded border border-border bg-background-secondary touch-none select-none"
+      hostClassName="relative min-w-0 w-full h-full overflow-hidden rounded border border-border bg-background-secondary touch-none select-none outline-none"
       stageStyle={stageStyle}
       selectionRef={selectionRef}
       gestureCancelRef={gestureCancelRef}
       onSelectionChange={onSelectionChange}
       externalSelectionIds={externalSelectionIds}
       allowRotation
+      focusHostOnPointerDown
       canvasTestId="design-canvas"
       stageTestId="design-canvas-stage"
       zoomTestId="canvas-zoom"
@@ -218,23 +224,71 @@ export function DesignCanvas({
                 />
               ) : null
       }
-      renderItem={({ element }) =>
-        inlineId === element.id ? (
-          <div
-            className="h-full overflow-auto select-text"
-            onPointerDown={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
-          >
-            {inlineEditor}
-          </div>
-        ) : (
-          renderElementContent(element, referenceWidth, referenceHeight, {
-            onRelinkAsset,
-            assetExists,
-            document
-          })
-        )
-      }
+      renderItem={({ element }) => {
+        if (inlineId === element.id && element.kind === 'richText') {
+          const resolved = document ? resolveElementStyles(document, element) : {}
+          const textStyle = resolved.textStyle ?? element.textStyle
+          const boxStyle = resolved.boxStyle ?? element.boxStyle
+          const effectiveFontSize = textStyle?.fontSize ?? 48
+          const padding =
+            boxStyle?.padding === undefined
+              ? undefined
+              : typeof boxStyle.padding === 'number'
+                ? `${boxStyle.padding}px`
+                : `${boxStyle.padding.top}px ${boxStyle.padding.right}px ${boxStyle.padding.bottom}px ${boxStyle.padding.left}px`
+          return (
+            <div
+              data-canvas-interactive="true"
+              className="relative h-full w-full overflow-auto select-text font-semibold leading-[1.2] text-center"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent:
+                  boxStyle?.verticalAlign === 'top'
+                    ? 'flex-start'
+                    : boxStyle?.verticalAlign === 'bottom'
+                      ? 'flex-end'
+                      : 'center',
+                alignItems:
+                  boxStyle?.horizontalAlign === 'left'
+                    ? 'flex-start'
+                    : boxStyle?.horizontalAlign === 'right'
+                      ? 'flex-end'
+                      : 'center',
+                backgroundColor: boxStyle?.backgroundColor,
+                borderColor: boxStyle?.borderColor,
+                borderWidth: boxStyle?.borderWidth,
+                borderStyle: boxStyle?.borderWidth ? 'solid' : undefined,
+                borderRadius: boxStyle?.borderRadius,
+                padding,
+                fontSize: `${(effectiveFontSize / referenceWidth) * 100}cqw`,
+                color: textStyle?.color || '#ffffff'
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              {inlineEditor}
+            </div>
+          )
+        }
+        if (inlineId === element.id) {
+          return (
+            <div
+              data-canvas-interactive="true"
+              className="h-full overflow-auto select-text"
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              {inlineEditor}
+            </div>
+          )
+        }
+        return renderElementContent(element, referenceWidth, referenceHeight, {
+          onRelinkAsset,
+          assetExists,
+          document
+        })
+      }}
     />
   )
 }

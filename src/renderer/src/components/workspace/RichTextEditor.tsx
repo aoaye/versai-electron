@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { RichTextDocument, TextMark } from '@shared/slideDocuments'
+import type { RichTextDocument, TextMark, TextStyle } from '@shared/slideDocuments'
 import {
   applyMarkdownTypingShortcut,
   blockPlainText,
@@ -33,6 +33,10 @@ export interface RichTextEditorProps {
   /** Collapsed-caret pending marks (Bold/Italic before typing). */
   pendingMarks?: TextMark[]
   onPendingMarksChange?: (marks: TextMark[]) => void
+  /** Optional typography options so inline editing matches rendered slide output. */
+  textStyle?: TextStyle
+  referenceWidth?: number
+  fontScale?: number
 }
 
 function defaultRange(): DocumentRange {
@@ -103,7 +107,10 @@ export function RichTextEditor({
   disabled = false,
   onRequestExit,
   pendingMarks,
-  onPendingMarksChange
+  onPendingMarksChange,
+  textStyle,
+  referenceWidth,
+  fontScale
 }: RichTextEditorProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -253,87 +260,106 @@ export function RichTextEditor({
     [clearPendingMarks, emitChange]
   )
 
-  const handleBeforeInput = (event: React.FormEvent<HTMLDivElement>): void => {
-    if (disabled || composingRef.current) return
-    const native = event.nativeEvent as InputEvent
-    const inputType = native.inputType
-    const current = docRef.current.blocks.length > 0 ? docRef.current : emptyDocument()
-    const currentRange = readDomRange()
+  const handleBeforeInput = useCallback(
+    (native: InputEvent): void => {
+      if (disabled || composingRef.current) return
+      const inputType = native.inputType
+      const current = docRef.current.blocks.length > 0 ? docRef.current : emptyDocument()
+      const currentRange = readDomRange()
 
-    if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
-      event.preventDefault()
-      const result = insertParagraphBreak(current, currentRange)
-      emitChange(result.document, { start: result.caret, end: result.caret })
-      return
-    }
-
-    if (inputType === 'insertText' || inputType === 'insertReplacementText') {
-      event.preventDefault()
-      const text = native.data ?? ''
-      if (!text) return
-      // Guard compositionEnd vs subsequent insertText so composed text is not inserted twice.
-      if (lastComposedTextRef.current !== null) {
-        const composed = lastComposedTextRef.current
-        lastComposedTextRef.current = null
-        if (text === composed || composed.endsWith(text) || text.endsWith(composed)) {
-          return
-        }
+      if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+        native.preventDefault()
+        const result = insertParagraphBreak(current, currentRange)
+        emitChange(result.document, { start: result.caret, end: result.caret })
+        return
       }
-      commitInsert(current, currentRange, text)
-      return
-    }
 
-    if (inputType === 'insertFromPaste') {
-      event.preventDefault()
-      return
-    }
-
-    if (
-      inputType === 'deleteContentBackward' ||
-      inputType === 'deleteContentForward' ||
-      inputType === 'deleteByCut'
-    ) {
-      event.preventDefault()
-      let target = currentRange
-      if (isCollapsed(target)) {
-        if (inputType === 'deleteContentBackward') {
-          if (target.start.offset === 0 && target.start.blockIndex > 0) {
-            const prev = current.blocks[target.start.blockIndex - 1]!
-            const offset = prev.spans.map((s) => s.text).join('').length
-            target = {
-              start: { blockIndex: target.start.blockIndex - 1, offset },
-              end: target.start
-            }
-          } else if (target.start.offset > 0) {
-            target = {
-              start: { ...target.start, offset: target.start.offset - 1 },
-              end: target.start
-            }
-          } else {
-            return
-          }
-        } else {
-          const block = current.blocks[target.start.blockIndex]
-          const len = block ? block.spans.map((s) => s.text).join('').length : 0
-          if (target.start.offset < len) {
-            target = {
-              start: target.start,
-              end: { ...target.start, offset: target.start.offset + 1 }
-            }
-          } else if (target.start.blockIndex < current.blocks.length - 1) {
-            target = {
-              start: target.start,
-              end: { blockIndex: target.start.blockIndex + 1, offset: 0 }
-            }
-          } else {
+      if (inputType === 'insertText' || inputType === 'insertReplacementText') {
+        native.preventDefault()
+        const text = native.data ?? ''
+        if (!text) return
+        // Guard compositionEnd vs subsequent insertText so composed text is not inserted twice.
+        if (lastComposedTextRef.current !== null) {
+          const composed = lastComposedTextRef.current
+          lastComposedTextRef.current = null
+          if (text === composed || composed.endsWith(text) || text.endsWith(composed)) {
             return
           }
         }
+        commitInsert(current, currentRange, text)
+        return
       }
-      const result = deleteRange(current, target)
-      emitChange(result.document, { start: result.caret, end: result.caret })
+
+      if (inputType === 'insertFromPaste') {
+        native.preventDefault()
+        return
+      }
+
+      if (
+        inputType === 'deleteContentBackward' ||
+        inputType === 'deleteContentForward' ||
+        inputType === 'deleteByCut'
+      ) {
+        native.preventDefault()
+        let target = currentRange
+        if (isCollapsed(target)) {
+          if (inputType === 'deleteContentBackward') {
+            if (target.start.offset === 0 && target.start.blockIndex > 0) {
+              const prev = current.blocks[target.start.blockIndex - 1]!
+              const offset = prev.spans.map((s) => s.text).join('').length
+              target = {
+                start: { blockIndex: target.start.blockIndex - 1, offset },
+                end: target.start
+              }
+            } else if (target.start.offset > 0) {
+              target = {
+                start: { ...target.start, offset: target.start.offset - 1 },
+                end: target.start
+              }
+            } else {
+              return
+            }
+          } else {
+            const block = current.blocks[target.start.blockIndex]
+            const len = block ? block.spans.map((s) => s.text).join('').length : 0
+            if (target.start.offset < len) {
+              target = {
+                start: target.start,
+                end: { ...target.start, offset: target.start.offset + 1 }
+              }
+            } else if (target.start.blockIndex < current.blocks.length - 1) {
+              target = {
+                start: target.start,
+                end: { blockIndex: target.start.blockIndex + 1, offset: 0 }
+              }
+            } else {
+              return
+            }
+          }
+        }
+        const result = deleteRange(current, target)
+        emitChange(result.document, { start: result.caret, end: result.caret })
+      }
+    },
+    [commitInsert, disabled, emitChange, readDomRange]
+  )
+
+  // Attach native DOM beforeinput listener directly — React's synthetic onBeforeInput
+  // wraps TextEvent in Chromium and omits InputEvent.inputType.
+  const beforeInputRef = useRef(handleBeforeInput)
+  useEffect(() => {
+    beforeInputRef.current = handleBeforeInput
+  }, [handleBeforeInput])
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const listener = (event: Event): void => {
+      beforeInputRef.current(event as InputEvent)
     }
-  }
+    host.addEventListener('beforeinput', listener)
+    return () => host.removeEventListener('beforeinput', listener)
+  }, [])
 
   const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>): void => {
     event.preventDefault()
@@ -350,6 +376,7 @@ export function RichTextEditor({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Escape') {
       event.preventDefault()
+      event.stopPropagation()
       onRequestExit?.()
       hostRef.current?.blur()
     }
@@ -359,7 +386,7 @@ export function RichTextEditor({
   const showPlaceholder = plain.length === 0
 
   return (
-    <div className="relative">
+    <div className="relative w-full">
       <div
         ref={hostRef}
         role="textbox"
@@ -370,7 +397,6 @@ export function RichTextEditor({
         dir={dir}
         data-testid="rich-text-editor"
         className={className}
-        onBeforeInput={handleBeforeInput}
         onPaste={handlePaste}
         onKeyDown={handleKeyDown}
         onCompositionStart={() => {
@@ -392,7 +418,11 @@ export function RichTextEditor({
         onMouseUp={syncSelection}
         onKeyUp={syncSelection}
       >
-        {renderRichTextDocument(value.blocks.length > 0 ? value : emptyDocument())}
+        {renderRichTextDocument(value.blocks.length > 0 ? value : emptyDocument(), {
+          textStyle,
+          referenceWidth,
+          fontScale
+        })}
       </div>
       {showPlaceholder && placeholder ? (
         <div className="pointer-events-none absolute inset-0 p-sm text-xs text-text-secondary/60">

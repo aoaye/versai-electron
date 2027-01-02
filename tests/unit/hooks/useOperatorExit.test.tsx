@@ -1,6 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { useOperatorExit } from '../../../src/renderer/src/hooks/useOperatorExit'
 
+const mockFinalizeClose = jest.fn()
+jest.mock('../../../src/renderer/src/documents/documentSessionLifecycle', () => ({
+  finalizeDocumentSessionClose: (...args: unknown[]) => mockFinalizeClose(...args)
+}))
 jest.mock('../../../src/renderer/src/documents/registry', () => ({
   getDocumentAdapter: () => ({ save: mockSave })
 }))
@@ -13,6 +17,7 @@ jest.mock('../../../src/renderer/src/stores/documentWorkspaceStore', () => ({
 const mockSessions: Record<string, { id: string; title: string; isDirty: boolean; kind: string }> =
   {}
 const mockSave = jest.fn()
+const mockDiscardAutosave = jest.fn()
 let request: (id: number) => void
 const resolveExit = jest.fn()
 beforeEach(() => {
@@ -21,6 +26,9 @@ beforeEach(() => {
   Object.defineProperty(window, 'api', {
     configurable: true,
     value: {
+      project: {
+        discardAutosave: mockDiscardAutosave
+      },
       window: {
         onExitRequested: (callback: typeof request) => {
           request = callback
@@ -98,4 +106,35 @@ it('rejects close while another decision is pending and permits clean exit', () 
   pending = false
   act(() => request(12))
   expect(resolveExit).toHaveBeenCalledWith(12, true)
+})
+
+it('does not discard drafts or autosave when blocked by an in-flight save', async () => {
+  mockSessions.deck = { id: 'deck', kind: 'slide-deck', title: 'T', isDirty: true }
+  let blocked = false
+  const { result } = renderHook(() =>
+    useOperatorExit({ planDirty: () => false, savePlan: jest.fn(), blocked: () => blocked })
+  )
+  act(() => request(13))
+  blocked = true
+  await act(async () => {
+    await result.current.dialog.onDiscard?.()
+  })
+  expect(mockFinalizeClose).not.toHaveBeenCalled()
+  expect(mockDiscardAutosave).not.toHaveBeenCalled()
+  expect(resolveExit).not.toHaveBeenCalled()
+  expect(result.current.dialog.error).toMatch(/save is in progress/i)
+})
+
+it('closes dirty sessions and clears autosave on discard when unblocked', async () => {
+  mockSessions.deck = { id: 'deck', kind: 'slide-deck', title: 'T', isDirty: true }
+  const { result } = renderHook(() =>
+    useOperatorExit({ planDirty: () => false, savePlan: jest.fn(), blocked: () => false })
+  )
+  act(() => request(14))
+  await act(async () => {
+    await result.current.dialog.onDiscard?.()
+  })
+  expect(mockFinalizeClose).toHaveBeenCalledWith('deck', 'discarded')
+  expect(mockDiscardAutosave).toHaveBeenCalledTimes(1)
+  expect(resolveExit).toHaveBeenCalledWith(14, true)
 })

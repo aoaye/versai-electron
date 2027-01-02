@@ -520,6 +520,12 @@ function renderElements(
           const ptSize = el.fontSize || el.textStyle?.fontSize || 18
           const fontSize = `${(ptSize / template.referenceWidth) * 100}cqw`
           const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
+          const rawFontFamily = (el.fontFamily || el.textStyle?.fontFamily)?.trim()
+          const resolvedFontFamily =
+            rawFontFamily &&
+            !/\b(sans-serif|serif|monospace|cursive|fantasy)\b/i.test(rawFontFamily)
+              ? `"${rawFontFamily.replace(/"/g, '')}", sans-serif`
+              : rawFontFamily
           return (
             <div
               key={i}
@@ -527,7 +533,7 @@ function renderElements(
                 ...style,
                 color: el.color || el.textStyle?.color || '#ffffff',
                 fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize,
-                ...(usesSlideFont ? { fontFamily: el.fontFamily || el.textStyle?.fontFamily } : {}),
+                ...(usesSlideFont && resolvedFontFamily ? { fontFamily: resolvedFontFamily } : {}),
                 textAlign: el.align || 'left',
                 display: 'flex',
                 flexDirection: 'column',

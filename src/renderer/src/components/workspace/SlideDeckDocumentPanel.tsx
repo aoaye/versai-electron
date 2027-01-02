@@ -19,7 +19,10 @@ import {
 } from '../../documents/slideDeckDocumentAdapter'
 import { registerSlideDeckEditorHandle } from '../../documents/slideDeckDocumentController'
 import { saveSlideDeckDocumentSession, syncDeckTitle } from '../../documents/slideDeckDocumentSave'
-import { convertSlideDeckToNative } from '../../documents/slideDeckDocumentConvert'
+import {
+  createEditableSlideDeckCopy,
+  editableCopyConfirmMessage
+} from '../../documents/slideDeckDocumentConvert'
 import { finalizeDocumentSessionClose } from '../../documents/documentSessionLifecycle'
 import {
   isImportedSlideDeck,
@@ -29,9 +32,6 @@ import {
 import type { SlideInfo } from '../../../../shared/types'
 import type { DocumentSessionId } from '../../../../shared/documentSession'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
-
-const CONVERT_TO_NATIVE_CONFIRM =
-  'This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?'
 
 export interface SlideDeckDocumentPanelProps {
   panelId: string
@@ -139,13 +139,9 @@ export function SlideDeckDocumentPanel({
 
   const handleConvert = useCallback(() => {
     if (!deck || !sessionId) return
-    if (!window.confirm(CONVERT_TO_NATIVE_CONFIRM)) return
-    void (async () => {
-      if (!(await convertSlideDeckToNative(deck, { sessionId, toast }))) return
-      setDeckRevisionKey((key) => key + 1)
-      refreshSessionCommands(sessionId)
-    })()
-  }, [deck, sessionId, toast, refreshSessionCommands])
+    if (!window.confirm(editableCopyConfirmMessage(deck.title))) return
+    void createEditableSlideDeckCopy(deck, { toast })
+  }, [deck, sessionId, toast])
 
   const handleReloadDeck = useCallback(() => {
     if (!sessionId) return

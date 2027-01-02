@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { getDocumentAdapter } from '../documents/registry'
+import { finalizeDocumentSessionClose } from '../documents/documentSessionLifecycle'
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 import type { UnsavedChangesDialogProps } from '../components/workspace/dialogs/UnsavedChangesDialog'
 
@@ -84,6 +85,30 @@ export function useOperatorExit(options: ExitOptions): {
       else setError('Could not finish saving. Cancel to review your changes or try saving again.')
     }
   }
+  const discard = async (): Promise<void> => {
+    if (request === null || saving.current) return
+    if (latest.current.blocked()) {
+      setError('A save is in progress. Wait for it to finish and try again.')
+      return
+    }
+    saving.current = true
+    setBusy(true)
+    setError('')
+    try {
+      for (const doc of dirtyDocuments()) {
+        finalizeDocumentSessionClose(doc.id, 'discarded')
+      }
+      try {
+        await window.api?.project?.discardAutosave?.()
+      } catch {
+        // Best-effort cleanup before exit
+      }
+    } finally {
+      saving.current = false
+      setBusy(false)
+    }
+    finish(true)
+  }
   return {
     canRestart,
     dialog: {
@@ -93,7 +118,9 @@ export function useOperatorExit(options: ExitOptions): {
       busy,
       error,
       onClose: () => finish(false),
-      onDiscard: () => finish(true),
+      onDiscard: () => {
+        void discard()
+      },
       onSave: save
     }
   }

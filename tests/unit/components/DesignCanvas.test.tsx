@@ -373,3 +373,127 @@ describe('live isolation while editing unsaved deck', () => {
     expect(editor.document).not.toEqual(liveSnapshot)
   })
 })
+
+describe('wave 1 regressions (48 & 53)', () => {
+  const originalRO = global.ResizeObserver
+
+  beforeEach(() => {
+    global.ResizeObserver = class {
+      observe(): void {
+        /* no-op for jsdom */
+      }
+      unobserve(): void {
+        /* no-op for jsdom */
+      }
+      disconnect(): void {
+        /* no-op for jsdom */
+      }
+    } as unknown as typeof ResizeObserver
+  })
+
+  afterEach(() => {
+    global.ResizeObserver = originalRO
+  })
+
+  it('does not capture pointer on plain click down, only after move starts', () => {
+    const doc = slideDoc([shape('a', { x: 10, y: 10, w: 30, h: 30 }, 1)])
+    const onCommit = jest.fn()
+    render(
+      <DesignCanvas
+        slide={doc.slides[0]!}
+        referenceWidth={doc.referenceWidth}
+        referenceHeight={doc.referenceHeight}
+        onCommitTransforms={onCommit}
+      />
+    )
+    const canvas = screen.getByTestId('design-canvas')
+    Object.defineProperty(canvas, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        right: 640,
+        bottom: 360,
+        width: 640,
+        height: 360,
+        x: 0,
+        y: 0,
+        toJSON: () => ({})
+      })
+    })
+    const setPointerCapture = jest.fn()
+    const releasePointerCapture = jest.fn()
+    canvas.setPointerCapture = setPointerCapture
+    canvas.releasePointerCapture = releasePointerCapture
+
+    // Plain click on element 'a' should NOT capture pointer.
+    pointerSequence(canvas, 'pointerdown', 160, 90)
+    expect(setPointerCapture).not.toHaveBeenCalled()
+    pointerSequence(canvas, 'pointerup', 160, 90)
+    expect(releasePointerCapture).not.toHaveBeenCalled()
+
+    // Dragging element 'a' SHOULD capture pointer once move begins and release on up.
+    pointerSequence(canvas, 'pointerdown', 160, 90)
+    pointerSequence(canvas, 'pointermove', 220, 140)
+    expect(setPointerCapture).toHaveBeenCalledTimes(1)
+    pointerSequence(canvas, 'pointerup', 220, 140)
+    expect(releasePointerCapture).toHaveBeenCalledTimes(1)
+  })
+
+  it('makes the canvas focusable and calls onRelinkAsset without capturing Relink clicks', () => {
+    const missingImage: NativeElement = {
+      id: 'img-1',
+      kind: 'image',
+      asset: { kind: 'path', path: 'C:/missing.png' },
+      transform: { x: 10, y: 10, w: 30, h: 30 },
+      zIndex: 1
+    }
+    const doc = slideDoc([missingImage])
+    const onRelinkAsset = jest.fn()
+    render(
+      <DesignCanvas
+        slide={doc.slides[0]!}
+        referenceWidth={doc.referenceWidth}
+        referenceHeight={doc.referenceHeight}
+        onCommitTransforms={jest.fn()}
+        assetExists={() => false}
+        onRelinkAsset={onRelinkAsset}
+      />
+    )
+    const canvas = screen.getByTestId('design-canvas')
+    expect(canvas).toHaveAttribute('tabindex', '0')
+    const setPointerCapture = jest.fn()
+    canvas.setPointerCapture = setPointerCapture
+
+    const relinkButton = screen.getByTestId('relink-asset')
+    fireEvent.pointerDown(relinkButton)
+    fireEvent.click(relinkButton)
+    expect(setPointerCapture).not.toHaveBeenCalled()
+    expect(onRelinkAsset).toHaveBeenCalledWith('img-1')
+  })
+
+  it('marks inline rich text editor container as canvas-interactive', () => {
+    const textEl: NativeElement = {
+      id: 'txt-1',
+      kind: 'richText',
+      content: {
+        blocks: [{ type: 'paragraph', spans: [{ text: 'Hello' }] }]
+      },
+      transform: { x: 10, y: 10, w: 40, h: 20 },
+      zIndex: 1
+    }
+    const doc = slideDoc([textEl])
+    render(
+      <DesignCanvas
+        slide={doc.slides[0]!}
+        document={doc}
+        referenceWidth={doc.referenceWidth}
+        referenceHeight={doc.referenceHeight}
+        onCommitTransforms={jest.fn()}
+        inlineId="txt-1"
+        inlineEditor={<div data-testid="mock-inline-editor">editing</div>}
+      />
+    )
+    const inlineEditor = screen.getByTestId('mock-inline-editor')
+    expect(inlineEditor.closest('[data-canvas-interactive="true"]')).not.toBeNull()
+  })
+})
