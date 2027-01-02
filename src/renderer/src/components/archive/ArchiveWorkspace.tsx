@@ -215,26 +215,41 @@ export function ArchiveWorkspace({ onOpenSettings }: ArchiveWorkspaceProps): Rea
     return bundle.clusters.filter((c) => assigned.has(c.id) && isIndividualVoice(c)).length
   }, [detailData?.speakerBundle])
 
-  // Initial load + SLM status check
+  // Initial load + live SLM status check (re-syncs on focus and model install completion).
   useEffect(() => {
     let active = true
+    const refreshSlmStatus = (): void => {
+      void window.api?.structuredGeneration
+        ?.listModels?.()
+        .then((res) => {
+          if (!active) return
+          if (!res?.success || !res.data) {
+            setSlmConnected(false)
+            return
+          }
+          const activeId = res.data.activeModelId
+          setSlmConnected(Boolean(activeId && activeId !== 'deterministic-parser'))
+        })
+        .catch(() => {
+          if (active) setSlmConnected(false)
+        })
+    }
     void refreshBrowse()
-    void window.api?.structuredGeneration
-      ?.listModels?.()
-      .then((res) => {
-        if (!active) return
-        if (!res?.success || !res.data) {
-          setSlmConnected(false)
-          return
-        }
-        const activeId = res.data.activeModelId
-        setSlmConnected(Boolean(activeId && activeId !== 'deterministic-parser'))
-      })
-      .catch(() => {
-        if (active) setSlmConnected(false)
-      })
+    refreshSlmStatus()
+    window.addEventListener('focus', refreshSlmStatus)
+    const unsubscribeProgress = window.api?.structuredGeneration?.onInstallProgress?.((payload) => {
+      if (
+        payload?.phase === 'installed' ||
+        payload?.phase === 'active' ||
+        payload?.phase === 'error'
+      ) {
+        refreshSlmStatus()
+      }
+    })
     return () => {
       active = false
+      window.removeEventListener('focus', refreshSlmStatus)
+      unsubscribeProgress?.()
     }
   }, [refreshBrowse])
 

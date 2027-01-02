@@ -5,28 +5,38 @@ import { probeBundledOcr } from './ocrService'
 import { getYtDlpStatus } from '../main/tools/ytDlpManager'
 import type { RecordingLyrics } from '../shared/songModel/prepareLyrics'
 
-import { ocrSetup, type RecordingTools } from '../shared/recordingLink'
+import { ocrSetup, type OcrSource, type RecordingTools } from '../shared/recordingLink'
 
-export async function probeOcr(signal?: AbortSignal): Promise<RecordingTools['ocrStatus']> {
-  if (probeBundledOcr() === 'ready') return 'ready'
+async function probeOcrWithSource(
+  signal?: AbortSignal
+): Promise<{ status: RecordingTools['ocrStatus']; source: OcrSource }> {
+  if (probeBundledOcr() === 'ready') return { status: 'ready', source: 'bundled' }
   try {
     const { stdout } = await promisify(execFile)('tesseract', ['--list-langs'], {
       signal,
       timeout: 4000,
       windowsHide: true
     })
-    return /^eng\s*$/m.test(stdout) ? 'ready' : 'english'
+    return /^eng\s*$/m.test(stdout)
+      ? { status: 'ready', source: 'system' }
+      : { status: 'english', source: 'system' }
   } catch (err) {
     signal?.throwIfAborted()
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'failed'
+    return (err as NodeJS.ErrnoException).code === 'ENOENT'
+      ? { status: 'missing', source: 'none' }
+      : { status: 'failed', source: 'none' }
   }
+}
+
+export async function probeOcr(signal?: AbortSignal): Promise<RecordingTools['ocrStatus']> {
+  return (await probeOcrWithSource(signal)).status
 }
 export async function requireEnglishOcr(signal?: AbortSignal): Promise<void> {
   const message = ocrSetup(await probeOcr(signal))
   if (message) throw Error(message)
 }
 export async function recordingTools(): Promise<RecordingTools> {
-  const [ytStatus, ocr, ffmpeg] = await Promise.all([
+  const [ytStatus, ocrProbe, ffmpeg] = await Promise.all([
     getYtDlpStatus().catch(() => ({
       installed: false,
       source: 'none' as const,
@@ -34,7 +44,7 @@ export async function recordingTools(): Promise<RecordingTools> {
       version: null,
       bytes: 0
     })),
-    probeOcr(),
+    probeOcrWithSource(),
     resolveFfmpegPath().then(Boolean, () => false)
   ])
   return {
@@ -42,8 +52,9 @@ export async function recordingTools(): Promise<RecordingTools> {
     youtubeSource: ytStatus.source,
     youtubeVersion: ytStatus.version,
     youtubeBytes: ytStatus.bytes,
-    ocr: ocr === 'ready',
-    ocrStatus: ocr,
+    ocr: ocrProbe.status === 'ready',
+    ocrSource: ocrProbe.source,
+    ocrStatus: ocrProbe.status,
     ffmpeg
   }
 }

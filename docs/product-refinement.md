@@ -15,38 +15,38 @@ This is the working record for the whole review, including later batches, correc
 
 ## Decision history
 
-| Date | Scope | Decision or correction |
-|---|---|---|
-| 27 Dec | Review process | Agreed to maintain this running document, evaluate before changing the product and challenge proposals where justified. No blanket approval to implement the recommendations below. |
-| 27 Dec | 01–03 | Operator clarified that the exploratory examples cover only a small fraction of required testing. Inventory all workflows. Stopping formal ticketing remains a proposal. |
-| 27 Dec | 10 | Operator and reviewer agree Content Editor misrepresents the operating tab. Song and slide deck editing open **separate document tabs**. The earlier explanation conflated adjacent tabs with the operating surface. Replacement wording is open. |
-| 27 Dec | 23 | Earlier explicit decision stands pending reconsideration. Keep Auto-stage and Auto-Live visibly unavailable with reasons while suggestions work. Voice navigation has a separate default and safety policy. |
-| 27 Dec | 14 | Correction from operator. File actions were known. The question is whether duplicating creation in File earns the space. Placement remains open. |
-| 27 Dec | 15 | Operator flagged the overlap with Pre-flight. Withdraw the separate Service Readiness proposal. Evaluate one Pre-flight report with a plan section and direct access for preparation. |
-| 27 Dec | 17 | Operator confirmed that lyric tracking works well for spoken lyrics but was much harder to use with actual songs and a choir. The review concerns practical usefulness during singing. Keep the earlier technical findings separate from this observation. |
-| 27 Dec | 17 | Even perfect recognition leaves the operator manually cueing Preview and presenting. Evaluate saved actions and timing against a single Next press. Automatic Preview and Live remain separate proposals with independent evidence requirements. |
-| 27 Dec | 17, 22–24 | Revised direction agreed. The two developers are the current test cohort. Remove commercial friction in development and enable controlled end-to-end trials of unfinished automation, including actual presentation. No hosted account, subscription selection or user allowlist is needed. Production readiness is a separate decision. No gates changed yet. |
-| 27 Dec | 04, 30, 33–45 | Second batch. Reports now include all model downloads and an apparently stronger device performing worse. OS optimisation is a hypothesis. Stage Confidence lacks the message widget. Isolated scripture probes reproduced the spelling effect. |
-| 27 Dec | 17, 19, 35 | Operator refined List view. Replace standalone section headings with compact codes on every row. Show each occurrence in full in arrangement order, without repeat markers. Preserve tracking highlights. The effect on tracking accuracy still needs testing. |
-| 27 Dec | 39 | Operator wants confirmed duplicate translations blocked across formats and sources. Preserve a separate deliberate path for revised editions and partial files. |
-| 27 Dec | 46–58 | Added deck authoring, song editing, time display and settings findings. Linux probes reproduced text loss on blur, canvas gesture interception, blocked media checks and denied clipboard reads. Image thumbnail visibility is an operator correction. Output parity remains unverified. |
-| 27 Dec | 48 | Operator prefers direct Canva/PowerPoint-style editing on the slide. No nested field. Omit Edit text from Properties if direct editing works reliably. This revises the previous recommendation. |
-| 27 Dec | 52, 59 | Retain 16:9 as the default. Operator prefers the entire authored slide centred with black bars on mismatched screens. Use the existing rectangle radius control for rounding. |
-| 27 Dec | 60–76 | Fourth batch covers display themes, file exchange, media, presentation import, routing and recovery. Isolated ODP parser test confirmed loss of custom-shape text. No field reproduction of the specific decks or display arrangement yet. |
-| 27 Dec | 60, 77 | Operator clarified that one click applies the design to the targeted content, including deliberately targeted Live. This supersedes the proposal to select a sample and require Apply to… every time. Editing is secondary. |
-| 27 Dec | 67 | Operator prefers a light selection border only. This replaces the lightweight preview proposal. Double-click or Enter opens the deck. |
-| 27 Dec | 68–69 | Agreed to prioritise visual fidelity by default. Editable reconstruction is an explicit option only where useful. This supersedes the earlier default editable-copy proposal. |
-| 27 Dec | 01–03 | Define tests before implementing refinements and extend coverage with every development change. Track observable outcomes across all 77 items. |
+| Date   | Scope          | Decision or correction                                                                                                                                                                                                                                                                                                                                         |
+| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 27 Dec | Review process | Agreed to maintain this running document, evaluate before changing the product and challenge proposals where justified. No blanket approval to implement the recommendations below.                                                                                                                                                                            |
+| 27 Dec | 01–03          | Operator clarified that the exploratory examples cover only a small fraction of required testing. Inventory all workflows. Stopping formal ticketing remains a proposal.                                                                                                                                                                                       |
+| 27 Dec | 10             | Operator and reviewer agree Content Editor misrepresents the operating tab. Song and slide deck editing open **separate document tabs**. The earlier explanation conflated adjacent tabs with the operating surface. Replacement wording is open.                                                                                                              |
+| 27 Dec | 23             | Earlier explicit decision stands pending reconsideration. Keep Auto-stage and Auto-Live visibly unavailable with reasons while suggestions work. Voice navigation has a separate default and safety policy.                                                                                                                                                    |
+| 27 Dec | 14             | Correction from operator. File actions were known. The question is whether duplicating creation in File earns the space. Placement remains open.                                                                                                                                                                                                               |
+| 27 Dec | 15             | Operator flagged the overlap with Pre-flight. Withdraw the separate Service Readiness proposal. Evaluate one Pre-flight report with a plan section and direct access for preparation.                                                                                                                                                                          |
+| 27 Dec | 17             | Operator confirmed that lyric tracking works well for spoken lyrics but was much harder to use with actual songs and a choir. The review concerns practical usefulness during singing. Keep the earlier technical findings separate from this observation.                                                                                                     |
+| 27 Dec | 17             | Even perfect recognition leaves the operator manually cueing Preview and presenting. Evaluate saved actions and timing against a single Next press. Automatic Preview and Live remain separate proposals with independent evidence requirements.                                                                                                               |
+| 27 Dec | 17, 22–24      | Revised direction agreed. The two developers are the current test cohort. Remove commercial friction in development and enable controlled end-to-end trials of unfinished automation, including actual presentation. No hosted account, subscription selection or user allowlist is needed. Production readiness is a separate decision. No gates changed yet. |
+| 27 Dec | 04, 30, 33–45  | Second batch. Reports now include all model downloads and an apparently stronger device performing worse. OS optimisation is a hypothesis. Stage Confidence lacks the message widget. Isolated scripture probes reproduced the spelling effect.                                                                                                                |
+| 27 Dec | 17, 19, 35     | Operator refined List view. Replace standalone section headings with compact codes on every row. Show each occurrence in full in arrangement order, without repeat markers. Preserve tracking highlights. The effect on tracking accuracy still needs testing.                                                                                                 |
+| 27 Dec | 39             | Operator wants confirmed duplicate translations blocked across formats and sources. Preserve a separate deliberate path for revised editions and partial files.                                                                                                                                                                                                |
+| 27 Dec | 46–58          | Added deck authoring, song editing, time display and settings findings. Linux probes reproduced text loss on blur, canvas gesture interception, blocked media checks and denied clipboard reads. Image thumbnail visibility is an operator correction. Output parity remains unverified.                                                                       |
+| 27 Dec | 48             | Operator prefers direct Canva/PowerPoint-style editing on the slide. No nested field. Omit Edit text from Properties if direct editing works reliably. This revises the previous recommendation.                                                                                                                                                               |
+| 27 Dec | 52, 59         | Retain 16:9 as the default. Operator prefers the entire authored slide centred with black bars on mismatched screens. Use the existing rectangle radius control for rounding.                                                                                                                                                                                  |
+| 27 Dec | 60–76          | Fourth batch covers display themes, file exchange, media, presentation import, routing and recovery. Isolated ODP parser test confirmed loss of custom-shape text. No field reproduction of the specific decks or display arrangement yet.                                                                                                                     |
+| 27 Dec | 60, 77         | Operator clarified that one click applies the design to the targeted content, including deliberately targeted Live. This supersedes the proposal to select a sample and require Apply to… every time. Editing is secondary.                                                                                                                                    |
+| 27 Dec | 67             | Operator prefers a light selection border only. This replaces the lightweight preview proposal. Double-click or Enter opens the deck.                                                                                                                                                                                                                          |
+| 27 Dec | 68–69          | Agreed to prioritise visual fidelity by default. Editable reconstruction is an explicit option only where useful. This supersedes the earlier default editable-copy proposal.                                                                                                                                                                                  |
+| 27 Dec | 01–03          | Define tests before implementing refinements and extend coverage with every development change. Track observable outcomes across all 77 items.                                                                                                                                                                                                                 |
 
 ## Provisional order
 
-| Priority | Review references |
-|---|---|
+| Priority                              | Review references                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | P0 · establish a trustworthy baseline | 01–02 test coverage, 04–05 blocked downloads and recovery, 25 Granite readiness, 30 speech regression, 31 failing CI |
-| P1 · operator reliability | 07–11 workspace, 16 rehearsal, 22–24 integrations and automation, 26–27 generation and exports, 32 shared readiness |
-| P2 · workflow redesign and evaluation | 06 downloads, 13–15 plans and File, 17–21 songs and help, 28–29 diagnostics and LAN |
-| P3 · product scope | 12 camera and announcements |
-| Process decision | 03 refinement workflow |
+| P1 · operator reliability             | 07–11 workspace, 16 rehearsal, 22–24 integrations and automation, 26–27 generation and exports, 32 shared readiness  |
+| P2 · workflow redesign and evaluation | 06 downloads, 13–15 plans and File, 17–21 songs and help, 28–29 diagnostics and LAN                                  |
+| P3 · product scope                    | 12 camera and announcements                                                                                          |
+| Process decision                      | 03 refinement workflow                                                                                               |
 
 Revisit this ordering after all batches. Priorities are recommendations, not a schedule. All entries below are open unless a decision is explicitly recorded.
 
@@ -66,28 +66,28 @@ Use the priority list above to decide when to work. Use the category below to gr
 
 Each finding has one primary category. Numbers refer to the stable findings below. Related work may share fixtures and review when it changes the same behaviour. Keep unrelated fixes separate. The final column describes the category's main verification work.
 
-| Category | A · Focused | B · Workflow | C · Full | Work and evidence |
-|---|---|---|---|---|
-| Testing and process | — | 01, 02, 03, 31 | — | Restore failing checks. Inventory workflows and record reproducible examples across platforms. |
-| Models, downloads and diagnostics | 44, 46 | 06, 28 | 04, 05, 25, 32, 33, 34 | Trace readiness and cancellation. Exercise clean installs, interrupted transfers and restarts. |
-| Workspace and navigation | 10, 37 | 07, 08, 09, 11, 14, 38, 75 | — | Verify focus, panel placement, keyboard access and compact layouts. |
-| Service planning and operator help | 21 | 12, 13, 15, 20 | 16 | Resolve placement and scope first. Walk a volunteer through rehearsal, recovery and service start. |
-| Live control and integrations | — | — | 22, 23, 24, 29 | Exercise real controls, disconnects, manual override and emergency stop on isolated outputs. |
-| Speech, scripture and suggestions | 76 | 36, 45, 47 | 30 | Replay fixed inputs and compare latency, accuracy, startup and recovery by device. |
-| Songs and lyric following | — | 19, 35, 41 | 17, 18, 57 | Check sung recordings, repeated sections, chord round trips, source handling and cue timing. |
-| Service review and archives | 58 | 26, 27 | 43 | Verify independent exports, missing analysis, deletion scope and cancellation. |
-| Slide and theme authoring | 50 | 49, 52, 55, 56 | 48, 51, 53, 54, 61 | Check typing, selection, undo, clipboard and media across save, reopen and projection. |
-| Display design and routing | — | 62 | 40, 42, 59, 60, 72, 73, 77 | Compare destinations, aspect ratios, deliberate targeting and fallback after hotplug. |
-| Import, conversion and exchange | 64 | — | 39, 63, 68, 69 | Use real files and malformed fixtures. Compare rendered results, editable objects and original files. |
-| Media library and organisation | 65 | 67, 71, 74 | 66, 70 | Check selection, filters, recent items and stable references after moves and restart. |
+| Category                           | A · Focused | B · Workflow               | C · Full                   | Work and evidence                                                                                     |
+| ---------------------------------- | ----------- | -------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Testing and process                | —           | 01, 02, 03, 31             | —                          | Restore failing checks. Inventory workflows and record reproducible examples across platforms.        |
+| Models, downloads and diagnostics  | 44, 46      | 06, 28                     | 04, 05, 25, 32, 33, 34     | Trace readiness and cancellation. Exercise clean installs, interrupted transfers and restarts.        |
+| Workspace and navigation           | 10, 37      | 07, 08, 09, 11, 14, 38, 75 | —                          | Verify focus, panel placement, keyboard access and compact layouts.                                   |
+| Service planning and operator help | 21          | 12, 13, 15, 20             | 16                         | Resolve placement and scope first. Walk a volunteer through rehearsal, recovery and service start.    |
+| Live control and integrations      | —           | —                          | 22, 23, 24, 29             | Exercise real controls, disconnects, manual override and emergency stop on isolated outputs.          |
+| Speech, scripture and suggestions  | 76          | 36, 45, 47                 | 30                         | Replay fixed inputs and compare latency, accuracy, startup and recovery by device.                    |
+| Songs and lyric following          | —           | 19, 35, 41                 | 17, 18, 57                 | Check sung recordings, repeated sections, chord round trips, source handling and cue timing.          |
+| Service review and archives        | 58          | 26, 27                     | 43                         | Verify independent exports, missing analysis, deletion scope and cancellation.                        |
+| Slide and theme authoring          | 50          | 49, 52, 55, 56             | 48, 51, 53, 54, 61         | Check typing, selection, undo, clipboard and media across save, reopen and projection.                |
+| Display design and routing         | —           | 62                         | 40, 42, 59, 60, 72, 73, 77 | Compare destinations, aspect ratios, deliberate targeting and fallback after hotplug.                 |
+| Import, conversion and exchange    | 64          | —                          | 39, 63, 68, 69             | Use real files and malformed fixtures. Compare rendered results, editable objects and original files. |
+| Media library and organisation     | 65          | 67, 71, 74                 | 66, 70                     | Check selection, filters, recent items and stable references after moves and restart.                 |
 
 ### What each tier requires
 
-| Tier | Before implementation | Before pushing | If issues are found |
-|---|---|---|---|
-| A · Focused | Confirm a narrow, reversible change against an existing pattern. Write the expected result. | Author checks the diff, exercises the affected state and runs targeted tests. Capture before and after for visible changes. No separate review agent proposed for isolated non-ticket polish. | Correct and repeat the check. Escalate to B if behaviour or scope changes. |
-| B · Workflow | Record the task, alternatives, affected callers and failure cases. Request an independent design check if the interaction is novel or disputed. | One independent reviewer checks the complete diff, task walkthrough, regression test and relevant failure cases. | Fix and obtain a fresh pass. Reassess scope after repeated failures. |
-| C · Full | Independent design review covers blast radius, reuse, interfaces, failure modes, test plan and recovery. Resolve design blockers first. | Two independent implementation reviewers check the full diff. Cover operator UX and correctness alongside architecture, safety, performance and tests. Include specialist security review when applicable. Require both to pass. | Fix and repeat full review. At three passes apply the project escalation rule and any explicit approval for further rounds. A pass limit never makes unresolved work acceptable. |
+| Tier         | Before implementation                                                                                                                           | Before pushing                                                                                                                                                                                                                   | If issues are found                                                                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A · Focused  | Confirm a narrow, reversible change against an existing pattern. Write the expected result.                                                     | Author checks the diff, exercises the affected state and runs targeted tests. Capture before and after for visible changes. No separate review agent proposed for isolated non-ticket polish.                                    | Correct and repeat the check. Escalate to B if behaviour or scope changes.                                                                                                       |
+| B · Workflow | Record the task, alternatives, affected callers and failure cases. Request an independent design check if the interaction is novel or disputed. | One independent reviewer checks the complete diff, task walkthrough, regression test and relevant failure cases.                                                                                                                 | Fix and obtain a fresh pass. Reassess scope after repeated failures.                                                                                                             |
+| C · Full     | Independent design review covers blast radius, reuse, interfaces, failure modes, test plan and recovery. Resolve design blockers first.         | Two independent implementation reviewers check the full diff. Cover operator UX and correctness alongside architecture, safety, performance and tests. Include specialist security review when applicable. Require both to pass. | Fix and repeat full review. At three passes apply the project escalation rule and any explicit approval for further rounds. A pass limit never makes unresolved work acceptable. |
 
 **Apply the tier to the actual change.** Start investigations with a reproducible case. A finding can end in a documented decision to retain behaviour, defer work or add regression coverage. Do not implement undecided proposals automatically. For example, 47 currently needs a fresh-profile and saved-preference check. A change to live voice behaviour moves it to C. Item 64 stays A for icon-only work and escalates if file handling changes.
 
@@ -107,15 +107,15 @@ Give each workflow a row with prerequisites, steps, expected visible result, for
 
 The earlier examples were illustrative only. Build the inventory first. Traverse every feature and meaningful variation, then explore interactions between them. Use disposable profiles, synthetic plans and isolated outputs. Exercise the real Electron app with keyboard, pointer, screenshots and accessibility inspection. Add hands-on device sessions where automation cannot establish behaviour. Record untested physical hardware explicitly.
 
-| Dimension | Minimum starting coverage, extend as discoveries arise |
-|---|---|
-| People and service phases | First launch, volunteer training, preparation, rehearsal, live operation, unplanned changes, handover, recovery, post-service review, maintenance |
-| Content | Empty, imported, created, edited, duplicated, unsaved, missing, multilingual, unusually long, large libraries, mixed media, invalid and unsupported inputs |
-| Interaction | Every menu and shortcut, tab order, focus return, Escape, dragging, context menus, touch, cancelled flows, repeated actions, destructive confirmations and alternate paths to the same task |
-| Presentation | Preview versus Live, Clear, Restore, Blackout, Freeze, overlays, audience, stream, stage, detached windows, outputs disconnected and reattached |
-| Layout | Default and compact, themes, zoom, DPI, minimum and large windows, resized docks, multiple displays, maximised and restored startup, narrow mobile portrait and landscape |
-| Dependencies | Offline, slow and interrupted network, full disk, missing permissions, models absent or loading, low RAM, GPU fallback, microphone and device loss |
-| Lifecycle | Install, upgrade, migration, save, close, restart, crash, recovery, long-running services and concurrent tasks across Windows, macOS and Linux |
+| Dimension                 | Minimum starting coverage, extend as discoveries arise                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| People and service phases | First launch, volunteer training, preparation, rehearsal, live operation, unplanned changes, handover, recovery, post-service review, maintenance                                           |
+| Content                   | Empty, imported, created, edited, duplicated, unsaved, missing, multilingual, unusually long, large libraries, mixed media, invalid and unsupported inputs                                  |
+| Interaction               | Every menu and shortcut, tab order, focus return, Escape, dragging, context menus, touch, cancelled flows, repeated actions, destructive confirmations and alternate paths to the same task |
+| Presentation              | Preview versus Live, Clear, Restore, Blackout, Freeze, overlays, audience, stream, stage, detached windows, outputs disconnected and reattached                                             |
+| Layout                    | Default and compact, themes, zoom, DPI, minimum and large windows, resized docks, multiple displays, maximised and restored startup, narrow mobile portrait and landscape                   |
+| Dependencies              | Offline, slow and interrupted network, full disk, missing permissions, models absent or loading, low RAM, GPU fallback, microphone and device loss                                          |
+| Lifecycle                 | Install, upgrade, migration, save, close, restart, crash, recovery, long-running services and concurrent tasks across Windows, macOS and Linux                                              |
 
 Measure first-click success, clicks, elapsed time, confusion, recovery, incorrect audience changes and performance. Check actual screenshots for hierarchy, alignment, inconsistent spacing, legibility, clipped labels, overlap, flicker and off-centre controls. Pair screenshots with geometry checks. Save exact reproduction steps and expected versus observed output. Prioritise risky combinations and disclose remaining gaps. A handful of personas or green tests cannot certify complete coverage.
 
@@ -356,10 +356,10 @@ Match the [HotwordInput](../src/renderer/src/components/settings/sections/Hotwor
 
 Operator saw no results for “Touch not my annointed” and two for “Touch not my anointed”. On a00b93f9, an isolated offline CPU replay used bundled Arctic q8, the current query prefix, mean pooling, normalisation, int8 scoring and the 31,102-row WEB matrix. [The calibrated floor](../src/main/retrieval/retrievalEngine.ts#L218) is 0.65. Neither query cleared it. Target verses ranked second and third. Luke 7:46 ranked first for both. The [hybrid engine](../src/main/retrieval/retrievalEngine.ts#L542) also runs lexical retrieval. A separate in-memory SQLite FTS5 replay over the 31,102 local KJV verses using the [literal prefix AND pattern](../src/db/songFtsHelpers.ts#L28) reproduced the exact count difference. These probes do not establish the operator’s active model or translation.
 
-| Input | Luke 7:46 | Psalm 105:15 | 1 Chronicles 16:22 | KJV keyword hits |
-|---|---:|---:|---:|---|
-| annointed | .633 | .607 | .607 | 0 |
-| anointed | .640 | .629 | .630 | 2, Psalm 105:15 and 1 Chronicles 16:22 |
+| Input     | Luke 7:46 | Psalm 105:15 | 1 Chronicles 16:22 | KJV keyword hits                       |
+| --------- | --------: | -----------: | -----------------: | -------------------------------------- |
+| annointed |      .633 |         .607 |               .607 | 0                                      |
+| anointed  |      .640 |         .629 |               .630 | 2, Psalm 105:15 and 1 Chronicles 16:22 |
 
 Keep original results. When weak, try a bounded spelling alternative drawn from selected translation vocabulary with contextual evidence. Show the correction and allow the original. Do not rewrite references, numbers or ambiguous names silently. Compare against the unchanged engine on held-out spelling variants, valid rare names, short queries, multilingual and negative cases. Measure recall, false matches and latency. Test typed and live independently. Lowering the global floor would admit the wrong leading match here.
 
@@ -528,6 +528,20 @@ Offer explicit Off, Windowed and Fullscreen choices where supported. Allow indep
 
 Preserve the current one-click background workflow when [VRS-382 Motion Background Designer](tickets/vrs-382.md) ships. Apply existing WebGL graphics behind current content on the chosen target. Open the designer only through New, Edit or Duplicate to edit. Check built-ins and saved designs, keyboard access, foreground preservation and isolation of other outputs. Follow item 60 for targeting.
 
+## Batch 5 · 2 January 2027
+
+### 78 · Startup workspace accessible before plan-selector modal — Proposed, P1
+
+Operator observes that on launch the main workspace sometimes becomes visible and interactive before the startup plan-selection modal (Browse / Recent plans / New plan) appears, allowing actions in the workspace prior to choosing or creating a plan. Gate workspace interaction and initial focus until the startup plan decision resolves (showing a clean loading/splash shell if plan discovery is still in flight), while preserving any direct file-open launch argument and keeping emergency/quit controls responsive. Verify cold launch on both empty and populated recent-plan profiles with simulated slow disk/recent-list lookup.
+
+### 79 · Dockview tab styling and panel header breathing room — Proposed, P2
+
+Operator dislikes the current Dockview tab indicator (a rounded bottom-edge underline) and notes that panel header controls look squashed — some icon buttons touch the top edge while leaving extra space below. Reference the Dockview demo's pill-tab style as inspiration (since the app already uses Dockview): give tabs and header controls consistent vertical padding and centering, visually separate inactive tabs from the header background, and distinguish the active tab with a clear filled surface (theme/accent or subtle neutral elevation) instead of a curved bottom outline. Check multiple tabs, single tab, narrow/compact dock groups, light and dark themes, focus rings, close/overflow icons, and drag handles.
+
+### 80 · Service duration vs audio player duration mismatch — Investigate, P2
+
+Operator observed across multiple recorded services that the archive's wall-clock service duration does not match the audio player's recording length (e.g., 26 Dec test service shows 9:06–10:00 p.m. / 54 min in the archive vs 45 min in the audio player; another shows 3:32–4:37 p.m. / 1h 5m vs 1h 3m in the player). Investigate whether the gap comes from recording start/stop offsets relative to Start/End Service, dropped PCM frames during capture, or audio clock/sample-rate drift. Display service duration and recording duration distinctly when they legitimately differ, and fix any dropped-frame capture loss.
+
 ## Next review
 
-Append each new batch here with IDs starting at 78. Reconcile overlaps with earlier entries and update the decision history and provisional order. Keep the complete earlier records available throughout the review.
+Append each new batch here with IDs starting at 81. Reconcile overlaps with earlier entries and update the decision history and provisional order. Keep the complete earlier records available throughout the review.

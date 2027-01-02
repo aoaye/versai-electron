@@ -143,7 +143,12 @@ function loadServiceEventsForRun(serviceRunId: string): ServiceEvent[] {
 
 interface LoadedSlmSession {
   modelId: string
-  generate: (promptSystem: string, promptUser: string, maxOutputTokens: number) => Promise<string>
+  generate: (
+    promptSystem: string,
+    promptUser: string,
+    maxOutputTokens: number,
+    taskId?: 'note-chunk-draft' | 'note-sermon-consolidate'
+  ) => Promise<string>
 }
 
 async function openActiveSlmSession(): Promise<LoadedSlmSession> {
@@ -163,13 +168,18 @@ async function openActiveSlmSession(): Promise<LoadedSlmSession> {
   await host.ensureLoaded(activeModelId, runtime.id, runtime, modelPath)
   return {
     modelId: activeModelId,
-    generate: (promptSystem, promptUser, maxOutputTokens) =>
+    generate: (
+      promptSystem: string,
+      promptUser: string,
+      maxOutputTokens: number,
+      taskId: 'note-chunk-draft' | 'note-sermon-consolidate' = 'note-sermon-consolidate'
+    ) =>
       host.generate({
         runId: randomUUID(),
-        taskId: 'note-sermon-consolidate',
+        taskId,
         input: null,
         prompt: { system: promptSystem, user: promptUser },
-        timeoutMs: 120_000,
+        timeoutMs: 300_000,
         maxOutputTokens
       })
   }
@@ -266,7 +276,7 @@ export async function generateSlmServiceReview(
   const existingSeries = listExistingSeriesNames()
 
   const sessionSlm = await openActiveSlmSession()
-  const chunks = chunkTranscriptForSlm(tipSegments, 6000)
+  const chunks = chunkTranscriptForSlm(tipSegments, 9000)
   let condensedNotes: string
   if (chunks.length <= 1) {
     condensedNotes = chunks[0]?.text ?? ''
@@ -274,13 +284,30 @@ export async function generateSlmServiceReview(
     const summaries: string[] = []
     for (const chunk of chunks) {
       const rawText = await sessionSlm.generate(
-        'Summarize this timestamped church service transcript excerpt faithfully in 5-8 bullet points, preserving scripture references, key teaching points, announcements/next steps, and any mention of a sermon series. No filler.',
+        'Summarize this timestamped church service transcript excerpt faithfully as a JSON object {"bullets": ["..."]} with 4-6 concise bullet points preserving scripture references, key teaching points, announcements/next steps, and any mention of a sermon series.',
         `Chunk ${chunk.index + 1}/${chunks.length}:\n${chunk.text}`,
-        512
+        320,
+        'note-chunk-draft'
       )
-      summaries.push(`--- Part ${chunk.index + 1} ---\n${rawText.trim()}`)
+      let formatted = rawText.trim()
+      try {
+        const parsed = JSON.parse(formatted) as { bullets?: unknown }
+        if (Array.isArray(parsed.bullets)) {
+          const lines = parsed.bullets
+            .filter((b): b is string => typeof b === 'string' && b.trim().length > 0)
+            .map((b) => `- ${b.trim()}`)
+          if (lines.length > 0) formatted = lines.join('\n')
+        }
+      } catch {
+        // Keep rawText if model returned plain bullets
+      }
+      summaries.push(`--- Part ${chunk.index + 1} ---\n${formatted}`)
     }
     condensedNotes = summaries.join('\n\n')
+  }
+  // Keep final prompt safely inside the 4096-token context window to avoid context-shift thrashing.
+  if (condensedNotes.length > 9000) {
+    condensedNotes = condensedNotes.slice(0, 9000)
   }
 
   const prompt = buildFinalPrompt({

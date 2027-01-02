@@ -583,17 +583,31 @@ export function ModelsHubPanel(): React.ReactElement {
         >
           <div className="flex min-w-0 flex-col">
             <span className="text-xs font-semibold text-text-primary">
-              On-screen Lyric OCR (Tesseract WASM · English)
+              {ocrTools?.ocrSource === 'system'
+                ? 'On-screen Lyric OCR (System Tesseract)'
+                : 'On-screen Lyric OCR (Tesseract WASM · English)'}
             </span>
             <span className="text-[10px] text-text-muted">
-              Bundled cross-platform English OCR for reading lyrics from video frames.
+              {ocrTools?.ocrSource === 'system'
+                ? 'Using system Tesseract OCR fallback on PATH for reading lyrics from video frames.'
+                : 'Bundled cross-platform English OCR for reading lyrics from video frames.'}
             </span>
           </div>
           <Badge
             variant={ocrTools ? (ocrTools.ocr ? 'success' : 'warning') : 'default'}
             className="text-[10px]"
           >
-            {ocrTools ? (ocrTools.ocr ? 'Built-in · Ready' : 'Unavailable') : 'Checking…'}
+            {ocrTools
+              ? ocrTools.ocr
+                ? ocrTools.ocrSource === 'system'
+                  ? 'System Tesseract · Ready'
+                  : 'Built-in · Ready'
+                : ocrTools.ocrStatus === 'english'
+                  ? 'Missing English data'
+                  : ocrTools.ocrStatus === 'failed'
+                    ? 'Probe failed'
+                    : 'Unavailable'
+              : 'Checking…'}
           </Badge>
         </div>
         <div

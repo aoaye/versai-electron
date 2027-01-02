@@ -185,6 +185,68 @@ function buildTranscriptDisplayPolishSchema(sourceHash?: string): GbnfCompatible
   }
 }
 
+function buildNoteChunkDraftSchema(): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      bullets: { type: 'array', items: { type: 'string' } }
+    },
+    required: ['bullets'],
+    additionalProperties: false
+  }
+}
+
+function buildServiceReviewSchema(): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      mainTheme: { type: 'string' },
+      keyPoints: { type: 'array', items: { type: 'string' } },
+      coreScriptures: { type: 'array', items: { type: 'string' } },
+      nextSteps: { type: 'array', items: { type: 'string' } },
+      suggestedTags: { type: 'array', items: { type: 'string' } },
+      suggestedSeries: {
+        oneOf: [
+          { type: 'null' },
+          {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              reason: { type: 'string' }
+            },
+            required: ['name'],
+            additionalProperties: false
+          }
+        ]
+      },
+      discussionQuestions: { type: 'array', items: { type: 'string' } },
+      topicalChapters: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            timestamp: { type: 'string' },
+            title: { type: 'string' }
+          },
+          required: ['timestamp', 'title'],
+          additionalProperties: false
+        }
+      }
+    },
+    required: [
+      'mainTheme',
+      'keyPoints',
+      'coreScriptures',
+      'nextSteps',
+      'suggestedTags',
+      'suggestedSeries',
+      'discussionQuestions',
+      'topicalChapters'
+    ],
+    additionalProperties: false
+  }
+}
+
 const FALLBACK_OBJECT_SCHEMA: GbnfCompatibleJsonSchema = {
   type: 'object'
 }
@@ -228,6 +290,10 @@ export function getTaskJsonSchema(
       return buildTaxonomySuggestionSchema(sourceHash, allowedTaxonomyIds, sourceSpanIds)
     case 'transcript-display-polish':
       return buildTranscriptDisplayPolishSchema(sourceHash)
+    case 'note-chunk-draft':
+      return buildNoteChunkDraftSchema()
+    case 'note-sermon-consolidate':
+      return buildServiceReviewSchema()
     default:
       return FALLBACK_OBJECT_SCHEMA
   }
