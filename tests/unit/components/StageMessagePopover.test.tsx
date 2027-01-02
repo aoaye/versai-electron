@@ -190,4 +190,43 @@ describe('StageMessagePopover (UI-23)', () => {
     expect(onNotify).toHaveBeenCalledWith('Select at least one Stage profile', 'warning')
     expect(applyMessage).toHaveBeenCalledTimes(callsBeforeStale)
   })
+
+  it('warns when a targeted profile lacks a visible operator_message widget (refinement 40)', async () => {
+    const user = userEvent.setup()
+    const applyMessage = jest.fn().mockResolvedValue({
+      success: true,
+      data: {
+        revision: 4,
+        timer: { status: 'idle', durationSec: 300, remainingSec: 300, endsAtMs: null, label: '' },
+        message: {
+          id: 'm4',
+          text: 'Check mic',
+          targetProfileIds: ['builtin:speaker'],
+          createdAtMs: 1000,
+          expiresAtMs: 121000
+        }
+      }
+    })
+    ;(window as unknown as { api: unknown }).api = { stageRuntime: { applyMessage } }
+    useSettingsStore.setState({
+      stageProfiles: {
+        ...useSettingsStore.getState().stageProfiles,
+        activeProfileId: 'builtin:speaker'
+      }
+    })
+    const onNotify = jest.fn()
+
+    render(<StageMessagePopover onNotify={onNotify} />)
+    await user.click(screen.getByTestId('stage-message-popover-trigger'))
+    fireEvent.change(screen.getByLabelText('Stage message text'), {
+      target: { value: 'Check mic' }
+    })
+    await user.click(screen.getByRole('button', { name: 'Post message' }))
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith(
+        'Stage message posted, but Speaker has no visible Operator Message widget.',
+        'warning'
+      )
+    )
+  })
 })

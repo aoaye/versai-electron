@@ -24,6 +24,7 @@ export const StageMessagePopover: React.FC<StageMessagePopoverProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const stageProfiles = useSettingsStore((s) => s.stageProfiles)
+  const stageRoutes = useSettingsStore((s) => s.stageRoutes)
   const activeMessage = useStageRuntimeStore((s) => s.message)
   const isActive = Boolean(activeMessage?.text?.trim())
 
@@ -76,7 +77,30 @@ export const StageMessagePopover: React.FC<StageMessagePopoverProps> = ({
       const targetLabel = targetProfileIds === 'all' ? 'all' : targetProfileIds.join(',')
       recordStageOperatorAction('stage-message', `post:${targetLabel}:${text.slice(0, 80)}`)
       setDraft('')
-      onNotify('Stage message posted', 'success')
+      const activeRouteProfileIds = new Set(
+        (stageRoutes?.routes ?? []).filter((r) => r.enabled).map((r) => r.profileId)
+      )
+      const relevantAllIds =
+        activeRouteProfileIds.size > 0
+          ? activeRouteProfileIds
+          : new Set([stageProfiles.activeProfileId])
+      const targetedProfiles =
+        targetProfileIds === 'all'
+          ? stageProfiles.profiles.filter((p) => relevantAllIds.has(p.id))
+          : stageProfiles.profiles.filter((p) => targetProfileIds.includes(p.id))
+      const hiddenLayouts = targetedProfiles.filter(
+        (p) => !p.widgets.some((w) => w.type === 'operator_message' && w.visible !== false)
+      )
+      if (hiddenLayouts.length > 0) {
+        const names = hiddenLayouts.map((p) => p.name).join(', ')
+        const verb = hiddenLayouts.length === 1 ? 'has' : 'have'
+        onNotify(
+          `Stage message posted, but ${names} ${verb} no visible Operator Message widget.`,
+          'warning'
+        )
+      } else {
+        onNotify('Stage message posted', 'success')
+      }
     } catch {
       onNotify('Failed to post stage message', 'danger')
     } finally {

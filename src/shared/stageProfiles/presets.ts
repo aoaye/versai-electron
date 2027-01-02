@@ -82,10 +82,20 @@ export function createLegacyStageConfidenceProfile(
       widget(
         seed,
         'current_slide',
-        { x: 5, y: 18, w: 90, h: 70, zIndex: 10 },
+        { x: 5, y: 18, w: 90, h: 68, zIndex: 10 },
         {
           textStyle: { color: '#ffffff', bold: true, fontSize: 56 },
           emptyPolicy: 'hide'
+        }
+      ),
+      widget(
+        seed,
+        'operator_message',
+        { x: 4, y: 88, w: 92, h: 10, zIndex: 40 },
+        {
+          textStyle: { color: '#fbbf24', bold: true, fontSize: 28 },
+          emptyPolicy: 'hide',
+          degradationPolicy: 'show_degraded'
         }
       )
     ]

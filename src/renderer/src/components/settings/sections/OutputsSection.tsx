@@ -284,33 +284,110 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     opts?: { reopenAudienceOnEnable?: boolean; reopenAllOnEnable?: boolean }
   ): void => {
     const current = currentOutputsMap(outputs)
+    let reassignedFrom: 'audience' | 'stage' | 'stream' | null = null
+    let reassignedAuxRoute: StageRoute | null = null
     if (nextId !== undefined) {
       const conflict = (['audience', 'stage', 'stream'] as const).find(
         (r) => r !== roleId && current[r].displayId === nextId
       )
       if (conflict) {
-        toast(`That display is already assigned to ${conflict}`, 'warning')
-        return
+        const conflictActive =
+          conflict === 'stage'
+            ? Boolean(
+                getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID)?.enabled ??
+                current[conflict].enabled
+              )
+            : Boolean(current[conflict].enabled)
+        if (conflictActive) {
+          toast(
+            `That display is currently active on ${conflict}. Stop ${conflict} first.`,
+            'warning'
+          )
+          return
+        }
+        reassignedFrom = conflict
+      }
+      const auxConflict = stageRoutes.routes.find(
+        (r) => r.id !== PRIMARY_STAGE_ROUTE_ID && r.displayId === nextId
+      )
+      if (auxConflict) {
+        if (auxConflict.enabled) {
+          toast(
+            `That display is currently active on ${auxConflict.name}. Stop ${auxConflict.name} first.`,
+            'warning'
+          )
+          return
+        }
+        reassignedAuxRoute = auxConflict
       }
     }
-    const updated: OutputProfile = {
-      ...current[roleId],
-      displayId: nextId
+    const nextOutputs = {
+      ...current,
+      ...(reassignedFrom
+        ? { [reassignedFrom]: { ...current[reassignedFrom], displayId: undefined } }
+        : {}),
+      [roleId]: {
+        ...current[roleId],
+        displayId: nextId
+      }
     }
+    let nextRoutes = stageRoutes
+    if (reassignedAuxRoute) {
+      nextRoutes = upsertStageRoute(nextRoutes, {
+        ...reassignedAuxRoute,
+        displayId: undefined,
+        enabled: false
+      })
+    }
+    if (reassignedFrom === 'stage') {
+      const primaryConflict = getStageRoute(nextRoutes, PRIMARY_STAGE_ROUTE_ID)
+      if (primaryConflict) {
+        nextRoutes = upsertStageRoute(nextRoutes, {
+          ...primaryConflict,
+          displayId: undefined,
+          enabled: false
+        })
+      }
+    }
+    const updated: OutputProfile = nextOutputs[roleId]
     if (roleId === 'stage') {
-      const primary = getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID)
+      const primary = getStageRoute(nextRoutes, PRIMARY_STAGE_ROUTE_ID)
       if (primary) {
         if (nextId === undefined && primary.enabled) {
           void window.api.stage?.closeRouteWindow(primary.id)
         }
-        void applyStageRouteUpdate(
-          {
-            ...primary,
-            displayId: nextId,
-            enabled: nextId === undefined ? false : primary.enabled
-          },
-          opts?.reopenAllOnEnable
-        )
+        const nextPrimary: StageRoute = {
+          ...primary,
+          displayId: nextId,
+          enabled: nextId === undefined ? false : primary.enabled
+        }
+        nextRoutes = upsertStageRoute(nextRoutes, nextPrimary)
+        const syncedOutputs = syncLegacyStageOutput(nextRoutes, nextOutputs)
+        void (async () => {
+          await updateSettings({
+            stageRoutes: nextRoutes,
+            outputs: syncedOutputs
+          })
+          if (reassignedFrom) {
+            toast(`Moved display from stopped ${reassignedFrom} to stage`, 'info')
+          } else if (reassignedAuxRoute) {
+            toast(`Moved display from stopped ${reassignedAuxRoute.name} to stage`, 'info')
+          }
+          if (
+            opts?.reopenAllOnEnable &&
+            nextPrimary.enabled &&
+            nextPrimary.displayId !== undefined
+          ) {
+            const opened = await openStageRouteAndSync(nextPrimary.id, nextPrimary.displayId)
+            if (!opened) {
+              toast(
+                formatCapabilityLockMessage(multiRoute.explanation) ||
+                  'Stage route could not be opened — check entitlements.',
+                'warning'
+              )
+            }
+          }
+        })()
         return
       }
     }
@@ -319,11 +396,14 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       void window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
     }
     void updateSettings({
-      outputs: {
-        ...current,
-        [roleId]: updated
-      }
+      outputs: nextOutputs,
+      ...(nextRoutes !== stageRoutes ? { stageRoutes: nextRoutes } : {})
     })
+    if (reassignedFrom) {
+      toast(`Moved display from stopped ${reassignedFrom} to ${roleId}`, 'info')
+    } else if (reassignedAuxRoute) {
+      toast(`Moved display from stopped ${reassignedAuxRoute.name} to ${roleId}`, 'info')
+    }
     if (updated.enabled) {
       if (opts?.reopenAllOnEnable) {
         if (roleId === 'audience') {
