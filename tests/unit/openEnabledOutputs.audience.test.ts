@@ -16,7 +16,7 @@ describe('openEnabledOutputWindows Audience assignment (VRS-182)', () => {
     }
   })
 
-  it('does not open Audience when displayId is unset', async () => {
+  it('opens Audience in windowed mode when enabled and displayId is unset (Wave 3B refinement 72 supersedes VRS-182)', async () => {
     await openEnabledOutputWindows({
       audience: {
         id: 'audience',
@@ -27,7 +27,7 @@ describe('openEnabledOutputWindows Audience assignment (VRS-182)', () => {
       stage: { id: 'stage', enabled: false, backgroundMode: 'opaque' },
       stream: { id: 'stream', enabled: false, backgroundMode: 'opaque' }
     })
-    expect(openWindow).not.toHaveBeenCalled()
+    expect(openWindow).toHaveBeenCalledWith(undefined)
   })
 
   it('opens Audience when displayId is assigned', async () => {

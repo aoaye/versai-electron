@@ -24,8 +24,25 @@ function entitlementsRootDir(): string {
   return path.join(userData, 'entitlements')
 }
 
+/**
+ * Pre-commercial local access unlock (refinement 24):
+ * While paid plans are not yet launched, grant local integration capabilities
+ * (MIDI, Lighting, Timecode, Multi-route Stage, Multichannel Audio, NDI)
+ * without requiring an account or subscription, while preserving the full
+ * entitlement architecture and keeping unit tests isolated.
+ * Set `VERSAI_ENFORCE_COMMERCIAL_GATES=1` to enforce Core Free limits.
+ */
+export function shouldUnlockPreCommercialCapabilities(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  if (env['VERSAI_ENFORCE_COMMERCIAL_GATES'] === '1') return false
+  if (env['NODE_ENV'] === 'test' || env['JEST_WORKER_ID']) return false
+  return true
+}
+
 function createResolver(): EntitlementResolver {
-  const allowFixtureProviders = !app.isPackaged
+  const preCommercialUnlock = shouldUnlockPreCommercialCapabilities()
+  const allowFixtureProviders = !app.isPackaged || preCommercialUnlock
   const cache = new FileEntitlementCacheStore(entitlementsRootDir())
   const instance = new EntitlementResolver({
     allowFixtureProviders,
@@ -34,7 +51,11 @@ function createResolver(): EntitlementResolver {
     cache,
     monotonic: () => Number(process.hrtime.bigint() / 1_000_000n)
   })
-  // Fresh install: resolve Core locally (no network).
+  if (preCommercialUnlock) {
+    instance.selectProvider('fixture')
+    instance.setFixtureScenario('production_pro')
+  }
+  // Fresh install: resolve locally (no network).
   void instance.refresh()
   return instance
 }

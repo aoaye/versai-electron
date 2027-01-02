@@ -12,7 +12,11 @@ import {
   useToast
 } from '../ui'
 import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
-import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  getStageRoute,
+  upsertStageRoute
+} from '../../../../shared/stageRoutes'
 
 interface OutputConfigModalProps {
   profileId: 'audience' | 'stage' | 'stream'
@@ -26,7 +30,7 @@ const PROFILE_TITLES: Record<'audience' | 'stage' | 'stream', string> = {
 }
 
 export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId, onClose }) => {
-  const { outputs, updateSettings, secondaryTranslationId } = useSettingsStore()
+  const { outputs, stageRoutes, updateSettings, secondaryTranslationId } = useSettingsStore()
   const { toast } = useToast()
   const profile = outputs?.[profileId]
 
@@ -78,24 +82,31 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
       translationDisplay
     }
 
-    // Stage (not audience) requires a display while enabled
-    if (profileId === 'stage' && displayId === undefined && updatedProfile.enabled) {
-      updatedProfile.enabled = false
-      await window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
-    }
+    const primaryStageRoute =
+      profileId === 'stage' ? getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID) : undefined
 
     await updateSettings({
       outputs: {
         ...outputs,
         [profileId]: updatedProfile
-      }
+      },
+      ...(primaryStageRoute
+        ? {
+            stageRoutes: upsertStageRoute(stageRoutes, {
+              ...primaryStageRoute,
+              displayId,
+              enabled: Boolean(updatedProfile.enabled),
+              bindingStatus: 'available'
+            })
+          }
+        : {})
     })
 
     // Relocate / recreate if currently enabled
     if (updatedProfile.enabled) {
       if (profileId === 'audience') {
         await window.api.audience.openWindow(displayId)
-      } else if (profileId === 'stage' && displayId !== undefined) {
+      } else if (profileId === 'stage') {
         const opened = await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, displayId)
         if (!opened) {
           toast('Stage window could not be opened — check entitlements or try again.', 'warning')
@@ -150,14 +161,14 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                 <Monitor size={16} weight={displayId === undefined ? 'fill' : 'regular'} />
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold">
-                    {profileId === 'audience' ? 'This screen (windowed)' : 'Not Assigned'}
+                    {profileId === 'stream' ? 'Operator capture window' : 'This screen (windowed)'}
                   </span>
                   <span className="text-[10px] text-text-muted">
                     {profileId === 'stream'
-                      ? 'Opens a 1920×1080 capture window on the operator display'
+                      ? 'Opens an independent 1920×1080 capture window on the operator display'
                       : profileId === 'audience'
-                        ? 'Windowed on your screen; auto-moves to a new external display when connected'
-                        : 'Enable stays blocked until a display is assigned'}
+                        ? 'Opens an independent 1280×720 window on this screen; can run alongside Stage and Stream'
+                        : 'Opens an independent 1280×720 Stage window on this screen; can run alongside Audience and Stream'}
                   </span>
                 </div>
               </Button>

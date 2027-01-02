@@ -193,7 +193,7 @@ export function syncOutputPayloads(): void {
  * Call after operator enable or hotplug reconnect.
  * Returns false when main denies the open (e.g. CAPABILITY_DENIED).
  */
-export async function openStageRouteAndSync(routeId: string, displayId: number): Promise<boolean> {
+export async function openStageRouteAndSync(routeId: string, displayId?: number): Promise<boolean> {
   const res = await window.api.stage?.openRouteWindow(routeId, displayId)
   if (res && res.success === false) {
     return false

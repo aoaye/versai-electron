@@ -385,6 +385,7 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
     fullscreen: isFullscreen,
     frame: !isFullscreen,
     autoHideMenuBar: true,
+    title: 'VersAI Stage',
     backgroundColor: '#000000',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {

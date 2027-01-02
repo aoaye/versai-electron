@@ -26,10 +26,7 @@ export async function openEnabledOutputWindows(
   if (!outputs) return
 
   if (outputs.audience?.enabled) {
-    const audienceDisplayId = outputs.audience.displayId
-    // VRS-182: never open Audience without an explicit display assignment.
-    if (audienceDisplayId === undefined) return
-    await window.api.audience.openWindow(audienceDisplayId)
+    await window.api.audience.openWindow(outputs.audience.displayId)
   }
 
   const profileLibrary = normaliseStageProfileLibrary(opts?.stageProfiles)
@@ -40,14 +37,14 @@ export async function openEnabledOutputWindows(
   const stageRoutes = routeLibrary?.routes.filter((route) => route.enabled) ?? []
   if (stageRoutes.length > 0) {
     for (const route of stageRoutes) {
-      if (route.displayId === undefined || route.bindingStatus === 'disconnected') continue
+      if (route.bindingStatus === 'disconnected') continue
       const opened = await openStageRouteAndSync(route.id, route.displayId)
       if (!opened) {
         // Main denied (e.g. second route without multiProfile). Leave remaining routes unopened.
         break
       }
     }
-  } else if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
+  } else if (outputs.stage?.enabled) {
     await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, outputs.stage.displayId)
   }
 
@@ -75,7 +72,7 @@ export function listEnabledStageRouteIds(
   if (!stageRoutes) return []
   const library = normaliseStageRouteLibrary(stageRoutes, activeProfileId)
   return library.routes
-    .filter((route) => route.enabled && route.displayId !== undefined)
+    .filter((route) => route.enabled && route.bindingStatus !== 'disconnected')
     .map((route) => route.id)
 }
 
