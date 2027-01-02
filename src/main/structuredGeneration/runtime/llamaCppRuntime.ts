@@ -33,7 +33,7 @@ export interface LlamaCppSessionLike {
 
 export interface LlamaCppSequenceLike {
   disposed?: boolean
-  dispose?: () => void
+  dispose?: () => void | Promise<void>
 }
 
 export interface LlamaCppContextLike {
@@ -237,13 +237,13 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     if (!llama || !context || !mod) {
       throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
     }
-    const disposeSequenceSafely = (seq: unknown): void => {
+    const disposeSequenceSafely = async (seq: unknown): Promise<void> => {
       const candidate = seq as LlamaCppSequenceLike | null | undefined
-      if (!candidate || candidate.disposed) return
+      if (!candidate || candidate.disposed || typeof candidate.dispose !== 'function') return
       try {
-        candidate.dispose?.()
+        await candidate.dispose()
       } catch {
-        // Ignore if already disposed by session/completion
+        // Ignore if already disposed
       }
     }
     if (this.cleanupOnly) {
@@ -256,6 +256,8 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       const text = request.prompt.user.replace(/\s+/gu, ' ').trim()
       if (!text) throw new StructuredGenerationError('INVALID_INPUT', 'Empty transcript chunk')
       const sequence = context.getSequence()
+      const hasAsyncSeqDispose =
+        typeof (sequence as LlamaCppSequenceLike | null)?.dispose === 'function'
       let completion: Pick<LlamaCompletion, 'generateCompletion' | 'dispose'> | undefined
       try {
         completion = new mod.LlamaCompletion({ contextSequence: sequence })
@@ -269,14 +271,16 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
         return raw
       } finally {
         try {
-          completion?.dispose({ disposeSequence: true })
+          completion?.dispose({ disposeSequence: !hasAsyncSeqDispose })
         } catch {
           // Fallback to direct sequence disposal below
         }
-        disposeSequenceSafely(sequence)
+        await disposeSequenceSafely(sequence)
       }
     }
     const sequence = context.getSequence()
+    const hasAsyncSeqDispose =
+      typeof (sequence as LlamaCppSequenceLike | null)?.dispose === 'function'
     const systemPrompt = request.prompt.system.startsWith('/no_think')
       ? request.prompt.system
       : `/no_think\n${request.prompt.system}`
@@ -313,11 +317,11 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       return useLyricBoundaries ? expandLyricBoundaries(raw, spanIds) : raw.trim()
     } finally {
       try {
-        session?.dispose?.({ disposeSequence: true })
+        session?.dispose?.({ disposeSequence: !hasAsyncSeqDispose })
       } catch {
         // Fallback to direct sequence disposal below
       }
-      disposeSequenceSafely(sequence)
+      await disposeSequenceSafely(sequence)
     }
   }
 

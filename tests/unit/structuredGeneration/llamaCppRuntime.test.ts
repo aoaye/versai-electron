@@ -242,7 +242,9 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
                 inUse = true
                 return {
                   disposed: false,
-                  dispose() {
+                  async dispose() {
+                    // Mimic node-llama-cpp async sequence reclamation inside withLock.
+                    await new Promise((r) => setTimeout(r, 10))
                     this.disposed = true
                     inUse = false
                   }
