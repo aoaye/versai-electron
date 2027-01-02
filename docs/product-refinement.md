@@ -538,6 +538,10 @@ Operator observes that on launch the main workspace sometimes becomes visible an
 
 Operator dislikes the current Dockview tab indicator (a rounded bottom-edge underline) and notes that panel header controls look squashed — some icon buttons touch the top edge while leaving extra space below. Reference the Dockview demo's pill-tab style as inspiration (since the app already uses Dockview): give tabs and header controls consistent vertical padding and centering, visually separate inactive tabs from the header background, and distinguish the active tab with a clear filled surface (theme/accent or subtle neutral elevation) instead of a curved bottom outline. Check multiple tabs, single tab, narrow/compact dock groups, light and dark themes, focus rings, close/overflow icons, and drag handles.
 
+### 80 · Service duration vs audio player duration mismatch — Investigate, P2
+
+Operator observed across multiple recorded services that the archive's wall-clock service duration does not match the audio player's recording length (e.g., 26 Dec test service shows 9:06–10:00 p.m. / 54 min in the archive vs 45 min in the audio player; another shows 3:32–4:37 p.m. / 1h 5m vs 1h 3m in the player). Investigate whether the gap comes from recording start/stop offsets relative to Start/End Service, dropped PCM frames during capture, or audio clock/sample-rate drift. Display service duration and recording duration distinctly when they legitimately differ, and fix any dropped-frame capture loss.
+
 ## Next review
 
-Append each new batch here with IDs starting at 80. Reconcile overlaps with earlier entries and update the decision history and provisional order. Keep the complete earlier records available throughout the review.
+Append each new batch here with IDs starting at 81. Reconcile overlaps with earlier entries and update the decision history and provisional order. Keep the complete earlier records available throughout the review.

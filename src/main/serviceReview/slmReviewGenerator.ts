@@ -179,7 +179,7 @@ async function openActiveSlmSession(): Promise<LoadedSlmSession> {
         taskId,
         input: null,
         prompt: { system: promptSystem, user: promptUser },
-        timeoutMs: 120_000,
+        timeoutMs: 300_000,
         maxOutputTokens
       })
   }
@@ -276,7 +276,7 @@ export async function generateSlmServiceReview(
   const existingSeries = listExistingSeriesNames()
 
   const sessionSlm = await openActiveSlmSession()
-  const chunks = chunkTranscriptForSlm(tipSegments, 6000)
+  const chunks = chunkTranscriptForSlm(tipSegments, 9000)
   let condensedNotes: string
   if (chunks.length <= 1) {
     condensedNotes = chunks[0]?.text ?? ''
@@ -284,9 +284,9 @@ export async function generateSlmServiceReview(
     const summaries: string[] = []
     for (const chunk of chunks) {
       const rawText = await sessionSlm.generate(
-        'Summarize this timestamped church service transcript excerpt faithfully as a JSON object {"bullets": ["..."]} with 5-8 concise bullet points preserving scripture references, key teaching points, announcements/next steps, and any mention of a sermon series.',
+        'Summarize this timestamped church service transcript excerpt faithfully as a JSON object {"bullets": ["..."]} with 4-6 concise bullet points preserving scripture references, key teaching points, announcements/next steps, and any mention of a sermon series.',
         `Chunk ${chunk.index + 1}/${chunks.length}:\n${chunk.text}`,
-        512,
+        320,
         'note-chunk-draft'
       )
       let formatted = rawText.trim()
@@ -304,6 +304,10 @@ export async function generateSlmServiceReview(
       summaries.push(`--- Part ${chunk.index + 1} ---\n${formatted}`)
     }
     condensedNotes = summaries.join('\n\n')
+  }
+  // Keep final prompt safely inside the 4096-token context window to avoid context-shift thrashing.
+  if (condensedNotes.length > 9000) {
+    condensedNotes = condensedNotes.slice(0, 9000)
   }
 
   const prompt = buildFinalPrompt({
