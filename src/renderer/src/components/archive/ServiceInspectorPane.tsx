@@ -491,7 +491,7 @@ export function ServiceInspectorPane({
                     onClick={() => void onRegenerateSummary()}
                     className="gap-1 text-[10px]"
                   >
-                    <ArrowClockwise size={12} />
+                    {draftSummary.trim() ? <ArrowClockwise size={12} /> : <Sparkle size={12} />}
                     <span>
                       {summaryBusy
                         ? 'Generating…'
