@@ -6,6 +6,21 @@ import { GeneralSection } from '../../../src/renderer/src/components/settings/se
 import { useSettingsStore } from '../../../src/renderer/src/stores'
 
 describe('UI-10 Settings deduplication and formatting', () => {
+  beforeAll(() => {
+    if (!HTMLElement.prototype.hasPointerCapture) {
+      HTMLElement.prototype.hasPointerCapture = () => false
+    }
+    if (!HTMLElement.prototype.setPointerCapture) {
+      HTMLElement.prototype.setPointerCapture = () => {}
+    }
+    if (!HTMLElement.prototype.releasePointerCapture) {
+      HTMLElement.prototype.releasePointerCapture = () => {}
+    }
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = () => {}
+    }
+  })
+
   beforeEach(() => {
     ;(window as unknown as { api: unknown }).api = {
       ndi: {
@@ -246,5 +261,95 @@ describe('UI-10 Settings deduplication and formatting', () => {
 
     expect(screen.getByText('Display templates')).toBeInTheDocument()
     expect(screen.queryByText('Display Routing')).toBeNull()
+  })
+
+  it('reassigns a display from a stopped output atomically and blocks when active (refinement 73)', async () => {
+    const user = userEvent.setup()
+    const origUpdateSettings = useSettingsStore.getState().updateSettings
+    const updateSettings = jest.fn().mockResolvedValue(undefined)
+    const screens = [
+      {
+        id: 1,
+        label: 'Built-in',
+        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        primary: true
+      },
+      {
+        id: 2,
+        label: 'Projector',
+        bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
+        primary: false
+      }
+    ]
+    useSettingsStore.setState({
+      updateSettings,
+      outputs: {
+        audience: { enabled: false, displayId: undefined },
+        stage: { enabled: false, displayId: 2 },
+        stream: { enabled: false, displayId: undefined }
+      } as ReturnType<typeof useSettingsStore.getState>['outputs']
+    })
+
+    try {
+      const { rerender } = render(
+        <ToastProvider>
+          <OutputsSection matchingIds={null} screens={screens} />
+        </ToastProvider>
+      )
+      // Stopped stage owns display 2 — assigning display 2 to audience should succeed and clear stage.
+      const audienceCombo = screen.getByRole('combobox', { name: /audience.*assignment/i })
+      await user.click(audienceCombo)
+      await user.click(await screen.findByRole('option', { name: /Projector/i }))
+      expect(updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outputs: expect.objectContaining({
+            audience: expect.objectContaining({ displayId: 2 }),
+            stage: expect.objectContaining({ displayId: undefined })
+          })
+        })
+      )
+
+      // Now mark stage (and primary stage route) as active on display 2 — assigning display 2 to audience must be blocked.
+      updateSettings.mockClear()
+      const origStageRoutes = useSettingsStore.getState().stageRoutes
+      act(() => {
+        useSettingsStore.setState({
+          outputs: {
+            audience: { enabled: false, displayId: undefined },
+            stage: { enabled: true, displayId: 2 },
+            stream: { enabled: false, displayId: undefined }
+          } as ReturnType<typeof useSettingsStore.getState>['outputs'],
+          stageRoutes: {
+            formatVersion: 1,
+            routes: [
+              {
+                id: 'route:primary',
+                name: 'Stage',
+                profileId: 'builtin:stage-confidence',
+                displayId: 2,
+                enabled: true,
+                bindingStatus: 'available'
+              }
+            ]
+          }
+        })
+      })
+      rerender(
+        <ToastProvider>
+          <OutputsSection matchingIds={null} screens={screens} />
+        </ToastProvider>
+      )
+      const activeAudienceCombo = screen.getByRole('combobox', { name: /audience.*assignment/i })
+      await user.click(activeAudienceCombo)
+      await user.click(await screen.findByRole('option', { name: /Projector/i }))
+      expect(updateSettings).not.toHaveBeenCalled()
+      act(() => {
+        useSettingsStore.setState({ stageRoutes: origStageRoutes })
+      })
+    } finally {
+      act(() => {
+        useSettingsStore.setState({ updateSettings: origUpdateSettings })
+      })
+    }
   })
 })

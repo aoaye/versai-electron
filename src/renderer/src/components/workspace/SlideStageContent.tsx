@@ -460,112 +460,133 @@ function renderElements(
   template: DisplayTemplate
 ): React.JSX.Element {
   void _compact
+  const refWidth =
+    Number.isFinite(template.referenceWidth) && template.referenceWidth > 0
+      ? template.referenceWidth
+      : 1920
+  const refHeight =
+    Number.isFinite(template.referenceHeight) && template.referenceHeight > 0
+      ? template.referenceHeight
+      : 1080
+  const aspectRatio = refWidth / refHeight
   return (
     <div
-      className="absolute inset-0 z-10 w-full h-full overflow-hidden"
+      className="absolute inset-0 z-10 flex w-full h-full items-center justify-center overflow-hidden"
       style={{ containerType: 'size' }}
       data-display-template={template.id}
     >
-      {elements.map((el, i) => {
-        const style: React.CSSProperties = {
-          position: 'absolute',
-          left: `${el.x}%`,
-          top: `${el.y}%`,
-          width: `${el.w}%`,
-          height: `${el.h}%`,
-          ...(el.rotation !== undefined && el.rotation !== 0
-            ? { transform: `rotate(${el.rotation}deg)`, transformOrigin: 'center center' }
-            : {})
-        }
-        if (el.type === 'image') {
-          return (
-            <div key={i} style={style}>
-              {renderProjectedMedia({
-                type: 'image',
-                imagePath: el.imagePath,
-                objectFit: el.objectFit,
-                crop: el.crop,
-                focalPoint: el.focalPoint,
-                showMissingChrome: false
-              })}
-            </div>
-          )
-        }
-        if (el.type === 'shape' && el.shapeType) {
-          return (
-            <div key={i} style={style}>
-              {renderProjectedMedia({
-                type: 'shape',
-                shapeType: el.shapeType,
-                boxStyle: el.boxStyle
-              })}
-            </div>
-          )
-        }
-        if (el.type === 'video') {
-          return (
-            <div key={i} style={style}>
-              {renderProjectedMedia({
-                type: 'video',
-                videoPath: el.videoPath,
-                posterPath: el.posterPath,
-                muted: el.muted,
-                live: playback,
-                showMissingChrome: false
-              })}
-            </div>
-          )
-        }
-        if (el.type === 'text' && (el.text || el.richText)) {
-          const ptSize = el.fontSize || el.textStyle?.fontSize || 18
-          const fontSize = `${(ptSize / template.referenceWidth) * 100}cqw`
-          const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
-          const rawFontFamily = (el.fontFamily || el.textStyle?.fontFamily)?.trim()
-          const resolvedFontFamily =
-            rawFontFamily &&
-            !/\b(sans-serif|serif|monospace|cursive|fantasy)\b/i.test(rawFontFamily)
-              ? `"${rawFontFamily.replace(/"/g, '')}", sans-serif`
-              : rawFontFamily
-          return (
-            <div
-              key={i}
-              style={{
-                ...style,
-                color: el.color || el.textStyle?.color || '#ffffff',
-                fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize,
-                ...(usesSlideFont && resolvedFontFamily ? { fontFamily: resolvedFontFamily } : {}),
-                textAlign: el.align || 'left',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                overflow: 'hidden',
-                lineHeight: el.textStyle?.lineHeight ?? 1.2
-              }}
-              className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
-            >
-              {renderSlideTextContent(el.text || '', el.richText, {
-                textStyle: el.textStyle,
-                boxStyle: el.boxStyle,
-                withBox: true,
-                referenceWidth: template.referenceWidth,
-                fontScale:
-                  el.richText && el.boxStyle?.overflow === 'shrink'
-                    ? measureAuthoredOverflowFromGeometry(
-                        el.richText,
-                        el.textStyle,
-                        el.boxStyle,
-                        Math.max(40, ((el.w ?? 100) / 100) * template.referenceWidth),
-                        Math.max(24, ((el.h ?? 100) / 100) * template.referenceHeight)
-                      ).scale
-                    : 1
-              })}
-            </div>
-          )
-        }
-        return null
-      })}
+      <div
+        className="relative overflow-hidden"
+        data-testid="uniform-slide-stage"
+        style={{
+          containerType: 'size',
+          width: `min(100cqw, calc(100cqh * ${aspectRatio}))`,
+          height: `min(100cqh, calc(100cqw / ${aspectRatio}))`
+        }}
+      >
+        {elements.map((el, i) => {
+          const style: React.CSSProperties = {
+            position: 'absolute',
+            left: `${el.x}%`,
+            top: `${el.y}%`,
+            width: `${el.w}%`,
+            height: `${el.h}%`,
+            ...(el.rotation !== undefined && el.rotation !== 0
+              ? { transform: `rotate(${el.rotation}deg)`, transformOrigin: 'center center' }
+              : {})
+          }
+          if (el.type === 'image') {
+            return (
+              <div key={i} style={style}>
+                {renderProjectedMedia({
+                  type: 'image',
+                  imagePath: el.imagePath,
+                  objectFit: el.objectFit,
+                  crop: el.crop,
+                  focalPoint: el.focalPoint,
+                  showMissingChrome: false
+                })}
+              </div>
+            )
+          }
+          if (el.type === 'shape' && el.shapeType) {
+            return (
+              <div key={i} style={style}>
+                {renderProjectedMedia({
+                  type: 'shape',
+                  shapeType: el.shapeType,
+                  boxStyle: el.boxStyle
+                })}
+              </div>
+            )
+          }
+          if (el.type === 'video') {
+            return (
+              <div key={i} style={style}>
+                {renderProjectedMedia({
+                  type: 'video',
+                  videoPath: el.videoPath,
+                  posterPath: el.posterPath,
+                  muted: el.muted,
+                  live: playback,
+                  showMissingChrome: false
+                })}
+              </div>
+            )
+          }
+          if (el.type === 'text' && (el.text || el.richText)) {
+            const ptSize = el.fontSize || el.textStyle?.fontSize || 18
+            const fontSize = `${(ptSize / refWidth) * 100}cqw`
+            const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
+            const rawFontFamily = (el.fontFamily || el.textStyle?.fontFamily)?.trim()
+            const resolvedFontFamily =
+              rawFontFamily &&
+              !/\b(sans-serif|serif|monospace|cursive|fantasy)\b/i.test(rawFontFamily)
+                ? `"${rawFontFamily.replace(/"/g, '')}", sans-serif`
+                : rawFontFamily
+            return (
+              <div
+                key={i}
+                style={{
+                  ...style,
+                  color: el.color || el.textStyle?.color || '#ffffff',
+                  fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize,
+                  ...(usesSlideFont && resolvedFontFamily
+                    ? { fontFamily: resolvedFontFamily }
+                    : {}),
+                  textAlign: el.align || 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  overflow: 'hidden',
+                  lineHeight: el.textStyle?.lineHeight ?? 1.2
+                }}
+                className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
+              >
+                {renderSlideTextContent(el.text || '', el.richText, {
+                  textStyle: el.textStyle,
+                  boxStyle: el.boxStyle,
+                  withBox: true,
+                  referenceWidth: refWidth,
+                  fontScale:
+                    el.richText && el.boxStyle?.overflow === 'shrink'
+                      ? measureAuthoredOverflowFromGeometry(
+                          el.richText,
+                          el.textStyle,
+                          el.boxStyle,
+                          Math.max(40, ((el.w ?? 100) / 100) * refWidth),
+                          Math.max(24, ((el.h ?? 100) / 100) * refHeight)
+                        ).scale
+                      : 1
+                })}
+              </div>
+            )
+          }
+          return null
+        })}
+      </div>
     </div>
   )
 }

@@ -45,7 +45,7 @@ describe('VRS-176 stage profiles', () => {
     expect(library.activeProfileId).toBe('builtin:stage-confidence')
     const active = library.profiles.find((p) => p.id === library.activeProfileId)!
     expect(active.widgets.map((w) => w.type).sort()).toEqual(
-      ['countdown', 'current_slide', 'wall_clock'].sort()
+      ['countdown', 'current_slide', 'operator_message', 'wall_clock'].sort()
     )
     expect(active.background).toEqual({ mode: 'black' })
   })

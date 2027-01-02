@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useScriptureHistoryStore } from '../../../src/renderer/src/stores/scriptureHistoryStore'
+import { extractScripturePassageKey } from '../../../src/shared/liveSuggestions/passageHistory'
 import { OutputPreview } from '../../../src/renderer/src/components/workspace/OutputPreview'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { useMediaStore, createDefaultPlayback } from '../../../src/renderer/src/stores/mediaStore'
@@ -583,5 +584,68 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(useOutputStore.getState().liveOutputText).toBe(liveSlide.text)
     expect(usePresentationStore.getState().activeSlideId).toBe(previewSlide.id)
     expect(screen.queryByTestId('restore-cleared-live-chip')).not.toBeInTheDocument()
+  })
+
+  it('hides duplicate Back chip in direct-live when Restore targets the same scripture, but keeps it in preview-live (refinement 42)', () => {
+    const verseSlide = {
+      id: 'scripture-kjv-43-3-16',
+      text: 'For God so loved the world...',
+      contentKind: 'scripture' as const,
+      isScripture: true,
+      title: 'John 3:16',
+      scripture: {
+        primary: {
+          reference: 'John 3:16',
+          translationId: 'kjv',
+          text: 'For God so loved the world...'
+        }
+      }
+    }
+    const extracted = extractScripturePassageKey(verseSlide)!
+    expect(extracted).not.toBeNull()
+    const passageEntry = {
+      id: `${extracted.key.bookKey}:${extracted.key.chapter}`,
+      referenceLabel: extracted.referenceLabel,
+      passageKey: extracted.key,
+      slides: [verseSlide],
+      activeSlideId: verseSlide.id,
+      updatedAtMs: 1000
+    }
+    useOutputStore.setState({
+      isClear: true,
+      isFrozen: false,
+      lastClearedLive: {
+        liveSlides: [verseSlide],
+        liveSlideId: verseSlide.id,
+        lyricStep: 0,
+        liveOutputText: verseSlide.text,
+        liveTakenFrom: null,
+        liveId: '',
+        label: 'John 3:16',
+        clearedAtMs: 1000
+      }
+    })
+    useScriptureHistoryStore.setState({ previousPassage: passageEntry })
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+
+    const { rerender } = render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+    expect(screen.getByTestId('restore-cleared-live-chip')).toBeInTheDocument()
+    expect(screen.queryByTestId('passage-history-back-chip')).not.toBeInTheDocument()
+
+    // In preview-live, Back targets Preview while Restore targets Live — keep both chips.
+    act(() => {
+      useSettingsStore.setState({ presentationMode: 'preview-live' })
+    })
+    rerender(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+    expect(screen.getByTestId('restore-cleared-live-chip')).toBeInTheDocument()
+    expect(screen.getByTestId('passage-history-back-chip')).toBeInTheDocument()
   })
 })

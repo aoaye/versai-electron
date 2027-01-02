@@ -18,6 +18,7 @@ import { OutputManager } from './OutputManager'
 import { computeOutputMonitorLayout } from './outputMonitorLayout'
 import { usePresentLive } from '../../live/usePresentLive'
 import { restoreLastClearedLive } from '../../live/clearLiveText'
+import { extractScripturePassageKey } from '../../../../shared/liveSuggestions/passageHistory'
 import {
   getCurrentPreviewRevision,
   isPreviewSourceStale,
@@ -357,6 +358,26 @@ export const OutputPreview: React.FC = () => {
     : effectiveLiveBackgroundMedia
   const singleMonitorTemplate = showDirectStaging ? previewTemplate : liveTemplate
 
+  const duplicateBackChip = (() => {
+    // Only collapse Back into Restore when both actions target Live directly.
+    if (!isDirectLive || isFrozen || !lastClearedLive || !previousPassage) return false
+    const clearedSlide = lastClearedLive.liveSlides.find(
+      (s) => s.id === lastClearedLive.liveSlideId
+    )
+    if (!clearedSlide) return false
+    const clearedKey = extractScripturePassageKey(clearedSlide)?.key
+    if (!clearedKey) return false
+    const prevKey = previousPassage.passageKey
+    return (
+      lastClearedLive.liveSlideId === previousPassage.activeSlideId &&
+      clearedKey.bookKey === prevKey.bookKey &&
+      clearedKey.chapter === prevKey.chapter &&
+      clearedKey.verseStart === prevKey.verseStart &&
+      clearedKey.verseEnd === prevKey.verseEnd &&
+      (clearedKey.translationId ?? '') === (prevKey.translationId ?? '')
+    )
+  })()
+
   return (
     <div className="flex h-full flex-col select-none bg-background-elevated">
       <div className="flex shrink-0 justify-center border-b border-border-subtle px-2 py-1.5">
@@ -573,7 +594,7 @@ export const OutputPreview: React.FC = () => {
               <span>Restore {lastClearedLive.label}</span>
             </Button>
           )}
-          {previousPassage && (
+          {previousPassage && !duplicateBackChip && (
             <Button
               type="button"
               variant="ghost"
