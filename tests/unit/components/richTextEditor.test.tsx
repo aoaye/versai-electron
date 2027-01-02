@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { documentFromPlainText, type RichTextDocument } from '../../../src/shared/slideDocuments'
 import { RichTextEditor } from '../../../src/renderer/src/components/workspace/RichTextEditor'
 import { TextFormatToolbar } from '../../../src/renderer/src/components/workspace/TextFormatToolbar'
@@ -270,5 +270,35 @@ describe('VRS-156 rich text components', () => {
     const next = screen.getByRole('textbox')
     expect(next.textContent).toContain('Second')
     expect(next.textContent).not.toContain('First slide')
+  })
+
+  it('commits native beforeinput insertText and insertParagraph events', () => {
+    const onChange = jest.fn()
+    render(<RichTextEditor value={documentFromPlainText('')} onChange={onChange} />)
+    const editor = screen.getByTestId('rich-text-editor')
+    act(() => {
+      editor.dispatchEvent(
+        new InputEvent('beforeinput', {
+          bubbles: true,
+          cancelable: true,
+          inputType: 'insertText',
+          data: 'H'
+        } as InputEventInit)
+      )
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0]![0].blocks[0].spans[0].text).toBe('H')
+
+    act(() => {
+      editor.dispatchEvent(
+        new InputEvent('beforeinput', {
+          bubbles: true,
+          cancelable: true,
+          inputType: 'insertParagraph'
+        } as InputEventInit)
+      )
+    })
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls[1]![0].blocks).toHaveLength(2)
   })
 })

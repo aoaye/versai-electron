@@ -265,4 +265,107 @@ describe('presentationImport', () => {
     expect(content.slides[0].elements[0].x).toBeCloseTo(10)
     expect(content.slides[0].elements[0].y).toBeCloseTo(10)
   })
+
+  it('extracts text from draw:custom-shape elements in ODP presentations (refinement 68)', async () => {
+    const originalContentXml = mockZipText['content.xml']
+    try {
+      mockZipText['content.xml'] = `
+        <office:document-content>
+          <office:automatic-styles>
+            <style:style style:name="P1" style:family="paragraph">
+              <style:text-properties fo:font-size="24pt" fo:color="#ffffff" />
+            </style:style>
+          </office:automatic-styles>
+          <office:body>
+            <office:presentation>
+              <draw:page draw:name="Slide 1">
+                <draw:custom-shape svg:x="2.8cm" svg:y="3.15cm" svg:width="14cm" svg:height="3.15cm">
+                  <text:p text:style-name="P1">Custom Shape Heading</text:p>
+                </draw:custom-shape>
+                <presentation:notes>
+                  <draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm">
+                    <text:p>Ignore note shape</text:p>
+                  </draw:custom-shape>
+                </presentation:notes>
+              </draw:page>
+            </office:presentation>
+          </office:body>
+        </office:document-content>
+      `
+      ;(dialog.showOpenDialog as jest.Mock).mockResolvedValue({
+        canceled: false,
+        filePaths: ['/test/path/custom-shape.odp']
+      })
+
+      const mockCreateSlide = createSlide as jest.Mock
+      mockCreateSlide.mockClear()
+
+      const res = await importOdp()
+      expect(res.success).toBe(true)
+
+      const savedDeck = mockCreateSlide.mock.calls[0][0]
+      const content = JSON.parse(savedDeck.content)
+      expect(content.slides).toHaveLength(1)
+      expect(content.slides[0].text).toBe('Custom Shape Heading')
+      expect(content.slides[0].elements).toHaveLength(1)
+      expect(content.slides[0].elements[0].type).toBe('text')
+      expect(content.slides[0].elements[0].x).toBeCloseTo(10)
+      expect(content.slides[0].elements[0].y).toBeCloseTo(20)
+      // 24pt on 28cm (793.7pt) ODP width scales to ~58 in 1920px reference units.
+      expect(content.slides[0].elements[0].fontSize).toBe(58)
+    } finally {
+      mockZipText['content.xml'] = originalContentXml
+    }
+  })
+
+  it('handles notes with attributes, self-closing shapes, and 3-digit hex contrast guard', async () => {
+    const originalContentXml = mockZipText['content.xml']
+    try {
+      mockZipText['content.xml'] = `
+        <office:document-content>
+          <office:automatic-styles>
+            <style:style style:name="Pdark" style:family="paragraph">
+              <style:text-properties fo:color="#000" />
+            </style:style>
+          </office:automatic-styles>
+          <office:body>
+            <office:presentation>
+              <draw:page draw:name="Slide 1">
+                <draw:rect svg:x="0cm" svg:y="0cm" svg:width="2cm" svg:height="2cm" />
+                <draw:rect svg:x="2.8cm" svg:y="3.15cm" svg:width="14cm" svg:height="3.15cm">
+                  <text:p text:style-name="Pdark">Visible dark text</text:p>
+                </draw:rect>
+                <presentation:notes draw:style-name="dp2">
+                  <draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm">
+                    <text:p>Hidden attributed note</text:p>
+                  </draw:frame>
+                </presentation:notes>
+              </draw:page>
+            </office:presentation>
+          </office:body>
+        </office:document-content>
+      `
+      ;(dialog.showOpenDialog as jest.Mock).mockResolvedValue({
+        canceled: false,
+        filePaths: ['/test/path/notes-attrs.odp']
+      })
+
+      const mockCreateSlide = createSlide as jest.Mock
+      mockCreateSlide.mockClear()
+
+      const res = await importOdp()
+      expect(res.success).toBe(true)
+
+      const savedDeck = mockCreateSlide.mock.calls[0][0]
+      const content = JSON.parse(savedDeck.content)
+      expect(content.slides).toHaveLength(1)
+      expect(content.slides[0].text).toBe('Visible dark text')
+      expect(content.slides[0].notes).toBe('Hidden attributed note')
+      expect(content.slides[0].elements).toHaveLength(1)
+      expect(content.slides[0].backgroundType).toBe('color')
+      expect(content.slides[0].backgroundColor).toBe('#ffffff')
+    } finally {
+      mockZipText['content.xml'] = originalContentXml
+    }
+  })
 })

@@ -51,7 +51,10 @@ import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { createStarterNativeDeckContent } from '../../../../shared/slideDocuments'
-import { convertSlideDeckToNative } from '../../documents/slideDeckDocumentConvert'
+import {
+  createEditableSlideDeckCopy,
+  editableCopyConfirmMessage
+} from '../../documents/slideDeckDocumentConvert'
 import { usePresentLive } from '../../live/usePresentLive'
 import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
 import { createThumbnailQueue } from '../../utils/thumbnailQueue'
@@ -836,12 +839,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           onConvertToNative(deck)
           return
         }
-        if (
-          window.confirm(
-            `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
-          )
-        ) {
-          await convertSlideDeckToNative(deck, { toast })
+        if (window.confirm(editableCopyConfirmMessage(deck.title))) {
+          await createEditableSlideDeckCopy(deck, { toast })
         }
         return
       }
@@ -1955,7 +1954,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                       className="text-action-primary"
                     >
                       <ArrowsClockwise size={11} weight="bold" />
-                      Convert to Native Deck
+                      Create Editable Copy
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem

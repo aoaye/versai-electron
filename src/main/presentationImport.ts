@@ -417,20 +417,41 @@ export async function completePptxFromPdfPages(
 }
 
 // Helper to parse dimensions from ODP svg attributes
-function parseOdpDimension(dimStr: string, pageSize: number): number {
+function parseOdpLengthCm(dimStr: string): number {
   const num = parseFloat(dimStr)
   if (isNaN(num)) return 0
+  if (dimStr.endsWith('in')) return num * 2.54
+  if (dimStr.endsWith('mm')) return num / 10
+  if (dimStr.endsWith('pt')) return num * 0.0352778
+  if (dimStr.endsWith('px')) return (num * 2.54) / 96
+  return num
+}
 
-  let valInCm = num
-  if (dimStr.endsWith('in')) {
-    valInCm = num * 2.54
-  } else if (dimStr.endsWith('mm')) {
-    valInCm = num / 10
-  } else if (dimStr.endsWith('pt')) {
-    valInCm = num * 0.0352778
+function parseOdpDimension(dimStr: string, pageSize: number): number {
+  const valInCm = parseOdpLengthCm(dimStr)
+  return pageSize > 0 ? (valInCm / pageSize) * 100 : 0
+}
+
+function isDarkHexColor(color: string | undefined): boolean {
+  if (!color) return false
+  const trimmed = color.trim()
+  let r: number
+  let g: number
+  let b: number
+  const m6 = /^#([0-9a-f]{6})$/i.exec(trimmed)
+  const m3 = /^#([0-9a-f]{3})$/i.exec(trimmed)
+  if (m6) {
+    r = parseInt(m6[1].slice(0, 2), 16)
+    g = parseInt(m6[1].slice(2, 4), 16)
+    b = parseInt(m6[1].slice(4, 6), 16)
+  } else if (m3) {
+    r = parseInt(m3[1][0] + m3[1][0], 16)
+    g = parseInt(m3[1][1] + m3[1][1], 16)
+    b = parseInt(m3[1][2] + m3[1][2], 16)
+  } else {
+    return false
   }
-
-  return (valInCm / pageSize) * 100
+  return 0.299 * r + 0.587 * g + 0.114 * b < 72
 }
 
 /**
@@ -449,28 +470,86 @@ export async function parseOdpFromPath(
   if (!contentXml) {
     throw new Error('Failed to read content.xml inside ODP file')
   }
+  const stylesXml = zip.getEntry('styles.xml') ? zip.readAsText('styles.xml') : ''
 
-  // 1. Parse text style properties (for bold, italic, color, size, font)
+  // Extract real slide page dimensions from styles.xml via master-page -> page-layout
+  // (avoiding portrait Notes/Handout page layouts that often appear first in styles.xml).
+  let pageWidthCm = 28
+  let pageHeightCm = 15.75
+  if (stylesXml) {
+    const pageLayouts: Record<string, { w: number; h: number }> = {}
+    const plRegex = /<style:page-layout\b([^>]*)>([\s\S]*?)<\/style:page-layout>/gi
+    let plMatch
+    while ((plMatch = plRegex.exec(stylesXml)) !== null) {
+      const name = /style:name="([^"]+)"/i.exec(plMatch[1])?.[1]
+      const props = /<style:page-layout-properties\b([^>]*?)\/?>/i.exec(plMatch[2])?.[1]
+      if (!name || !props) continue
+      const pw = /fo:page-width="([^"]+)"/i.exec(props)?.[1]
+      const ph = /fo:page-height="([^"]+)"/i.exec(props)?.[1]
+      if (pw && ph) {
+        const w = parseOdpLengthCm(pw)
+        const h = parseOdpLengthCm(ph)
+        if (w > 0 && h > 0) pageLayouts[name] = { w, h }
+      }
+    }
+    const masterPageLayoutName = /<style:master-page\b[^>]*style:page-layout-name="([^"]+)"/i.exec(
+      stylesXml
+    )?.[1]
+    const chosenLayout =
+      (masterPageLayoutName ? pageLayouts[masterPageLayoutName] : undefined) ??
+      Object.values(pageLayouts).find((l) => l.w > l.h) ??
+      Object.values(pageLayouts)[0]
+    if (chosenLayout) {
+      pageWidthCm = chosenLayout.w
+      pageHeightCm = chosenLayout.h
+    }
+  }
+
+  // Extract named fill images from styles.xml (used for slide/master bitmap backgrounds).
+  const fillImages: Record<string, string> = {}
+  const fillImgRegex = /<draw:fill-image\b([^>]*?)\/?>/gi
+  let fillImgMatch
+  while ((fillImgMatch = fillImgRegex.exec(stylesXml)) !== null) {
+    const attrs = fillImgMatch[1]
+    const nameMatch = /draw:name="([^"]+)"/i.exec(attrs)
+    const hrefMatch = /xlink:href="([^"]+)"/i.exec(attrs)
+    if (nameMatch && hrefMatch) {
+      fillImages[nameMatch[1]] = hrefMatch[1]
+    }
+  }
+
+  // 1. Parse text & drawing-page style properties from both styles.xml and content.xml
   const styleMap: Record<
     string,
-    { bold?: boolean; italic?: boolean; fontSize?: number; color?: string; fontFamily?: string }
+    {
+      bold?: boolean
+      italic?: boolean
+      fontSize?: number
+      color?: string
+      fontFamily?: string
+      align?: 'left' | 'center' | 'right' | 'justify'
+    }
   > = {}
-  const stylesSectionRegex = /<office:automatic-styles>([\s\S]*?)<\/office:automatic-styles>/i
-  const stylesMatch = stylesSectionRegex.exec(contentXml)
-  if (stylesMatch) {
-    const styleRegex = /<style:style[^>]+style:name="([^"]+)"[\s\S]*?>([\s\S]*?)<\/style:style>/g
+  const pageFillMap: Record<string, { fill?: string; fillColor?: string; fillImageName?: string }> =
+    {}
+
+  const parseStylesFromXml = (xml: string): void => {
+    const styleRegex = /<style:style\b([^>]*)>([\s\S]*?)<\/style:style>/g
     let styleMatch
-    while ((styleMatch = styleRegex.exec(stylesMatch[1])) !== null) {
-      const styleName = styleMatch[1]
+    while ((styleMatch = styleRegex.exec(xml)) !== null) {
+      const openAttrs = styleMatch[1]
+      const nameMatch = /style:name="([^"]+)"/i.exec(openAttrs)
+      if (!nameMatch) continue
+      const styleName = nameMatch[1]
       const props = styleMatch[2]
 
       const bold = /fo:font-weight="bold"/i.test(props)
       const italic = /fo:font-style="italic"/i.test(props)
 
       let fontSize: number | undefined = undefined
-      const sizeMatch = /fo:font-size="(\d+)(?:pt|px)"/i.exec(props)
+      const sizeMatch = /fo:font-size="(\d+(?:\.\d+)?)(?:pt|px)"/i.exec(props)
       if (sizeMatch) {
-        fontSize = parseInt(sizeMatch[1], 10)
+        fontSize = Math.round(parseFloat(sizeMatch[1]))
       }
 
       let color: string | undefined = undefined
@@ -485,7 +564,50 @@ export async function parseOdpFromPath(
         fontFamily = fontMatch[1]
       }
 
-      styleMap[styleName] = { bold, italic, fontSize, color, fontFamily }
+      let align: 'left' | 'center' | 'right' | 'justify' | undefined = undefined
+      const alignMatch = /fo:text-align="(left|center|right|justify|start|end)"/i.exec(props)
+      if (alignMatch) {
+        const raw = alignMatch[1].toLowerCase()
+        align =
+          raw === 'start'
+            ? 'left'
+            : raw === 'end'
+              ? 'right'
+              : (raw as 'left' | 'center' | 'right' | 'justify')
+      }
+
+      if (bold || italic || fontSize !== undefined || color || fontFamily || align) {
+        styleMap[styleName] = { bold, italic, fontSize, color, fontFamily, align }
+      }
+
+      const dpMatch = /<style:drawing-page-properties\b([^>]*?)\/?>/i.exec(props)
+      if (dpMatch) {
+        const dpAttrs = dpMatch[1]
+        const fill = /draw:fill="([^"]+)"/i.exec(dpAttrs)?.[1]
+        const fillColor = /draw:fill-color="([^"]+)"/i.exec(dpAttrs)?.[1]
+        const fillImageName = /draw:fill-image-name="([^"]+)"/i.exec(dpAttrs)?.[1]
+        if (fill || fillColor || fillImageName) {
+          pageFillMap[styleName] = { fill, fillColor, fillImageName }
+        }
+      }
+    }
+  }
+
+  if (stylesXml) parseStylesFromXml(stylesXml)
+  parseStylesFromXml(contentXml)
+
+  // Map master-page names to their drawing-page style names for background inheritance.
+  const masterPageStyleMap: Record<string, string> = {}
+  if (stylesXml) {
+    const mpRegex = /<style:master-page\b([^>]*)>/gi
+    let mpMatch
+    while ((mpMatch = mpRegex.exec(stylesXml)) !== null) {
+      const attrs = mpMatch[1]
+      const mpName = /style:name="([^"]+)"/i.exec(attrs)?.[1]
+      const dpStyle = /draw:style-name="([^"]+)"/i.exec(attrs)?.[1]
+      if (mpName && dpStyle) {
+        masterPageStyleMap[mpName] = dpStyle
+      }
     }
   }
 
@@ -518,16 +640,17 @@ export async function parseOdpFromPath(
     options?.persistAssetsDir || path.join(app.getPath('userData'), 'media', 'imported_odp')
   const parsedSlides: ProjectSlide[] = []
 
-  const pageRegex = /<draw:page([\s\S]*?)<\/draw:page>/g
+  const pageRegex = /<draw:page\b([^>]*)>([\s\S]*?)<\/draw:page>/g
   let pageMatch
   let slideIdx = 0
 
   while ((pageMatch = pageRegex.exec(contentXml)) !== null) {
     slideIdx++
-    const pageContent = pageMatch[1]
+    const pageOpenAttrs = pageMatch[1]
+    const pageContent = pageMatch[2]
 
     let notesText = ''
-    const notesRegex = /<presentation:notes>([\s\S]*?)<\/presentation:notes>/i
+    const notesRegex = /<presentation:notes\b[^>]*>([\s\S]*?)<\/presentation:notes>/i
     const notesMatch = notesRegex.exec(pageContent)
     if (notesMatch) {
       const noteParagraphs: string[] = []
@@ -541,25 +664,27 @@ export async function parseOdpFromPath(
     }
 
     const elements: SlideElement[] = []
-    const frameRegex = /<draw:frame([\s\S]*?)<\/draw:frame>/g
+    const notesStart = notesMatch ? notesMatch.index : -1
+    const shapeRegex =
+      /<draw:(frame|custom-shape|rect|ellipse|polygon)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/draw:\1>)/g
     let frameMatch
 
-    while ((frameMatch = frameRegex.exec(pageContent)) !== null) {
-      if (notesMatch && frameMatch.index > pageContent.indexOf('<presentation:notes>')) {
+    while ((frameMatch = shapeRegex.exec(pageContent)) !== null) {
+      if (notesStart !== -1 && frameMatch.index > notesStart) {
         continue
       }
-
-      const frameXml = frameMatch[1]
+      // Self-closing shapes carry attributes in group 2 and no inner XML body.
+      const frameXml = `${frameMatch[2]} ${frameMatch[3] ?? ''}`
 
       const xAttr = /svg:x="([^"]+)"/.exec(frameXml)
       const yAttr = /svg:y="([^"]+)"/.exec(frameXml)
       const wAttr = /svg:width="([^"]+)"/.exec(frameXml)
       const hAttr = /svg:height="([^"]+)"/.exec(frameXml)
 
-      const x = xAttr ? parseOdpDimension(xAttr[1], 28) : 0
-      const y = yAttr ? parseOdpDimension(yAttr[1], 15.75) : 0
-      const w = wAttr ? parseOdpDimension(wAttr[1], 28) : 100
-      const h = hAttr ? parseOdpDimension(hAttr[1], 15.75) : 100
+      const x = xAttr ? parseOdpDimension(xAttr[1], pageWidthCm) : 0
+      const y = yAttr ? parseOdpDimension(yAttr[1], pageHeightCm) : 0
+      const w = wAttr ? parseOdpDimension(wAttr[1], pageWidthCm) : 100
+      const h = hAttr ? parseOdpDimension(hAttr[1], pageHeightCm) : 100
 
       const imageMatch = /<draw:image[^>]+xlink:href="([^"]+)"/i.exec(frameXml)
       if (imageMatch) {
@@ -589,27 +714,54 @@ export async function parseOdpFromPath(
         }
       } else {
         const paragraphs: string[] = []
-        const pRegex = /<text:p[^>]*>([\s\S]*?)<\/text:p>/g
+        const pRegex = /<text:(p|h)\b([^>]*)>([\s\S]*?)<\/text:\1>/g
         let pMatch
         let firstColor: string | undefined = undefined
         let firstFontSize: number | undefined = undefined
         let firstFontFamily: string | undefined = undefined
-        const firstAlign: 'left' | 'center' | 'right' | 'justify' | undefined = undefined
+        let firstAlign: 'left' | 'center' | 'right' | 'justify' | undefined = undefined
+
+        const frameTextStyleName = /draw:text-style-name="([^"]+)"/i.exec(frameXml)?.[1]
+        if (frameTextStyleName && styleMap[frameTextStyleName]) {
+          const fsStyle = styleMap[frameTextStyleName]
+          if (fsStyle.color) firstColor = fsStyle.color
+          if (fsStyle.fontSize) firstFontSize = fsStyle.fontSize
+          if (fsStyle.fontFamily) firstFontFamily = fsStyle.fontFamily
+          if (fsStyle.align) firstAlign = fsStyle.align
+        }
 
         while ((pMatch = pRegex.exec(frameXml)) !== null) {
-          const pXml = pMatch[1]
+          const pAttrs = pMatch[2]
+          const pXml = pMatch[3]
           const pText = parseOdpParagraph(pXml)
           if (pText) paragraphs.push(pText)
 
-          const styleNameMatch = /text:style-name="([^"]+)"/i.exec(pXml)
+          const styleNameMatch = /text:style-name="([^"]+)"/i.exec(pAttrs)
           if (styleNameMatch) {
             const style = styleMap[styleNameMatch[1]]
             if (style) {
               if (style.color && !firstColor) firstColor = style.color
               if (style.fontSize && !firstFontSize) firstFontSize = style.fontSize
               if (style.fontFamily && !firstFontFamily) firstFontFamily = style.fontFamily
+              if (style.align && !firstAlign) firstAlign = style.align
             }
           }
+          const spanStyleMatch = /<text:span[^>]+text:style-name="([^"]+)"/i.exec(pXml)
+          if (spanStyleMatch) {
+            const spanStyle = styleMap[spanStyleMatch[1]]
+            if (spanStyle) {
+              if (spanStyle.color && !firstColor) firstColor = spanStyle.color
+              if (spanStyle.fontSize && !firstFontSize) firstFontSize = spanStyle.fontSize
+              if (spanStyle.fontFamily && !firstFontFamily) firstFontFamily = spanStyle.fontFamily
+              if (spanStyle.align && !firstAlign) firstAlign = spanStyle.align
+            }
+          }
+        }
+
+        const pageWidthPt = (pageWidthCm / 2.54) * 72
+        const ptToRefScale = pageWidthPt > 0 ? 1920 / pageWidthPt : 2
+        if (firstFontSize !== undefined) {
+          firstFontSize = Math.round(firstFontSize * ptToRefScale)
         }
 
         if (paragraphs.length > 0) {
@@ -629,6 +781,12 @@ export async function parseOdpFromPath(
       }
     }
 
+    if (elements.length === 0) {
+      console.warn(
+        `ODP import: slide ${slideIdx} in "${title}" recovered zero text or image elements.`
+      )
+    }
+
     const slideText = elements
       .filter((e) => e.type === 'text')
       .map((e) => e.text)
@@ -643,13 +801,58 @@ export async function parseOdpFromPath(
       layout = 'image-only'
     }
 
+    // Resolve slide or master-page background (solid color or bitmap image).
+    let backgroundType: 'none' | 'color' | 'image' = 'none'
+    let backgroundColor = '#000000'
+    let backgroundImage: string | undefined = undefined
+    const pageStyleName = /draw:style-name="([^"]+)"/i.exec(pageOpenAttrs)?.[1]
+    const masterPageName = /draw:master-page-name="([^"]+)"/i.exec(pageOpenAttrs)?.[1]
+    const resolvedFill =
+      (pageStyleName ? pageFillMap[pageStyleName] : undefined) ??
+      (masterPageName && masterPageStyleMap[masterPageName]
+        ? pageFillMap[masterPageStyleMap[masterPageName]]
+        : undefined)
+
+    if (resolvedFill?.fill === 'solid' && resolvedFill.fillColor) {
+      backgroundType = 'color'
+      backgroundColor = resolvedFill.fillColor
+    } else if (resolvedFill?.fill === 'bitmap' && resolvedFill.fillImageName) {
+      const href = fillImages[resolvedFill.fillImageName]
+      if (href) {
+        const cleanHref = href.startsWith('./') ? href.substring(2) : href
+        const bgEntry = zip.getEntry(cleanHref)
+        if (bgEntry) {
+          try {
+            await fs.mkdir(outputDir, { recursive: true })
+            const ext = path.extname(cleanHref) || '.png'
+            const localFilePath = path.join(outputDir, `${deckId}_slide${slideIdx}_bg${ext}`)
+            await fs.writeFile(localFilePath, bgEntry.getData())
+            backgroundType = 'image'
+            backgroundImage = localFilePath
+          } catch (e) {
+            console.error(`Failed to extract ODP background image ${cleanHref}:`, e)
+          }
+        }
+      }
+    }
+
+    // Contrast guard: avoid invisible dark text on default black background when ODP has no fill.
+    if (
+      backgroundType === 'none' &&
+      elements.some((e) => e.type === 'text' && isDarkHexColor(e.color))
+    ) {
+      backgroundType = 'color'
+      backgroundColor = '#ffffff'
+    }
+
     parsedSlides.push({
       id: `${deckId}-slide-${slideIdx}`,
       text: slideText,
       layout,
       imagePath,
-      backgroundType: 'none',
-      backgroundColor: '#000000',
+      backgroundType,
+      backgroundColor,
+      ...(backgroundImage ? { backgroundImage } : {}),
       transition: 'fade',
       duration: 0,
       notes: notesText || undefined,

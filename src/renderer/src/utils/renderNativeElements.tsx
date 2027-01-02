@@ -48,6 +48,10 @@ function MissingAssetPlaceholder({
           type="button"
           className="rounded border border-white/40 px-1.5 py-0.5 text-[9px] uppercase hover:bg-white/10"
           data-testid="relink-asset"
+          data-canvas-interactive="true"
+          onPointerDown={(event) => {
+            event.stopPropagation()
+          }}
           onClick={(event) => {
             event.stopPropagation()
             onRelink()
@@ -122,14 +126,31 @@ export function renderNativeVideoPlaceholder(
   const style = videoPlaceholderStyle({ resolved, posterResolved }) as CSSProperties
   return (
     <div
-      className="flex h-full w-full items-center justify-center text-[10px] text-white/70"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-[10px] text-white/70"
       style={style}
       data-testid="native-video-placeholder"
       data-video-muted="true"
       data-video-playing="false"
       aria-label="Video (muted in editor)"
     >
-      {posterResolved?.status === 'ok' ? null : 'Video'}
+      {posterResolved?.status === 'ok' ? null : resolved.status === 'ok' ? (
+        <video
+          src={resolved.url}
+          muted
+          playsInline
+          preload="metadata"
+          autoPlay={false}
+          className="pointer-events-none h-full w-full object-contain"
+        />
+      ) : (
+        'Video'
+      )}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white shadow"
+      >
+        ▶
+      </span>
     </div>
   )
 }

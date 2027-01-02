@@ -64,6 +64,7 @@ interface ActiveGesture {
   additive: boolean
   snapDisabled: boolean
   moved: boolean
+  captured: boolean
 }
 
 const EMPTY_PREVIEW: GesturePreview = {
@@ -100,6 +101,17 @@ function readHandle(target: EventTarget | null): ResizeHandle | null {
 
 function isRotateHandle(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest('[data-rotate-handle]'))
+}
+
+function isInteractiveControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        'button, a, input, textarea, select, [contenteditable="true"], [data-canvas-interactive="true"]'
+      )
+    )
+  )
 }
 
 function expandGroupStartTransforms(
@@ -192,10 +204,20 @@ export function useCanvasPointerGestures(
         opts.snapEnabled === false || (opts.snapModifierDisables !== false && event.altKey)
       const pointerId = event.pointerId || 1
 
-      try {
-        event.currentTarget.setPointerCapture?.(pointerId)
-      } catch {
-        // jsdom may not implement pointer capture
+      const handle = readHandle(event.target)
+      const rotate = isRotateHandle(event.target)
+      if (button === 0 && !handle && !rotate && isInteractiveControl(event.target)) {
+        return
+      }
+
+      const capturePointer = (): boolean => {
+        try {
+          event.currentTarget.setPointerCapture?.(pointerId)
+          return true
+        } catch {
+          // jsdom may not implement pointer capture
+          return false
+        }
       }
 
       if (button === 1) {
@@ -207,13 +229,13 @@ export function useCanvasPointerGestures(
           startTransforms: new Map(),
           additive,
           snapDisabled,
-          moved: false
+          moved: false,
+          captured: capturePointer()
         }
         setGesture('pan')
         return
       }
 
-      const handle = readHandle(event.target)
       if (handle && opts.selectedIds.length === 1) {
         const id = opts.selectedIds[0]!
         const locked = opts.targets.find((target) => target.id === id)?.locked
@@ -229,7 +251,8 @@ export function useCanvasPointerGestures(
             handle,
             additive,
             snapDisabled,
-            moved: false
+            moved: false,
+            captured: capturePointer()
           }
           setGesture('resize')
           writePreview({
@@ -241,7 +264,7 @@ export function useCanvasPointerGestures(
         }
       }
 
-      if (isRotateHandle(event.target) && opts.selectedIds.length === 1) {
+      if (rotate && opts.selectedIds.length === 1) {
         const id = opts.selectedIds[0]!
         const start = opts.transformsById.get(id)
         const locked = opts.targets.find((target) => target.id === id)?.locked
@@ -257,7 +280,8 @@ export function useCanvasPointerGestures(
             startPointerAngle: rotationFromPointer(start, docPoint),
             additive,
             snapDisabled,
-            moved: false
+            moved: false,
+            captured: capturePointer()
           }
           setGesture('rotate')
           writePreview({ transforms: { [id]: start }, marquee: null, snapActive: [] })
@@ -307,7 +331,8 @@ export function useCanvasPointerGestures(
           startTransforms,
           additive,
           snapDisabled,
-          moved: false
+          moved: false,
+          captured: false
         }
         setGesture('move')
         const transforms: Record<string, Transform> = {}
@@ -325,7 +350,8 @@ export function useCanvasPointerGestures(
         startTransforms: new Map(),
         additive,
         snapDisabled,
-        moved: false
+        moved: false,
+        captured: false
       }
       setGesture('marquee')
       writePreview({
@@ -361,6 +387,14 @@ export function useCanvasPointerGestures(
       }
 
       if (active.kind === 'marquee') {
+        if (!active.captured) {
+          try {
+            event.currentTarget.setPointerCapture?.(pointerId)
+            active.captured = true
+          } catch {
+            // jsdom may not implement pointer capture
+          }
+        }
         active.moved = true
         writePreview({
           transforms: {},
@@ -376,6 +410,14 @@ export function useCanvasPointerGestures(
       }
 
       if (active.kind === 'move') {
+        if (!active.captured) {
+          try {
+            event.currentTarget.setPointerCapture?.(pointerId)
+            active.captured = true
+          } catch {
+            // jsdom may not implement pointer capture
+          }
+        }
         active.moved = true
         let deltaX = docPoint.x - active.originDoc.x
         let deltaY = docPoint.y - active.originDoc.y
@@ -451,10 +493,12 @@ export function useCanvasPointerGestures(
       const pointerId = event.pointerId || active?.pointerId || 1
       if (!active || active.pointerId !== pointerId) return
       const opts = optionsRef.current
-      try {
-        event.currentTarget.releasePointerCapture?.(pointerId)
-      } catch {
-        // already released
+      if (active.captured) {
+        try {
+          event.currentTarget.releasePointerCapture?.(pointerId)
+        } catch {
+          // already released
+        }
       }
 
       if (active.kind === 'marquee') {
@@ -504,10 +548,12 @@ export function useCanvasPointerGestures(
       const active = activeRef.current
       const pointerId = event.pointerId || active?.pointerId || 1
       if (!active || active.pointerId !== pointerId) return
-      try {
-        event.currentTarget.releasePointerCapture?.(pointerId)
-      } catch {
-        // already released
+      if (active.captured) {
+        try {
+          event.currentTarget.releasePointerCapture?.(pointerId)
+        } catch {
+          // already released
+        }
       }
       cancelGesture()
     },

@@ -144,9 +144,14 @@ export function InteractiveBoxCanvas<TItem extends InteractiveBoxItem>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional external sync
   }, [externalSelectionIds])
 
+  const onSelectionChangeRef = useRef(onSelectionChange)
   useEffect(() => {
-    onSelectionChange?.(selection.selectedIds, selection.primaryId)
-  }, [onSelectionChange, selection.primaryId, selection.selectedIds])
+    onSelectionChangeRef.current = onSelectionChange
+  }, [onSelectionChange])
+
+  useEffect(() => {
+    onSelectionChangeRef.current?.(selection.selectedIds, selection.primaryId)
+  }, [selection.primaryId, selection.selectedIds])
 
   useEffect(() => {
     const node = hostRef.current

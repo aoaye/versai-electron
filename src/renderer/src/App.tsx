@@ -121,7 +121,10 @@ import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/so
 import { openSlideDeckDocumentFromLibrary } from './documents/slideDeckDocumentActions'
 import { registerSongClosePrompt } from './documents/songDocumentController'
 import { registerSlideDeckClosePrompt } from './documents/slideDeckDocumentController'
-import { convertSlideDeckToNative } from './documents/slideDeckDocumentConvert'
+import {
+  createEditableSlideDeckCopy,
+  editableCopyConfirmMessage
+} from './documents/slideDeckDocumentConvert'
 import {
   previewLibrarySong,
   previewLibrarySlideDeck,
@@ -1389,16 +1392,10 @@ function App(): React.JSX.Element {
 
   const handleConvertToNative = useCallback(
     async (deck: SlideInfo): Promise<void> => {
-      if (
-        !window.confirm(
-          `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
-        )
-      ) {
+      if (!window.confirm(editableCopyConfirmMessage(deck.title))) {
         return
       }
-      const store = useDocumentWorkspaceStore.getState()
-      const sessionId = store.findSessionByResource({ kind: 'slide-deck', resourceId: deck.id })
-      await convertSlideDeckToNative(deck, { sessionId, toast })
+      await createEditableSlideDeckCopy(deck, { toast })
     },
     [toast]
   )

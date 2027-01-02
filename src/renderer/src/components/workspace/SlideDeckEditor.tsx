@@ -41,7 +41,6 @@ import {
   Square
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
-import { toLocalFileUrl } from '../../../../shared/utils'
 import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { dropInsertBeforeIndex } from '../../../../shared/orderedSelection'
 import {
@@ -63,7 +62,6 @@ import {
   createImageElement,
   createPasteCommand,
   createShapeElement,
-  createVideoElement,
   DECK_CLIPBOARD_VERSION,
   documentFromPlainText,
   imageClipboardPayload,
@@ -427,30 +425,47 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       [history.document.slides, selectedSlideId]
     )
 
-    // Probe media paths so missing assets show placeholders (editor AC).
+    // Probe media paths in main so missing assets show placeholders without CSP HEAD violations.
     useEffect(() => {
       if (!activeNativeSlide) return
+      const seen = new Set<string>()
       const paths: string[] = []
       for (const element of activeNativeSlide.elements) {
         if (element.kind === 'image' || element.kind === 'video') {
-          paths.push(element.asset.path)
-          if (element.kind === 'video' && element.poster) paths.push(element.poster.path)
+          const primary = element.asset.path.trim()
+          if (primary && !seen.has(primary)) {
+            seen.add(primary)
+            paths.push(primary)
+          }
+          if (element.kind === 'video' && element.poster) {
+            const poster = element.poster.path.trim()
+            if (poster && !seen.has(poster)) {
+              seen.add(poster)
+              paths.push(poster)
+            }
+          }
         }
       }
+      if (paths.length === 0 || !window.api?.project?.checkFiles) return
       let cancelled = false
-      for (const assetPath of paths) {
-        const trimmed = assetPath.trim()
-        if (!trimmed) continue
-        void fetch(toLocalFileUrl(trimmed), { method: 'HEAD' })
-          .then((response) => {
-            if (cancelled) return
-            if (response.ok) markAssetPresent(trimmed)
-            else markAssetMissing(trimmed)
-          })
-          .catch(() => {
-            if (!cancelled) markAssetMissing(trimmed)
-          })
-      }
+      void window.api.project
+        .checkFiles(paths)
+        .then((res) => {
+          if (cancelled || !res.success || !Array.isArray(res.data)) return
+          for (const check of res.data) {
+            if (check.status === 'present' || check.status === 'verified') {
+              markAssetPresent(check.file)
+            } else {
+              markAssetMissing(check.file)
+            }
+          }
+        })
+        .catch(() => {
+          if (cancelled) return
+          for (const assetPath of paths) {
+            markAssetMissing(assetPath)
+          }
+        })
       return () => {
         cancelled = true
       }
@@ -616,22 +631,6 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       }
     }, [activeNativeSlide, insertNativeElement, mintEditorId, toast, markAssetPresent])
 
-    const handleInsertVideo = useCallback(async (): Promise<void> => {
-      if (!activeNativeSlide) return
-      try {
-        const selectRes = await window.api.fs.selectFile([
-          { name: 'Videos', extensions: ['mp4', 'webm', 'mov', 'mkv'] }
-        ])
-        if (!selectRes.success || !selectRes.data) return
-        const path = selectRes.data
-        markAssetPresent(path)
-        const id = mintEditorId('video', path)
-        insertNativeElement(createVideoElement(activeNativeSlide, path, id))
-      } catch {
-        toast('Could not open video file', 'danger')
-      }
-    }, [activeNativeSlide, insertNativeElement, mintEditorId, toast, markAssetPresent])
-
     const handleRelinkAsset = useCallback(
       async (elementId: string): Promise<void> => {
         if (!activeNativeSlide) return
@@ -675,11 +674,20 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           textStyle?: TextStyle
           boxStyle?: BoxStyle
         },
-        typingSelectionKey?: string
+        typingSelectionKey?: string,
+        targetElementId?: string
       ): void => {
-        if (!activeNativeSlide || !primaryRichText || primaryRichText.locked) return
+        if (!activeNativeSlide) return
+        const target =
+          targetElementId !== undefined
+            ? activeNativeSlide.elements.find(
+                (element): element is NativeRichTextElement =>
+                  element.id === targetElementId && element.kind === 'richText'
+              )
+            : primaryRichText
+        if (!target || target.locked) return
         const nextElement: NativeRichTextElement = {
-          ...primaryRichText,
+          ...target,
           ...(patch.content ? { content: patch.content } : {}),
           ...(patch.textStyle !== undefined ? { textStyle: patch.textStyle } : {}),
           ...(patch.boxStyle !== undefined ? { boxStyle: patch.boxStyle } : {})
@@ -694,14 +702,14 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           {
             type: 'updateElement',
             slideId: activeNativeSlide.id,
-            elementId: primaryRichText.id,
+            elementId: target.id,
             element: nextElement
           },
           typingSelectionKey === undefined
             ? undefined
             : {
                 typing: {
-                  elementId: primaryRichText.id,
+                  elementId: target.id,
                   selectionKey: typingSelectionKey
                 }
               }
@@ -948,10 +956,9 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       })
     }
 
-    const handlePaste = useCallback(async (): Promise<void> => {
-      if (!selectedSlideId || !navigator.clipboard?.readText) return
-      try {
-        const text = await navigator.clipboard.readText()
+    const pasteDeckText = useCallback(
+      (text: string): void => {
+        if (!selectedSlideId) return
         const internal = parseDeckClipboard(text, { assetExists })
         if (internal.ok) {
           const command = createPasteCommand(internal.value, selectedSlideId)
@@ -981,11 +988,20 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         }
         // Plain text is visible in the current editor as slide text, not as a free element.
         updateActiveSlide({ text })
-      } catch (err) {
-        console.error('Failed to paste deck content:', err)
-        toast('Unable to read clipboard content', 'danger')
-      }
-    }, [history, selectedSlideId, selection, toast, updateActiveSlide, assetExists])
+      },
+      [history, selectedSlideId, selection, toast, updateActiveSlide, assetExists]
+    )
+
+    const handleNativePaste = useCallback(
+      (event: React.ClipboardEvent<HTMLDivElement>): void => {
+        if (isTextEntryTarget(event.target)) return
+        const text = event.clipboardData?.getData('text/plain')
+        if (!text) return
+        event.preventDefault()
+        pasteDeckText(text)
+      },
+      [pasteDeckText]
+    )
 
     const moveSelectionCursor = useCallback(
       (delta: number, extend: boolean): boolean => {
@@ -1029,11 +1045,6 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           const target = event.target as HTMLElement | null
           if (target?.closest('[data-deck-meta="title"]')) return false
           history.redo()
-          return true
-        },
-        'Ctrl+V': (event) => {
-          if (isTextEntryTarget(event.target)) return false
-          void handlePaste()
           return true
         },
         ArrowUp: (event) => {
@@ -1116,7 +1127,6 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         deleteSelectedElements,
         duplicateSelectedElements,
         handleBulkDelete,
-        handlePaste,
         hasElementSelection,
         history,
         jumpSelectionCursor,
@@ -1268,7 +1278,12 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
       insertNativeElement({
         id,
         kind: 'richText',
-        content: documentFromPlainText(''),
+        content: {
+          blocks: [{ type: 'paragraph', align: 'center', spans: [{ text: '' }] }]
+        },
+        textStyle: {
+          color: activeSlide?.textColor || '#ffffff'
+        },
         transform: element?.transform ?? { x: 15, y: 35, w: 70, h: 30 },
         zIndex: Math.max(0, ...activeNativeSlide.elements.map((e) => e.zIndex)) + 1
       })
@@ -1281,6 +1296,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     return (
       <div
         {...deckEditorScope}
+        onPaste={handleNativePaste}
         aria-busy={isSaving}
         className="@container/deck editor-frame bg-background select-none border border-border-subtle rounded-md"
       >
@@ -1667,19 +1683,63 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
               <>
                 <DesignCanvas
                   onEditText={editText}
-                  inlineId={editing === primaryRichText?.id ? editing : null}
+                  inlineId={editing}
                   inlineEditor={
                     <RichTextEditor
-                      key={richTextResetKey}
-                      value={primaryRichDocument}
-                      disabled={primaryRichText?.locked === true}
+                      key={`${selectedSlideId}:${editing ?? ''}`}
+                      value={
+                        activeNativeSlide.elements.find(
+                          (element): element is NativeRichTextElement =>
+                            element.id === editing && element.kind === 'richText'
+                        )?.content ?? primaryRichDocument
+                      }
+                      disabled={
+                        activeNativeSlide.elements.find((element) => element.id === editing)
+                          ?.locked === true
+                      }
                       pendingMarks={pendingMarks}
                       onPendingMarksChange={setPendingMarks}
-                      placeholder="Enter slide lyrics, notice, or scriptural text..."
-                      className="w-full min-h-10 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary"
+                      className="w-full min-h-[1.2em] bg-transparent border-0 p-0 focus:outline-none"
+                      textStyle={(() => {
+                        const target = activeNativeSlide.elements.find(
+                          (element): element is NativeRichTextElement =>
+                            element.id === editing && element.kind === 'richText'
+                        )
+                        if (!target) return primaryResolvedStyles.textStyle
+                        return (
+                          resolveElementStyles(history.document, target).textStyle ??
+                          target.textStyle
+                        )
+                      })()}
+                      fontScale={(() => {
+                        const target = activeNativeSlide.elements.find(
+                          (element): element is NativeRichTextElement =>
+                            element.id === editing && element.kind === 'richText'
+                        )
+                        if (!target) return undefined
+                        const resolved = resolveElementStyles(history.document, target)
+                        return measureAuthoredOverflowFromGeometry(
+                          target.content,
+                          resolved.textStyle ?? target.textStyle,
+                          resolved.boxStyle ?? target.boxStyle,
+                          Math.max(
+                            40,
+                            (target.transform.w / 100) * history.document.referenceWidth
+                          ),
+                          Math.max(
+                            24,
+                            (target.transform.h / 100) * history.document.referenceHeight
+                          )
+                        ).scale
+                      })()}
+                      referenceWidth={history.document.referenceWidth}
                       onChange={(next, meta) => {
                         setRichTextRange(meta.range)
-                        updatePrimaryRichText({ content: next }, meta.selectionKey)
+                        updatePrimaryRichText(
+                          { content: next },
+                          meta.selectionKey,
+                          editing ?? undefined
+                        )
                       }}
                       onSelectionChange={(range) => {
                         setRichTextRange((prev) => {
@@ -1696,6 +1756,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                       }}
                       onRequestExit={() => {
                         history.breakTypingCoalescing()
+                        setEditing(null)
                       }}
                     />
                   }
@@ -1760,18 +1821,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
                     >
                       Image
                     </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      data-testid="insert-video"
-                      onClick={() => {
-                        void handleInsertVideo()
-                      }}
-                    >
-                      Video
-                    </Button>
+                    <div aria-hidden="true" className="mx-xs h-4 w-px bg-border-subtle" />
                     <Button
                       type="button"
                       size="sm"

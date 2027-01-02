@@ -88,7 +88,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                   onClick={onConvertToNative}
                   className="h-auto min-h-0 [&_svg]:size-[unset] text-[11px] font-bold bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
                 >
-                  <span>Convert to Native</span>
+                  <span>Create Editable Copy</span>
                 </Button>
               )}
             </div>
