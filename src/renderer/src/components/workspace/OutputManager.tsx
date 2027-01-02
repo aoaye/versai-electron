@@ -15,8 +15,12 @@ import {
 import { OutputConfigModal } from './OutputConfigModal'
 import { Button, Switch, useToast } from '../ui'
 import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
-import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
-import { isNdiStartAllowed, NDI_INTEGRATION_CAPABILITY } from '../../../../shared/ndi'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  getStageRoute,
+  upsertStageRoute
+} from '../../../../shared/stageRoutes'
+import { getNdiAvailabilityGate, NDI_INTEGRATION_CAPABILITY } from '../../../../shared/ndi'
 import { useNdiStatus } from '../../hooks/useNdiStatus'
 import { useCapabilityDecision } from '../../stores/entitlementStore'
 import { CapabilityLockHint } from '../capabilities/CapabilityLockHint'
@@ -29,7 +33,7 @@ const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
 }
 
 export const OutputManager: React.FC = () => {
-  const { outputs, ndi, updateSettings } = useSettingsStore()
+  const { outputs, stageRoutes, ndi, updateSettings } = useSettingsStore()
   const { toast } = useToast()
   const [expanded, setExpanded] = useState(false)
   const [configModalOpen, setConfigModalOpen] = useState(false)
@@ -42,6 +46,7 @@ export const OutputManager: React.FC = () => {
   const { status: ndiStatus } = useNdiStatus()
   const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
   const hasNdiCapability = ndiCapability.allowed
+  const ndiGate = getNdiAvailabilityGate(hasNdiCapability, ndiStatus?.diagnostics)
 
   React.useEffect(() => {
     window.api.display?.getScreens().then((res) => {
@@ -59,7 +64,7 @@ export const OutputManager: React.FC = () => {
 
   const formatDisplay = (displayId?: number, role?: 'audience' | 'stage' | 'stream'): string => {
     if (displayId === undefined) {
-      return role === 'audience' ? 'This screen (windowed)' : 'Not Assigned'
+      return role === 'stream' ? 'Operator capture window' : 'This screen (windowed)'
     }
     const d = displays.find((x) => x.id === displayId)
     if (!d) return `Display ${displayId}`
@@ -71,9 +76,11 @@ export const OutputManager: React.FC = () => {
     (ndi?.enabled ? 1 : 0)
 
   const setNdiEnabled = async (enabled: boolean): Promise<void> => {
-    if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
+    if (enabled && !ndiGate.allowed) {
       toast(
-        formatCapabilityLockMessage(ndiCapability.explanation) || 'NDI requires integration.ndi',
+        ndiGate.message ||
+          formatCapabilityLockMessage(ndiCapability.explanation) ||
+          'NDI output is unavailable.',
         'warning'
       )
       return
@@ -90,13 +97,6 @@ export const OutputManager: React.FC = () => {
 
     if (enabled) {
       if (role === 'audience') {
-        if (profile.displayId === undefined) {
-          toast(
-            'Assign an Audience display first — VersAI will not pick a screen automatically.',
-            'warning'
-          )
-          return
-        }
         await updateSettings({
           outputs: {
             ...outputs,
@@ -107,16 +107,23 @@ export const OutputManager: React.FC = () => {
         return
       }
 
-      if (profile.displayId === undefined) {
-        toast('Assign a display first', 'warning')
-        return
-      }
-
+      const primaryStageRoute =
+        role === 'stage' ? getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID) : undefined
       await updateSettings({
         outputs: {
           ...outputs,
           [role]: { ...profile, enabled }
-        }
+        },
+        ...(primaryStageRoute
+          ? {
+              stageRoutes: upsertStageRoute(stageRoutes, {
+                ...primaryStageRoute,
+                displayId: profile.displayId,
+                enabled: true,
+                ...(profile.displayId === undefined ? { bindingStatus: 'available' as const } : {})
+              })
+            }
+          : {})
       })
 
       if (role === 'stage') {
@@ -127,7 +134,16 @@ export const OutputManager: React.FC = () => {
             outputs: {
               ...outputs,
               stage: { ...profile, enabled: false }
-            }
+            },
+            ...(primaryStageRoute
+              ? {
+                  stageRoutes: upsertStageRoute(stageRoutes, {
+                    ...primaryStageRoute,
+                    displayId: profile.displayId,
+                    enabled: false
+                  })
+                }
+              : {})
           })
           return
         }
@@ -137,11 +153,21 @@ export const OutputManager: React.FC = () => {
         })
       }
     } else {
+      const primaryStageRoute =
+        role === 'stage' ? getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID) : undefined
       await updateSettings({
         outputs: {
           ...outputs,
           [role]: { ...profile, enabled }
-        }
+        },
+        ...(primaryStageRoute
+          ? {
+              stageRoutes: upsertStageRoute(stageRoutes, {
+                ...primaryStageRoute,
+                enabled: false
+              })
+            }
+          : {})
       })
       if (role === 'audience') await window.api.audience.closeWindow()
       else if (role === 'stage') await window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
@@ -167,11 +193,7 @@ export const OutputManager: React.FC = () => {
               {title}
             </span>
             <span className="text-2xs text-text-muted leading-tight truncate">
-              {formatDisplay(profile.displayId, profile.id)}
-              {profile.id === 'stream' && profile.displayId === undefined
-                ? ' · Operator window'
-                : ''}{' '}
-              • {profile.backgroundMode}
+              {formatDisplay(profile.displayId, profile.id)} • {profile.backgroundMode}
             </span>
           </div>
         </div>
@@ -260,27 +282,33 @@ export const OutputManager: React.FC = () => {
                 </span>
                 <span className="text-2xs text-text-muted leading-tight truncate">
                   {ndi?.sourceName ?? 'VersAI Stream'} · {ndiStatus?.phase ?? '…'}
-                  {ndiStatus?.phase === 'unavailable' ? ' · not on this platform' : ''}
                 </span>
-                <CapabilityLockHint
-                  explanation={ndiCapability.explanation}
-                  className="text-2xs text-text-muted mt-[2px]"
-                  id="output-manager-ndi-lock"
-                />
+                {ndiGate.reason === 'platform_unsupported' ||
+                ndiGate.reason === 'runtime_missing' ? (
+                  <p id="output-manager-ndi-lock" className="text-2xs text-text-muted mt-[2px]">
+                    {ndiGate.message}
+                  </p>
+                ) : (
+                  <CapabilityLockHint
+                    explanation={ndiCapability.explanation}
+                    className="text-2xs text-text-muted mt-[2px]"
+                    id="output-manager-ndi-lock"
+                  />
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2xs shrink-0">
               <Switch
                 checked={!!ndi?.enabled}
-                disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
+                disabled={!ndi?.enabled && !ndiGate.allowed}
                 onCheckedChange={(checked) => void setNdiEnabled(checked)}
                 aria-label={ndi?.enabled ? 'Turn off NDI' : 'Turn on NDI'}
-                aria-describedby={
-                  !ndiCapability.explanation.available ? 'output-manager-ndi-lock' : undefined
-                }
+                aria-describedby={!ndiGate.allowed ? 'output-manager-ndi-lock' : undefined}
                 title={
-                  !ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)
-                    ? formatCapabilityLockMessage(ndiCapability.explanation) || 'NDI locked'
+                  !ndi?.enabled && !ndiGate.allowed
+                    ? ndiGate.message ||
+                      formatCapabilityLockMessage(ndiCapability.explanation) ||
+                      'NDI unavailable'
                     : ndi?.enabled
                       ? 'Turn off NDI'
                       : 'Turn on NDI'

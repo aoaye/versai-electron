@@ -644,7 +644,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.scriptureFollowAlongMode
         ),
         ...(voiceRequest === voicePreferenceRequest
-          ? { voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled === true }
+          ? { voiceNavigationCuesEnabled: res.data.voiceNavigationCuesEnabled !== false }
           : {}),
         lyricTrackingEnabled: res.data.lyricTrackingEnabled !== false,
         inferenceDevicePreference: normalizeInferenceDevicePreference(

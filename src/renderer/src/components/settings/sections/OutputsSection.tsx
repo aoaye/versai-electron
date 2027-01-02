@@ -27,7 +27,7 @@ import {
   resolveOutputAspectRatio
 } from '../../../../../shared/outputAspectRatio'
 import { PRESENTATION_FONT_OPTIONS, type PresentationFontId } from '../../../utils/outputBranding'
-import { NDI_INTEGRATION_CAPABILITY, isNdiStartAllowed } from '../../../../../shared/ndi'
+import { NDI_INTEGRATION_CAPABILITY, getNdiAvailabilityGate } from '../../../../../shared/ndi'
 import { useNdiStatus } from '../../../hooks/useNdiStatus'
 import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
 import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
@@ -93,8 +93,7 @@ function currentOutputsMap(
 
 function unassignedLabel(roleId: 'audience' | 'stage' | 'stream'): string {
   if (roleId === 'stream') return 'Operator capture window'
-  if (roleId === 'audience') return 'This screen (windowed)'
-  return 'Not Assigned'
+  return 'This screen (windowed)'
 }
 
 export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, screens }) => {
@@ -134,6 +133,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
   const hasMultiRouteCapability = multiRoute.allowed
   const hasNdiCapability = ndiCapability.allowed
+  const ndiGate = getNdiAvailabilityGate(hasNdiCapability, ndiStatus?.diagnostics)
   const ndiNameValue = ndiNameDraft ?? ndi?.sourceName ?? ''
 
   const updateCustomAspectDraft = (patch: { width?: string; height?: string }): void => {
@@ -191,7 +191,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     const nextRoutes = upsertStageRoute(stageRoutes, route)
     const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
     await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
-    if (route.enabled && route.displayId !== undefined && reopen) {
+    if (route.enabled && reopen) {
       const opened = await openStageRouteAndSync(route.id, route.displayId)
       if (!opened) {
         toast(
@@ -228,10 +228,8 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     const updated: StageRoute = {
       ...route,
       displayId: nextId,
-      enabled: nextId === undefined ? false : route.enabled
-    }
-    if (nextId === undefined && route.enabled) {
-      void window.api.stage?.closeRouteWindow(route.id)
+      enabled: route.enabled,
+      bindingStatus: 'available'
     }
     recordStageOperatorAction(
       'stage-route',
@@ -243,10 +241,6 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const toggleRouteEnabled = (routeId: string, enabled: boolean): void => {
     const route = getStageRoute(stageRoutes, routeId)
     if (!route) return
-    if (enabled && route.displayId === undefined) {
-      toast('Assign a display before enabling this Stage route', 'warning')
-      return
-    }
     if (enabled && !canEnableAnotherRoute(stageRoutes, hasMultiRouteCapability)) {
       toast(
         formatCapabilityLockMessage(multiRoute.explanation) ||
@@ -353,13 +347,11 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     if (roleId === 'stage') {
       const primary = getStageRoute(nextRoutes, PRIMARY_STAGE_ROUTE_ID)
       if (primary) {
-        if (nextId === undefined && primary.enabled) {
-          void window.api.stage?.closeRouteWindow(primary.id)
-        }
         const nextPrimary: StageRoute = {
           ...primary,
           displayId: nextId,
-          enabled: nextId === undefined ? false : primary.enabled
+          enabled: primary.enabled,
+          bindingStatus: 'available'
         }
         nextRoutes = upsertStageRoute(nextRoutes, nextPrimary)
         const syncedOutputs = syncLegacyStageOutput(nextRoutes, nextOutputs)
@@ -373,11 +365,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
           } else if (reassignedAuxRoute) {
             toast(`Moved display from stopped ${reassignedAuxRoute.name} to stage`, 'info')
           }
-          if (
-            opts?.reopenAllOnEnable &&
-            nextPrimary.enabled &&
-            nextPrimary.displayId !== undefined
-          ) {
+          if (opts?.reopenAllOnEnable && nextPrimary.enabled) {
             const opened = await openStageRouteAndSync(nextPrimary.id, nextPrimary.displayId)
             if (!opened) {
               toast(
@@ -390,10 +378,6 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         })()
         return
       }
-    }
-    if (roleId === 'stage' && nextId === undefined && updated.enabled) {
-      updated.enabled = false
-      void window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
     }
     void updateSettings({
       outputs: nextOutputs,
@@ -408,7 +392,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       if (opts?.reopenAllOnEnable) {
         if (roleId === 'audience') {
           void window.api.audience.openWindow(nextId)
-        } else if (roleId === 'stage' && nextId !== undefined) {
+        } else if (roleId === 'stage') {
           void window.api.stage?.openWindow(nextId)
         } else if (roleId === 'stream') {
           void window.api.stream?.openWindow(nextId, {
@@ -437,7 +421,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         <SettingsRow id="outputs-displays" visible={show('outputs-displays')}>
           <SettingsFieldLabel
             label="Display Routing"
-            tooltip="Assign physical displays to Audience, Stage, and Stream. Audience/Stage require an external display to go live; Stream can capture into a local window."
+            tooltip="Assign physical displays to Audience, Stage, and Stream, or leave unassigned to open independent windows on this screen."
           />
           <div className="flex flex-col gap-2xs mt-2xs">
             {(
@@ -719,7 +703,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="unassigned">Not assigned</SelectItem>
+                      <SelectItem value="unassigned">{unassignedLabel('stage')}</SelectItem>
                       {screens.map((screen) => (
                         <SelectItem key={screen.id} value={String(screen.id)}>
                           {screen.label} ({screen.bounds.width}×{screen.bounds.height})
@@ -810,15 +794,14 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
               </div>
               <Switch
                 checked={!!ndi?.enabled}
-                disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
-                aria-describedby={
-                  !ndiCapability.explanation.available ? 'outputs-ndi-lock' : undefined
-                }
+                disabled={!ndi?.enabled && !ndiGate.allowed}
+                aria-describedby={!ndiGate.allowed ? 'outputs-ndi-lock' : undefined}
                 onCheckedChange={(enabled) => {
-                  if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
+                  if (enabled && !ndiGate.allowed) {
                     toast(
-                      formatCapabilityLockMessage(ndiCapability.explanation) ||
-                        'NDI output requires the NDI integration plan.',
+                      ndiGate.message ||
+                        formatCapabilityLockMessage(ndiCapability.explanation) ||
+                        'NDI output is unavailable.',
                       'warning'
                     )
                     return
@@ -829,7 +812,13 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 className="scale-75 origin-right"
               />
             </div>
-            <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
+            {ndiGate.reason === 'platform_unsupported' || ndiGate.reason === 'runtime_missing' ? (
+              <p id="outputs-ndi-lock" className="text-2xs text-text-muted">
+                {ndiGate.message}
+              </p>
+            ) : (
+              <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
+            )}
             <div className="flex flex-col gap-2xs">
               <Label className="text-2xs text-text-secondary">Source name</Label>
               <Input
